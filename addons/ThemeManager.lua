@@ -717,6 +717,7 @@ function ThemeManager:ApplyTheme(ThemeName: string)
     if Library.SetGlass and WantGlass ~= Library.GlassEnabled then
         Library:SetGlass(WantGlass)
     end
+    ThemeManager:UpdateGlassControls()
 
     return true
 end
@@ -786,6 +787,50 @@ local function ShowDialog(
             }
         }
     })
+end
+
+--// Liquid Glass opacity (saved to <Folder>/liquidglass.json, outside the themes list) \\--
+local function GetGlassSettingsPath(): false | string
+    if IsStringEmpty(ThemeManager.Folder) then
+        return false
+    end
+    return string.format("%s/liquidglass.json", ThemeManager.Folder)
+end
+
+function ThemeManager:LoadGlassSettings()
+    local Path = GetGlassSettingsPath()
+    if Path == false or not isfile(Path) then
+        return
+    end
+    local SuccessRead, Content = pcall(readfile, Path)
+    if not SuccessRead then
+        return
+    end
+    local SuccessDecode, Data = pcall(HttpService.JSONDecode, HttpService, Content)
+    if SuccessDecode and typeof(Data) == "table" then
+        ThemeManager.Library:SetGlassOpacity(Data.WindowOpacity, Data.GroupboxOpacity)
+    end
+end
+
+function ThemeManager:SaveGlassSettings()
+    local Path = GetGlassSettingsPath()
+    if Path == false then
+        return
+    end
+    ThemeManager:CheckFolderTree()
+    local Library = ThemeManager.Library
+    pcall(writefile, Path, HttpService:JSONEncode({
+        WindowOpacity = Library.GlassWindowOpacity,
+        GroupboxOpacity = Library.GlassGroupboxOpacity,
+    }))
+end
+
+--// Shows the opacity sliders only while Liquid Glass is the active theme
+function ThemeManager:UpdateGlassControls()
+    local Enabled = ThemeManager.Library and ThemeManager.Library.GlassEnabled == true
+    for _, Control in ThemeManager.GlassControls or {} do
+        Control:SetVisible(Enabled)
+    end
 end
 
 function ThemeManager:CreateThemeManager(Themesbox: any)
@@ -877,6 +922,41 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
             return Value
         end
     })
+
+    --// Liquid Glass opacity (only visible while Liquid Glass is selected)
+    local Library = ThemeManager.Library
+    if Library.SetGlassOpacity then
+        ThemeManager:LoadGlassSettings()
+
+        ThemeManager.GlassControls = {
+            Themesbox:AddSlider("ThemeManager_GlassWindowOpacity", {
+                Text = "Window opacity",
+                Default = Library.GlassWindowOpacity,
+                Min = 0,
+                Max = 100,
+                Rounding = 0,
+                Suffix = "%",
+                Visible = false,
+                Callback = function(Value)
+                    Library:SetGlassOpacity(Value, nil)
+                    ThemeManager:SaveGlassSettings()
+                end,
+            }),
+            Themesbox:AddSlider("ThemeManager_GlassGroupboxOpacity", {
+                Text = "Groupbox opacity",
+                Default = Library.GlassGroupboxOpacity,
+                Min = 0,
+                Max = 100,
+                Rounding = 0,
+                Suffix = "%",
+                Visible = false,
+                Callback = function(Value)
+                    Library:SetGlassOpacity(nil, Value)
+                    ThemeManager:SaveGlassSettings()
+                end,
+            }),
+        }
+    end
 
     Themesbox:AddButton("Set as default", function()
         local ThemeName = ThemeList.Value
@@ -1162,6 +1242,7 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
 
     --// Load default
     ThemeManager:LoadDefault()
+    ThemeManager:UpdateGlassControls()
     ThemeManager:UpdateContrastWarning()
     ThemeManager.AppliedToTab = true
     RefreshDefaultThemeLabel()

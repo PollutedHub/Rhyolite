@@ -24,14 +24,16 @@ local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
 
 Pick **Liquid Glass** in the Theme Manager, or call `Library:SetGlass(true)`.
 
-Tweak it before or after enabling:
+While Liquid Glass is selected, the Theme Manager shows **Window opacity** and **Groupbox opacity** sliders (0-100, saved automatically). From code:
 
 ```lua
-Library.GlassTransparency = 0.3       -- window base
-Library.GlassLayerTransparency = 0.55 -- inner panels
-Library.GlassBlurSize = 14            -- 0 = no background blur
-Library:SetGlass(true)
+Library:SetGlassOpacity(55, 35) -- window, groupbox (0-100)
+Library.GlassBlurSize = 20      -- 0 = no background blur, 20 = strongest
 ```
+
+## Player card
+
+The bottom of the sidebar shows your avatar, `@username` and a status: **Online**, **Sleep** (no movement or input for 60 seconds) or **Offline** (Roblox window not focused). Hide it with `ShowProfile = false` in `CreateWindow`.
 
 The background blur uses the Glass material, so it needs Roblox graphics quality around 8 or higher. Below that, the panels are still translucent, just without the blur.
 

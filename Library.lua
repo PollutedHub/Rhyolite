@@ -223,10 +223,10 @@ local Library = {
 
     --// Liquid Glass \\--
     GlassEnabled = false,
-    GlassTransparency = 0.3, -- window base (BackgroundColor) see-through amount
-    GlassLayerTransparency = 0.55, -- inner panels/elements (MainColor)
-    GlassCornerRadius = 14,
-    GlassBlurSize = 14, -- 0 turns the background blur off
+    GlassWindowOpacity = 55, -- 0-100, window base tint (lower = more see-through)
+    GlassGroupboxOpacity = 35, -- 0-100, groupbox / card tint
+    GlassCornerRadius = 12,
+    GlassBlurSize = 20, -- 0 turns the background blur off, 20 = strongest
     GlassOriginals = setmetatable({}, { __mode = "k" }),
     GlassBlurTargets = {}, -- extra frames (e.g. the chat window) that get background blur
     GlassBlur = nil,
@@ -1065,7 +1065,7 @@ function Library:UpdateColorsUsingRegistry()
         end
 
         -- keep Liquid Glass rims white when theme colours change
-        if Library.GlassEnabled and Library.GlassOriginals[Instance] ~= nil and Instance:IsA("UIStroke") then
+        if Library.GlassEnabled and Properties.Color == "OutlineColor" and Library.GlassOriginals[Instance] ~= nil and Instance:IsA("UIStroke") then
             Instance.Color = Color3.new(1, 1, 1)
         end
     end
@@ -1082,14 +1082,13 @@ local GlassSheenColor = ColorSequence.new({
 })
 local GlassSheenTransparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0),
-    NumberSequenceKeypoint.new(1, 0.12),
+    NumberSequenceKeypoint.new(1, 0.08),
 })
 local GlassRimTransparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0),
-    NumberSequenceKeypoint.new(0.25, 0.55),
-    NumberSequenceKeypoint.new(0.5, 0.85),
-    NumberSequenceKeypoint.new(0.75, 0.55),
-    NumberSequenceKeypoint.new(1, 0.15),
+    NumberSequenceKeypoint.new(0, 0.35),
+    NumberSequenceKeypoint.new(0.3, 0.8),
+    NumberSequenceKeypoint.new(0.7, 0.8),
+    NumberSequenceKeypoint.new(1, 0.5),
 })
 
 local function HasOtherGradient(Inst, Name)
@@ -1101,21 +1100,54 @@ local function HasOtherGradient(Inst, Name)
     return false
 end
 
+-- How see-through a frame becomes. Big structural frames are tagged with a GlassRole
+-- attribute (Library:SetGlassRole) so the window reads as ONE pane of glass instead of
+-- several dark layers stacked into black.
+--   Window = the window base (Window opacity slider)
+--   Card   = groupboxes / tabboxes (Groupbox opacity slider)
+--   Clear  = sidebar, content area, bottom bar: no tint of their own
+local function GetGlassTarget(Inst, Color)
+    local Role = Inst:GetAttribute("GlassRole")
+    if Role == "Window" then
+        return 1 - math.clamp(Library.GlassWindowOpacity, 0, 100) / 100
+    elseif Role == "Card" then
+        return 1 - math.clamp(Library.GlassGroupboxOpacity, 0, 100) / 100
+    elseif Role == "Clear" then
+        return 1
+    elseif Color == "BackgroundColor" then
+        return 0.55 -- inputs, dropdowns, etc. inside groupboxes
+    elseif Color == "MainColor" then
+        return 0.45 -- buttons and raised controls
+    elseif Color == "OutlineColor" then
+        return 0.5 -- divider lines
+    end
+    return nil -- accents, toggles, text: stay solid
+end
+
 function Library:ApplyGlass(Inst, Props)
     if not Library.GlassEnabled or typeof(Inst) ~= "Instance" then
         return
     end
 
-    -- Specular rim on themed outlines
     if Inst:IsA("UIStroke") then
-        if not (Props and Props.Color == "OutlineColor") or HasOtherGradient(Inst, "GlassRim") then
+        local StrokeColor = Props and Props.Color
+        if StrokeColor == "DarkColor" then
+            -- the black drop-shadow outline makes glass look like a dark box; hide it
+            if Library.GlassOriginals[Inst] == nil then
+                Library.GlassOriginals[Inst] = Inst.Transparency
+            end
+            Inst.Transparency = 1
             return
         end
+        if StrokeColor ~= "OutlineColor" or HasOtherGradient(Inst, "GlassRim") then
+            return
+        end
+        -- thin light rim, brightest where light hits (top-left, bottom-right)
         if Library.GlassOriginals[Inst] == nil then
             Library.GlassOriginals[Inst] = Inst.Transparency
         end
         Inst.Transparency = 0
-        Inst.Color = Color3.new(1, 1, 1) -- white rim; the gradient fades it so only the edges catch light
+        Inst.Color = Color3.new(1, 1, 1)
         if not Inst:FindFirstChild("GlassRim") then
             local Rim = Instance.new("UIGradient")
             Rim.Name = "GlassRim"
@@ -1130,16 +1162,9 @@ function Library:ApplyGlass(Inst, Props)
         return
     end
 
-    -- Only the two surface colours turn into glass; accents, toggles and text stay solid
     local Color = Props and Props.BackgroundColor3
-    local Target
-    if Color == "BackgroundColor" then
-        Target = Library.GlassTransparency
-    elseif Color == "MainColor" then
-        Target = Library.GlassLayerTransparency
-    elseif Color == "OutlineColor" then
-        Target = 0.35 -- divider lines become soft iOS-style separators
-    else
+    local Target = GetGlassTarget(Inst, Color)
+    if not Target then
         return
     end
 
@@ -1152,11 +1177,12 @@ function Library:ApplyGlass(Inst, Props)
         return -- invisible by design (hover-only buttons etc.)
     end
 
-    Inst.BackgroundTransparency = math.max(Original, Target)
+    local Role = Inst:GetAttribute("GlassRole")
+    Inst.BackgroundTransparency = (Role == "Window" or Role == "Card" or Role == "Clear") and Target
+        or math.max(Original, Target)
 
-    -- Sheen only on plain containers: on text/image objects a gradient would tint the text or icon
-    local IsContainer = Inst.ClassName == "Frame" or Inst.ClassName == "ScrollingFrame"
-    if IsContainer and Color ~= "OutlineColor" and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
+    -- soft top-down sheen on the window and the cards only
+    if (Role == "Window" or Role == "Card") and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
         local Sheen = Instance.new("UIGradient")
         Sheen.Name = "GlassSheen"
         Sheen.Rotation = 90
@@ -1171,7 +1197,10 @@ function Library:RemoveGlass(Inst)
     if Original ~= nil then
         if Inst:IsA("UIStroke") then
             Inst.Transparency = Original
-            Inst.Color = Library.Scheme.OutlineColor
+            local Props = Library.Registry[Inst]
+            if Props and Props.Color == "OutlineColor" then
+                Inst.Color = Library.Scheme.OutlineColor
+            end
         elseif Inst:IsA("GuiObject") then
             Inst.BackgroundTransparency = Original
         end
@@ -1182,6 +1211,30 @@ function Library:RemoveGlass(Inst)
         local Child = Inst:FindFirstChild(Name)
         if Child then
             Child:Destroy()
+        end
+    end
+end
+
+-- Tag a frame with a glass role ("Window", "Card" or "Clear") and restyle it right away.
+function Library:SetGlassRole(Inst, Role)
+    Inst:SetAttribute("GlassRole", Role)
+    if Library.GlassEnabled and Library.Registry[Inst] then
+        Library:RemoveGlass(Inst)
+        Library:ApplyGlass(Inst, Library.Registry[Inst])
+    end
+end
+
+-- Change the Liquid Glass opacity (0-100 each). Either value can be nil to keep it.
+function Library:SetGlassOpacity(WindowOpacity, GroupboxOpacity)
+    Library.GlassWindowOpacity = math.clamp(tonumber(WindowOpacity) or Library.GlassWindowOpacity, 0, 100)
+    Library.GlassGroupboxOpacity = math.clamp(tonumber(GroupboxOpacity) or Library.GlassGroupboxOpacity, 0, 100)
+    if not Library.GlassEnabled then
+        return
+    end
+    for Inst, Props in Library.Registry do
+        local Role = typeof(Inst) == "Instance" and Inst:GetAttribute("GlassRole")
+        if (Role == "Window" or Role == "Card") and Library.GlassOriginals[Inst] ~= nil then
+            Inst.BackgroundTransparency = GetGlassTarget(Inst, Props.BackgroundColor3)
         end
     end
 end
@@ -1221,8 +1274,10 @@ function Library:UpdateGlassBlur()
     DoF.Name = "ObsidianGlassDoF"
     DoF.FarIntensity = 0
     DoF.NearIntensity = math.clamp(Library.GlassBlurSize / 20, 0, 1)
-    DoF.FocusDistance = 1 -- only things nearer than ~1 stud get blurred
-    DoF.InFocusRadius = 1000 -- everything else stays sharp
+    -- Everything from 1.6 to 101.6 studs stays sharp; only the glass panes (0.25 studs from
+    -- the camera) fall in the near-blur zone, so the world is blurred just behind the UI.
+    DoF.FocusDistance = 51.6
+    DoF.InFocusRadius = 50
     DoF.Parent = Lighting
     Library.GlassBlur = DoF
 
@@ -7465,6 +7520,12 @@ function Library:CreateWindow(WindowInfo)
 
     local InitialLeftWidth = math.ceil(WindowInfo.Size.X.Offset * 0.3)
     local IsCompact = WindowInfo.SidebarCompacted
+
+    -- Player card at the bottom of the sidebar (WindowInfo.ShowProfile = false hides it)
+    local ProfileHeight = WindowInfo.ShowProfile ~= false and 56 or 0
+    local ProfileCard
+    local ProfileText
+    local ProfileAvatar
     local LastExpandedWidth = InitialLeftWidth
 
 local function IsTabItem(Obj)
@@ -8208,6 +8269,8 @@ end)
                 return Library:GetBetterColor(Library.Scheme.BackgroundColor, 4)
             end,
         })
+        Library:SetGlassRole(FloatFrame, "Window")
+        Library:SetGlassRole(FloatBottomBg, "Clear")
     end
 
 local TabOrderCounter = 0
@@ -8599,6 +8662,7 @@ local SavedGroupboxOrder = LoadGroupboxOrder()
             Visible = false,
             Parent = ScreenGui,
         })
+        Library:SetGlassRole(MainFrame, "Window")
         table.insert(
             Library.Corners,
             New("UICorner", {
@@ -8841,6 +8905,7 @@ local SavedGroupboxOrder = LoadGroupboxOrder()
             Size = UDim2.new(1, 0, 0, 20 + WindowInfo.CornerRadius),
             Parent = MainFrame
         })
+        Library:SetGlassRole(BottomBackground, "Clear")
         Library:MakeLine(MainFrame, {
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, 0, 1, -20),
@@ -9088,9 +9153,10 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
             ScrollBarThickness = 0,
-            Size = UDim2.new(0, InitialLeftWidth, 1, -70),
+            Size = UDim2.new(0, InitialLeftWidth, 1, -70 - ProfileHeight),
             Parent = MainFrame,
         })
+        Library:SetGlassRole(Tabs, "Clear")
         New("UIListLayout", {
             Parent = Tabs,
         })
@@ -9106,6 +9172,134 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
             Size = UDim2.new(1, -InitialLeftWidth - 1, 1, -70),
             Parent = MainFrame,
         })
+        Library:SetGlassRole(Container, "Clear")
+
+        --// Player Card \\--
+        -- Avatar, @username and a status: Online, Sleep (no movement or input for 60s)
+        -- or Offline (the Roblox window is not focused).
+        if ProfileHeight > 0 then
+            ProfileCard = New("Frame", {
+                AnchorPoint = Vector2.new(0, 1),
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 0, 1, -21),
+                Size = UDim2.fromOffset(InitialLeftWidth, ProfileHeight),
+                Parent = MainFrame,
+            })
+            New("UIPadding", {
+                PaddingBottom = UDim.new(0, 6),
+                PaddingLeft = UDim.new(0, 6),
+                PaddingRight = UDim.new(0, 6),
+                PaddingTop = UDim.new(0, 6),
+                Parent = ProfileCard,
+            })
+
+            local ProfileBox = New("Frame", {
+                BackgroundColor3 = "MainColor",
+                Size = UDim2.fromScale(1, 1),
+                Parent = ProfileCard,
+            })
+            table.insert(Library.Corners, New("UICorner", {
+                CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+                Parent = ProfileBox,
+            }))
+            New("UIStroke", {
+                Color = "OutlineColor",
+                Parent = ProfileBox,
+            })
+
+            local Avatar = New("ImageLabel", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = "BackgroundColor",
+                BackgroundTransparency = 0,
+                Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", LocalPlayer.UserId),
+                Position = IsCompact and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 21, 0.5, 0),
+                Size = UDim2.fromOffset(30, 30),
+                Parent = ProfileBox,
+            })
+            ProfileAvatar = Avatar
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Avatar })
+
+            local StatusDot = New("Frame", {
+                AnchorPoint = Vector2.new(1, 1),
+                BackgroundColor3 = Color3.fromRGB(52, 199, 89),
+                Position = UDim2.new(1, 1, 1, 1),
+                Size = UDim2.fromOffset(10, 10),
+                ZIndex = Avatar.ZIndex + 1,
+                Parent = Avatar,
+            })
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = StatusDot })
+            New("UIStroke", { Color = "BackgroundColor", Thickness = 1.5, Parent = StatusDot })
+
+            ProfileText = New("Frame", {
+                BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(44, 0),
+                Size = UDim2.new(1, -48, 1, 0),
+                Visible = not IsCompact,
+                Parent = ProfileBox,
+            })
+            New("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 0, 0.5, -15),
+                Size = UDim2.new(1, 0, 0, 16),
+                Text = "@" .. LocalPlayer.Name,
+                TextSize = 14,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                Parent = ProfileText,
+            })
+            local StatusLabel = New("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 0, 0.5, 1),
+                Size = UDim2.new(1, 0, 0, 14),
+                Text = "Online",
+                TextSize = 12,
+                TextTransparency = 0.4,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                Parent = ProfileText,
+            })
+
+            local SleepAfter = 60
+            local LastActive = tick()
+            local LastRootPos
+            local function MarkActive()
+                LastActive = tick()
+            end
+
+            Library:GiveSignal(UserInputService.InputBegan:Connect(MarkActive))
+            Library:GiveSignal(UserInputService.InputChanged:Connect(MarkActive))
+
+            local StatusColors = {
+                Online = Color3.fromRGB(52, 199, 89),
+                Sleep = Color3.fromRGB(255, 204, 0),
+                Offline = Color3.fromRGB(142, 142, 147),
+            }
+
+            task.spawn(function()
+                while not Library.Unloaded and ProfileCard.Parent do
+                    local Character = LocalPlayer.Character
+                    local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+                    if Root then
+                        if LastRootPos and (Root.Position - LastRootPos).Magnitude > 0.1 then
+                            MarkActive()
+                        end
+                        LastRootPos = Root.Position
+                    end
+
+                    local Status = "Online"
+                    if not Library.IsRobloxFocused then
+                        Status = "Offline"
+                    elseif tick() - LastActive >= SleepAfter then
+                        Status = "Sleep"
+                    end
+
+                    if StatusLabel.Text ~= Status then
+                        StatusLabel.Text = Status
+                        StatusDot.BackgroundColor3 = StatusColors[Status]
+                    end
+                    task.wait(1)
+                end
+            end)
+        end
         New("UIPadding", {
             PaddingBottom = UDim.new(0, 0),
             PaddingLeft = UDim.new(0, 6),
@@ -9240,11 +9434,18 @@ end
 
         TitleHolder.Size = UDim2.new(0, Width, 1, 0)
         RightWrapper.Size = UDim2.new(1, -Width - 57 - 1, 1, -16)
-        Tabs.Size = UDim2.new(0, Width, 1, -70)
+        Tabs.Size = UDim2.new(0, Width, 1, -70 - ProfileHeight)
+        if ProfileCard then
+            ProfileCard.Size = UDim2.fromOffset(Width, ProfileHeight)
+        end
         Container.Size = UDim2.new(1, -Width - 1, 1, -70)
 
         if WindowInfo.EnableCompacting then
             ApplyCompact()
+        end
+        if ProfileText then
+            ProfileText.Visible = not IsCompact
+            ProfileAvatar.Position = IsCompact and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 21, 0.5, 0)
         end
         if not IsCompact then
             LastExpandedWidth = Width
@@ -9758,6 +9959,7 @@ GroupboxHolder = New("Frame", {
     Size = UDim2.new(1, 0, 0, 34),
     Parent = BoxHolder,
 })
+Library:SetGlassRole(GroupboxHolder, "Card")
                 table.insert(
                     Library.Corners,
                     New("UICorner", {
@@ -9939,6 +10141,7 @@ end)
                     Size = UDim2.fromScale(1, 0),
                     Parent = BoxHolder,
                 })
+                Library:SetGlassRole(TabboxHolder, "Card")
                 table.insert(
                     Library.Corners,
                     New("UICorner", {

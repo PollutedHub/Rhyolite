@@ -184,6 +184,9 @@ return function(Env)
     if Library.GlassBlurTargets then
         table.insert(Library.GlassBlurTargets, ChatGui) -- Liquid Glass blurs the world behind the chat too
     end
+    if Library.SetGlassRole then
+        Library:SetGlassRole(ChatGui, "Window")
+    end
 
     local ChatTitleBar = New("Frame", {
         BackgroundColor3 = "MainColor",

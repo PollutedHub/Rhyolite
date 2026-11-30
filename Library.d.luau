@@ -852,12 +852,14 @@ export type Library = {
     IsLightTheme: boolean,
     RepoURL: string,
     GlassEnabled: boolean,
-    GlassTransparency: number,
-    GlassLayerTransparency: number,
+    GlassWindowOpacity: number,
+    GlassGroupboxOpacity: number,
     GlassCornerRadius: number,
     GlassBlurSize: number,
     GlassBlurTargets: { GuiObject },
     SetGlass: (self: Library, Enabled: boolean) -> (),
+    SetGlassOpacity: (self: Library, WindowOpacity: number?, GroupboxOpacity: number?) -> (),
+    SetGlassRole: (self: Library, Inst: GuiObject, Role: "Window" | "Card" | "Clear") -> (),
     Scheme: Scheme,
     Registry: { [GuiObject]: { [string]: string | () -> Color3 } },
     DPIRegistry: { [GuiObject]: { [string]: any } },
@@ -960,6 +962,7 @@ export type Library = {
             SidebarCompactWidth: number?,
             CompactWidthActivation: number?,
             Chatbox: boolean?, -- false skips loading addons/Chatbox.lua
+            ShowProfile: boolean?, -- false hides the player card at the bottom of the sidebar
         }
     ) -> Window,
     Toggle: (self: Library, Value: boolean?) -> (),

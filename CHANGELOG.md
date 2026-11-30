@@ -1,10 +1,22 @@
+## 30.11.2026 (ObsidianLiquid, update 2)
+
+```diff
+[fixes]
+- Liquid Glass showed a solid black window: the window, content area and bottom bar were never made see-through
+- Background blur never showed (wrong DepthOfField focus settings)
+[features]
++ Window opacity / Groupbox opacity sliders in the Theme Manager while Liquid Glass is selected
++ Library:SetGlassOpacity(window, groupbox), Library:SetGlassRole(frame, "Window" | "Card" | "Clear")
++ Player card at the bottom of the sidebar: avatar, @username, Online / Sleep / Offline
+```
+
 ## 30.11.2026 (ObsidianLiquid)
 
 ```diff
 [features]
 + Liquid Glass theme (Theme Manager) - iOS dark glass: translucent panels, top-down sheen,
 +   bright specular rim on outlines, background blur behind the window and the chat
-+ Library:SetGlass(enabled), Library.GlassTransparency / GlassLayerTransparency / GlassBlurSize
++ Library:SetGlass(enabled), Library.GlassBlurSize
 + WindowInfo.Chatbox = false to skip the chatbox
 [changes]
 ~ Chatbox moved out of Library.lua into addons/Chatbox.lua (loaded by CreateWindow)

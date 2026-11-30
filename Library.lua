@@ -7529,14 +7529,16 @@ local Arrow = New("ImageLabel", {
         Parent = ContentHolder,
     })
 
-    Header.MouseButton1Click:Connect(function()
+    local function ToggleSection()
         IsOpen = not IsOpen
         ContentHolder.Visible = IsOpen
         Arrow.Image = IsOpen and (SectionArrowUpIcon and SectionArrowUpIcon.Url or "") or (SectionArrowDownIcon and SectionArrowDownIcon.Url or "")
 Arrow.ImageRectOffset = IsOpen and (SectionArrowUpIcon and SectionArrowUpIcon.ImageRectOffset or Vector2.zero) or (SectionArrowDownIcon and SectionArrowDownIcon.ImageRectOffset or Vector2.zero)
 Arrow.ImageRectSize = IsOpen and (SectionArrowUpIcon and SectionArrowUpIcon.ImageRectSize or Vector2.zero) or (SectionArrowDownIcon and SectionArrowDownIcon.ImageRectSize or Vector2.zero)
         Groupbox:Resize()
-    end)
+    end
+    Header.MouseButton1Click:Connect(ToggleSection)
+    Library:SetGamepadAction(Header, { Activate = ToggleSection }) -- controller: A opens / closes
 
     local Section = {
         Container = ContentHolder,
@@ -10899,6 +10901,7 @@ end
 
             local GroupboxContainer
             local GroupboxList
+            local IsOpen = true -- per groupbox (was a shared global, so resizing re-opened collapsed boxes)
 
             do
 GroupboxHolder = New("Frame", {
@@ -10949,7 +10952,7 @@ Library:SetGlassRole(GroupboxHolder, "Card")
                     Parent = GroupboxLabel,
                 })
 
-local IsOpen = true
+IsOpen = true
 
 local ArrowDownIcon = Library:GetIcon("arrow-big-down")
 local ArrowUpIcon = Library:GetIcon("arrow-big-up")

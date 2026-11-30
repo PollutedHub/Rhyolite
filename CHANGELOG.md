@@ -1,3 +1,13 @@
+## 30.11.2026 (ObsidianLiquid, update 11)
+
+```diff
+[fixes]
+- Controller cursor clicked slightly above where it was drawn, so window dragging missed the title bar
+- Dropdown lists / colour pickers were see-through with Liquid Glass; pop-up menus are solid now
+- Changing UI Scale re-opened collapsed groupboxes (all groupboxes shared one open/closed flag)
++ Collapsible sections open / close with the controller
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 10)
 
 ```diff

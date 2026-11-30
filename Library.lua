@@ -12608,7 +12608,7 @@ end
     -- The chatbox lives in addons/Chatbox.lua. Override the source with
     -- getgenv().ObsidianChatboxURL, or pass WindowInfo.Chatbox = false to skip it.
     if WindowInfo.Chatbox ~= false then
-        local ChatboxURL = getgenv().ObsidianChatboxURL or (Library.RepoURL .. "addons/Chatbox.lua")
+        local ChatboxURL = getgenv().ObsidianChatboxURL or "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/Chatbox.lua"
         local LoadOk, ChatboxModule = pcall(function()
             local StudioChatbox = Library.RequireSibling("Chatbox")
             if StudioChatbox then

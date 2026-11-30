@@ -2016,6 +2016,7 @@ function Library:SetupGamepad(ToggleKey)
 
     local ContextActionService = cloneref(game:GetService("ContextActionService"))
     local Selected
+    local VirtualHeld = false -- A held down inside a loaded UI (UI Loader)
 
     local Highlight = New("Frame", {
         BackgroundTransparency = 1,
@@ -2178,6 +2179,10 @@ function Library:SetupGamepad(ToggleKey)
     local function SetCursor(On)
         CursorOn = On and Library.Toggled or false
         DragActions = nil
+        if VirtualHeld and not CursorOn then
+            VirtualHeld = false
+            Library:VirtualMouseButton(Cursor.AbsolutePosition + Cursor.AbsoluteSize / 2, false)
+        end
         if CursorOn then
             local View = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
             CursorPos = View / 2 - ScreenGui.AbsolutePosition
@@ -2277,6 +2282,11 @@ function Library:SetupGamepad(ToggleKey)
 
         -- click released: stop dragging
         if Key == Binds.Click and State == Enum.UserInputState.End then
+            if VirtualHeld then
+                VirtualHeld = false
+                Library:VirtualMouseButton(CursorPoint(), false)
+                return Sink
+            end
             if DragActions then
                 DragActions = nil
                 return Sink
@@ -2304,6 +2314,14 @@ function Library:SetupGamepad(ToggleKey)
             local Screen = CursorPoint()
             local Target = CursorOn and ControlAt(Screen) or Selected
             local Actions = Target and Library.GamepadActions[Target]
+            -- inside a loaded UI (UI Loader): press a virtual mouse there, so toggles, sliders
+            -- and anything else work like a real click / drag; let go of A to release
+            if CursorOn and (not Actions or Actions.Embedded) and Library:IsEmbeddedPoint(Screen) then
+                if Library:VirtualMouseButton(Screen, true) then
+                    VirtualHeld = true
+                    return Sink
+                end
+            end
             if Actions then
                 if CursorOn and Actions.SetFromX then
                     DragActions = Actions
@@ -2401,6 +2419,9 @@ function Library:SetupGamepad(ToggleKey)
             end
 
             local Screen = CursorPoint()
+            if VirtualHeld then
+                Library:VirtualMouseMove(Screen) -- dragging a slider / scrollbar in a loaded UI
+            end
             if DragActions then
                 if DragActions.SetFromX then
                     DragActions.SetFromX(Screen.X)
@@ -2425,6 +2446,9 @@ function Library:SetupGamepad(ToggleKey)
     end))
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(Input)
         local Type = Input.UserInputType
+        if os.clock() < (Library.IgnoreMouseUntil or 0) and Type ~= Enum.UserInputType.Keyboard then
+            return -- our own virtual mouse (controller clicking inside a loaded UI)
+        end
         if Type == Enum.UserInputType.MouseButton1 or Type == Enum.UserInputType.Touch or Type == Enum.UserInputType.Keyboard then
             Selected = nil
             if CursorOn then
@@ -8313,6 +8337,75 @@ end
     Library.Notch = Notch
     return Notch
 end
+--// Virtual mouse: lets the controller click inside UIs made by other scripts \\--
+local GuiService: GuiService = cloneref(game:GetService("GuiService"))
+local VirtualInputManager
+pcall(function()
+    VirtualInputManager = cloneref(game:GetService("VirtualInputManager"))
+end)
+Library.EmbeddedStages = {} -- loaded UIs (UI Loader); the controller clicks inside them with a virtual mouse
+Library.IgnoreMouseUntil = 0 -- our own virtual clicks shouldn't switch the controller off
+
+-- Point is in the library's ScreenGui space (what AbsolutePosition gives)
+function Library:VirtualMouseMove(Point: Vector2)
+    if not VirtualInputManager then
+        return false
+    end
+    Library.IgnoreMouseUntil = os.clock() + 0.5
+    local Inset = GuiService:GetGuiInset()
+    return pcall(function()
+        VirtualInputManager:SendMouseMoveEvent(Point.X + Inset.X, Point.Y + Inset.Y, game)
+    end)
+end
+
+function Library:VirtualMouseButton(Point: Vector2, Down: boolean)
+    if not VirtualInputManager then
+        return false
+    end
+    Library.IgnoreMouseUntil = os.clock() + 0.5
+    local Inset = GuiService:GetGuiInset()
+    local Ok = pcall(function()
+        VirtualInputManager:SendMouseMoveEvent(Point.X + Inset.X, Point.Y + Inset.Y, game)
+        VirtualInputManager:SendMouseButtonEvent(Point.X + Inset.X, Point.Y + Inset.Y, 0, Down, game, 0)
+    end)
+    return Ok
+end
+
+-- clicks at Point; if virtual input isn't available, fires the button's click signal instead
+function Library:VirtualClick(Point: Vector2, Button: GuiButton?)
+    if Library:VirtualMouseButton(Point, true) then
+        task.wait(0.05)
+        Library:VirtualMouseButton(Point, false)
+        return
+    end
+    if Button and Button:IsA("GuiButton") and firesignal then
+        local Fired = false
+        if getconnections then
+            local Ok, Connections = pcall(getconnections, Button.MouseButton1Click)
+            if Ok and Connections and #Connections > 0 then
+                pcall(firesignal, Button.MouseButton1Click)
+                Fired = true
+            end
+        end
+        if not Fired then
+            pcall(firesignal, Button.Activated)
+            pcall(firesignal, Button.MouseButton1Click)
+        end
+    end
+end
+
+function Library:IsEmbeddedPoint(Point: Vector2): boolean
+    for Stage in Library.EmbeddedStages do
+        if Stage.Parent and Stage.Visible then
+            local Pos, Size = Stage.AbsolutePosition, Stage.AbsoluteSize
+            if Point.X >= Pos.X and Point.X <= Pos.X + Size.X and Point.Y >= Pos.Y and Point.Y <= Pos.Y + Size.Y then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 --// UI Loader: runs a loadstring and shows the UI it makes inside a groupbox on a new "OffLoad" tab \\--
 -- Handy on small screens: the other script's window is scaled down to fit inside this one.
 Library.OffLoadCount = 0
@@ -8615,14 +8708,19 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             Position = Main.Position,
         }
 
-        local InnerScale = 1
         local OwnScale = Main:FindFirstChildOfClass("UIScale")
-        if OwnScale and OwnScale.Scale > 0 then
-            InnerScale = OwnScale.Scale
+        local function InnerScale()
+            return OwnScale and OwnScale.Parent == Main and OwnScale.Scale > 0 and OwnScale.Scale or 1
         end
 
-        local Width, Height = Main.AbsoluteSize.X, Main.AbsoluteSize.Y
+        -- Width / Height: the window's size in its own units, before any scaling we add.
+        -- Taken from the screen once, then only from its Size property (reading AbsoluteSize
+        -- right after moving it gives stale numbers, which used to shrink it each time).
+        local Width = Main.AbsoluteSize.X / InnerScale()
+        local Height = Main.AbsoluteSize.Y / InnerScale()
+
         local Stage = New("Frame", {
+            Name = "LoadedUI",
             AnchorPoint = Vector2.new(0.5, 0),
             BackgroundTransparency = 1,
             Position = UDim2.fromScale(0.5, 0),
@@ -8631,26 +8729,34 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         })
         local StageScale = New("UIScale", { Scale = 1, Parent = Stage })
         State.Stage = Stage
+        Library.EmbeddedStages[Stage] = true
 
         local Pinned
         local function Pin()
-            Pinned = UDim2.fromOffset(Main.AnchorPoint.X * Width, Main.AnchorPoint.Y * Height)
+            Pinned = UDim2.fromOffset(Main.AnchorPoint.X * Width * InnerScale(), Main.AnchorPoint.Y * Height * InnerScale())
             if Main.Position ~= Pinned then
                 Main.Position = Pinned
             end
         end
 
         Main.Parent = Stage
-        Main.Size = UDim2.fromOffset(Width / InnerScale, Height / InnerScale)
+        Main.Size = UDim2.fromOffset(Width, Height)
         Pin()
         LoadPanel.Visible = false
         PopOutButton:SetVisible(true)
 
-        -- how much the window and UI Scale already scale things inside the groupbox
+        -- scale from UIScales above the stage (UI Scale setting, DPI), read straight from them
         local function AncestorScale()
-            local Measured = Stage.AbsoluteSize.X / math.max(Stage.Size.X.Offset, 1)
-            local Value = Measured / math.max(StageScale.Scale, 0.01)
-            return Value > 0 and Value or 1
+            local Value = 1
+            local Node = Stage.Parent
+            while Node and Node ~= game do
+                local Scale = Node:FindFirstChildOfClass("UIScale")
+                if Scale and Scale.Scale > 0 then
+                    Value *= Scale.Scale
+                end
+                Node = Node.Parent
+            end
+            return Value
         end
 
         local TitleHeight = 30
@@ -8660,27 +8766,31 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 return
             end
             Fitting = true
-            local A = AncestorScale()
-            local S = StageScale.Scale
-            -- the script may resize its own window (minimise, resize handle)
-            if Main.AbsoluteSize.X > 1 and Main.AbsoluteSize.Y > 1 then
-                Width = Main.AbsoluteSize.X / (A * S)
-                Height = Main.AbsoluteSize.Y / (A * S)
-            end
-            Stage.Size = UDim2.fromOffset(Width, Height)
 
+            -- the script may resize its own window (minimise, resize handle)
+            local Size = Main.Size
+            if Size.X.Scale == 0 and Size.Y.Scale == 0 and Size.X.Offset > 1 and Size.Y.Offset > 1 then
+                Width, Height = Size.X.Offset, Size.Y.Offset
+            end
+            local Inner = InnerScale()
+            Stage.Size = UDim2.fromOffset(Width * Inner, Height * Inner)
+
+            local A = AncestorScale()
+            local W, H = Width * Inner * A, Height * Inner * A -- on-screen size at scale 1
+            local Fit
             if State.Docked then
                 local Column = Tab.Sides[1].AbsoluteSize.Y
                 local MaxHeight = math.max(Column - 110 * A, 140 * A)
-                local Fit = math.min(Host.AbsoluteSize.X / (Width * A), MaxHeight / (Height * A), 1 / A)
+                local HostWidth = Host.AbsoluteSize.X > 0 and Host.AbsoluteSize.X or W
+                Fit = math.min(HostWidth / W, MaxHeight / H, 1)
                 StageScale.Scale = math.max(Fit, 0.05)
-                Host.Size = UDim2.new(1, 0, 0, Height * StageScale.Scale)
+                Host.Size = UDim2.new(1, 0, 0, Height * Inner * StageScale.Scale)
             elseif State.Popout then
                 -- popped out: full size, but never bigger than the screen
                 local View = ScreenGui.AbsoluteSize
-                local Fit = math.min((View.X * 0.92) / (Width * A), (View.Y * 0.85 - TitleHeight) / (Height * A), 1 / A)
+                Fit = math.min((View.X * 0.92) / W, (View.Y * 0.85 - TitleHeight) / H, 1)
                 StageScale.Scale = math.max(Fit, 0.05)
-                State.Popout.Size = UDim2.fromOffset(Width * A * StageScale.Scale, Height * A * StageScale.Scale + TitleHeight)
+                State.Popout.Size = UDim2.fromOffset(W * StageScale.Scale / A, H * StageScale.Scale / A + TitleHeight)
             end
             Pin()
             Fitting = false
@@ -8692,7 +8802,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Main.Position = Pinned
             end
         end))
-        table.insert(State.Connections, Main:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        table.insert(State.Connections, Main:GetPropertyChangedSignal("Size"):Connect(function()
             task.defer(Refit)
         end))
         table.insert(State.Connections, Host:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -8705,6 +8815,40 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         table.insert(State.Connections, Gui:GetPropertyChangedSignal("Enabled"):Connect(function()
             Stage.Visible = Gui.Enabled
         end))
+
+        --// controller: buttons inside the loaded UI join the D-pad / cursor navigation \\--
+        local PadInstances = {}
+        local function RegisterPad(Inst)
+            if Library.GamepadActions[Inst] or not (Inst:IsA("GuiButton") or Inst:IsA("TextBox")) then
+                return
+            end
+            PadInstances[Inst] = true
+            Library:SetGamepadAction(Inst, {
+                Embedded = true,
+                Activate = function()
+                    if Inst:IsA("TextBox") then
+                        Inst:CaptureFocus()
+                    else
+                        Library:VirtualClick(Inst.AbsolutePosition + Inst.AbsoluteSize / 2, Inst)
+                    end
+                end,
+            })
+        end
+        for _, Inst in Main:GetDescendants() do
+            RegisterPad(Inst)
+        end
+        RegisterPad(Main)
+        table.insert(State.Connections, Main.DescendantAdded:Connect(RegisterPad))
+        table.insert(State.Connections, {
+            Disconnect = function()
+                for Inst in PadInstances do
+                    Library.GamepadActions[Inst] = nil
+                end
+                table.clear(PadInstances)
+                Library.EmbeddedStages[Stage] = nil
+            end,
+        })
+
         table.insert(State.Connections, Main.AncestryChanged:Connect(function()
             if State.Main == Main and not Main:IsDescendantOf(Stage) then
                 Disconnect()
@@ -8726,7 +8870,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             end
         end))
 
-        --// Pop out: the UI floats in its own small window; drag it back onto the main window to dock it \\--
+        --// Pop out: the UI floats in its own window; drag it back onto the main window to dock it \\--
         local PopoutConnections = {}
         local function ClearPopout()
             for _, Connection in PopoutConnections do
@@ -8760,9 +8904,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             ClearPopout()
             LoadPanel.Visible = false
             BarBack.Visible = true
-            PopOutButton:SetText("Pop out")
             Tab:SetVisible(true)
             Tab:Show()
+            pcall(PopOutButton.SetText, PopOutButton, "Pop out")
+            Refit()
             task.defer(Refit)
         end
 
@@ -8771,46 +8916,54 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 return
             end
             State.Docked = false
-            local StartAt = Host.AbsolutePosition
 
+            -- start beside the main window if there's room, so it isn't dropped straight back in
+            local MainWindow = Library.MainFrame
+            local View = ScreenGui.AbsoluteSize
+            local StartX, StartY = 20, 20
+            if MainWindow then
+                local Right = MainWindow.AbsolutePosition.X + MainWindow.AbsoluteSize.X + 12
+                StartX = Right + 200 < View.X and Right or math.max(MainWindow.AbsolutePosition.X - 220, 8)
+                StartY = MainWindow.AbsolutePosition.Y
+            end
+
+            -- the body is see-through: the loaded UI looks the same as it does on its own
             local Popout = New("Frame", {
                 Name = "RhyolitePopout",
-                BackgroundColor3 = "BackgroundColor",
-                Position = UDim2.fromOffset(StartAt.X, math.max(StartAt.Y - TitleHeight, 0)),
+                BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(StartX, StartY),
                 Size = UDim2.fromOffset(200, 150),
-                ZIndex = 50,
+                ZIndex = 5000,
                 Parent = ScreenGui,
             })
-            Library:SetGlassRole(Popout, "Card")
-            Popout:SetAttribute("GlassSolid", true)
-            New("UICorner", { CornerRadius = UDim.new(0, 10), Parent = Popout })
-            local Outline = Library:AddOutline(Popout)
 
             local TitleBar = New("Frame", {
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, TitleHeight),
-                ZIndex = 51,
+                BackgroundColor3 = "MainColor",
+                Size = UDim2.new(1, 0, 0, TitleHeight - 4),
+                ZIndex = 5001,
                 Parent = Popout,
             })
+            New("UICorner", { CornerRadius = UDim.new(0, 8), Parent = TitleBar })
+            local Outline = Library:AddOutline(TitleBar)
             local TitleLabel = New("TextLabel", {
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(10, 0),
-                Size = UDim2.new(1, -90, 1, 0),
+                Size = UDim2.new(1, -96, 1, 0),
                 Text = TabName,
                 TextSize = 14,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                ZIndex = 52,
+                ZIndex = 5002,
                 Parent = TitleBar,
             })
             local DockButton = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 0.5),
-                BackgroundColor3 = "MainColor",
-                Position = UDim2.new(1, -6, 0.5, 0),
-                Size = UDim2.fromOffset(74, 20),
+                BackgroundColor3 = "BackgroundColor",
+                Position = UDim2.new(1, -4, 0.5, 0),
+                Size = UDim2.fromOffset(78, 20),
                 Text = "Put back",
                 TextSize = 12,
-                ZIndex = 52,
+                ZIndex = 5002,
                 Parent = TitleBar,
             })
             New("UICorner", { CornerRadius = UDim.new(0, 6), Parent = DockButton })
@@ -8819,10 +8972,9 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
 
             local Body = New("Frame", {
                 BackgroundTransparency = 1,
-                ClipsDescendants = true,
                 Position = UDim2.fromOffset(0, TitleHeight),
                 Size = UDim2.new(1, 0, 1, -TitleHeight),
-                ZIndex = 51,
+                ZIndex = 5001,
                 Parent = Popout,
             })
 
@@ -8842,7 +8994,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end
                 Hovering = Over
                 TitleLabel.Text = Over and "Let go to put it back" or TabName
-                if Outline and Outline:IsA("UIStroke") then
+                if Outline then
                     Outline.Color = Over and Library.Scheme.AccentColor or Library.Scheme.OutlineColor
                 end
             end
@@ -8857,7 +9009,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end
                 -- controller drag has no "let go", so dock once it rests over the window
                 local Moved = LastMove
-                task.delay(0.6, function()
+                task.delay(0.7, function()
                     if LastMove == Moved and not PointerDragging and State.Popout == Popout and OverMainWindow(Popout) then
                         State.Dock()
                     end
@@ -8887,8 +9039,9 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             StatusLabel.TextColor3 = Library.Scheme.FontColor
             StatusLabel.Text = "Popped out. Drag it back onto this window, or press Put back."
             Host.Size = UDim2.new(1, 0, 0, 24)
-            PopOutButton:SetText("Put back")
+            pcall(PopOutButton.SetText, PopOutButton, "Put back")
 
+            Refit()
             task.defer(Refit)
         end
 

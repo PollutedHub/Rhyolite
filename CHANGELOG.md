@@ -1,3 +1,14 @@
+## 30.11.2026 (Rhyolite, update 15)
+
+```diff
+[fixes]
+- UI Loader: loaded UIs shrank a little every time they moved and could vanish after Put back
+- UI Loader: popped-out UIs looked dark (the floating window had a solid background behind them)
++ Popped-out UIs open beside the main window and have a see-through body
++ Controller works in loaded UIs: with the cursor, A presses / holds a virtual mouse (toggles, sliders, dropdowns);
++ in Square mode their buttons and text boxes join the D-pad navigation
+```
+
 ## 30.11.2026 (Rhyolite, update 14)
 
 ```diff

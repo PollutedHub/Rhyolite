@@ -1,3 +1,13 @@
+## 30.11.2026 (ObsidianLiquid, update 7)
+
+```diff
+[features]
++ Controller cursor: L1 + R1 together turns it on/off (left stick moves, A clicks,
++   hold A on a slider and move to drag, right stick scrolls, B turns it off)
+~ L1 / R1 alone switch tabs on release (so the combo doesn't also switch tabs)
+- Roblox's own gamepad cursor circle is hidden while the menu is used with a controller
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 6)
 
 ```diff

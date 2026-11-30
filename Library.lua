@@ -1895,8 +1895,9 @@ end
 
 --// Controller support \\--
 -- D-pad moves a highlight between controls, A (Cross on PlayStation) presses, B clears the
--- highlight, left/right adjusts sliders, L1/R1 switch tabs, and the toggle key
--- (default: the Select / Share / View button) opens and closes the menu.
+-- highlight, left/right adjusts sliders, L1 or R1 switches tabs, L1 + R1 together turns on a
+-- cursor (left stick moves, A clicks / drags sliders, right stick scrolls, B turns it off),
+-- and the toggle key (default: the Select / Share / View button) opens and closes the menu.
 -- Uses its own navigation because executor UIs live outside PlayerGui, where Roblox's
 -- built-in gamepad selection can't reach.
 function Library:SetupGamepad(ToggleKey)
@@ -2030,6 +2031,81 @@ function Library:SetupGamepad(ToggleKey)
         [Enum.KeyCode.DPadRight] = Vector2.new(1, 0),
     }
 
+    --// Controller cursor (L1 + R1 together turns it on / off) \\--
+    local GamepadService = cloneref(game:GetService("GamepadService"))
+    local CursorOn = false
+    local CursorPos = Vector2.zero
+    local MoveStick, ScrollStick = Vector2.zero, Vector2.zero
+    local DragActions -- slider being dragged with A held
+
+    local Cursor = New("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = "WhiteColor",
+        BackgroundTransparency = 0.15,
+        Name = "GamepadCursor",
+        Size = UDim2.fromOffset(16, 16),
+        Visible = false,
+        ZIndex = 10001,
+        Parent = ScreenGui,
+    })
+    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Cursor })
+    New("UIStroke", { Color = "AccentColor", Thickness = 2, Parent = Cursor })
+
+    local function HideRobloxCursor()
+        pcall(function()
+            GamepadService:DisableGamepadCursor()
+        end)
+    end
+
+    local function SetCursor(On)
+        CursorOn = On and Library.Toggled or false
+        DragActions = nil
+        if CursorOn then
+            local View = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
+            CursorPos = View / 2 - ScreenGui.AbsolutePosition
+            HideRobloxCursor()
+        end
+        Cursor.Visible = CursorOn
+    end
+
+    -- topmost registered control under the cursor (smallest one wins, e.g. a dropdown item over its list)
+    local function ControlAt(Point)
+        local Best, BestArea
+        for _, Inst in GetCandidates() do
+            local Pos, Size = Inst.AbsolutePosition, Inst.AbsoluteSize
+            if Point.X >= Pos.X and Point.X <= Pos.X + Size.X and Point.Y >= Pos.Y and Point.Y <= Pos.Y + Size.Y then
+                local Area = Size.X * Size.Y
+                if not BestArea or Area < BestArea then
+                    Best, BestArea = Inst, Area
+                end
+            end
+        end
+        return Best
+    end
+
+    -- scroll the innermost ScrollingFrame under the cursor
+    local function ScrollAt(Point, Amount)
+        local Best, BestArea
+        for _, Inst in ScreenGui:GetDescendants() do
+            if Inst:IsA("ScrollingFrame") and Inst.ScrollingEnabled and IsShown(Inst) then
+                local Pos, Size = Inst.AbsolutePosition, Inst.AbsoluteSize
+                if Point.X >= Pos.X and Point.X <= Pos.X + Size.X and Point.Y >= Pos.Y and Point.Y <= Pos.Y + Size.Y then
+                    local Area = Size.X * Size.Y
+                    if not BestArea or Area < BestArea then
+                        Best, BestArea = Inst, Area
+                    end
+                end
+            end
+        end
+        if Best then
+            local MaxY = math.max(Best.AbsoluteCanvasSize.Y - Best.AbsoluteWindowSize.Y, 0)
+            Best.CanvasPosition = Vector2.new(Best.CanvasPosition.X, math.clamp(Best.CanvasPosition.Y + Amount, 0, MaxY))
+        end
+    end
+
+    local BumperDown = { L = false, R = false }
+    local ComboUsed = false
+
     local Keys = {
         Enum.KeyCode.DPadUp,
         Enum.KeyCode.DPadDown,
@@ -2039,6 +2115,8 @@ function Library:SetupGamepad(ToggleKey)
         Enum.KeyCode.ButtonB,
         Enum.KeyCode.ButtonL1,
         Enum.KeyCode.ButtonR1,
+        Enum.KeyCode.Thumbstick1,
+        Enum.KeyCode.Thumbstick2,
     }
     if ToggleKey then
         table.insert(Keys, ToggleKey)
@@ -2046,41 +2124,104 @@ function Library:SetupGamepad(ToggleKey)
 
     local Pass, Sink = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
     ContextActionService:BindActionAtPriority("ObsidianGamepad", function(_, State, Input)
-        if State ~= Enum.UserInputState.Begin or Library.Unloaded then
+        if Library.Unloaded then
             return Pass
         end
         local Key = Input.KeyCode
 
+        -- sticks: move the cursor / scroll (only while the cursor is on, so walking still works)
+        if Key == Enum.KeyCode.Thumbstick1 or Key == Enum.KeyCode.Thumbstick2 then
+            if not CursorOn then
+                MoveStick, ScrollStick = Vector2.zero, Vector2.zero
+                return Pass
+            end
+            local Value = Vector2.new(Input.Position.X, -Input.Position.Y)
+            if Value.Magnitude < 0.15 or State == Enum.UserInputState.End then
+                Value = Vector2.zero
+            end
+            if Key == Enum.KeyCode.Thumbstick1 then
+                MoveStick = Value
+            else
+                ScrollStick = Value
+            end
+            return Sink
+        end
+
+        -- bumpers: both together toggle the cursor; one alone (on release) switches tab
+        if Key == Enum.KeyCode.ButtonL1 or Key == Enum.KeyCode.ButtonR1 then
+            local Side = Key == Enum.KeyCode.ButtonL1 and "L" or "R"
+            local Other = Side == "L" and "R" or "L"
+            if State == Enum.UserInputState.Begin then
+                BumperDown[Side] = true
+                if BumperDown[Other] and Library.Toggled then
+                    ComboUsed = true
+                    SetCursor(not CursorOn)
+                end
+            elseif State == Enum.UserInputState.End then
+                BumperDown[Side] = false
+                if not ComboUsed and not BumperDown[Other] and Library.Toggled then
+                    SwitchTab(Side == "R" and 1 or -1)
+                end
+                if not BumperDown.L and not BumperDown.R then
+                    ComboUsed = false
+                end
+            end
+            return Library.Toggled and Sink or Pass
+        end
+
+        -- A released: stop dragging a slider
+        if Key == Enum.KeyCode.ButtonA and State == Enum.UserInputState.End then
+            if DragActions then
+                DragActions = nil
+                return Sink
+            end
+            return Pass
+        end
+
+        if State ~= Enum.UserInputState.Begin then
+            return Pass
+        end
+
         if ToggleKey and Key == ToggleKey then
             Library:Toggle()
+            if not Library.Toggled then
+                SetCursor(false)
+            end
             return Sink
         end
         if not Library.Toggled then
             return Pass
         end
+        HideRobloxCursor()
 
-        local Actions = Selected and Library.GamepadActions[Selected]
         if Key == Enum.KeyCode.ButtonA then
+            local Target = CursorOn and ControlAt(CursorPos + ScreenGui.AbsolutePosition) or Selected
+            local Actions = Target and Library.GamepadActions[Target]
             if Actions then
-                if Actions.Activate then
+                if CursorOn and Actions.SetFromX then
+                    DragActions = Actions
+                    Actions.SetFromX(CursorPos.X + ScreenGui.AbsolutePosition.X)
+                elseif Actions.Activate then
                     task.spawn(Actions.Activate)
                 end
                 return Sink
             end
-            return Pass
+            return CursorOn and Sink or Pass
         elseif Key == Enum.KeyCode.ButtonB then
+            if CursorOn then
+                SetCursor(false)
+                return Sink
+            end
             if Selected then
                 Selected = nil
                 return Sink
             end
             return Pass
-        elseif Key == Enum.KeyCode.ButtonL1 or Key == Enum.KeyCode.ButtonR1 then
-            SwitchTab(Key == Enum.KeyCode.ButtonR1 and 1 or -1)
-            return Sink
         end
 
         local Direction = Directions[Key]
         if Direction then
+            local Actions = Selected and Library.GamepadActions[Selected]
             if Direction.Y == 0 and Actions and Actions.Adjust then
                 Actions.Adjust(Direction.X) -- sliders: left / right changes the value
             else
@@ -2092,7 +2233,32 @@ function Library:SetupGamepad(ToggleKey)
     end, false, Enum.ContextActionPriority.High.Value + 50, table.unpack(Keys))
 
     -- keep the highlight on the selected control; hide it when the mouse / touch is used
-    Library:GiveSignal(RunService.RenderStepped:Connect(function()
+    Library:GiveSignal(RunService.RenderStepped:Connect(function(DeltaTime)
+        if CursorOn and not Library.Toggled then
+            SetCursor(false)
+        end
+
+        if CursorOn then
+            local View = ScreenGui.AbsoluteSize
+            -- curve so small tilts are precise and full tilt is fast
+            local Speed = 900 * MoveStick.Magnitude ^ 2
+            if MoveStick.Magnitude > 0 then
+                CursorPos += MoveStick.Unit * Speed * DeltaTime
+            end
+            CursorPos = Vector2.new(math.clamp(CursorPos.X, 0, View.X), math.clamp(CursorPos.Y, 0, View.Y))
+            Cursor.Position = UDim2.fromOffset(CursorPos.X, CursorPos.Y)
+
+            if ScrollStick.Magnitude > 0 then
+                ScrollAt(CursorPos + ScreenGui.AbsolutePosition, ScrollStick.Y * 900 * DeltaTime)
+            end
+
+            local Screen = CursorPos + ScreenGui.AbsolutePosition
+            if DragActions then
+                DragActions.SetFromX(Screen.X)
+            end
+            Selected = DragActions and Selected or ControlAt(Screen)
+        end
+
         if Selected and (not Library.Toggled or not Selected.Parent or not IsShown(Selected)) then
             Selected = nil
         end
@@ -2109,6 +2275,9 @@ function Library:SetupGamepad(ToggleKey)
         local Type = Input.UserInputType
         if Type == Enum.UserInputType.MouseButton1 or Type == Enum.UserInputType.Touch or Type == Enum.UserInputType.Keyboard then
             Selected = nil
+            if CursorOn then
+                SetCursor(false)
+            end
         end
     end))
 
@@ -5605,7 +5774,15 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
                     return
                 end
                 local Step = math.max((Slider.Max - Slider.Min) / 50, 10 ^ -(Slider.Rounding or 0))
-                Slider:SetValue(math.clamp(Slider.Value + Step * Direction, Slider.Min, Slider.Max))
+                Slider:SetValue(Round(math.clamp(Slider.Value + Step * Direction, Slider.Min, Slider.Max), Slider.Rounding))
+            end,
+            -- controller cursor: hold A on the bar and move
+            SetFromX = function(X)
+                if Slider.Disabled then
+                    return
+                end
+                local Scale = math.clamp((X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
+                Slider:SetValue(Round(Slider.Min + (Slider.Max - Slider.Min) * Scale, Slider.Rounding))
             end,
         })
 

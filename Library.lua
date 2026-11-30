@@ -1416,7 +1416,23 @@ type IconModule = {
     GetAsset: (Name: string) -> Icon?,
 }
 
+--// Roblox Studio support: when Library is a ModuleScript, the icon pack and the chatbox
+--// are required from ModuleScripts next to it ("Icons", "Chatbox") instead of downloaded.
+local StudioModules = (typeof(script) == "Instance" and script:IsA("ModuleScript")) and script.Parent or nil
+local function RequireSibling(Name: string): any
+    local Module = StudioModules and StudioModules:FindFirstChild(Name)
+    if Module and Module:IsA("ModuleScript") then
+        return require(Module)
+    end
+    return nil
+end
+Library.RequireSibling = RequireSibling
+
 local FetchIcons, Icons = pcall(function()
+    local StudioIcons = RequireSibling("Icons")
+    if StudioIcons then
+        return StudioIcons
+    end
     return (loadstring(
         game:HttpGet("https://raw.githubusercontent.com/deividcomsono/lucide-roblox-direct/refs/heads/main/source.lua")
     ) :: () -> IconModule)()
@@ -11461,6 +11477,10 @@ end
     if WindowInfo.Chatbox ~= false then
         local ChatboxURL = getgenv().ObsidianChatboxURL or (Library.RepoURL .. "addons/Chatbox.lua")
         local LoadOk, ChatboxModule = pcall(function()
+            local StudioChatbox = Library.RequireSibling("Chatbox")
+            if StudioChatbox then
+                return StudioChatbox
+            end
             return loadstring(game:HttpGet(ChatboxURL))()
         end)
 

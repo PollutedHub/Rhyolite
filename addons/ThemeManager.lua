@@ -7,6 +7,17 @@ end)
 
 local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 
+--// Roblox Studio / no file system: make file calls harmless instead of erroring
+local getgenv = getgenv or function()
+    return shared
+end
+local writefile = writefile or function() end
+local readfile = readfile or function()
+    return ""
+end
+local makefolder = makefolder or function() end
+local delfile = delfile or function() end
+
 --// Fix is_____ functions for shitsploits, those functions should never error, only return a boolean. (why is this still a problem in the big 2026)
 local isfolder, isfile, listfiles = isfolder, isfile, listfiles
 local isfolder_copy, isfile_copy, listfiles_copy = clonefunction(isfolder), clonefunction(isfile), clonefunction(listfiles)

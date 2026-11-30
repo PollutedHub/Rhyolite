@@ -1,3 +1,13 @@
+## 30.11.2026 (ObsidianLiquid, update 3)
+
+```diff
+[fixes]
+- Background blur rebuilt with the Fluent acrylic technique (part 0.001 studs from the camera,
+-   other DepthOfField effects paused while the UI is open)
+- Outlines are no longer forced white; they follow the Outline color picker again
+- Warning boxes are glass cards now (red warnings become red-tinted glass), shadow outline hidden
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 2)
 
 ```diff

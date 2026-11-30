@@ -1064,10 +1064,6 @@ function Library:UpdateColorsUsingRegistry()
             end
         end
 
-        -- keep Liquid Glass rims white when theme colours change
-        if Library.GlassEnabled and Properties.Color == "OutlineColor" and Library.GlassOriginals[Instance] ~= nil and Instance:IsA("UIStroke") then
-            Instance.Color = Color3.new(1, 1, 1)
-        end
     end
 end
 
@@ -1084,13 +1080,6 @@ local GlassSheenTransparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0),
     NumberSequenceKeypoint.new(1, 0.08),
 })
-local GlassRimTransparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.35),
-    NumberSequenceKeypoint.new(0.3, 0.8),
-    NumberSequenceKeypoint.new(0.7, 0.8),
-    NumberSequenceKeypoint.new(1, 0.5),
-})
-
 local function HasOtherGradient(Inst, Name)
     for _, Child in Inst:GetChildren() do
         if Child:IsA("UIGradient") and Child.Name ~= Name then
@@ -1130,30 +1119,13 @@ function Library:ApplyGlass(Inst, Props)
     end
 
     if Inst:IsA("UIStroke") then
-        local StrokeColor = Props and Props.Color
-        if StrokeColor == "DarkColor" then
-            -- the black drop-shadow outline makes glass look like a dark box; hide it
+        -- Outlines keep the Outline colour from the theme (so it can be changed);
+        -- only the black drop-shadow outline is hidden, it makes glass look like a dark box.
+        if (Props and Props.Color == "DarkColor") or Inst:GetAttribute("GlassShadow") then
             if Library.GlassOriginals[Inst] == nil then
                 Library.GlassOriginals[Inst] = Inst.Transparency
             end
             Inst.Transparency = 1
-            return
-        end
-        if StrokeColor ~= "OutlineColor" or HasOtherGradient(Inst, "GlassRim") then
-            return
-        end
-        -- thin light rim, brightest where light hits (top-left, bottom-right)
-        if Library.GlassOriginals[Inst] == nil then
-            Library.GlassOriginals[Inst] = Inst.Transparency
-        end
-        Inst.Transparency = 0
-        Inst.Color = Color3.new(1, 1, 1)
-        if not Inst:FindFirstChild("GlassRim") then
-            local Rim = Instance.new("UIGradient")
-            Rim.Name = "GlassRim"
-            Rim.Rotation = 45
-            Rim.Transparency = GlassRimTransparency
-            Rim.Parent = Inst
         end
         return
     end
@@ -1197,10 +1169,6 @@ function Library:RemoveGlass(Inst)
     if Original ~= nil then
         if Inst:IsA("UIStroke") then
             Inst.Transparency = Original
-            local Props = Library.Registry[Inst]
-            if Props and Props.Color == "OutlineColor" then
-                Inst.Color = Library.Scheme.OutlineColor
-            end
         elseif Inst:IsA("GuiObject") then
             Inst.BackgroundTransparency = Original
         end
@@ -1239,10 +1207,40 @@ function Library:SetGlassOpacity(WindowOpacity, GroupboxOpacity)
     end
 end
 
--- Background blur: a near-invisible Glass part is kept right in front of the camera behind
--- each glass frame, and a DepthOfField effect blurs everything that part covers.
--- Needs graphics quality high enough for the Glass material (about 8+); otherwise the
--- panels are still translucent, just without blur.
+-- Background blur (same technique as Fluent's acrylic): a nearly invisible Glass part sits
+-- 0.001 studs in front of the camera exactly behind each glass frame, and a
+-- DepthOfField effect blurs what the Glass material shows through it.
+-- Roblox only renders this at graphics quality 8 or higher (Glass material + DoF);
+-- below that the panels are still translucent, just not blurred.
+local GlassBlurDistance = 0.001
+
+local function ScreenToWorld(Camera, Point)
+    local Ray = Camera:ScreenPointToRay(Point.X, Point.Y)
+    return Ray.Origin + Ray.Direction * GlassBlurDistance
+end
+
+local function CreateBlurPane()
+    local Part = Instance.new("Part")
+    Part.Name = "ObsidianGlassPane"
+    Part.Color = Color3.new(0, 0, 0)
+    Part.Material = Enum.Material.Glass
+    Part.Size = Vector3.new(1, 1, 0)
+    Part.Anchored = true
+    Part.CanCollide = false
+    Part.CanQuery = false
+    Part.CanTouch = false
+    Part.Locked = true
+    Part.CastShadow = false
+    Part.Transparency = 0.98
+
+    local Mesh = Instance.new("SpecialMesh")
+    Mesh.MeshType = Enum.MeshType.Brick
+    Mesh.Offset = Vector3.new(0, 0, -0.000001)
+    Mesh.Parent = Part
+
+    return Part
+end
+
 function Library:UpdateGlassBlur()
     local Active = Library.GlassEnabled and Library.Toggled and Library.GlassBlurSize > 0 and not Library.Unloaded
 
@@ -1259,6 +1257,13 @@ function Library:UpdateGlassBlur()
             Part:Destroy()
         end
         Library.GlassBlurParts = {}
+        -- give back any DepthOfField effects the game had
+        for Effect, WasEnabled in Library.GlassDisabledEffects or {} do
+            if Effect.Parent then
+                Effect.Enabled = WasEnabled
+            end
+        end
+        Library.GlassDisabledEffects = {}
         return
     end
 
@@ -1268,43 +1273,42 @@ function Library:UpdateGlassBlur()
     end
 
     local Lighting = cloneref(game:GetService("Lighting"))
-    local GuiService = cloneref(game:GetService("GuiService"))
+
+    -- other DepthOfField effects fight with ours, so switch them off while the UI is open
+    Library.GlassDisabledEffects = {}
+    for _, Effect in Lighting:GetChildren() do
+        if Effect:IsA("DepthOfFieldEffect") and Effect.Name ~= "ObsidianGlassDoF" then
+            Library.GlassDisabledEffects[Effect] = Effect.Enabled
+            Effect.Enabled = false
+        end
+    end
+    local Camera = workspace.CurrentCamera
+    if Camera then
+        for _, Effect in Camera:GetChildren() do
+            if Effect:IsA("DepthOfFieldEffect") then
+                Library.GlassDisabledEffects[Effect] = Effect.Enabled
+                Effect.Enabled = false
+            end
+        end
+    end
 
     local DoF = Instance.new("DepthOfFieldEffect")
     DoF.Name = "ObsidianGlassDoF"
     DoF.FarIntensity = 0
+    DoF.InFocusRadius = 0.1
     DoF.NearIntensity = math.clamp(Library.GlassBlurSize / 20, 0, 1)
-    -- Everything from 1.6 to 101.6 studs stays sharp; only the glass panes (0.25 studs from
-    -- the camera) fall in the near-blur zone, so the world is blurred just behind the UI.
-    DoF.FocusDistance = 51.6
-    DoF.InFocusRadius = 50
     DoF.Parent = Lighting
     Library.GlassBlur = DoF
 
     Library.GlassBlurParts = {}
-    local PaneDepth = 0.25 -- distance in front of the camera (studs)
-
-    local function GetPart(Frame)
-        local Part = Library.GlassBlurParts[Frame]
-        if not Part then
-            Part = Instance.new("Part")
-            Part.Name = "ObsidianGlassPane"
-            Part.Anchored = true
-            Part.CanCollide = false
-            Part.CanQuery = false
-            Part.CanTouch = false
-            Part.CastShadow = false
-            Part.Material = Enum.Material.Glass
-            Part.Color = Color3.new(1, 1, 1)
-            Part.Transparency = 0.98
-            Library.GlassBlurParts[Frame] = Part
-        end
-        return Part
-    end
 
     Library.GlassBlurConn = RunService.RenderStepped:Connect(function()
-        local Camera = workspace.CurrentCamera
-        local Targets = { Library.ScreenGui and Library.ScreenGui:FindFirstChild("Main") }
+        local CurrentCamera = workspace.CurrentCamera
+        local Targets = {}
+        local Main = Library.ScreenGui and Library.ScreenGui:FindFirstChild("Main")
+        if Main then
+            table.insert(Targets, Main)
+        end
         for _, Frame in Library.GlassBlurTargets do
             table.insert(Targets, Frame)
         end
@@ -1317,25 +1321,30 @@ function Library:UpdateGlassBlur()
         end
 
         for _, Frame in Targets do
-            local Part = GetPart(Frame)
-            if not (Camera and Frame.Parent and Frame.Visible) then
+            local Part = Library.GlassBlurParts[Frame]
+            if not Part then
+                Part = CreateBlurPane()
+                Library.GlassBlurParts[Frame] = Part
+            end
+
+            if not (CurrentCamera and Frame.Parent and Frame.Visible and Frame.AbsoluteSize.X > 0) then
                 Part.Parent = nil
                 continue
             end
 
-            local View = Camera.ViewportSize
-            local Inset = GuiService:GetGuiInset().Y
-            local Pos, Size = Frame.AbsolutePosition, Frame.AbsoluteSize
+            -- inset a little so the blur stays inside the rounded corners
+            local Inset = math.min(Library.CornerRadius or 4, 12) * 0.5
+            local Position = Frame.AbsolutePosition + Vector2.new(Inset, Inset)
+            local Size = Frame.AbsoluteSize - Vector2.new(Inset * 2, Inset * 2)
 
-            local HalfH = math.tan(math.rad(Camera.FieldOfView) / 2) * PaneDepth
-            local HalfW = HalfH * (View.X / View.Y)
+            local TopLeft = ScreenToWorld(CurrentCamera, Position)
+            local TopRight = ScreenToWorld(CurrentCamera, Position + Vector2.new(Size.X, 0))
+            local BottomRight = ScreenToWorld(CurrentCamera, Position + Size)
 
-            local CenterX = (Pos.X + Size.X / 2) / View.X * 2 - 1
-            local CenterY = 1 - (Pos.Y + Inset + Size.Y / 2) / View.Y * 2
-
-            Part.Size = Vector3.new(Size.X / View.X * 2 * HalfW, Size.Y / View.Y * 2 * HalfH, 0.001)
-            Part.CFrame = Camera.CFrame * CFrame.new(CenterX * HalfW, CenterY * HalfH, -PaneDepth)
-            Part.Parent = Camera
+            local CamCFrame = CurrentCamera.CFrame
+            Part.CFrame = CFrame.fromMatrix((TopLeft + BottomRight) / 2, CamCFrame.XVector, CamCFrame.YVector, CamCFrame.ZVector)
+            Part.Mesh.Scale = Vector3.new((TopRight - TopLeft).Magnitude, (TopRight - BottomRight).Magnitude, 0)
+            Part.Parent = workspace
         end
     end)
 end
@@ -1889,6 +1898,7 @@ function Library:AddOutline(Frame: GuiObject)
         ZIndex = 1,
         Parent = Frame,
     })
+    ShadowStroke:SetAttribute("GlassShadow", true) -- hidden while Liquid Glass is on
     return OutlineStroke, ShadowStroke
 end
 
@@ -9709,6 +9719,7 @@ end
                 Size = UDim2.new(1, -5, 0, 0),
                 Parent = WarningBoxHolder,
             })
+            Library:SetGlassRole(WarningBox, "Card") -- glass card; red warnings become red-tinted glass
             table.insert(
                 Library.Corners,
                 New("UICorner", {

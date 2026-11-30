@@ -25,7 +25,7 @@ local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/P
 
 ## UI Loader
 
-Settings has a **UI Loader** box: paste a loadstring and press **Load UI**. The script runs, a new **OffLoad** tab opens (then OffLoad2, OffLoad3...) with a loading bar, and the window the script makes is moved inside that tab, scaled down to fit. Good for small screens. **Pop out** puts the window back where it was, **Close** closes it. From code: `Library:LoadExternalUI(Source)`. Hide the box with `ThemeManager.NoUILoader = true`.
+Settings has a **UI Loader** box: paste a loadstring and press **Load UI**. The script runs, a new **OffLoad** tab opens (then OffLoad2, OffLoad3...) with a loading bar, and the window the script makes is moved inside that tab, scaled down to fit. Good for small screens. **Pop out** lifts it into its own small floating window you can drag around; drag it back onto the main window (or press **Put back**) to dock it again. **Close** closes it. From code: `Library:LoadExternalUI(Source)`. Hide the box with `ThemeManager.NoUILoader = true`.
 
 ## SirMeme theme
 

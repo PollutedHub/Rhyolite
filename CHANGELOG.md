@@ -1,3 +1,10 @@
+## 30.11.2026 (Rhyolite, update 14)
+
+```diff
+~ UI Loader Pop out: the loaded UI floats in its own draggable window instead of going back to its old spot
++ Drag a popped-out UI back onto the main window (or press Put back) to dock it into its OffLoad tab again
+```
+
 ## 30.11.2026 (Rhyolite, update 13)
 
 ```diff

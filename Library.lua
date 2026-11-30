@@ -8489,24 +8489,20 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         end
     end
 
-    -- puts the window back where the script made it
+    -- Pop out / dock are set up once the UI is embedded (see below)
+    State.Docked = true
     local PopOutButton
     PopOutButton = Groupbox:AddButton({
         Text = "Pop out",
         Func = function()
-            local Main = State.Main
-            if not Main or not State.Original then
+            if not State.Main or not State.Dock then
                 return
             end
-            Disconnect()
-            pcall(function()
-                Main.Parent = State.Original.Parent
-                Main.AnchorPoint = State.Original.AnchorPoint
-                Main.Size = State.Original.Size
-                Main.Position = State.Original.Position
-            end)
-            State.Main = nil
-            LeaveTab()
+            if State.Docked then
+                State.PopOut()
+            else
+                State.Dock()
+            end
         end,
     })
     PopOutButton:AddButton({
@@ -8515,6 +8511,9 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         Func = function()
             Disconnect()
             pcall(function()
+                if State.Popout then
+                    State.Popout:Destroy()
+                end
                 if State.Main then
                     State.Main:Destroy()
                 end
@@ -8523,6 +8522,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end
             end)
             State.Main = nil
+            State.Popout = nil
             LeaveTab()
         end,
     })
@@ -8653,6 +8653,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             return Value > 0 and Value or 1
         end
 
+        local TitleHeight = 30
         local Fitting = false
         local function Refit()
             if Fitting or not Stage.Parent or State.Main ~= Main then
@@ -8668,11 +8669,19 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             end
             Stage.Size = UDim2.fromOffset(Width, Height)
 
-            local Column = Tab.Sides[1].AbsoluteSize.Y
-            local MaxHeight = math.max(Column - 110 * A, 140 * A)
-            local Fit = math.min(Host.AbsoluteSize.X / (Width * A), MaxHeight / (Height * A), 1 / A)
-            StageScale.Scale = math.max(Fit, 0.05)
-            Host.Size = UDim2.new(1, 0, 0, Height * StageScale.Scale)
+            if State.Docked then
+                local Column = Tab.Sides[1].AbsoluteSize.Y
+                local MaxHeight = math.max(Column - 110 * A, 140 * A)
+                local Fit = math.min(Host.AbsoluteSize.X / (Width * A), MaxHeight / (Height * A), 1 / A)
+                StageScale.Scale = math.max(Fit, 0.05)
+                Host.Size = UDim2.new(1, 0, 0, Height * StageScale.Scale)
+            elseif State.Popout then
+                -- popped out: full size, but never bigger than the screen
+                local View = ScreenGui.AbsoluteSize
+                local Fit = math.min((View.X * 0.92) / (Width * A), (View.Y * 0.85 - TitleHeight) / (Height * A), 1 / A)
+                StageScale.Scale = math.max(Fit, 0.05)
+                State.Popout.Size = UDim2.fromOffset(Width * A * StageScale.Scale, Height * A * StageScale.Scale + TitleHeight)
+            end
             Pin()
             Fitting = false
         end
@@ -8700,8 +8709,13 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             if State.Main == Main and not Main:IsDescendantOf(Stage) then
                 Disconnect()
                 State.Main = nil
+                if State.Popout then
+                    State.Popout:Destroy()
+                    State.Popout = nil
+                end
                 PopOutButton:SetVisible(false)
                 LoadPanel.Visible = true
+                BarBack.Visible = true
                 Host.Size = UDim2.new(1, 0, 0, 52)
                 StatusLabel.Text = "The loaded UI was closed"
                 task.delay(2, function()
@@ -8711,6 +8725,172 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end)
             end
         end))
+
+        --// Pop out: the UI floats in its own small window; drag it back onto the main window to dock it \\--
+        local PopoutConnections = {}
+        local function ClearPopout()
+            for _, Connection in PopoutConnections do
+                Connection:Disconnect()
+            end
+            table.clear(PopoutConnections)
+            if State.Popout then
+                State.Popout:Destroy()
+                State.Popout = nil
+            end
+        end
+
+        local function OverMainWindow(Frame)
+            local MainWindow = Library.MainFrame
+            if not (MainWindow and MainWindow.Visible and Library.Toggled) then
+                return false
+            end
+            local Point = Frame.AbsolutePosition + Vector2.new(Frame.AbsoluteSize.X / 2, TitleHeight / 2)
+            local Pos, Size = MainWindow.AbsolutePosition, MainWindow.AbsoluteSize
+            return Point.X >= Pos.X and Point.X <= Pos.X + Size.X and Point.Y >= Pos.Y and Point.Y <= Pos.Y + Size.Y
+        end
+
+        function State.Dock()
+            if State.Docked or State.Main ~= Main then
+                return
+            end
+            State.Docked = true
+            Stage.AnchorPoint = Vector2.new(0.5, 0)
+            Stage.Position = UDim2.fromScale(0.5, 0)
+            Stage.Parent = Host
+            ClearPopout()
+            LoadPanel.Visible = false
+            BarBack.Visible = true
+            PopOutButton:SetText("Pop out")
+            Tab:SetVisible(true)
+            Tab:Show()
+            task.defer(Refit)
+        end
+
+        function State.PopOut()
+            if not State.Docked or State.Main ~= Main then
+                return
+            end
+            State.Docked = false
+            local StartAt = Host.AbsolutePosition
+
+            local Popout = New("Frame", {
+                Name = "RhyolitePopout",
+                BackgroundColor3 = "BackgroundColor",
+                Position = UDim2.fromOffset(StartAt.X, math.max(StartAt.Y - TitleHeight, 0)),
+                Size = UDim2.fromOffset(200, 150),
+                ZIndex = 50,
+                Parent = ScreenGui,
+            })
+            Library:SetGlassRole(Popout, "Card")
+            Popout:SetAttribute("GlassSolid", true)
+            New("UICorner", { CornerRadius = UDim.new(0, 10), Parent = Popout })
+            local Outline = Library:AddOutline(Popout)
+
+            local TitleBar = New("Frame", {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, TitleHeight),
+                ZIndex = 51,
+                Parent = Popout,
+            })
+            local TitleLabel = New("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(10, 0),
+                Size = UDim2.new(1, -90, 1, 0),
+                Text = TabName,
+                TextSize = 14,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                ZIndex = 52,
+                Parent = TitleBar,
+            })
+            local DockButton = New("TextButton", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                BackgroundColor3 = "MainColor",
+                Position = UDim2.new(1, -6, 0.5, 0),
+                Size = UDim2.fromOffset(74, 20),
+                Text = "Put back",
+                TextSize = 12,
+                ZIndex = 52,
+                Parent = TitleBar,
+            })
+            New("UICorner", { CornerRadius = UDim.new(0, 6), Parent = DockButton })
+            DockButton.MouseButton1Click:Connect(State.Dock)
+            Library:SetGamepadAction(DockButton, { Activate = State.Dock })
+
+            local Body = New("Frame", {
+                BackgroundTransparency = 1,
+                ClipsDescendants = true,
+                Position = UDim2.fromOffset(0, TitleHeight),
+                Size = UDim2.new(1, 0, 1, -TitleHeight),
+                ZIndex = 51,
+                Parent = Popout,
+            })
+
+            State.Popout = Popout
+            Stage.AnchorPoint = Vector2.new(0, 0)
+            Stage.Position = UDim2.fromOffset(0, 0)
+            Stage.Parent = Body
+
+            -- dragging: mouse / touch, and the controller cursor (via MakeDraggable)
+            Library:MakeDraggable(Popout, TitleBar, true)
+
+            local Hovering = false
+            local function UpdateHover()
+                local Over = OverMainWindow(Popout)
+                if Over == Hovering then
+                    return
+                end
+                Hovering = Over
+                TitleLabel.Text = Over and "Let go to put it back" or TabName
+                if Outline and Outline:IsA("UIStroke") then
+                    Outline.Color = Over and Library.Scheme.AccentColor or Library.Scheme.OutlineColor
+                end
+            end
+
+            local PointerDragging = false
+            local LastMove = 0
+            table.insert(PopoutConnections, Popout:GetPropertyChangedSignal("Position"):Connect(function()
+                UpdateHover()
+                LastMove = os.clock()
+                if PointerDragging then
+                    return
+                end
+                -- controller drag has no "let go", so dock once it rests over the window
+                local Moved = LastMove
+                task.delay(0.6, function()
+                    if LastMove == Moved and not PointerDragging and State.Popout == Popout and OverMainWindow(Popout) then
+                        State.Dock()
+                    end
+                end)
+            end))
+            table.insert(PopoutConnections, TitleBar.InputBegan:Connect(function(Input)
+                if not IsClickInput(Input) then
+                    return
+                end
+                PointerDragging = true
+                local Ended
+                Ended = Input.Changed:Connect(function()
+                    if Input.UserInputState ~= Enum.UserInputState.End then
+                        return
+                    end
+                    Ended:Disconnect()
+                    PointerDragging = false
+                    if State.Popout == Popout and OverMainWindow(Popout) then
+                        State.Dock()
+                    end
+                end)
+            end))
+
+            -- the tab says where it went
+            LoadPanel.Visible = true
+            BarBack.Visible = false
+            StatusLabel.TextColor3 = Library.Scheme.FontColor
+            StatusLabel.Text = "Popped out. Drag it back onto this window, or press Put back."
+            Host.Size = UDim2.new(1, 0, 0, 24)
+            PopOutButton:SetText("Put back")
+
+            task.defer(Refit)
+        end
 
         task.wait()
         Refit()
@@ -10050,6 +10230,7 @@ local SavedGroupboxOrder = LoadGroupboxOrder()
             Parent = MainFrame,
         })
         Library:MakeDraggable(MainFrame, TopBar, false, true)
+        Library.MainFrame = MainFrame
 
         --// Title
         TitleHolder = New("Frame", {

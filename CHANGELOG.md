@@ -1,3 +1,14 @@
+## 30.11.2026 (ObsidianLiquid, update 5)
+
+```diff
+[features]
++ Tab buttons grow a little on hover / select, rounded glass highlight
++ Selected tab opacity + Watermark opacity sliders (Liquid Glass)
++ Watermark / draggable labels are glass with background blur
++ Profile page: click the player card -> avatar, "Welcome to <title>, @name", Method, Executions, Remaining time
++ Window:GetProfileTab(), Window:ShowProfile(), Window:SetProfileField(name, value | function)
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 4)
 
 ```diff

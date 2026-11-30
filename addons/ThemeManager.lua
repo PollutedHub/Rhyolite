@@ -866,7 +866,7 @@ function ThemeManager:LoadGlassSettings()
     end
     local SuccessDecode, Data = pcall(HttpService.JSONDecode, HttpService, Content)
     if SuccessDecode and typeof(Data) == "table" then
-        ThemeManager.Library:SetGlassOpacity(Data.WindowOpacity, Data.GroupboxOpacity, Data.SidebarOpacity)
+        ThemeManager.Library:SetGlassOpacity(Data.WindowOpacity, Data.GroupboxOpacity, Data.SidebarOpacity, Data.TabOpacity, Data.WatermarkOpacity)
     end
 end
 
@@ -881,6 +881,8 @@ function ThemeManager:SaveGlassSettings()
         WindowOpacity = Library.GlassWindowOpacity,
         GroupboxOpacity = Library.GlassGroupboxOpacity,
         SidebarOpacity = Library.GlassSidebarOpacity,
+        TabOpacity = Library.GlassTabOpacity,
+        WatermarkOpacity = Library.GlassWatermarkOpacity,
     }))
 end
 
@@ -1031,6 +1033,32 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
                 Visible = false,
                 Callback = function(Value)
                     Library:SetGlassOpacity(nil, nil, Value)
+                    ThemeManager:SaveGlassSettings()
+                end,
+            }),
+            Themesbox:AddSlider("ThemeManager_GlassTabOpacity", {
+                Text = "Selected tab opacity",
+                Default = Library.GlassTabOpacity,
+                Min = 0,
+                Max = 100,
+                Rounding = 0,
+                Suffix = "%",
+                Visible = false,
+                Callback = function(Value)
+                    Library:SetGlassOpacity(nil, nil, nil, Value)
+                    ThemeManager:SaveGlassSettings()
+                end,
+            }),
+            Themesbox:AddSlider("ThemeManager_GlassWatermarkOpacity", {
+                Text = "Watermark opacity",
+                Default = Library.GlassWatermarkOpacity,
+                Min = 0,
+                Max = 100,
+                Rounding = 0,
+                Suffix = "%",
+                Visible = false,
+                Callback = function(Value)
+                    Library:SetGlassOpacity(nil, nil, nil, nil, Value)
                     ThemeManager:SaveGlassSettings()
                 end,
             }),

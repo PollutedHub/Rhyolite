@@ -41,6 +41,15 @@ The Theme Manager has pickers for **Search bar color**, **Search text/icon color
 
 The bottom of the sidebar shows your avatar, `@username` and a status: **Online**, **Sleep** (no movement or input for 60 seconds) or **Offline** (Roblox window not focused). Hide it with `ShowProfile = false` in `CreateWindow`.
 
+Click the card to open the **profile page**: your avatar, "Welcome to <title>, @name" and info lines (Method, Executions, Remaining time). It is a tab without a sidebar button, so you can add groupboxes to it:
+
+```lua
+Window:SetProfileField("Remaining time", function() return "3d 4h" end) -- string or function (refreshed every second)
+Window:SetProfileField("Key", "Lifetime")                             -- adds a new line
+local Profile = Window:GetProfileTab()
+Profile:AddLeftGroupbox("Credits"):AddLabel("Made by ...")
+```
+
 The background blur uses the Glass material, so it needs Roblox graphics quality around 8 or higher. Below that, the panels are still translucent, just without the blur.
 
 ## Chatbox

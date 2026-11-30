@@ -139,7 +139,8 @@ local SaveManager = {} do
         self:SetIgnoreIndexes({
             "BackgroundColor", "MainColor", "AccentColor", "OutlineColor", "FontColor", "FontFace", -- themes
             "ThemeManager_ThemeList", "ThemeManager_CustomThemeList", "ThemeManager_CustomThemeName", -- themes
-            "ThemeManager_GlassWindowOpacity", "ThemeManager_GlassGroupboxOpacity", "ThemeManager_GlassSidebarOpacity", -- liquid glass
+            "ThemeManager_GlassWindowOpacity", "ThemeManager_GlassGroupboxOpacity", "ThemeManager_GlassSidebarOpacity",
+            "ThemeManager_GlassTabOpacity", "ThemeManager_GlassWatermarkOpacity", -- liquid glass
             "SearchColor", "SearchTextColor", "ChatTopBarColor", "ChatBottomBarColor", "ChatTextColor", -- extra theme colours
         })
     end

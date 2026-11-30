@@ -226,6 +226,8 @@ local Library = {
     GlassWindowOpacity = 90, -- 0-100, window base tint (lower = more see-through)
     GlassGroupboxOpacity = 80, -- 0-100, groupbox / card tint (also search bar + chat bars)
     GlassSidebarOpacity = 100, -- 0-100, left sidebar (tab list) tint
+    GlassTabOpacity = 60, -- 0-100, selected tab highlight
+    GlassWatermarkOpacity = 80, -- 0-100, watermark / draggable labels
     GlassCornerRadius = 12,
     GlassBlurSize = 20, -- 0 turns the background blur off, 20 = strongest
     GlassOriginals = setmetatable({}, { __mode = "k" }),
@@ -1111,6 +1113,8 @@ local function GetGlassTarget(Inst, Color)
         return 1 - math.clamp(Library.GlassGroupboxOpacity, 0, 100) / 100
     elseif Role == "Sidebar" then
         return 1 - math.clamp(Library.GlassSidebarOpacity, 0, 100) / 100
+    elseif Role == "Watermark" then
+        return 1 - math.clamp(Library.GlassWatermarkOpacity, 0, 100) / 100
     elseif Role == "Clear" then
         return 1
     elseif Color == "BackgroundColor" then
@@ -1160,11 +1164,11 @@ function Library:ApplyGlass(Inst, Props)
         return -- invisible by design (hover-only buttons etc.)
     end
 
-    local IsRole = Role == "Window" or Role == "Card" or Role == "Clear" or Role == "Sidebar"
+    local IsRole = Role == "Window" or Role == "Card" or Role == "Clear" or Role == "Sidebar" or Role == "Watermark"
     Inst.BackgroundTransparency = IsRole and Target or math.max(Original, Target)
 
     -- soft top-down sheen on the window and the cards only
-    if (Role == "Window" or Role == "Card") and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
+    if (Role == "Window" or Role == "Card" or Role == "Watermark") and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
         local Sheen = Instance.new("UIGradient")
         Sheen.Name = "GlassSheen"
         Sheen.Rotation = 90
@@ -1203,17 +1207,54 @@ function Library:SetGlassRole(Inst, Role)
 end
 
 -- Change the Liquid Glass opacity (0-100 each). Any value can be nil to keep it.
-function Library:SetGlassOpacity(WindowOpacity, GroupboxOpacity, SidebarOpacity)
+function Library:SetGlassOpacity(WindowOpacity, GroupboxOpacity, SidebarOpacity, TabOpacity, WatermarkOpacity)
     Library.GlassWindowOpacity = math.clamp(tonumber(WindowOpacity) or Library.GlassWindowOpacity, 0, 100)
     Library.GlassGroupboxOpacity = math.clamp(tonumber(GroupboxOpacity) or Library.GlassGroupboxOpacity, 0, 100)
     Library.GlassSidebarOpacity = math.clamp(tonumber(SidebarOpacity) or Library.GlassSidebarOpacity, 0, 100)
+    Library.GlassTabOpacity = math.clamp(tonumber(TabOpacity) or Library.GlassTabOpacity, 0, 100)
+    Library.GlassWatermarkOpacity = math.clamp(tonumber(WatermarkOpacity) or Library.GlassWatermarkOpacity, 0, 100)
     if not Library.GlassEnabled then
         return
     end
+    Library:RefreshTabButtons()
     for Inst, Props in Library.Registry do
         local Role = typeof(Inst) == "Instance" and Inst:GetAttribute("GlassRole")
-        if (Role == "Window" or Role == "Card" or Role == "Sidebar") and Library.GlassOriginals[Inst] ~= nil then
+        if (Role == "Window" or Role == "Card" or Role == "Sidebar" or Role == "Watermark") and Library.GlassOriginals[Inst] ~= nil then
             Inst.BackgroundTransparency = GetGlassTarget(Inst, Props.BackgroundColor3)
+        end
+    end
+end
+
+--// Tab buttons: glass highlight that grows a little on hover / select \\--
+-- State: "Selected", "Hover" or "Idle". Idle buttons are slightly narrower, so hovering or
+-- selecting one makes it expand to the full sidebar width.
+local StyledTabButtons = setmetatable({}, { __mode = "k" })
+local TabIdleInset, TabHoverInset = 10, 4
+
+function Library:StyleTabButton(Button, State)
+    StyledTabButtons[Button] = State
+
+    local Selected = Library.GlassEnabled and (1 - math.clamp(Library.GlassTabOpacity, 0, 100) / 100) or 0
+    local Transparency = 1
+    local Inset = TabIdleInset
+    if State == "Selected" then
+        Transparency = Selected
+        Inset = 0
+    elseif State == "Hover" then
+        Transparency = 1 - (1 - Selected) * 0.4
+        Inset = TabHoverInset
+    end
+
+    TweenService:Create(Button, Library.TweenInfo, {
+        BackgroundTransparency = Transparency,
+        Size = UDim2.new(1, -Inset, 0, Button.Size.Y.Offset),
+    }):Play()
+end
+
+function Library:RefreshTabButtons()
+    for Button, State in StyledTabButtons do
+        if Button.Parent then
+            Library:StyleTabButton(Button, State)
         end
     end
 end
@@ -1425,6 +1466,7 @@ function Library:SetGlass(Enabled: boolean)
     if Library.Window and Library.Window.SetCornerRadius then
         Library.Window:SetCornerRadius(Enabled and Library.GlassCornerRadius or (Library.PreGlassCornerRadius or 4))
     end
+    Library:RefreshTabButtons()
 
     Library:UpdateGlassBlur()
 end
@@ -2058,6 +2100,8 @@ function Library:AddDraggableLabel(Text: string)
         })
     )
     Library:AddOutline(Label)
+    Library:SetGlassRole(Label, "Watermark") -- Liquid Glass: Watermark opacity slider
+    table.insert(Library.GlassBlurTargets, Label)
 
     Library:MakeDraggable(Label, Label, true)
 
@@ -7617,6 +7661,7 @@ function Library:CreateWindow(WindowInfo)
     local ProfileCard
     local ProfileText
     local ProfileAvatar
+    local ProfileButton
     local SidebarGlass
     local LastExpandedWidth = InitialLeftWidth
 
@@ -9269,6 +9314,12 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
         })
         Library:SetGlassRole(Tabs, "Clear")
         New("UIListLayout", {
+            HorizontalAlignment = Enum.HorizontalAlignment.Center, -- tab buttons grow from the middle
+            Padding = UDim.new(0, 2),
+            Parent = Tabs,
+        })
+        New("UIPadding", {
+            PaddingTop = UDim.new(0, 4),
             Parent = Tabs,
         })
 
@@ -9340,6 +9391,15 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
             })
             New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = StatusDot })
             New("UIStroke", { Color = "BackgroundColor", Thickness = 1.5, Parent = StatusDot })
+
+            -- click / tap anywhere on the card to open the profile page
+            ProfileButton = New("TextButton", {
+                BackgroundTransparency = 1,
+                Size = UDim2.fromScale(1, 1),
+                Text = "",
+                ZIndex = ProfileBox.ZIndex + 5,
+                Parent = ProfileBox,
+            })
 
             ProfileText = New("Frame", {
                 BackgroundTransparency = 1,
@@ -9668,10 +9728,14 @@ end
             TabButton = New("TextButton", {
                 BackgroundColor3 = "MainColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, TabHeight),
+                Size = UDim2.new(1, -TabIdleInset, 0, TabHeight),
                 Text = "",
                 Parent = Tabs,
             })
+            table.insert(Library.Corners, New("UICorner", {
+                CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+                Parent = TabButton,
+            }))
 
             SetupTabDrag(TabButton)
 
@@ -10517,6 +10581,7 @@ end)
             if Library.ActiveTab == Tab then
                 return
             end
+            Library:StyleTabButton(TabButton, Hovering and "Hover" or "Idle")
 
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Hovering and 0.25 or 0.5,
@@ -10533,9 +10598,7 @@ end)
                 Library.ActiveTab:Hide()
             end
 
-            TweenService:Create(TabButton, Library.TweenInfo, {
-                BackgroundTransparency = 0,
-            }):Play()
+            Library:StyleTabButton(TabButton, "Selected")
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0,
             }):Play()
@@ -10560,9 +10623,7 @@ end)
         end
 
         function Tab:Hide()
-            TweenService:Create(TabButton, Library.TweenInfo, {
-                BackgroundTransparency = 1,
-            }):Play()
+            Library:StyleTabButton(TabButton, "Idle")
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0.5,
             }):Play()
@@ -10599,6 +10660,8 @@ end)
         end)
         TabButton.MouseButton1Click:Connect(Tab.Show)
 
+        Tab.Container = TabContainer
+        Tab.Button = TabButton
         Library.Tabs[Name] = Tab
 
         return Tab
@@ -10633,10 +10696,14 @@ end)
             TabButton = New("TextButton", {
                 BackgroundColor3 = "MainColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 40),
+                Size = UDim2.new(1, -TabIdleInset, 0, 40),
                 Text = "",
                 Parent = Tabs,
             })
+            table.insert(Library.Corners, New("UICorner", {
+                CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+                Parent = TabButton,
+            }))
 
             SetupTabDrag(TabButton)
 
@@ -10789,6 +10856,7 @@ if SavedTabOrder and SavedTabOrder[TabButton.Name] then
             if Library.ActiveTab == Tab then
                 return
             end
+            Library:StyleTabButton(TabButton, Hovering and "Hover" or "Idle")
 
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Hovering and 0.25 or 0.5,
@@ -10805,9 +10873,7 @@ if SavedTabOrder and SavedTabOrder[TabButton.Name] then
                 Library.ActiveTab:Hide()
             end
 
-            TweenService:Create(TabButton, Library.TweenInfo, {
-                BackgroundTransparency = 0,
-            }):Play()
+            Library:StyleTabButton(TabButton, "Selected")
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0,
             }):Play()
@@ -10832,9 +10898,7 @@ if SavedTabOrder and SavedTabOrder[TabButton.Name] then
         end
 
         function Tab:Hide()
-            TweenService:Create(TabButton, Library.TweenInfo, {
-                BackgroundTransparency = 1,
-            }):Play()
+            Library:StyleTabButton(TabButton, "Idle")
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0.5,
             }):Play()
@@ -11556,6 +11620,187 @@ end
     Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
         Library.IsRobloxFocused = false
     end))
+
+    --// Profile Page \\--
+    -- Opened by clicking the player card. It is a real tab without a sidebar button, so you
+    -- can add groupboxes to it:  Window:GetProfileTab():AddLeftGroupbox("Credits")
+    -- Change or add the info lines with Window:SetProfileField(Name, Value). Value can be a
+    -- string or a function that returns one (refreshed every second while the page is open).
+    local ProfileFields = {}
+    local ProfileFieldOrder = {}
+    local ProfileTab
+    local ProfileFieldLabels = {}
+    local ProfileInfoList
+
+    local function GetExecutorName()
+        if RunService:IsStudio() then
+            return "Studio preview"
+        end
+        local Ok, Name = pcall(function()
+            return (identifyexecutor and identifyexecutor()) or (getexecutorname and getexecutorname())
+        end)
+        return (Ok and typeof(Name) == "string" and Name ~= "") and Name or "Unknown"
+    end
+
+    -- Counts how many times the UI has been loaded on this device (needs file functions)
+    local ExecutionCount = "--"
+    pcall(function()
+        if not (readfile and writefile and isfile) then
+            return
+        end
+        local Path = "ObsidianLiquidExecutions.txt"
+        local Count = (isfile(Path) and tonumber(readfile(Path))) or 0
+        Count += 1
+        writefile(Path, tostring(Count))
+        ExecutionCount = tostring(Count)
+    end)
+
+    local function RenderProfileFields()
+        if not ProfileInfoList then
+            return
+        end
+        for Index, FieldName in ProfileFieldOrder do
+            local Value = ProfileFields[FieldName]
+            if typeof(Value) == "function" then
+                local Ok, Result = pcall(Value)
+                Value = Ok and Result or "--"
+            end
+            local Label = ProfileFieldLabels[FieldName]
+            if not Label then
+                Label = New("TextLabel", {
+                    BackgroundTransparency = 1,
+                    LayoutOrder = Index,
+                    Size = UDim2.new(1, 0, 0, 16),
+                    TextSize = 14,
+                    TextTransparency = 0.15,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Parent = ProfileInfoList,
+                })
+                ProfileFieldLabels[FieldName] = Label
+            end
+            Label.Text = string.format("%s: %s", FieldName, tostring(Value))
+        end
+    end
+
+    function Window:SetProfileField(FieldName: string, Value: any)
+        if not ProfileFields[FieldName] and not table.find(ProfileFieldOrder, FieldName) then
+            table.insert(ProfileFieldOrder, FieldName)
+        end
+        ProfileFields[FieldName] = Value
+        RenderProfileFields()
+    end
+
+    Window:SetProfileField("Method", GetExecutorName())
+    Window:SetProfileField("Executions", ExecutionCount)
+    Window:SetProfileField("Remaining time", "--")
+
+    function Window:GetProfileTab()
+        if ProfileTab then
+            return ProfileTab
+        end
+
+        local HadActiveTab = Library.ActiveTab
+        ProfileTab = Window:AddTab("My Profile", "user", "Your account")
+        ProfileTab:SetVisible(false) -- no sidebar button
+        if HadActiveTab and Library.ActiveTab ~= HadActiveTab then
+            HadActiveTab:Show()
+        end
+
+        local HeaderHeight = 92
+        local Header = New("Frame", {
+            BackgroundColor3 = "BackgroundColor",
+            Position = UDim2.fromOffset(2, 0),
+            Size = UDim2.new(1, -5, 0, HeaderHeight),
+            Parent = ProfileTab.Container,
+        })
+        Library:SetGlassRole(Header, "Card")
+        table.insert(Library.Corners, New("UICorner", {
+            CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+            Parent = Header,
+        }))
+        Library:AddOutline(Header)
+
+        local BigAvatar = New("ImageLabel", {
+            AnchorPoint = Vector2.new(0, 0.5),
+            BackgroundColor3 = "MainColor",
+            BackgroundTransparency = 0,
+            Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", LocalPlayer.UserId),
+            Position = UDim2.new(0, 12, 0.5, 0),
+            Size = UDim2.fromOffset(64, 64),
+            Parent = Header,
+        })
+        table.insert(Library.Corners, New("UICorner", {
+            CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+            Parent = BigAvatar,
+        }))
+
+        local TextColumn = New("Frame", {
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(88, 12),
+            Size = UDim2.new(1, -100, 1, -24),
+            Parent = Header,
+        })
+        New("UIListLayout", {
+            Padding = UDim.new(0, 4),
+            Parent = TextColumn,
+        })
+        New("TextLabel", {
+            BackgroundTransparency = 1,
+            LayoutOrder = 0,
+            Size = UDim2.new(1, 0, 0, 18),
+            Text = string.format("<b>Welcome to %s, @%s</b>", WindowInfo.Title, LocalPlayer.Name),
+            TextSize = 16,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Parent = TextColumn,
+        })
+        ProfileInfoList = New("Frame", {
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            LayoutOrder = 1,
+            Size = UDim2.fromScale(1, 0),
+            Parent = TextColumn,
+        })
+        New("UIListLayout", {
+            Padding = UDim.new(0, 2),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = ProfileInfoList,
+        })
+        RenderProfileFields()
+
+        -- groupboxes start under the header
+        function ProfileTab:RefreshSides()
+            local Offset = HeaderHeight + 8
+            for _, Side in ProfileTab.Sides do
+                Side.Position = UDim2.new(Side.Position.X.Scale, 0, 0, Offset)
+                Side.Size = UDim2.new(0.5, -3, 1, -Offset)
+            end
+        end
+        ProfileTab:RefreshSides()
+
+        -- live values (e.g. a countdown) refresh while the page is open
+        task.spawn(function()
+            while not Library.Unloaded and Header.Parent do
+                if Library.ActiveTab == ProfileTab then
+                    RenderProfileFields()
+                end
+                task.wait(1)
+            end
+        end)
+
+        return ProfileTab
+    end
+
+    function Window:ShowProfile()
+        Window:GetProfileTab():Show()
+    end
+
+    if ProfileButton then
+        ProfileButton.MouseButton1Click:Connect(function()
+            Window:ShowProfile()
+        end)
+    end
 
     --// Chatbox \\--
     -- The chatbox lives in addons/Chatbox.lua. Override the source with

@@ -3376,8 +3376,25 @@ return function(Env)
         Icon = ChatBtnIcon,
     })
 
+    -- same hover/select look as the other tabs (glass highlight that grows a little)
+    local function StyleChatTab(State)
+        if Library.StyleTabButton then
+            Library:StyleTabButton(ChatTabButton, State)
+        else
+            TweenService:Create(ChatTabButton, Library.TweenInfo, { BackgroundTransparency = State == "Selected" and 0 or 1 }):Play()
+        end
+    end
+    if Library.StyleTabButton then
+        ChatTabButton.Size = UDim2.new(1, -10, 0, ChatTabButton.Size.Y.Offset)
+        table.insert(Library.Corners, New("UICorner", {
+            CornerRadius = UDim.new(0, Library.CornerRadius),
+            Parent = ChatTabButton,
+        }))
+    end
+
     ChatTabButton.MouseEnter:Connect(function()
         if ChatOpen then return end
+        StyleChatTab("Hover")
         TweenService:Create(ChatBtnLabel, Library.TweenInfo, { TextTransparency = 0.25 }):Play()
         if ChatBtnIcon then
             TweenService:Create(ChatBtnIcon, Library.TweenInfo, { ImageTransparency = 0.25 }):Play()
@@ -3385,6 +3402,7 @@ return function(Env)
     end)
     ChatTabButton.MouseLeave:Connect(function()
         if ChatOpen then return end
+        StyleChatTab("Idle")
         TweenService:Create(ChatBtnLabel, Library.TweenInfo, { TextTransparency = 0.5 }):Play()
         if ChatBtnIcon then
             TweenService:Create(ChatBtnIcon, Library.TweenInfo, { ImageTransparency = 0.5 }):Play()
@@ -3396,13 +3414,13 @@ return function(Env)
         ChatGui.Visible = ChatOpen
 
         if ChatOpen then
-            TweenService:Create(ChatTabButton, Library.TweenInfo, { BackgroundTransparency = 0 }):Play()
+            StyleChatTab("Selected")
             TweenService:Create(ChatBtnLabel, Library.TweenInfo, { TextTransparency = 0 }):Play()
             if ChatBtnIcon then
                 TweenService:Create(ChatBtnIcon, Library.TweenInfo, { ImageTransparency = 0 }):Play()
             end
         else
-            TweenService:Create(ChatTabButton, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
+            StyleChatTab("Idle")
             TweenService:Create(ChatBtnLabel, Library.TweenInfo, { TextTransparency = 0.5 }):Play()
             if ChatBtnIcon then
                 TweenService:Create(ChatBtnIcon, Library.TweenInfo, { ImageTransparency = 0.5 }):Play()

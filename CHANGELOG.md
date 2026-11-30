@@ -1,3 +1,9 @@
+## 30.11.2026 (Rhyolite)
+
+```diff
+~ Renamed to Rhyolite: repo is now PollutedHub/Rhyolite (old ObsidianLiquid URLs redirect)
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 11)
 
 ```diff

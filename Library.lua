@@ -161,7 +161,7 @@ end
 
 local Library = {
     -- Where addons (Chatbox, ThemeManager, SaveManager) are downloaded from.
-    RepoURL = "https://raw.githubusercontent.com/PollutedHub/ObsidianLiquid/main/",
+    RepoURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/main/",
 
     LocalPlayer = LocalPlayer,
     DevicePlatform = nil,

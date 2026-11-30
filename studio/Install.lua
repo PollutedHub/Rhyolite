@@ -1,14 +1,14 @@
 --[[
-    ObsidianLiquid - Roblox Studio installer
+    Rhyolite - Roblox Studio installer
     ---------------------------------------
     Paste this whole file into Studio's Command Bar (View > Command Bar) and press Enter
     while NOT play-testing.
 
     It creates:
-        ReplicatedStorage.ObsidianLiquid              (Folder)
+        ReplicatedStorage.Rhyolite                    (Folder)
             Library, ThemeManager, SaveManager,       (ModuleScripts, downloaded from GitHub)
             Chatbox, Icons
-        StarterPlayer.StarterPlayerScripts.ObsidianLiquidTest   (LocalScript demo window)
+        StarterPlayer.StarterPlayerScripts.RhyoliteTest   (LocalScript demo window)
 
     Run it again any time to update to the newest version on GitHub.
     To remove everything: delete those two objects.
@@ -21,7 +21,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayerScripts = game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
 
-local Repo = "https://raw.githubusercontent.com/PollutedHub/ObsidianLiquid/main/"
+local Repo = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/main/"
 local Files = {
     Library = Repo .. "Library.lua",
     ThemeManager = Repo .. "addons/ThemeManager.lua",
@@ -40,7 +40,7 @@ for Name, Url in Files do
     if Ok and typeof(Body) == "string" and #Body > 0 then
         Downloaded[Name] = Body
     else
-        warn("[ObsidianLiquid] Download failed for " .. Name .. ": " .. tostring(Body))
+        warn("[Rhyolite] Download failed for " .. Name .. ": " .. tostring(Body))
         Failed = true
     end
 end
@@ -48,12 +48,12 @@ end
 HttpService.HttpEnabled = HttpWasEnabled
 
 if Failed then
-    warn("[ObsidianLiquid] Nothing was changed.")
+    warn("[Rhyolite] Nothing was changed.")
     return
 end
 
-local Folder = ReplicatedStorage:FindFirstChild("ObsidianLiquid") or Instance.new("Folder")
-Folder.Name = "ObsidianLiquid"
+local Folder = ReplicatedStorage:FindFirstChild("Rhyolite") or Instance.new("Folder")
+Folder.Name = "Rhyolite"
 Folder.Parent = ReplicatedStorage
 
 local ScriptEditorService = game:GetService("ScriptEditorService")
@@ -70,7 +70,7 @@ local function SetSource(Script, Source)
         end)
     end
     if not Ok then
-        warn("[ObsidianLiquid] Could not write " .. Script.Name .. ": " .. tostring(Err))
+        warn("[Rhyolite] Could not write " .. Script.Name .. ": " .. tostring(Err))
     end
 end
 
@@ -81,18 +81,18 @@ for Name, Source in Downloaded do
     SetSource(Module, Source)
 end
 
-local Test = StarterPlayerScripts:FindFirstChild("ObsidianLiquidTest") or Instance.new("LocalScript")
-Test.Name = "ObsidianLiquidTest"
+local Test = StarterPlayerScripts:FindFirstChild("RhyoliteTest") or Instance.new("LocalScript")
+Test.Name = "RhyoliteTest"
 Test.Parent = StarterPlayerScripts
 SetSource(Test, [==[
--- ObsidianLiquid demo for Studio play-testing (made by studio/Install.lua)
-local Folder = game:GetService("ReplicatedStorage"):WaitForChild("ObsidianLiquid")
+-- Rhyolite demo for Studio play-testing (made by studio/Install.lua)
+local Folder = game:GetService("ReplicatedStorage"):WaitForChild("Rhyolite")
 local Library = require(Folder:WaitForChild("Library"))
 local ThemeManager = require(Folder:WaitForChild("ThemeManager"))
 local SaveManager = require(Folder:WaitForChild("SaveManager"))
 
 local Window = Library:CreateWindow({
-    Title = "ObsidianLiquid",
+    Title = "Rhyolite",
     Footer = "Studio test",
     Center = true,
     AutoShow = true,
@@ -129,12 +129,12 @@ Library.ToggleKeybind = Library.Options.MenuKeybind
 ThemeManager:SetLibrary(Library)
 SaveManager:SetLibrary(Library)
 SaveManager:IgnoreThemeSettings()
-ThemeManager:SetFolder("ObsidianLiquid")
-SaveManager:SetFolder("ObsidianLiquid/test")
+ThemeManager:SetFolder("Rhyolite")
+SaveManager:SetFolder("Rhyolite/test")
 ThemeManager:ApplyToTab(Tabs["UI Settings"])
 SaveManager:BuildConfigSection(Tabs["UI Settings"])
 
 ThemeManager:ApplyTheme("Liquid Glass")
 ]==])
 
-print("[ObsidianLiquid] Installed. Press Play to test (RightControl toggles the window).")
+print("[Rhyolite] Installed. Press Play to test (RightControl toggles the window).")

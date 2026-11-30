@@ -3409,7 +3409,7 @@ return function(Env)
         end
     end)
 
-    ChatTabButton.MouseButton1Click:Connect(function()
+    local function ToggleChat()
         ChatOpen = not ChatOpen
         ChatGui.Visible = ChatOpen
 
@@ -3426,7 +3426,11 @@ return function(Env)
                 TweenService:Create(ChatBtnIcon, Library.TweenInfo, { ImageTransparency = 0.5 }):Play()
             end
         end
-    end)
+    end
+    ChatTabButton.MouseButton1Click:Connect(ToggleChat)
+    if Library.SetGamepadAction then
+        Library:SetGamepadAction(ChatTabButton, { Activate = ToggleChat })
+    end
     Window.ChatAddMessage = AddMessage
 
     -- Automatic local-player ban checker

@@ -380,7 +380,7 @@ local Templates = {
         Center = true,
         Resizable = true,
         SearchbarSize = UDim2.fromScale(1, 1),
-        GlobalSearch = false,
+        GlobalSearch = true, -- search every tab, not just the open one
         CornerRadius = 4,
         NotifySide = "Right",
         ShowCustomCursor = true,
@@ -721,12 +721,12 @@ local function CheckDepbox(Box, Search)
             local Visible = false
 
             --// Check if Search matches Element's Name and if Element is Visible
-            if ElementInfo.Text:lower():match(Search) and ElementInfo.Visible then
+            if ElementInfo.Text:lower():find(Search, 1, true) and ElementInfo.Visible then
                 Visible = true
             else
                 ElementInfo.Base.Visible = false
             end
-            if ElementInfo.SubButton.Text:lower():match(Search) and ElementInfo.SubButton.Visible then
+            if ElementInfo.SubButton.Text:lower():find(Search, 1, true) and ElementInfo.SubButton.Visible then
                 Visible = true
             else
                 ElementInfo.SubButton.Base.Visible = false
@@ -740,7 +740,7 @@ local function CheckDepbox(Box, Search)
         end
 
         --// Check if Search matches Element's Name and if Element is Visible
-        if ElementInfo.Text and ElementInfo.Text:lower():match(Search) and ElementInfo.Visible then
+        if ElementInfo.Text and ElementInfo.Text:lower():find(Search, 1, true) and ElementInfo.Visible then
             ElementInfo.Holder.Visible = true
             VisibleElements += 1
         else
@@ -801,12 +801,12 @@ local function ApplySearchToTab(Tab, Search)
                 local Visible = false
 
                 --// Check if Search matches Element's Name and if Element is Visible
-                if ElementInfo.Text:lower():match(Search) and ElementInfo.Visible then
+                if ElementInfo.Text:lower():find(Search, 1, true) and ElementInfo.Visible then
                     Visible = true
                 else
                     ElementInfo.Base.Visible = false
                 end
-                if ElementInfo.SubButton.Text:lower():match(Search) and ElementInfo.SubButton.Visible then
+                if ElementInfo.SubButton.Text:lower():find(Search, 1, true) and ElementInfo.SubButton.Visible then
                     Visible = true
                 else
                     ElementInfo.SubButton.Base.Visible = false
@@ -820,7 +820,7 @@ local function ApplySearchToTab(Tab, Search)
             end
 
             --// Check if Search matches Element's Name and if Element is Visible
-            if ElementInfo.Text and ElementInfo.Text:lower():match(Search) and ElementInfo.Visible then
+            if ElementInfo.Text and ElementInfo.Text:lower():find(Search, 1, true) and ElementInfo.Visible then
                 ElementInfo.Holder.Visible = true
                 VisibleElements += 1
             else
@@ -860,12 +860,12 @@ local function ApplySearchToTab(Tab, Search)
                     local Visible = false
 
                     --// Check if Search matches Element's Name and if Element is Visible
-                    if ElementInfo.Text:lower():match(Search) and ElementInfo.Visible then
+                    if ElementInfo.Text:lower():find(Search, 1, true) and ElementInfo.Visible then
                         Visible = true
                     else
                         ElementInfo.Base.Visible = false
                     end
-                    if ElementInfo.SubButton.Text:lower():match(Search) and ElementInfo.SubButton.Visible then
+                    if ElementInfo.SubButton.Text:lower():find(Search, 1, true) and ElementInfo.SubButton.Visible then
                         Visible = true
                     else
                         ElementInfo.SubButton.Base.Visible = false
@@ -879,7 +879,7 @@ local function ApplySearchToTab(Tab, Search)
                 end
 
                 --// Check if Search matches Element's Name and if Element is Visible
-                if ElementInfo.Text and ElementInfo.Text:lower():match(Search) and ElementInfo.Visible then
+                if ElementInfo.Text and ElementInfo.Text:lower():find(Search, 1, true) and ElementInfo.Visible then
                     ElementInfo.Holder.Visible = true
                     VisibleElements[SubTab] += 1
                 else
@@ -1471,6 +1471,22 @@ function Library:SetGlass(Enabled: boolean)
     Library:UpdateGlassBlur()
 end
 
+--// Text that shrinks to fit (like the search bar) instead of spilling into toggles \\--
+function Library:FitText(Label, MaxSize)
+    Label.TextScaled = true
+    local Constraint = Label:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+    Constraint.MaxTextSize = MaxSize or 14
+    Constraint.MinTextSize = 6
+    Constraint.Parent = Label
+end
+
+--// Controller support: things the D-pad can select \\--
+-- Actions = { Activate = function() end, Adjust = function(Direction: number) end }
+Library.GamepadActions = setmetatable({}, { __mode = "k" })
+function Library:SetGamepadAction(Inst, Actions)
+    Library.GamepadActions[Inst] = Actions
+end
+
 -- The Theme Manager sets the window background image through the library.
 function Library:SetBackgroundImage(Image: string)
     if Library.Window and Library.Window.SetBackgroundImage then
@@ -1875,6 +1891,230 @@ function Library:SafeCallback(Func: (...any) -> ...any, ...: any)
     end
 
     return table.unpack(Result, 2, Result.n)
+end
+
+--// Controller support \\--
+-- D-pad moves a highlight between controls, A (Cross on PlayStation) presses, B clears the
+-- highlight, left/right adjusts sliders, L1/R1 switch tabs, and the toggle key
+-- (default: the Select / Share / View button) opens and closes the menu.
+-- Uses its own navigation because executor UIs live outside PlayerGui, where Roblox's
+-- built-in gamepad selection can't reach.
+function Library:SetupGamepad(ToggleKey)
+    if Library.GamepadReady then
+        return
+    end
+    Library.GamepadReady = true
+
+    local ContextActionService = cloneref(game:GetService("ContextActionService"))
+    local Selected
+
+    local Highlight = New("Frame", {
+        BackgroundTransparency = 1,
+        Name = "GamepadHighlight",
+        Visible = false,
+        ZIndex = 10000,
+        Parent = ScreenGui,
+    })
+    New("UICorner", { CornerRadius = UDim.new(0, 6), Parent = Highlight })
+    New("UIStroke", { Color = "AccentColor", Thickness = 2, Parent = Highlight })
+
+    local function IsShown(Inst)
+        local Current = Inst
+        while Current and Current ~= game do
+            if Current:IsA("GuiObject") and not Current.Visible then
+                return false
+            end
+            if Current:IsA("LayerCollector") then
+                return Current.Enabled
+            end
+            Current = Current.Parent
+        end
+        return false
+    end
+
+    local function GetCandidates()
+        local List = {}
+        for Inst in Library.GamepadActions do
+            if Inst.Parent and IsShown(Inst) and Inst.AbsoluteSize.X > 0 then
+                table.insert(List, Inst)
+            end
+        end
+        return List
+    end
+
+    local function Center(Inst)
+        return Inst.AbsolutePosition + Inst.AbsoluteSize / 2
+    end
+
+    local function ScrollIntoView(Inst)
+        local Parent = Inst.Parent
+        local Scale = math.max(Library.DPIScale or 1, 0.1)
+        while Parent and Parent ~= ScreenGui do
+            if Parent:IsA("ScrollingFrame") then
+                local Top = Parent.AbsolutePosition.Y
+                local Bottom = Top + Parent.AbsoluteWindowSize.Y
+                local ItemTop = Inst.AbsolutePosition.Y
+                local ItemBottom = ItemTop + Inst.AbsoluteSize.Y
+                if ItemTop < Top then
+                    Parent.CanvasPosition -= Vector2.new(0, (Top - ItemTop + 8) / Scale)
+                elseif ItemBottom > Bottom then
+                    Parent.CanvasPosition += Vector2.new(0, (ItemBottom - Bottom + 8) / Scale)
+                end
+            end
+            Parent = Parent.Parent
+        end
+    end
+
+    local function Move(Direction)
+        local List = GetCandidates()
+        if #List == 0 then
+            return
+        end
+        if not (Selected and table.find(List, Selected)) then
+            table.sort(List, function(A, B)
+                local PA, PB = A.AbsolutePosition, B.AbsolutePosition
+                if math.abs(PA.Y - PB.Y) > 4 then
+                    return PA.Y < PB.Y
+                end
+                return PA.X < PB.X
+            end)
+            Selected = List[1]
+            ScrollIntoView(Selected)
+            return
+        end
+
+        local From = Center(Selected)
+        local Best, BestScore
+        for _, Inst in List do
+            if Inst ~= Selected then
+                local Offset = Center(Inst) - From
+                local Along = Offset.X * Direction.X + Offset.Y * Direction.Y
+                if Along > 2 then
+                    local Across = math.abs(Offset.X * Direction.Y - Offset.Y * Direction.X)
+                    local Score = Along + Across * 2
+                    if not BestScore or Score < BestScore then
+                        Best, BestScore = Inst, Score
+                    end
+                end
+            end
+        end
+        if Best then
+            Selected = Best
+            ScrollIntoView(Selected)
+        end
+    end
+
+    local function SwitchTab(Step)
+        local Ordered = {}
+        for _, Tab in Library.Tabs do
+            if typeof(Tab) == "table" and Tab.Button and Tab.Button.Visible then
+                table.insert(Ordered, Tab)
+            end
+        end
+        table.sort(Ordered, function(A, B)
+            return A.Button.AbsolutePosition.Y < B.Button.AbsolutePosition.Y
+        end)
+        if #Ordered == 0 then
+            return
+        end
+        local Index = table.find(Ordered, Library.ActiveTab) or 0
+        local Next = Ordered[((Index - 1 + Step) % #Ordered) + 1]
+        Next:Show()
+        Selected = nil
+    end
+
+    local Directions = {
+        [Enum.KeyCode.DPadUp] = Vector2.new(0, -1),
+        [Enum.KeyCode.DPadDown] = Vector2.new(0, 1),
+        [Enum.KeyCode.DPadLeft] = Vector2.new(-1, 0),
+        [Enum.KeyCode.DPadRight] = Vector2.new(1, 0),
+    }
+
+    local Keys = {
+        Enum.KeyCode.DPadUp,
+        Enum.KeyCode.DPadDown,
+        Enum.KeyCode.DPadLeft,
+        Enum.KeyCode.DPadRight,
+        Enum.KeyCode.ButtonA,
+        Enum.KeyCode.ButtonB,
+        Enum.KeyCode.ButtonL1,
+        Enum.KeyCode.ButtonR1,
+    }
+    if ToggleKey then
+        table.insert(Keys, ToggleKey)
+    end
+
+    local Pass, Sink = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
+    ContextActionService:BindActionAtPriority("ObsidianGamepad", function(_, State, Input)
+        if State ~= Enum.UserInputState.Begin or Library.Unloaded then
+            return Pass
+        end
+        local Key = Input.KeyCode
+
+        if ToggleKey and Key == ToggleKey then
+            Library:Toggle()
+            return Sink
+        end
+        if not Library.Toggled then
+            return Pass
+        end
+
+        local Actions = Selected and Library.GamepadActions[Selected]
+        if Key == Enum.KeyCode.ButtonA then
+            if Actions then
+                if Actions.Activate then
+                    task.spawn(Actions.Activate)
+                end
+                return Sink
+            end
+            return Pass
+        elseif Key == Enum.KeyCode.ButtonB then
+            if Selected then
+                Selected = nil
+                return Sink
+            end
+            return Pass
+        elseif Key == Enum.KeyCode.ButtonL1 or Key == Enum.KeyCode.ButtonR1 then
+            SwitchTab(Key == Enum.KeyCode.ButtonR1 and 1 or -1)
+            return Sink
+        end
+
+        local Direction = Directions[Key]
+        if Direction then
+            if Direction.Y == 0 and Actions and Actions.Adjust then
+                Actions.Adjust(Direction.X) -- sliders: left / right changes the value
+            else
+                Move(Direction)
+            end
+            return Sink
+        end
+        return Pass
+    end, false, Enum.ContextActionPriority.High.Value + 50, table.unpack(Keys))
+
+    -- keep the highlight on the selected control; hide it when the mouse / touch is used
+    Library:GiveSignal(RunService.RenderStepped:Connect(function()
+        if Selected and (not Library.Toggled or not Selected.Parent or not IsShown(Selected)) then
+            Selected = nil
+        end
+        if not Selected then
+            Highlight.Visible = false
+            return
+        end
+        local Origin = ScreenGui.AbsolutePosition
+        Highlight.Position = UDim2.fromOffset(Selected.AbsolutePosition.X - Origin.X - 3, Selected.AbsolutePosition.Y - Origin.Y - 3)
+        Highlight.Size = UDim2.fromOffset(Selected.AbsoluteSize.X + 6, Selected.AbsoluteSize.Y + 6)
+        Highlight.Visible = true
+    end))
+    Library:GiveSignal(UserInputService.InputBegan:Connect(function(Input)
+        local Type = Input.UserInputType
+        if Type == Enum.UserInputType.MouseButton1 or Type == Enum.UserInputType.Touch or Type == Enum.UserInputType.Keyboard then
+            Selected = nil
+        end
+    end))
+
+    Library:OnUnload(function()
+        pcall(ContextActionService.UnbindAction, ContextActionService, "ObsidianGamepad")
+    end)
 end
 
 function Library:MakeDraggable(UI: GuiObject, DragFrame: GuiObject, IgnoreToggled: boolean?, IsMainWindow: boolean?)
@@ -4152,6 +4392,14 @@ do
                 Visible = Button.Visible,
                 Parent = Holder,
             })
+            Library:FitText(Base, 14)
+            New("UIPadding", {
+                PaddingBottom = UDim.new(0, 3),
+                PaddingLeft = UDim.new(0, 6),
+                PaddingRight = UDim.new(0, 6),
+                PaddingTop = UDim.new(0, 3),
+                Parent = Base,
+            })
 
             local Stroke = New("UIStroke", {
                 Color = "OutlineColor",
@@ -4221,6 +4469,29 @@ do
 
                 Library:SafeCallback(Button.Func)
             end)
+
+            -- Controller: A presses it (double-click buttons need A twice within 2 seconds)
+            local ConfirmUntil = 0
+            Library:SetGamepadAction(Button.Base, {
+                Activate = function()
+                    if Button.Disabled or Button.Locked then
+                        return
+                    end
+                    if Button.DoubleClick and tick() > ConfirmUntil then
+                        ConfirmUntil = tick() + 2
+                        Button.Base.Text = "Are you sure?"
+                        task.delay(2, function()
+                            if tick() >= ConfirmUntil then
+                                Button.Base.Text = Button.Text
+                            end
+                        end)
+                        return
+                    end
+                    ConfirmUntil = 0
+                    Button.Base.Text = Button.Text
+                    Library:SafeCallback(Button.Func)
+                end,
+            })
         end
 
         Button.Base, Button.Stroke = CreateButton(Button)
@@ -4419,6 +4690,7 @@ do
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
         })
+        Library:FitText(Label, 14)
 
         New("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
@@ -4549,6 +4821,13 @@ do
 
             Toggle:SetValue(not Toggle.Value)
         end)
+        Library:SetGamepadAction(Button, {
+            Activate = function()
+                if not Toggle.Disabled then
+                    Toggle:SetValue(not Toggle.Value)
+                end
+            end,
+        })
 
         if typeof(Toggle.Tooltip) == "string" or typeof(Toggle.DisabledTooltip) == "string" then
             Toggle.TooltipTable = Library:AddTooltip(Toggle.Tooltip, Toggle.DisabledTooltip, Button)
@@ -4625,6 +4904,7 @@ do
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
         })
+        Library:FitText(Label, 14)
 
         New("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
@@ -4855,6 +5135,13 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
 
             Toggle:SetValue(not Toggle.Value)
         end)
+        Library:SetGamepadAction(Button, {
+            Activate = function()
+                if not Toggle.Disabled then
+                    Toggle:SetValue(not Toggle.Value)
+                end
+            end,
+        })
 
         if typeof(Toggle.Tooltip) == "string" or typeof(Toggle.DisabledTooltip) == "string" then
             Toggle.TooltipTable = Library:AddTooltip(Toggle.Tooltip, Toggle.DisabledTooltip, Button)
@@ -4947,6 +5234,13 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
             TextScaled = true,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Holder,
+        })
+        Library:SetGamepadAction(Box, {
+            Activate = function()
+                if not Input.Disabled then
+                    Box:CaptureFocus()
+                end
+            end,
         })
 
         New("UIPadding", {
@@ -5303,6 +5597,17 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
             Slider.Suffix = Suffix
             Slider:Display()
         end
+
+        -- Controller: left / right moves the slider (about 2% per press)
+        Library:SetGamepadAction(Bar, {
+            Adjust = function(Direction)
+                if Slider.Disabled then
+                    return
+                end
+                local Step = math.max((Slider.Max - Slider.Min) / 50, 10 ^ -(Slider.Rounding or 0))
+                Slider:SetValue(math.clamp(Slider.Value + Step * Direction, Slider.Min, Slider.Max))
+            end,
+        })
 
         Bar.InputBegan:Connect(function(Input: InputObject)
             if not IsClickInput(Input) or Slider.Disabled then
@@ -5720,7 +6025,7 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
                 end
 
                 if not IsDisabled then
-                    Button.MouseButton1Click:Connect(function()
+                    local function OnItemClick()
                         local Try = not Selected
 
                         if not (Dropdown:GetActiveValues() == 1 and not Try and not Info.AllowNull) then
@@ -5742,7 +6047,9 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
                         Library:UpdateDependencyBoxes()
                         Library:SafeCallback(Dropdown.Callback, Dropdown.Value)
                         Library:SafeCallback(Dropdown.Changed, Dropdown.Value)
-                    end)
+                    end
+                    Button.MouseButton1Click:Connect(OnItemClick)
+                    Library:SetGamepadAction(Button, { Activate = OnItemClick })
                 end
 
                 Table:UpdateButton()
@@ -5883,6 +6190,7 @@ Library.Registry[Ball].BackgroundColor3 = "FontColor"
 
         DisplayContainer.MouseButton1Click:Connect(ToggleDropdown)
         DisplayButton.MouseButton1Click:Connect(ToggleDropdown)
+        Library:SetGamepadAction(DisplayButton, { Activate = ToggleDropdown })
 
         if SearchBox then
             SearchBox:GetPropertyChangedSignal("Text"):Connect(Dropdown.BuildDropdownList)
@@ -9796,8 +10104,11 @@ end
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 CanvasSize = UDim2.fromScale(0, 0),
-                ScrollBarImageTransparency = 1,
-                ScrollBarThickness = 0,
+                -- visible scrollbar (drag it; its size follows the content)
+                ScrollBarImageColor3 = "FontColor",
+                ScrollBarImageTransparency = 0.6,
+                ScrollBarThickness = 5,
+                VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
                 Size = UDim2.new(0.5, -3, 1, 0),
                 Parent = TabContainer,
             })
@@ -9831,8 +10142,10 @@ end
                 BackgroundTransparency = 1,
                 CanvasSize = UDim2.fromScale(0, 0),
                 Position = UDim2.fromScale(1, 0),
-                ScrollBarImageTransparency = 1,
-                ScrollBarThickness = 0,
+                ScrollBarImageColor3 = "FontColor",
+                ScrollBarImageTransparency = 0.6,
+                ScrollBarThickness = 5,
+                VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
                 Size = UDim2.new(0.5, -3, 1, 0),
                 Parent = TabContainer,
             })
@@ -10659,6 +10972,11 @@ end)
             Tab:Hover(false)
         end)
         TabButton.MouseButton1Click:Connect(Tab.Show)
+        Library:SetGamepadAction(TabButton, {
+            Activate = function()
+                Tab:Show()
+            end,
+        })
 
         Tab.Container = TabContainer
         Tab.Button = TabButton
@@ -10934,6 +11252,11 @@ if SavedTabOrder and SavedTabOrder[TabButton.Name] then
             Tab:Hover(false)
         end)
         TabButton.MouseButton1Click:Connect(Tab.Show)
+        Library:SetGamepadAction(TabButton, {
+            Activate = function()
+                Tab:Show()
+            end,
+        })
 
         Tab.Container = TabContainer
         setmetatable(Tab, BaseGroupbox)
@@ -11693,7 +12016,6 @@ end
 
     Window:SetProfileField("Method", GetExecutorName())
     Window:SetProfileField("Executions", ExecutionCount)
-    Window:SetProfileField("Remaining time", "--")
 
     function Window:GetProfileTab()
         if ProfileTab then
@@ -11800,6 +12122,20 @@ end
         ProfileButton.MouseButton1Click:Connect(function()
             Window:ShowProfile()
         end)
+        Library:SetGamepadAction(ProfileButton, {
+            Activate = function()
+                Window:ShowProfile()
+            end,
+        })
+    end
+
+    --// Controller support (WindowInfo.GamepadSupport = false turns it off) \\--
+    if WindowInfo.GamepadSupport ~= false then
+        local ToggleKey = WindowInfo.GamepadToggleKey
+        if ToggleKey == nil then
+            ToggleKey = Enum.KeyCode.ButtonSelect
+        end
+        Library:SetupGamepad(ToggleKey or nil)
     end
 
     --// Chatbox \\--

@@ -1,3 +1,20 @@
+## 30.11.2026 (ObsidianLiquid, update 6)
+
+```diff
+[features]
++ Controller support: D-pad moves, A/Cross presses, B clears, left/right adjusts sliders,
++   L1/R1 switch tabs, Select/Share/View opens/closes the menu
++   (WindowInfo.GamepadSupport = false to turn off, WindowInfo.GamepadToggleKey to change/false)
++ Visible draggable scrollbars on the tab columns
++ Search looks through every tab by default (WindowInfo.GlobalSearch = false for the old way)
+[changes]
+~ Picking Liquid Glass keeps your current colours (and restores them next load if it's the default)
+~ Toggle / checkbox / button text shrinks to fit instead of running into the switch
+- "Remaining time" removed from the profile page (add it back with Window:SetProfileField)
+[fixes]
+- Search no longer errors on symbols like ( [ % (plain text match)
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 5)
 
 ```diff

@@ -692,6 +692,11 @@ function ThemeManager:ThemeUpdate()
 
     Library:UpdateColorsUsingRegistry()
     ThemeManager:UpdateContrastWarning()
+
+    -- remember colour changes made while Liquid Glass is on
+    if Library.GlassEnabled and ThemeManager.AppliedToTab and ThemeManager.SaveGlassSettings then
+        ThemeManager:SaveGlassSettings()
+    end
 end
 
 --// Applies a flat theme data table (either a parsed theme file or an imported JSON blob) to the library.
@@ -762,20 +767,31 @@ function ThemeManager:ApplyTheme(ThemeName: string)
         return false, "Theme not found"
     end
     
-    local ThemeData = CustomThemeData or Data[2]
-    local Success, ErrorMessage = ThemeManager:ApplyThemeData(ThemeData)
-    if not Success then
-        return false, ErrorMessage
-    end
-
-    --// Liquid Glass: only the built-in theme of that name enables it
+    --// Liquid Glass: only the built-in theme of that name enables it. It is an effect on
+    --// top of your current colours, so it never changes them. (On startup it restores the
+    --// colours you had while Liquid Glass was on, saved in liquidglass.json.)
     local Library = ThemeManager.Library
     local WantGlass = (ThemeName == "Liquid Glass") and CustomThemeData == nil
+
+    if WantGlass then
+        if not ThemeManager.AppliedToTab and ThemeManager.SavedGlassColors then
+            ThemeManager:ApplyThemeData(ThemeManager.SavedGlassColors)
+        end
+    else
+        local ThemeData = CustomThemeData or Data[2]
+        local Success, ErrorMessage = ThemeManager:ApplyThemeData(ThemeData)
+        if not Success then
+            return false, ErrorMessage
+        end
+    end
 
     if Library.SetGlass and WantGlass ~= Library.GlassEnabled then
         Library:SetGlass(WantGlass)
     end
     ThemeManager:UpdateGlassControls()
+    if WantGlass and ThemeManager.AppliedToTab then
+        ThemeManager:SaveGlassSettings()
+    end
 
     return true
 end
@@ -865,6 +881,9 @@ function ThemeManager:LoadGlassSettings()
         return
     end
     local SuccessDecode, Data = pcall(HttpService.JSONDecode, HttpService, Content)
+    if SuccessDecode and typeof(Data) == "table" and typeof(Data.Colors) == "table" then
+        ThemeManager.SavedGlassColors = Data.Colors
+    end
     if SuccessDecode and typeof(Data) == "table" then
         ThemeManager.Library:SetGlassOpacity(Data.WindowOpacity, Data.GroupboxOpacity, Data.SidebarOpacity, Data.TabOpacity, Data.WatermarkOpacity)
     end
@@ -883,6 +902,8 @@ function ThemeManager:SaveGlassSettings()
         SidebarOpacity = Library.GlassSidebarOpacity,
         TabOpacity = Library.GlassTabOpacity,
         WatermarkOpacity = Library.GlassWatermarkOpacity,
+        -- the colours in use with Liquid Glass, restored next time it loads as the default
+        Colors = Library.GlassEnabled and Library.Options.FontColor and BuildCurrentThemeData() or ThemeManager.SavedGlassColors,
     }))
 end
 

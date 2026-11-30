@@ -1398,9 +1398,125 @@ function ThemeManager:CreateGroupBox(Tab: any, IconName: string)
     })
 end
 
+--// Controller bindings (saved to <Folder>/controller.json) \\--
+local GamepadButtonNames = {
+    { "A / Cross", "ButtonA" },
+    { "B / Circle", "ButtonB" },
+    { "X / Square", "ButtonX" },
+    { "Y / Triangle", "ButtonY" },
+    { "LB / L1", "ButtonL1" },
+    { "RB / R1", "ButtonR1" },
+    { "LT / L2", "ButtonL2" },
+    { "RT / R2", "ButtonR2" },
+    { "Left stick press / L3", "ButtonL3" },
+    { "Right stick press / R3", "ButtonR3" },
+    { "View / Share", "ButtonSelect" },
+    { "None", "" },
+}
+local GamepadActionNames = {
+    { "Open / close menu", "ToggleMenu" },
+    { "Click", "Click" },
+    { "Back", "Back" },
+    { "Previous tab", "PreviousTab" },
+    { "Next tab", "NextTab" },
+}
+
+local function GamepadLabelFor(KeyCode)
+    for _, Pair in GamepadButtonNames do
+        if KeyCode and Pair[2] == KeyCode.Name then
+            return Pair[1]
+        end
+    end
+    return "None"
+end
+
+local function GamepadKeyFor(Label)
+    for _, Pair in GamepadButtonNames do
+        if Pair[1] == Label and Pair[2] ~= "" then
+            return Enum.KeyCode[Pair[2]]
+        end
+    end
+    return nil
+end
+
+function ThemeManager:LoadControllerSettings()
+    local Library = ThemeManager.Library
+    if IsStringEmpty(ThemeManager.Folder) or not Library.SetGamepadBind then
+        return
+    end
+    local Path = ThemeManager.Folder .. "/controller.json"
+    if not isfile(Path) then
+        return
+    end
+    local Ok, Data = pcall(function()
+        return HttpService:JSONDecode(readfile(Path))
+    end)
+    if Ok and typeof(Data) == "table" then
+        for _, Pair in GamepadActionNames do
+            local Saved = Data[Pair[2]]
+            if typeof(Saved) == "string" then
+                Library:SetGamepadBind(Pair[2], Saved ~= "" and Enum.KeyCode[Saved] or nil)
+            end
+        end
+    end
+end
+
+function ThemeManager:SaveControllerSettings()
+    local Library = ThemeManager.Library
+    if IsStringEmpty(ThemeManager.Folder) then
+        return
+    end
+    ThemeManager:CheckFolderTree()
+    local Data = {}
+    for _, Pair in GamepadActionNames do
+        local KeyCode = Library.GamepadBinds[Pair[2]]
+        Data[Pair[2]] = KeyCode and KeyCode.Name or ""
+    end
+    pcall(writefile, ThemeManager.Folder .. "/controller.json", HttpService:JSONEncode(Data))
+end
+
+-- A "Controller" groupbox with a dropdown per action. Pressing Previous tab + Next tab
+-- together turns the controller cursor on / off.
+function ThemeManager:CreateControllerSettings(Groupbox: any)
+    local Library = ThemeManager.Library
+    if not (Library.GamepadBinds and Library.SetGamepadBind) then
+        return
+    end
+    ThemeManager:LoadControllerSettings()
+
+    local Labels = {}
+    for _, Pair in GamepadButtonNames do
+        table.insert(Labels, Pair[1])
+    end
+
+    for _, Pair in GamepadActionNames do
+        local ActionName = Pair[2]
+        Groupbox:AddDropdown("ThemeManager_Gamepad_" .. ActionName, {
+            Text = Pair[1],
+            Values = Labels,
+            Default = GamepadLabelFor(Library.GamepadBinds[ActionName]),
+            Callback = function(Value)
+                Library:SetGamepadBind(ActionName, GamepadKeyFor(Value))
+                ThemeManager:SaveControllerSettings()
+            end,
+        })
+    end
+    Groupbox:AddLabel({
+        Text = "D-pad moves. Previous tab + Next tab together turns the cursor on / off (left stick moves, right stick scrolls).",
+        DoesWrap = true,
+    })
+end
+
 function ThemeManager:ApplyToTab(Tab: any, IconName: string)
     local Groupbox = ThemeManager:CreateGroupBox(Tab, IconName)
-    return ThemeManager:CreateThemeManager(Groupbox)
+    local Result = ThemeManager:CreateThemeManager(Groupbox)
+
+    -- controller bindings live on the same settings tab (ThemeManager.NoControllerSettings = true to skip)
+    if not ThemeManager.NoControllerSettings and ThemeManager.Library.GamepadBinds and Tab.AddLeftGroupbox then
+        ThemeManager:CreateControllerSettings(Tab:AddLeftGroupbox("Controller", "gamepad-2"))
+    end
+
+    return Result
 end
 
 function ThemeManager:ApplyToGroupbox(Groupbox: any)

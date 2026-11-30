@@ -141,6 +141,8 @@ local SaveManager = {} do
             "ThemeManager_ThemeList", "ThemeManager_CustomThemeList", "ThemeManager_CustomThemeName", -- themes
             "ThemeManager_GlassWindowOpacity", "ThemeManager_GlassGroupboxOpacity", "ThemeManager_GlassSidebarOpacity",
             "ThemeManager_GlassTabOpacity", "ThemeManager_GlassWatermarkOpacity", -- liquid glass
+            "ThemeManager_Gamepad_ToggleMenu", "ThemeManager_Gamepad_Click", "ThemeManager_Gamepad_Back",
+            "ThemeManager_Gamepad_PreviousTab", "ThemeManager_Gamepad_NextTab", -- controller
             "SearchColor", "SearchTextColor", "ChatTopBarColor", "ChatBottomBarColor", "ChatTextColor", -- extra theme colours
         })
     end

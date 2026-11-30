@@ -1484,7 +1484,45 @@ end
 -- Actions = { Activate = function() end, Adjust = function(Direction: number) end }
 Library.GamepadActions = setmetatable({}, { __mode = "k" })
 function Library:SetGamepadAction(Inst, Actions)
-    Library.GamepadActions[Inst] = Actions
+    -- merge, so a frame can be both clickable and draggable
+    local Existing = Library.GamepadActions[Inst] or {}
+    for Name, Callback in Actions do
+        Existing[Name] = Callback
+    end
+    Library.GamepadActions[Inst] = Existing
+end
+
+--// Controller buttons for each action (D-pad always moves). Cursor = PreviousTab + NextTab.
+Library.GamepadBinds = {
+    ToggleMenu = Enum.KeyCode.ButtonSelect,
+    Click = Enum.KeyCode.ButtonA,
+    Back = Enum.KeyCode.ButtonB,
+    PreviousTab = Enum.KeyCode.ButtonL1,
+    NextTab = Enum.KeyCode.ButtonR1,
+}
+
+function Library:SetGamepadBind(Action: string, KeyCode: Enum.KeyCode?)
+    if Library.GamepadBinds[Action] == nil and KeyCode == nil then
+        return
+    end
+    Library.GamepadBinds[Action] = KeyCode
+    if Library.RebindGamepad then
+        Library.RebindGamepad()
+    end
+end
+
+-- 75 -> "1m 15s", 3700 -> "1h 01m"
+function Library.FormatDuration(Seconds: number): string
+    Seconds = math.max(math.floor(Seconds or 0), 0)
+    local Hours = Seconds // 3600
+    local Minutes = (Seconds % 3600) // 60
+    local Secs = Seconds % 60
+    if Hours > 0 then
+        return string.format("%dh %02dm", Hours, Minutes)
+    elseif Minutes > 0 then
+        return string.format("%dm %02ds", Minutes, Secs)
+    end
+    return string.format("%ds", Secs)
 end
 
 -- The Theme Manager sets the window background image through the library.
@@ -1905,6 +1943,9 @@ function Library:SetupGamepad(ToggleKey)
         return
     end
     Library.GamepadReady = true
+    if ToggleKey ~= nil then
+        Library.GamepadBinds.ToggleMenu = ToggleKey or nil
+    end
 
     local ContextActionService = cloneref(game:GetService("ContextActionService"))
     local Selected
@@ -1933,11 +1974,14 @@ function Library:SetupGamepad(ToggleKey)
         return false
     end
 
-    local function GetCandidates()
+    -- ForCursor: include drag-only areas (window title bar, resize corner); the D-pad skips them
+    local function GetCandidates(ForCursor)
         local List = {}
-        for Inst in Library.GamepadActions do
+        for Inst, Actions in Library.GamepadActions do
             if Inst.Parent and IsShown(Inst) and Inst.AbsoluteSize.X > 0 then
-                table.insert(List, Inst)
+                if ForCursor or Actions.Activate or Actions.Adjust then
+                    table.insert(List, Inst)
+                end
             end
         end
         return List
@@ -2036,7 +2080,8 @@ function Library:SetupGamepad(ToggleKey)
     local CursorOn = false
     local CursorPos = Vector2.zero
     local MoveStick, ScrollStick = Vector2.zero, Vector2.zero
-    local DragActions -- slider being dragged with A held
+    local DragActions -- slider / window / resize corner being dragged with A held
+    local DragStart
 
     local Cursor = New("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2071,7 +2116,7 @@ function Library:SetupGamepad(ToggleKey)
     -- topmost registered control under the cursor (smallest one wins, e.g. a dropdown item over its list)
     local function ControlAt(Point)
         local Best, BestArea
-        for _, Inst in GetCandidates() do
+        for _, Inst in GetCandidates(true) do
             local Pos, Size = Inst.AbsolutePosition, Inst.AbsoluteSize
             if Point.X >= Pos.X and Point.X <= Pos.X + Size.X and Point.Y >= Pos.Y and Point.Y <= Pos.Y + Size.Y then
                 local Area = Size.X * Size.Y
@@ -2103,27 +2148,15 @@ function Library:SetupGamepad(ToggleKey)
         end
     end
 
-    local BumperDown = { L = false, R = false }
+    local BumperDown = { Prev = false, Next = false }
     local ComboUsed = false
 
-    local Keys = {
-        Enum.KeyCode.DPadUp,
-        Enum.KeyCode.DPadDown,
-        Enum.KeyCode.DPadLeft,
-        Enum.KeyCode.DPadRight,
-        Enum.KeyCode.ButtonA,
-        Enum.KeyCode.ButtonB,
-        Enum.KeyCode.ButtonL1,
-        Enum.KeyCode.ButtonR1,
-        Enum.KeyCode.Thumbstick1,
-        Enum.KeyCode.Thumbstick2,
-    }
-    if ToggleKey then
-        table.insert(Keys, ToggleKey)
-    end
+    -- Which controller button does what (changeable in Settings > Controller, or
+    -- Library:SetGamepadBind(Action, KeyCode)). The cursor is PreviousTab + NextTab together.
+    local Binds = Library.GamepadBinds
 
     local Pass, Sink = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
-    ContextActionService:BindActionAtPriority("ObsidianGamepad", function(_, State, Input)
+    local function HandleInput(_, State, Input)
         if Library.Unloaded then
             return Pass
         end
@@ -2147,10 +2180,10 @@ function Library:SetupGamepad(ToggleKey)
             return Sink
         end
 
-        -- bumpers: both together toggle the cursor; one alone (on release) switches tab
-        if Key == Enum.KeyCode.ButtonL1 or Key == Enum.KeyCode.ButtonR1 then
-            local Side = Key == Enum.KeyCode.ButtonL1 and "L" or "R"
-            local Other = Side == "L" and "R" or "L"
+        -- tab buttons: both together toggle the cursor; one alone (on release) switches tab
+        if Key == Binds.PreviousTab or Key == Binds.NextTab then
+            local Side = Key == Binds.PreviousTab and "Prev" or "Next"
+            local Other = Side == "Prev" and "Next" or "Prev"
             if State == Enum.UserInputState.Begin then
                 BumperDown[Side] = true
                 if BumperDown[Other] and Library.Toggled then
@@ -2160,17 +2193,17 @@ function Library:SetupGamepad(ToggleKey)
             elseif State == Enum.UserInputState.End then
                 BumperDown[Side] = false
                 if not ComboUsed and not BumperDown[Other] and Library.Toggled then
-                    SwitchTab(Side == "R" and 1 or -1)
+                    SwitchTab(Side == "Next" and 1 or -1)
                 end
-                if not BumperDown.L and not BumperDown.R then
+                if not BumperDown.Prev and not BumperDown.Next then
                     ComboUsed = false
                 end
             end
             return Library.Toggled and Sink or Pass
         end
 
-        -- A released: stop dragging a slider
-        if Key == Enum.KeyCode.ButtonA and State == Enum.UserInputState.End then
+        -- click released: stop dragging
+        if Key == Binds.Click and State == Enum.UserInputState.End then
             if DragActions then
                 DragActions = nil
                 return Sink
@@ -2182,7 +2215,7 @@ function Library:SetupGamepad(ToggleKey)
             return Pass
         end
 
-        if ToggleKey and Key == ToggleKey then
+        if Key == Binds.ToggleMenu then
             Library:Toggle()
             if not Library.Toggled then
                 SetCursor(false)
@@ -2194,20 +2227,27 @@ function Library:SetupGamepad(ToggleKey)
         end
         HideRobloxCursor()
 
-        if Key == Enum.KeyCode.ButtonA then
-            local Target = CursorOn and ControlAt(CursorPos + ScreenGui.AbsolutePosition) or Selected
+        if Key == Binds.Click then
+            local Screen = CursorPos + ScreenGui.AbsolutePosition
+            local Target = CursorOn and ControlAt(Screen) or Selected
             local Actions = Target and Library.GamepadActions[Target]
             if Actions then
                 if CursorOn and Actions.SetFromX then
                     DragActions = Actions
-                    Actions.SetFromX(CursorPos.X + ScreenGui.AbsolutePosition.X)
+                    Actions.SetFromX(Screen.X)
                 elseif Actions.Activate then
                     task.spawn(Actions.Activate)
+                elseif CursorOn and Actions.DragMove then
+                    DragActions = Actions
+                    DragStart = Screen
+                    if Actions.DragBegin then
+                        Actions.DragBegin()
+                    end
                 end
                 return Sink
             end
             return CursorOn and Sink or Pass
-        elseif Key == Enum.KeyCode.ButtonB then
+        elseif Key == Binds.Back then
             if CursorOn then
                 SetCursor(false)
                 return Sink
@@ -2230,7 +2270,33 @@ function Library:SetupGamepad(ToggleKey)
             return Sink
         end
         return Pass
-    end, false, Enum.ContextActionPriority.High.Value + 50, table.unpack(Keys))
+    end
+
+    local function BindKeys()
+        pcall(ContextActionService.UnbindAction, ContextActionService, "ObsidianGamepad")
+        local Keys = {
+            Enum.KeyCode.DPadUp,
+            Enum.KeyCode.DPadDown,
+            Enum.KeyCode.DPadLeft,
+            Enum.KeyCode.DPadRight,
+            Enum.KeyCode.Thumbstick1,
+            Enum.KeyCode.Thumbstick2,
+        }
+        for _, KeyCode in Binds do
+            if typeof(KeyCode) == "EnumItem" and not table.find(Keys, KeyCode) then
+                table.insert(Keys, KeyCode)
+            end
+        end
+        ContextActionService:BindActionAtPriority(
+            "ObsidianGamepad",
+            HandleInput,
+            false,
+            Enum.ContextActionPriority.High.Value + 50,
+            table.unpack(Keys)
+        )
+    end
+    BindKeys()
+    Library.RebindGamepad = BindKeys
 
     -- keep the highlight on the selected control; hide it when the mouse / touch is used
     Library:GiveSignal(RunService.RenderStepped:Connect(function(DeltaTime)
@@ -2254,7 +2320,11 @@ function Library:SetupGamepad(ToggleKey)
 
             local Screen = CursorPos + ScreenGui.AbsolutePosition
             if DragActions then
-                DragActions.SetFromX(Screen.X)
+                if DragActions.SetFromX then
+                    DragActions.SetFromX(Screen.X)
+                elseif DragActions.DragMove and DragStart then
+                    DragActions.DragMove(Screen - DragStart)
+                end
             end
             Selected = DragActions and Selected or ControlAt(Screen)
         end
@@ -2333,6 +2403,20 @@ function Library:MakeDraggable(UI: GuiObject, DragFrame: GuiObject, IgnoreToggle
                 UDim2.new(FramePos.X.Scale, FramePos.X.Offset + Delta.X, FramePos.Y.Scale, FramePos.Y.Offset + Delta.Y)
         end
     end))
+
+    -- controller cursor: hold A on the drag area and move
+    local PadStart
+    Library:SetGamepadAction(DragFrame, {
+        DragBegin = function()
+            PadStart = UI.Position
+        end,
+        DragMove = function(Delta)
+            if not PadStart or (IsMainWindow and Library.CantDragForced) then
+                return
+            end
+            UI.Position = UDim2.new(PadStart.X.Scale, PadStart.X.Offset + Delta.X, PadStart.Y.Scale, PadStart.Y.Offset + Delta.Y)
+        end,
+    })
 end
 
 function Library:MakeResizable(UI: GuiObject, DragFrame: GuiObject, Callback: () -> ()?)
@@ -2387,6 +2471,28 @@ function Library:MakeResizable(UI: GuiObject, DragFrame: GuiObject, Callback: ()
             end
         end
     end))
+
+    -- controller cursor: hold A on the resize corner and move
+    local PadStart
+    Library:SetGamepadAction(DragFrame, {
+        DragBegin = function()
+            PadStart = UI.Size
+        end,
+        DragMove = function(Delta)
+            if not PadStart then
+                return
+            end
+            UI.Size = UDim2.new(
+                PadStart.X.Scale,
+                math.clamp(PadStart.X.Offset + Delta.X, Library.MinSize.X, math.huge),
+                PadStart.Y.Scale,
+                math.clamp(PadStart.Y.Offset + Delta.Y, Library.MinSize.Y, math.huge)
+            )
+            if Callback then
+                Library:SafeCallback(Callback)
+            end
+        end,
+    })
 end
 
 function Library:MakeCover(Holder: GuiObject, Place: string)
@@ -9913,6 +10019,7 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = ProfileText,
             })
+            Library:FitText(StatusLabel, 12)
 
             local SleepAfter = 60
             local LastActive = tick()
@@ -9927,11 +10034,46 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
             local StatusColors = {
                 Online = Color3.fromRGB(52, 199, 89),
                 Sleep = Color3.fromRGB(255, 204, 0),
-                Offline = Color3.fromRGB(142, 142, 147),
+                ["Tabbed out"] = Color3.fromRGB(142, 142, 147),
             }
 
+            -- Uptime today: counts only while Online, resets at midnight (local time) and is
+            -- kept across re-executions on the same day (when file functions exist).
+            local UptimePath = "ObsidianLiquidUptime.json"
+            local Today = os.date("%Y-%m-%d")
+            Library.UptimeToday = 0
+            pcall(function()
+                if isfile and readfile and isfile(UptimePath) then
+                    local Data = HttpService:JSONDecode(readfile(UptimePath))
+                    if typeof(Data) == "table" and Data.Day == Today then
+                        Library.UptimeToday = tonumber(Data.Seconds) or 0
+                    end
+                end
+            end)
+            local function SaveUptime()
+                pcall(function()
+                    if writefile then
+                        writefile(UptimePath, HttpService:JSONEncode({ Day = Today, Seconds = math.floor(Library.UptimeToday) }))
+                    end
+                end)
+            end
+            Library:OnUnload(SaveUptime)
+
             task.spawn(function()
+                local TabbedOutSince
+                local LastTick = tick()
+                local SaveTimer = 0
                 while not Library.Unloaded and ProfileCard.Parent do
+                    local Now = tick()
+                    local Elapsed = Now - LastTick
+                    LastTick = Now
+
+                    local Day = os.date("%Y-%m-%d")
+                    if Day ~= Today then
+                        Today = Day
+                        Library.UptimeToday = 0
+                    end
+
                     local Character = LocalPlayer.Character
                     local Root = Character and Character:FindFirstChild("HumanoidRootPart")
                     if Root then
@@ -9943,14 +10085,32 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
 
                     local Status = "Online"
                     if not Library.IsRobloxFocused then
-                        Status = "Offline"
-                    elseif tick() - LastActive >= SleepAfter then
-                        Status = "Sleep"
+                        Status = "Tabbed out"
+                        TabbedOutSince = TabbedOutSince or Now
+                    else
+                        TabbedOutSince = nil
+                        if Now - LastActive >= SleepAfter then
+                            Status = "Sleep"
+                        end
                     end
 
-                    if StatusLabel.Text ~= Status then
-                        StatusLabel.Text = Status
-                        StatusDot.BackgroundColor3 = StatusColors[Status]
+                    if Status == "Online" then
+                        Library.UptimeToday += Elapsed
+                    end
+
+                    local Text = Status
+                    if Status == "Online" then
+                        Text = "Online · " .. Library.FormatDuration(Library.UptimeToday)
+                    elseif Status == "Tabbed out" then
+                        Text = "Tabbed out · " .. Library.FormatDuration(Now - TabbedOutSince)
+                    end
+                    StatusLabel.Text = Text
+                    StatusDot.BackgroundColor3 = StatusColors[Status]
+
+                    SaveTimer += Elapsed
+                    if SaveTimer >= 30 then
+                        SaveTimer = 0
+                        SaveUptime()
                     end
                     task.wait(1)
                 end
@@ -10716,7 +10876,7 @@ New("UIPadding", {
                     Parent = GroupboxContainer,
                 })
 
-CollapseButton.MouseButton1Click:Connect(function()
+local function ToggleCollapse()
                     if IsGroupboxDragging() then return end
 
                     IsOpen = not IsOpen
@@ -10731,7 +10891,9 @@ Arrow.ImageRectSize = IsOpen and (ArrowUpIcon and ArrowUpIcon.ImageRectSize or V
                             GroupboxHolder.Size = UDim2.new(1, 0, 0, 34)
                         end
                     end)
-                end)
+                end
+                CollapseButton.MouseButton1Click:Connect(ToggleCollapse)
+                Library:SetGamepadAction(CollapseButton, { Activate = ToggleCollapse }) -- controller: A opens / closes
             end
 
             local Groupbox = {
@@ -12193,6 +12355,9 @@ end
 
     Window:SetProfileField("Method", GetExecutorName())
     Window:SetProfileField("Executions", ExecutionCount)
+    Window:SetProfileField("Uptime today", function()
+        return Library.FormatDuration(Library.UptimeToday or 0)
+    end)
 
     function Window:GetProfileTab()
         if ProfileTab then
@@ -12308,11 +12473,7 @@ end
 
     --// Controller support (WindowInfo.GamepadSupport = false turns it off) \\--
     if WindowInfo.GamepadSupport ~= false then
-        local ToggleKey = WindowInfo.GamepadToggleKey
-        if ToggleKey == nil then
-            ToggleKey = Enum.KeyCode.ButtonSelect
-        end
-        Library:SetupGamepad(ToggleKey or nil)
+        Library:SetupGamepad(WindowInfo.GamepadToggleKey) -- nil keeps the default, false = no menu button
     end
 
     --// Chatbox \\--

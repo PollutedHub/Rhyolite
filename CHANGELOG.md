@@ -1,3 +1,15 @@
+## 30.11.2026 (ObsidianLiquid, update 8)
+
+```diff
+[features]
++ Controller cursor can drag windows (hold A on the title bar) and resize them (hold A on the corner)
++ Collapsible groupboxes open / close with the controller
++ Settings > Controller: change the button for Open/close menu, Click, Back, Previous tab, Next tab
++   (saved to <Folder>/controller.json; Library:SetGamepadBind(Action, KeyCode) from code)
++ Player card: "Tabbed out · 2m 13s" while the Roblox window isn't focused
++ Uptime today: counts only while Online, resets at midnight, shown on the card and profile page
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 7)
 
 ```diff

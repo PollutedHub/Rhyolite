@@ -1371,6 +1371,13 @@ function Library:SetGlass(Enabled: boolean)
     Library:UpdateGlassBlur()
 end
 
+-- The Theme Manager sets the window background image through the library.
+function Library:SetBackgroundImage(Image: string)
+    if Library.Window and Library.Window.SetBackgroundImage then
+        Library.Window:SetBackgroundImage(typeof(Image) == "string" and Image or "")
+    end
+end
+
 function Library:SetDPIScale(DPIScale: number)
     Library.DPIScale = DPIScale / 70
     Library.MinSize = Library.OriginalMinSize * Library.DPIScale

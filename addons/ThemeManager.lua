@@ -966,6 +966,11 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
                     ThemeManager:SaveGlassSettings()
                 end,
             }),
+            Themesbox:AddLabel({
+                Text = "Background blur needs Roblox Graphics Quality 8 or higher (not Automatic).",
+                DoesWrap = true,
+                Visible = false,
+            }),
         }
     end
 
@@ -1249,7 +1254,11 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
     OutlineColor:OnChanged(UpdateTheme)
     FontColor:OnChanged(UpdateTheme)
     FontFace:OnChanged(function(Value) ThemeManager.Library:SetFont(Enum.Font[Value]) end)
-    BackgroundImage:OnChanged(function(Value) ThemeManager.Library:SetBackgroundImage(Value) end)
+    BackgroundImage:OnChanged(function(Value)
+        if ThemeManager.Library.SetBackgroundImage then
+            ThemeManager.Library:SetBackgroundImage(Value)
+        end
+    end)
 
     --// Load default
     ThemeManager:LoadDefault()

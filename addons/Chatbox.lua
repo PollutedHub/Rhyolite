@@ -3479,6 +3479,26 @@ return function(Env)
     end
     Window.ChatAddMessage = AddMessage
 
+    --// Turn the chatbox on / off at any time (hides its sidebar button and closes the window)
+    Library.ChatboxEnabled = true
+    function Window:SetChatboxEnabled(Enabled: boolean)
+        Library.ChatboxEnabled = Enabled and true or false
+        ChatTabButton.Visible = Library.ChatboxEnabled
+        if not Library.ChatboxEnabled and ChatOpen then
+            ToggleChat()
+        end
+    end
+    function Window:OpenChat()
+        if Library.ChatboxEnabled and not ChatOpen then
+            ToggleChat()
+        end
+    end
+    function Window:CloseChat()
+        if ChatOpen then
+            ToggleChat()
+        end
+    end
+
     -- Automatic local-player ban checker
     task.spawn(function()
         local HttpService = game:GetService("HttpService")

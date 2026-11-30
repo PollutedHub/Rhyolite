@@ -1,5 +1,7 @@
 # ObsidianLiquid
 
+**Docs:** open `docs/index.html` (or enable GitHub Pages on the `docs` folder).
+
 A modified [Obsidian UI Library](https://docs.mspaint.cc/obsidian) with an iOS-style **Liquid Glass** theme and a separate chatbox addon.
 
 ## Loading

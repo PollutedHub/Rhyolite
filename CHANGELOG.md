@@ -1,6 +1,8 @@
 ## 30.11.2026 (ObsidianLiquid, update 10)
 
 ```diff
++ Window:SetChatboxEnabled(bool), Window:OpenChat(), Window:CloseChat()
++ docs/index.html: documentation for everything new
 [changes]
 ~ Liquid Glass is the default: on when the window is created (WindowInfo.LiquidGlass = false to opt out)
 ~ Theme Manager uses Liquid Glass when no default theme is saved

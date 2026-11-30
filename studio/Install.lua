@@ -21,7 +21,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayerScripts = game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
 
-local Repo = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/main/"
+local Repo = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/"
 local Files = {
     Library = Repo .. "Library.lua",
     ThemeManager = Repo .. "addons/ThemeManager.lua",

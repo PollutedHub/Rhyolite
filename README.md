@@ -9,7 +9,7 @@ A Roblox UI library with an iOS-style **Liquid Glass** theme, a player card and 
 ## Loading
 
 ```lua
-local repo = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/main/"
+local repo = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/"
 local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
 local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
 local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()

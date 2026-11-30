@@ -288,12 +288,12 @@ hr.dv{border:0;border-top:1px solid #2a2a2a;margin:2px 0;width:100%}
 
 <h2 id="installation">Installation</h2>
 <p>Load the library and its addons from the repository:</p>
-<div class="cb"><pre><code><span class="k">local</span> repo = <span class="s">"https://raw.githubusercontent.com/PollutedHub/Rhyolite/main/"</span>
+<div class="cb"><pre><code><span class="k">local</span> repo = <span class="s">"https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/"</span>
 <span class="k">local</span> Library = loadstring(game:HttpGet(repo .. <span class="s">"Library.lua"</span>))()
 <span class="k">local</span> ThemeManager = loadstring(game:HttpGet(repo .. <span class="s">"addons/ThemeManager.lua"</span>))()
 <span class="k">local</span> SaveManager = loadstring(game:HttpGet(repo .. <span class="s">"addons/SaveManager.lua"</span>))()</code></pre></div>
 <p>The chatbox (<code>addons/Chatbox.lua</code>) is loaded by <code>CreateWindow</code> on its own. You don't need a line for it.</p>
-<div class="note">GitHub caches files for about 5 minutes. To get a new version straight away, replace <code>main</code> in the URL with a commit hash.</div>
+<div class="note">GitHub caches files for about 5 minutes. To get a new version straight away, replace <code>refs/heads/main</code> in the URL with a commit hash.</div>
 
 <h2 id="studio">Roblox Studio</h2>
 <p>The library also runs in Studio. Paste <code>studio/Install.lua</code> into the Command Bar (View, Command Bar) while not play-testing and press Enter. It creates:</p>

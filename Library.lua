@@ -1106,6 +1106,9 @@ end
 --   Card   = groupboxes / tabboxes (Groupbox opacity slider)
 --   Clear  = sidebar, content area, bottom bar: no tint of their own
 local function GetGlassTarget(Inst, Color)
+    if Inst:GetAttribute("GlassSolid") then
+        return nil -- pop-up menus stay solid so what's behind them doesn't show through
+    end
     local Role = Inst:GetAttribute("GlassRole")
     if Role == "Window" then
         return 1 - math.clamp(Library.GlassWindowOpacity, 0, 100) / 100
@@ -2106,6 +2109,12 @@ function Library:SetupGamepad(ToggleKey)
     New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Cursor })
     New("UIStroke", { Color = "AccentColor", Thickness = 2, Parent = Cursor })
 
+    -- The point under the cursor, read from the cursor frame itself so it is always in the same
+    -- coordinate space as the controls (ScreenGui.AbsolutePosition can differ by the top-bar inset).
+    local function CursorPoint()
+        return Cursor.AbsolutePosition + Cursor.AbsoluteSize / 2
+    end
+
     local function HideRobloxCursor()
         pcall(function()
             GamepadService:DisableGamepadCursor()
@@ -2238,7 +2247,7 @@ function Library:SetupGamepad(ToggleKey)
         HideRobloxCursor()
 
         if Key == Binds.Click then
-            local Screen = CursorPos + ScreenGui.AbsolutePosition
+            local Screen = CursorPoint()
             local Target = CursorOn and ControlAt(Screen) or Selected
             local Actions = Target and Library.GamepadActions[Target]
             if Actions then
@@ -2334,10 +2343,10 @@ function Library:SetupGamepad(ToggleKey)
             Cursor.Position = UDim2.fromOffset(CursorPos.X, CursorPos.Y)
 
             if ScrollStick.Magnitude > 0 then
-                ScrollAt(CursorPos + ScreenGui.AbsolutePosition, ScrollStick.Y * 900 * DeltaTime)
+                ScrollAt(CursorPoint(), ScrollStick.Y * 900 * DeltaTime)
             end
 
-            local Screen = CursorPos + ScreenGui.AbsolutePosition
+            local Screen = CursorPoint()
             if DragActions then
                 if DragActions.SetFromX then
                     DragActions.SetFromX(Screen.X)
@@ -2976,6 +2985,9 @@ function Library:AddContextMenu(
             Parent = ParentGui,
         })
     end
+    -- dropdown lists, colour pickers etc. stay solid with Liquid Glass
+    Menu:SetAttribute("GlassSolid", true)
+    Library:RemoveGlass(Menu)
     table.insert(
         Library.Scales,
         New("UIScale", {

@@ -1168,7 +1168,7 @@ function Library:ApplyGlass(Inst, Props)
     Inst.BackgroundTransparency = IsRole and Target or math.max(Original, Target)
 
     -- soft top-down sheen on the window and the cards only
-    if (Role == "Window" or Role == "Card" or Role == "Watermark") and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
+    if (Role == "Window" or Role == "Card" or Role == "Watermark") and not Inst:GetAttribute("GlassNoSheen") and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
         local Sheen = Instance.new("UIGradient")
         Sheen.Name = "GlassSheen"
         Sheen.Rotation = 90
@@ -2373,6 +2373,85 @@ function Library:SetupGamepad(ToggleKey)
     Library:OnUnload(function()
         pcall(ContextActionService.UnbindAction, ContextActionService, "ObsidianGamepad")
     end)
+end
+
+--// Rounded panels without overlapping pieces \\--
+-- A background whose chosen corners are rounded, built from a straight body plus clipped
+-- caps. Nothing overlaps, so translucent glass shows no darker seams or "boxes".
+-- Info = { Color = "SchemeName", Role = "Card" | "Sidebar" | ..., Corners = { TopLeft = true, ... },
+--          Transparency = 0, Radius = number?, Static = boolean?, ZIndex = number?, Name = string? }
+Library.RoundedPanelUpdaters = {}
+function Library:CreateRoundedPanel(Parent: GuiObject, Info)
+    local Corners = Info.Corners or {}
+    local HasTop = Corners.TopLeft or Corners.TopRight
+    local HasBottom = Corners.BottomLeft or Corners.BottomRight
+    local ZIndex = Info.ZIndex or 1
+
+    local Panel = Instance.new("Frame")
+    Panel.Name = Info.Name or "RoundedPanel"
+    Panel.BackgroundTransparency = 1
+    Panel.Size = UDim2.fromScale(1, 1)
+    Panel.ZIndex = ZIndex
+    Panel.Parent = Parent
+
+    local function Piece(PieceParent)
+        local Frame = New("Frame", {
+            BackgroundColor3 = Info.Color,
+            BackgroundTransparency = Info.Transparency or 0,
+            BorderSizePixel = 0,
+            ZIndex = ZIndex,
+            Parent = PieceParent,
+        })
+        Frame:SetAttribute("GlassNoSheen", true) -- one gradient per piece would show seams
+        if Info.Role then
+            Library:SetGlassRole(Frame, Info.Role)
+        end
+        return Frame
+    end
+
+    local Body = Piece(Panel)
+    local Caps = {}
+    local function AddCap(IsTop, Left, Right)
+        local Clip = Instance.new("Frame")
+        Clip.BackgroundTransparency = 1
+        Clip.ClipsDescendants = true
+        Clip.ZIndex = ZIndex
+        Clip.Parent = Panel
+        local Fill = Piece(Clip)
+        local Corner = Instance.new("UICorner")
+        Corner.Parent = Fill
+        table.insert(Caps, { Clip = Clip, Fill = Fill, Corner = Corner, IsTop = IsTop, Left = Left, Right = Right })
+    end
+    if HasTop then
+        AddCap(true, Corners.TopLeft, Corners.TopRight)
+    end
+    if HasBottom then
+        AddCap(false, Corners.BottomLeft, Corners.BottomRight)
+    end
+
+    local function Update(Radius)
+        Radius = math.max(tonumber(Radius) or 0, 0)
+        local TopRadius = HasTop and Radius or 0
+        local BottomRadius = HasBottom and Radius or 0
+        Body.Position = UDim2.fromOffset(0, TopRadius)
+        Body.Size = UDim2.new(1, 0, 1, -(TopRadius + BottomRadius))
+        for _, Cap in Caps do
+            Cap.Clip.Position = Cap.IsTop and UDim2.fromScale(0, 0) or UDim2.new(0, 0, 1, -Radius)
+            Cap.Clip.Size = UDim2.new(1, 0, 0, Radius)
+            Cap.Corner.CornerRadius = UDim.new(0, Radius)
+            -- stretch past the clip on sides that must stay square
+            local ExtraLeft = Cap.Left and 0 or Radius
+            local ExtraRight = Cap.Right and 0 or Radius
+            Cap.Fill.Position = UDim2.new(0, -ExtraLeft, 0, Cap.IsTop and 0 or -Radius)
+            Cap.Fill.Size = UDim2.new(1, ExtraLeft + ExtraRight, 0, Radius * 2)
+        end
+    end
+    Update(Info.Radius or Library.CornerRadius)
+    if not Info.Static then
+        table.insert(Library.RoundedPanelUpdaters, Update) -- follows Window:SetCornerRadius
+    end
+
+    return Panel
 end
 
 function Library:MakeDraggable(UI: GuiObject, DragFrame: GuiObject, IgnoreToggled: boolean?, IsMainWindow: boolean?)
@@ -9902,16 +9981,23 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
         --// Tabs \\--
         -- Glass layer behind the whole left column (tabs + player card). Invisible unless
         -- Liquid Glass is on; then it uses the Sidebar opacity slider.
-        SidebarGlass = New("Frame", {
-            BackgroundColor3 = "BackgroundColor",
-            BackgroundTransparency = 1,
-            Name = "SidebarGlass",
-            Position = UDim2.fromOffset(0, 49),
-            Size = UDim2.new(0, InitialLeftWidth, 1, -70),
+        -- It runs to the bottom of the window with a rounded bottom-left corner, so there is
+        -- no separate box under the player card.
+        SidebarGlass = Instance.new("Frame")
+        SidebarGlass.BackgroundTransparency = 1
+        SidebarGlass.Name = "SidebarGlass"
+        SidebarGlass.Position = UDim2.fromOffset(0, 49)
+        SidebarGlass.Size = UDim2.new(0, InitialLeftWidth, 1, -49)
+        SidebarGlass.ZIndex = 0
+        SidebarGlass.Parent = MainFrame
+        Library:CreateRoundedPanel(SidebarGlass, {
+            Color = "BackgroundColor",
+            Role = "Sidebar",
+            Transparency = 1,
+            Corners = { BottomLeft = true },
+            Radius = WindowInfo.CornerRadius,
             ZIndex = 0,
-            Parent = MainFrame,
         })
-        Library:SetGlassRole(SidebarGlass, "Sidebar")
 
         Tabs = New("ScrollingFrame", {
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -10205,6 +10291,9 @@ end
 
         Library.CornerRadius = Radius
         WindowInfo.CornerRadius = Radius
+        for _, UpdatePanel in Library.RoundedPanelUpdaters do
+            UpdatePanel(Radius)
+        end
 
         ResizeButton.Position = UDim2.new(1, -Radius / 4, 0, 0)
         BottomBackground.Size = UDim2.new(1, 0, 0, 20 + Radius)
@@ -10270,7 +10359,7 @@ end
         TitleHolder.Size = UDim2.new(0, Width, 1, 0)
         RightWrapper.Size = UDim2.new(1, -Width - 57 - 1, 1, -16)
         Tabs.Size = UDim2.new(0, Width, 1, -70 - ProfileHeight)
-        SidebarGlass.Size = UDim2.new(0, Width, 1, -70)
+        SidebarGlass.Size = UDim2.new(0, Width, 1, -49)
         if ProfileCard then
             ProfileCard.Size = UDim2.fromOffset(Width, ProfileHeight)
         end
@@ -12488,6 +12577,11 @@ end
                 Window:ShowProfile()
             end,
         })
+    end
+
+    --// Liquid Glass is on by default (WindowInfo.LiquidGlass = false to start without it) \\--
+    if WindowInfo.LiquidGlass ~= false then
+        Library:SetGlass(true)
     end
 
     --// Controller support (WindowInfo.GamepadSupport = false turns it off) \\--

@@ -1,3 +1,14 @@
+## 30.11.2026 (ObsidianLiquid, update 10)
+
+```diff
+[changes]
+~ Liquid Glass is the default: on when the window is created (WindowInfo.LiquidGlass = false to opt out)
+~ Theme Manager uses Liquid Glass when no default theme is saved
+[fixes]
+- Glass "boxes" overlapping under the player card and on the chatbox bars: backgrounds are now
+-   built from seam-free pieces (Library:CreateRoundedPanel), sidebar glass runs to the window corner
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 9)
 
 ```diff

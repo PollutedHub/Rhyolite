@@ -554,6 +554,11 @@ end
 
 function ThemeManager:LoadDefault()
     local ThemeName, Success, FetchErrorMessage = ThemeManager:GetDefaultTheme()
+    if FetchErrorMessage == "Default theme is not set" or FetchErrorMessage == "Invalid path provided" then
+        -- no saved default: Liquid Glass
+        ThemeManager.Library.Options.ThemeManager_ThemeList:SetValue("Liquid Glass")
+        return
+    end
     if not Success or FetchErrorMessage then
         if FetchErrorMessage ~= "Default theme is not set" then
             ThemeManager.Library:Notify(string.format("Failed to apply default theme: %s", FetchErrorMessage))

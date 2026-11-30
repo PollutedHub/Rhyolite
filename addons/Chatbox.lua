@@ -231,6 +231,18 @@ return function(Env)
         Parent = ChatTitleBar,
     })
     GlassRole(ChatTitlePatch, "Clear")
+    if Library.CreateRoundedPanel then
+        -- glass: the bar's own background is cleared and drawn by a seam-free panel instead
+        GlassRole(ChatTitleBar, "Clear")
+        Library:CreateRoundedPanel(ChatTitleBar, {
+            Color = "ChatTopBarColor",
+            Role = "Card",
+            Corners = { TopLeft = true, TopRight = true },
+            Radius = Library.CornerRadius,
+            Static = true,
+            ZIndex = 1,
+        })
+    end
 
     New("TextLabel", {
         BackgroundTransparency = 1,
@@ -1273,6 +1285,17 @@ return function(Env)
         Parent = InputBar,
     })
     GlassRole(InputBarPatch, "Clear")
+    if Library.CreateRoundedPanel then
+        GlassRole(InputBar, "Clear")
+        Library:CreateRoundedPanel(InputBar, {
+            Color = "ChatBottomBarColor",
+            Role = "Card",
+            Corners = { BottomLeft = true, BottomRight = true },
+            Radius = Library.CornerRadius,
+            Static = true,
+            ZIndex = 1,
+        })
+    end
 
     local ReplyBanner = New("Frame", {
         BackgroundColor3 = Color3.fromRGB(35, 37, 42),

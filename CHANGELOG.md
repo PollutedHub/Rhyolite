@@ -1,3 +1,11 @@
+## 30.11.2026 (Rhyolite, update 13)
+
+```diff
++ UI Loader in Settings: paste a loadstring, its UI opens inside a new OffLoad tab with a loading bar, scaled to fit
++ Pop out / Close buttons for loaded UIs
++ Library:LoadExternalUI(Source, Options), Library:CreateUILoader(Groupbox)
+```
+
 ## 30.11.2026 (Rhyolite, update 12)
 
 ```diff

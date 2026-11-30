@@ -1566,6 +1566,11 @@ function ThemeManager:ApplyToTab(Tab: any, IconName: string)
         ThemeManager:CreateControllerSettings(Tab:AddLeftGroupbox("Controller", "gamepad-2"))
     end
 
+    -- UI Loader: paste a loadstring, its UI opens inside an OffLoad tab (ThemeManager.NoUILoader = true to skip)
+    if not ThemeManager.NoUILoader and ThemeManager.Library.CreateUILoader and Tab.AddRightGroupbox then
+        ThemeManager.Library:CreateUILoader(Tab:AddRightGroupbox("UI Loader", "app-window"))
+    end
+
     return Result
 end
 

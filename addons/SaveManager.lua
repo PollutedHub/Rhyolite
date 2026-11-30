@@ -144,6 +144,7 @@ local SaveManager = {} do
             "ThemeManager_Gamepad_ToggleMenu", "ThemeManager_Gamepad_Click", "ThemeManager_Gamepad_Back",
             "ThemeManager_Gamepad_PreviousTab", "ThemeManager_Gamepad_NextTab", "ThemeManager_GamepadMode", -- controller
             "SearchColor", "SearchTextColor", "ChatTopBarColor", "ChatBottomBarColor", "ChatTextColor", -- extra theme colours
+            "UILoaderSource", -- UI Loader
         })
     end
 

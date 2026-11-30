@@ -866,6 +866,8 @@ export type Library = {
     SetBackgroundImage: (self: Library, Image: string, ScaleType: string?) -> (),
     SetFloatingImage: (self: Library, Image: string?, Options: { [string]: any }?) -> (),
     ResolveImage: (self: Library, Image: string, Callback: (string) -> ()) -> (),
+    LoadExternalUI: (self: Library, Source: string, Options: { Title: string?, Icon: string?, Timeout: number? }?) -> any,
+    CreateUILoader: (self: Library, Groupbox: any) -> (),
     Scheme: Scheme,
     Registry: { [GuiObject]: { [string]: string | () -> Color3 } },
     DPIRegistry: { [GuiObject]: { [string]: any } },

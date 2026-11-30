@@ -23,6 +23,10 @@ local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/P
 | `addons/ThemeManager.lua` | Themes, including **Liquid Glass** and the animated **SirMeme** |
 | `addons/SaveManager.lua` | Configs |
 
+## UI Loader
+
+Settings has a **UI Loader** box: paste a loadstring and press **Load UI**. The script runs, a new **OffLoad** tab opens (then OffLoad2, OffLoad3...) with a loading bar, and the window the script makes is moved inside that tab, scaled down to fit. Good for small screens. **Pop out** puts the window back where it was, **Close** closes it. From code: `Library:LoadExternalUI(Source)`. Hide the box with `ThemeManager.NoUILoader = true`.
+
 ## SirMeme theme
 
 Pick **SirMeme** in the Theme Manager: the Sir Meme logo is the window background and small Sir Meme logos float slowly up the window. Any theme can do this, see `Library:SetFloatingImage(Image, Options)`; a custom theme saved while it's on keeps the floating image.

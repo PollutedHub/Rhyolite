@@ -8313,6 +8313,441 @@ end
     Library.Notch = Notch
     return Notch
 end
+--// UI Loader: runs a loadstring and shows the UI it makes inside a groupbox on a new "OffLoad" tab \\--
+-- Handy on small screens: the other script's window is scaled down to fit inside this one.
+Library.OffLoadCount = 0
+
+-- every ScreenGui under the places scripts put their UI
+local function GetUIRoots()
+    local Roots = {}
+    local function Add(Root)
+        if Root and not table.find(Roots, Root) then
+            table.insert(Roots, Root)
+        end
+    end
+    pcall(function()
+        if gethui then
+            Add(gethui())
+        end
+    end)
+    pcall(function()
+        Add(CoreGui)
+    end)
+    pcall(function()
+        Add(Players.LocalPlayer:FindFirstChildOfClass("PlayerGui"))
+    end)
+    return Roots
+end
+
+local function ListScreenGuis()
+    local Found = {}
+    for _, Root in GetUIRoots() do
+        pcall(function()
+            for _, Child in Root:GetChildren() do
+                if Child:IsA("ScreenGui") then
+                    Found[Child] = true
+                end
+            end
+        end)
+    end
+    return Found
+end
+
+-- the main window of a ScreenGui: the biggest visible frame, looking inside full-screen see-through holders
+local function FindMainFrame(Gui)
+    if not Gui.Parent or not Gui.Enabled then
+        return nil
+    end
+    local Screen = Gui.AbsoluteSize
+    local ScreenArea = math.max(Screen.X * Screen.Y, 1)
+    local Level = Gui:GetChildren()
+
+    for _ = 1, 4 do
+        local Best, BestArea
+        for _, Child in Level do
+            if Child:IsA("GuiObject") and Child.Visible then
+                local Size = Child.AbsoluteSize
+                local Area = Size.X * Size.Y
+                if Size.X >= 120 and Size.Y >= 80 and (not BestArea or Area > BestArea) then
+                    Best, BestArea = Child, Area
+                end
+            end
+        end
+        if not Best then
+            return nil
+        end
+        if BestArea < ScreenArea * 0.85 or Best.BackgroundTransparency < 0.95 then
+            return Best
+        end
+        Level = Best:GetChildren()
+    end
+    return nil
+end
+
+-- Runs Source (a loadstring / script) and moves the window it creates into a new tab.
+-- Returns the tab. Executor only: it needs loadstring.
+function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
+    Options = Options or {}
+    local Window = Library.Window
+    assert(Window, "Create a window before using the UI Loader")
+    assert(typeof(Source) == "string", "Expected string for Source got: " .. typeof(Source))
+
+    Library.OffLoadCount += 1
+    local TabName = Library.OffLoadCount == 1 and "OffLoad" or ("OffLoad" .. Library.OffLoadCount)
+    while Library.Tabs[TabName] do
+        Library.OffLoadCount += 1
+        TabName = "OffLoad" .. Library.OffLoadCount
+    end
+
+    local Tab = Window:AddTab(TabName, Options.Icon or "app-window")
+    -- one full-width column, so the loaded UI gets as much room as possible
+    function Tab:RefreshSides()
+        Tab.Sides[1].Position = UDim2.fromScale(0, 0)
+        Tab.Sides[1].Size = UDim2.fromScale(1, 1)
+        Tab.Sides[2].Visible = false
+    end
+    Tab:RefreshSides()
+
+    local Groupbox = Tab:AddLeftGroupbox(Options.Title or "Loaded UI", "app-window")
+
+    local Host = New("Frame", {
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        Size = UDim2.new(1, 0, 0, 52),
+        Parent = Groupbox.Container,
+    })
+
+    --// loading bar \\--
+    local LoadPanel = New("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 52),
+        Parent = Host,
+    })
+    local StatusLabel = New("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 20),
+        Text = "Running script...",
+        TextSize = 14,
+        TextTransparency = 0.2,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Parent = LoadPanel,
+    })
+    local BarBack = New("Frame", {
+        BackgroundColor3 = "MainColor",
+        Position = UDim2.fromOffset(0, 28),
+        Size = UDim2.new(1, 0, 0, 10),
+        Parent = LoadPanel,
+    })
+    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = BarBack })
+    Library:AddOutline(BarBack)
+    local BarFill = New("Frame", {
+        BackgroundColor3 = "AccentColor",
+        Size = UDim2.fromScale(0, 1),
+        Parent = BarBack,
+    })
+    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = BarFill })
+
+    local Progress = 0
+    local function SetProgress(Value, Text)
+        Progress = math.clamp(Value, 0, 1)
+        TweenService:Create(BarFill, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {
+            Size = UDim2.fromScale(Progress, 1),
+        }):Play()
+        if Text then
+            StatusLabel.Text = Text
+        end
+    end
+    local function Fail(Text)
+        SetProgress(1, Text)
+        BarFill.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
+    end
+
+    local State = {
+        Tab = Tab,
+        Groupbox = Groupbox,
+        Connections = {},
+    }
+
+    local function Disconnect()
+        for _, Connection in State.Connections do
+            Connection:Disconnect()
+        end
+        table.clear(State.Connections)
+    end
+
+    local function LeaveTab()
+        Tab:SetVisible(false)
+        if Library.ActiveTab == nil or Library.ActiveTab == Tab then
+            for _, Other in Library.Tabs do
+                if Other ~= Tab and Other.Button and Other.Button.Visible and Other.Show then
+                    Other:Show()
+                    break
+                end
+            end
+        end
+    end
+
+    -- puts the window back where the script made it
+    local PopOutButton
+    PopOutButton = Groupbox:AddButton({
+        Text = "Pop out",
+        Func = function()
+            local Main = State.Main
+            if not Main or not State.Original then
+                return
+            end
+            Disconnect()
+            pcall(function()
+                Main.Parent = State.Original.Parent
+                Main.AnchorPoint = State.Original.AnchorPoint
+                Main.Size = State.Original.Size
+                Main.Position = State.Original.Position
+            end)
+            State.Main = nil
+            LeaveTab()
+        end,
+    })
+    PopOutButton:AddButton({
+        Text = "Close",
+        Risky = true,
+        Func = function()
+            Disconnect()
+            pcall(function()
+                if State.Main then
+                    State.Main:Destroy()
+                end
+                if State.Gui then
+                    State.Gui:Destroy()
+                end
+            end)
+            State.Main = nil
+            LeaveTab()
+        end,
+    })
+    PopOutButton:SetVisible(false)
+
+    Tab:Show()
+
+    task.spawn(function()
+        if typeof(loadstring) ~= "function" then
+            return Fail("loadstring isn't available here (it needs an executor)")
+        end
+
+        local Fn, CompileError = loadstring(Source)
+        if not Fn then
+            return Fail("Script error: " .. tostring(CompileError))
+        end
+
+        local Before = ListScreenGuis()
+        local RunError = nil
+        local Finished = false
+        task.spawn(function()
+            local Ok, Err = pcall(Fn)
+            if not Ok then
+                RunError = tostring(Err)
+            end
+            Finished = true
+        end)
+
+        --// wait for a new window to appear \\--
+        local Timeout = Options.Timeout or 25
+        local Started = os.clock()
+        local Main, Gui
+        while os.clock() - Started < Timeout and not Library.Unloaded do
+            for Candidate in ListScreenGuis() do
+                if not Before[Candidate] and Candidate ~= Library.ScreenGui then
+                    local Found = FindMainFrame(Candidate)
+                    if Found then
+                        Main, Gui = Found, Candidate
+                        break
+                    end
+                end
+            end
+            if Main then
+                break
+            end
+            if RunError and os.clock() - Started > 3 then
+                break
+            end
+            -- creeps towards 60% while the script downloads / builds
+            SetProgress(Progress + (0.6 - Progress) * 0.08, Finished and "Waiting for the UI..." or "Running script...")
+            task.wait(0.2)
+        end
+
+        if not Main then
+            if RunError then
+                return Fail("Script error: " .. RunError)
+            end
+            return Fail("No UI showed up. The script may hide its UI where it can't be found.")
+        end
+
+        --// let open animations finish \\--
+        SetProgress(0.8, "Found the UI, getting it ready...")
+        local LastSize, StableFor = nil, 0
+        local WaitStart = os.clock()
+        while os.clock() - WaitStart < 4 do
+            local Size = Main.AbsoluteSize
+            if LastSize and (Size - LastSize).Magnitude < 1 then
+                StableFor += 0.1
+                if StableFor >= 0.6 then
+                    break
+                end
+            else
+                StableFor = 0
+            end
+            LastSize = Size
+            task.wait(0.1)
+        end
+        Main = FindMainFrame(Gui) or Main
+        if not Main.Parent then
+            return Fail("The UI closed before it could be shown")
+        end
+
+        --// move it into the groupbox \\--
+        SetProgress(1, "Done")
+        State.Main, State.Gui = Main, Gui
+        State.Original = {
+            Parent = Main.Parent,
+            AnchorPoint = Main.AnchorPoint,
+            Size = Main.Size,
+            Position = Main.Position,
+        }
+
+        local InnerScale = 1
+        local OwnScale = Main:FindFirstChildOfClass("UIScale")
+        if OwnScale and OwnScale.Scale > 0 then
+            InnerScale = OwnScale.Scale
+        end
+
+        local Width, Height = Main.AbsoluteSize.X, Main.AbsoluteSize.Y
+        local Stage = New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0),
+            BackgroundTransparency = 1,
+            Position = UDim2.fromScale(0.5, 0),
+            Size = UDim2.fromOffset(Width, Height),
+            Parent = Host,
+        })
+        local StageScale = New("UIScale", { Scale = 1, Parent = Stage })
+        State.Stage = Stage
+
+        local Pinned
+        local function Pin()
+            Pinned = UDim2.fromOffset(Main.AnchorPoint.X * Width, Main.AnchorPoint.Y * Height)
+            if Main.Position ~= Pinned then
+                Main.Position = Pinned
+            end
+        end
+
+        Main.Parent = Stage
+        Main.Size = UDim2.fromOffset(Width / InnerScale, Height / InnerScale)
+        Pin()
+        LoadPanel.Visible = false
+        PopOutButton:SetVisible(true)
+
+        -- how much the window and UI Scale already scale things inside the groupbox
+        local function AncestorScale()
+            local Measured = Stage.AbsoluteSize.X / math.max(Stage.Size.X.Offset, 1)
+            local Value = Measured / math.max(StageScale.Scale, 0.01)
+            return Value > 0 and Value or 1
+        end
+
+        local Fitting = false
+        local function Refit()
+            if Fitting or not Stage.Parent or State.Main ~= Main then
+                return
+            end
+            Fitting = true
+            local A = AncestorScale()
+            local S = StageScale.Scale
+            -- the script may resize its own window (minimise, resize handle)
+            if Main.AbsoluteSize.X > 1 and Main.AbsoluteSize.Y > 1 then
+                Width = Main.AbsoluteSize.X / (A * S)
+                Height = Main.AbsoluteSize.Y / (A * S)
+            end
+            Stage.Size = UDim2.fromOffset(Width, Height)
+
+            local Column = Tab.Sides[1].AbsoluteSize.Y
+            local MaxHeight = math.max(Column - 110 * A, 140 * A)
+            local Fit = math.min(Host.AbsoluteSize.X / (Width * A), MaxHeight / (Height * A), 1 / A)
+            StageScale.Scale = math.max(Fit, 0.05)
+            Host.Size = UDim2.new(1, 0, 0, Height * StageScale.Scale)
+            Pin()
+            Fitting = false
+        end
+
+        table.insert(State.Connections, Main:GetPropertyChangedSignal("Position"):Connect(function()
+            -- the script's own drag code would move it around inside the box
+            if Pinned and Main.Position ~= Pinned then
+                Main.Position = Pinned
+            end
+        end))
+        table.insert(State.Connections, Main:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            task.defer(Refit)
+        end))
+        table.insert(State.Connections, Host:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            task.defer(Refit)
+        end))
+        table.insert(State.Connections, Tab.Sides[1]:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            task.defer(Refit)
+        end))
+        -- the script hides its UI by disabling its ScreenGui
+        table.insert(State.Connections, Gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+            Stage.Visible = Gui.Enabled
+        end))
+        table.insert(State.Connections, Main.AncestryChanged:Connect(function()
+            if State.Main == Main and not Main:IsDescendantOf(Stage) then
+                Disconnect()
+                State.Main = nil
+                PopOutButton:SetVisible(false)
+                LoadPanel.Visible = true
+                Host.Size = UDim2.new(1, 0, 0, 52)
+                StatusLabel.Text = "The loaded UI was closed"
+                task.delay(2, function()
+                    if State.Main == nil and Tab.Button.Visible then
+                        LeaveTab()
+                    end
+                end)
+            end
+        end))
+
+        task.wait()
+        Refit()
+        task.wait()
+        Refit()
+    end)
+
+    return State
+end
+
+-- Adds the "Loadstring" box and "Load UI" button to a groupbox (the Theme Manager puts it in Settings)
+function Library:CreateUILoader(Groupbox)
+    Groupbox:AddInput("UILoaderSource", {
+        Text = "Loadstring",
+        Default = "",
+        Placeholder = 'loadstring(game:HttpGet("..."))()',
+        ClearTextOnFocus = false,
+        Finished = false,
+    })
+    Groupbox:AddButton({
+        Text = "Load UI",
+        Func = function()
+            local Option = Library.Options.UILoaderSource
+            local Source = Option and Option.Value or ""
+            if Source:gsub("%s", "") == "" then
+                Library:Notify("Paste a loadstring first", 3)
+                return
+            end
+            Library:LoadExternalUI(Source)
+        end,
+    })
+    Groupbox:AddLabel({
+        Text = "Runs the script and shows its UI inside a new OffLoad tab, scaled to fit. Pop out puts it back.",
+        DoesWrap = true,
+    })
+end
+
 function Library:CreateWindow(WindowInfo)
     WindowInfo = Library:Validate(WindowInfo, Templates.Window)
 

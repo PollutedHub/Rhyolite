@@ -1,0 +1,33 @@
+# RhyoliteLoader
+
+A desktop window for Rhyolite UIs: put your script's UI on a second monitor, with every
+toggle, slider and dropdown linked to the game both ways.
+
+## Use it
+
+1. Open **RhyoliteLoader.exe**. Its window opens (it uses Edge / Chrome in app mode, so no install).
+2. In your executor, run the bridge once (or put it in your autoexec folder):
+   ```lua
+   loadstring(game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua"))()
+   ```
+   The dot in the top right turns green when Roblox is connected.
+3. Paste a loadstring for a Rhyolite (or Obsidian) UI into **Load a UI** and press **Load**.
+   It runs in Roblox through your executor and its UI appears in the window.
+
+UIs you load in the executor yourself show up too. If more than one is loaded, pick one at the top.
+**In game** shows / hides the UI inside Roblox. Close the window to quit.
+
+## How it works
+
+The exe serves the window on `http://127.0.0.1:47821` and passes messages between the window and
+the bridge (`ws://127.0.0.1:47821/game`). Only this computer can connect, and web pages you visit
+can't (connections from browsers must come from the app's own page).
+
+## Build
+
+Needs Go 1.24+. No other dependencies.
+
+```
+cd loader
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o RhyoliteLoader.exe .
+```

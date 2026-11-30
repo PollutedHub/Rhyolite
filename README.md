@@ -23,6 +23,10 @@ local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/P
 | `addons/ThemeManager.lua` | Themes, including **Liquid Glass** and the animated **SirMeme** |
 | `addons/SaveManager.lua` | Configs |
 
+## RhyoliteLoader (desktop app)
+
+`loader/` is a Windows app that shows a Rhyolite UI in its own window, e.g. on a second monitor. Run the bridge in your executor (`addons/RemoteBridge.lua`), paste a loadstring into the app, and toggles in the app change the game (and the other way round). See [loader/README.md](loader/README.md).
+
 ## UI Loader
 
 Settings has a **UI Loader** box: paste a loadstring and press **Load UI**. The script runs, a new **OffLoad** tab opens (then OffLoad2, OffLoad3...) with a loading bar, and the window the script makes is moved inside that tab, scaled down to fit. Good for small screens. **Pop out** lifts it into its own small floating window you can drag around; drag it back onto the main window (or press **Put back**) to dock it again. **Close** closes it. From code: `Library:LoadExternalUI(Source)`. Hide the box with `ThemeManager.NoUILoader = true`.

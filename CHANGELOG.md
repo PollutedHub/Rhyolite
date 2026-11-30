@@ -1,3 +1,11 @@
+## 30.11.2026 (Rhyolite, update 16)
+
+```diff
++ RhyoliteLoader.exe (loader/): desktop window that mirrors a Rhyolite UI, for a second monitor
++ addons/RemoteBridge.lua: links the executor to RhyoliteLoader (runs pasted loadstrings, syncs values both ways)
++ Library.WindowTitle, getgenv().RhyoliteLibraries, Tab.IconName (used by the bridge)
+```
+
 ## 30.11.2026 (Rhyolite, update 15)
 
 ```diff

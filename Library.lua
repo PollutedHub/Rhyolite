@@ -11075,6 +11075,7 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
 
         WindowTitle.Text = title
         WindowInfo.Title = title
+        Library.WindowTitle = title
     end
 
     local ScaleTypes = { Stretch = Enum.ScaleType.Stretch, Fit = Enum.ScaleType.Fit, Crop = Enum.ScaleType.Crop }
@@ -11437,6 +11438,7 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
         local TabLeft
         local TabRight
 
+               local IconName = typeof(Icon) == "string" and Icon or nil -- kept for RhyoliteLoader
                Icon = Library:GetCustomIcon(Icon)
         do
             TabButton = New("TextButton", {
@@ -11670,6 +11672,7 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
 
         --// Tab Table \\--
         local Tab = {
+            IconName = IconName,
             Groupboxes = {},
             Tabboxes = {},
             DependencyGroupboxes = {},
@@ -13587,6 +13590,13 @@ end
     end
 
     Library.Window = Window
+    Library.WindowTitle = WindowInfo.Title
+    -- RhyoliteLoader (desktop app) finds every loaded UI through this list
+    pcall(function()
+        local Env = getgenv()
+        Env.RhyoliteLibraries = Env.RhyoliteLibraries or {}
+        table.insert(Env.RhyoliteLibraries, Library)
+    end)
     Library:AddNotch() -- shows the minimised pill even if you never add toggles
     return Window
 end

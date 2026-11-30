@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ObsidianLiquid Docs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm developer reference, like the Obsidian docs it extends
    IDEA: the library's own window, shown as a frosted pane over a blurred game scene
-   PICTURE: an HTML replica of the Liquid Glass window at the top of Getting Started
+   PICTURE: a working copy of the window (tabs, toggles, sliders, glass) at the top of Getting Started
    COLOUR: near-black ground, soft white text, one blue accent (the theme's #0a84ff)
    TYPE: Inter for prose, JetBrains Mono for code; LAYOUT: fixed sidebar nav, single reading column */
 :root{color-scheme:light dark;--bg:light-dark(#f7f7f8,#0c0c0d);--side:light-dark(#efeff1,#121214);--ink:light-dark(#18181b,#ececee);--dim:light-dark(#5b5b63,#9a9aa2);--line:light-dark(#dcdce0,#232327);--card:light-dark(#ffffff,#151517);--code:light-dark(#f1f1f4,#141416);--acc:#0a84ff;--hl:light-dark(#e4e4e8,#232326)}
@@ -45,29 +45,85 @@ table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--dim);font-size:14px}
 .note{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--card);border-radius:10px;padding:12px 16px;margin:16px 0;color:var(--ink)}
-/* hero: replica of the glass window */
-.hero{position:relative;border-radius:18px;overflow:hidden;margin:6px 0 26px;aspect-ratio:16/8.6;min-height:300px;background:linear-gradient(170deg,#7fc8ff 0%,#a5dcff 38%,#6dbb5b 39%,#4f9a43 70%,#3f7d37 100%)}
-.hero .sun{position:absolute;width:90px;height:90px;border-radius:50%;background:#fff6c8;top:8%;left:9%;filter:blur(2px)}
-.hero .tree{position:absolute;bottom:26%;width:46px;height:110px;border-radius:40% 40% 8px 8px;background:#2f6e2a}
-.hero .pet{position:absolute;bottom:20%;left:72%;width:70px;height:62px;border-radius:18px;background:#ffd2e6;box-shadow:inset -8px -8px 0 #f3a6c8}
-.win{position:absolute;inset:7% 8% 7% 22%;display:grid;grid-template-columns:30% 1fr;grid-template-rows:42px 1fr 22px;border-radius:14px;background:rgba(18,18,20,.62);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.16);color:#f2f2f4;font-size:clamp(9px,1.2vw,13px);box-shadow:0 20px 50px rgba(0,0,0,.35)}
-.win .t{display:flex;align-items:center;padding:0 12px;font-weight:600;border-bottom:1px solid rgba(255,255,255,.1);border-right:1px solid rgba(255,255,255,.1)}
-.win .sb{border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;padding:0 10px}
-.win .sb span{flex:1;height:60%;border-radius:8px;background:rgba(58,58,60,.55);border:1px solid rgba(255,255,255,.12)}
-.win .side{background:rgba(28,28,30,.9);border-right:1px solid rgba(255,255,255,.1);padding:8px;display:flex;flex-direction:column;gap:4px;border-bottom-left-radius:0}
-.win .tab{padding:6px 8px;border-radius:8px;opacity:.6}.win .tab.on{opacity:1;background:rgba(58,58,60,.75)}
-.win .me{margin-top:auto;display:flex;gap:8px;align-items:center;background:rgba(58,58,60,.55);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px}
-.win .me b{width:22px;height:22px;border-radius:50%;background:#ffcf9a;position:relative}.win .me b::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:#34c759}
-.win .body{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
-.win .gb{background:rgba(28,28,30,.55);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px;display:grid;gap:6px}
-.win .row{display:flex;justify-content:space-between;align-items:center}
-.win .sw{width:26px;height:14px;border-radius:9px;background:#0a84ff;position:relative}.win .sw::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff}
-.win .bar{height:10px;border-radius:5px;background:rgba(58,58,60,.7);overflow:hidden}.win .bar i{display:block;height:100%;width:62%;background:#0a84ff}
-.win .ft{grid-column:1/3;display:flex;align-items:center;justify-content:center;opacity:.6;border-top:1px solid rgba(255,255,255,.1)}
-.cap{font-size:13px;color:var(--dim);margin-top:-16px}
+/* live demo: a working copy of the window over a game-like scene */
+.demo{--acc:#0a84ff;--wo:.9;--go:.8;--so:1;--blur:14px;--r:12px;position:relative;height:560px;border-radius:18px;overflow:hidden;margin:6px 0 10px;font:13px/1.35 "Roboto Mono",ui-monospace,monospace;color:#f0f0f0;background:#7cc6ff;user-select:none;-webkit-user-select:none}
+.scene{position:absolute;inset:0;background:linear-gradient(180deg,#6cc3ff 0%,#b9e6ff 45%,#58b456 46%,#3f8f3d 100%)}
+.scene i{position:absolute;display:block}
+.scene .sun{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#fff8cc 0 45%,#ffe58a 46% 60%,transparent 61%);top:6%;left:6%}
+.scene .hill{bottom:0;border-radius:50% 50% 0 0;background:#4aa548}
+.scene .tree{bottom:34%;width:16px;height:60px;background:#6b4a2a}.scene .tree::before{content:"";position:absolute;left:-34px;top:-70px;width:84px;height:96px;border-radius:50%;background:#2f7d2e}
+.scene .pet{width:96px;height:84px;border-radius:26px;background:#ff9ec7;box-shadow:inset -12px -12px 0 #f07aae;bottom:16%}
+.scene .pet::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:#2a1a22;top:28px;left:22px;box-shadow:36px 0 #2a1a22}
+.scene .egg{width:58px;height:74px;border-radius:50% 50% 46% 46%/60% 60% 40% 40%;background:#ffe27a;box-shadow:inset -8px -8px 0 #f2c94c;bottom:12%}
+.lw{position:absolute;left:50%;top:50%;width:min(640px,94%);height:480px;transform:translate(-50%,-50%);display:grid;grid-template-columns:30% minmax(0,1fr);grid-template-rows:49px minmax(0,1fr) 21px;border-radius:var(--r);border:1px solid #2a2a2a;background:#0f0f0f;box-shadow:0 24px 60px rgba(0,0,0,.4);overflow:hidden}
+.demo.glass .lw{background:rgba(15,15,15,var(--wo));backdrop-filter:blur(var(--blur)) saturate(1.15);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.15);border-color:rgba(255,255,255,.14)}
+.lw .ttl{display:flex;align-items:center;justify-content:center;font-size:18px;border-right:1px solid #262626;border-bottom:1px solid #262626;cursor:grab}
+.lw .top{display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-bottom:1px solid #262626;cursor:grab}
+.lw .srch{flex:1;display:flex;align-items:center;gap:8px;height:32px;border:1px solid #2c2c2c;border-radius:var(--r);background:#191919;padding:0 10px;cursor:text}
+.demo.glass .srch{background:rgba(25,25,25,var(--go))}
+.lw .srch input{flex:1;background:none;border:0;color:#f0f0f0;font:inherit;font-size:14px;text-align:center;outline:none;min-width:0}
+.lw svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lw .mv{width:26px;height:26px;opacity:.35}
+.lw .side{grid-row:2;background:#0f0f0f;border-right:1px solid #262626;display:flex;flex-direction:column;padding:6px 0;gap:2px}
+.demo.glass .side{background:rgba(15,15,15,var(--so))}
+.lw .tabb{display:flex;align-items:center;gap:10px;margin:0 auto;width:calc(100% - 10px);height:38px;padding:0 12px;border:0;border-radius:var(--r);background:transparent;color:#f0f0f0;font:inherit;text-align:left;opacity:.55;cursor:pointer;transition:width .15s,background .15s,opacity .15s}
+.lw .tabb:hover{width:calc(100% - 4px);opacity:.8;background:rgba(25,25,25,.4)}
+.lw .tabb.on{width:100%;opacity:1;background:#191919}.demo.glass .lw .tabb.on{background:rgba(42,42,44,.6)}
+.lw .tabb svg{color:var(--acc)}
+.lw .me{margin:auto 6px 6px;display:flex;align-items:center;gap:10px;padding:8px;border-radius:var(--r);border:1px solid #2a2a2a;background:#191919;cursor:pointer}
+.demo.glass .me{background:rgba(25,25,25,.55)}
+.lw .av{position:relative;width:30px;height:30px;border-radius:50%;background:linear-gradient(160deg,#ffcf9a 0 55%,#6b4a2a 56%);flex:none}
+.lw .av b{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#34c759;border:2px solid #191919}
+.lw .me small{display:block;opacity:.6;font-size:11px}
+.lw .cont{grid-row:2;overflow:hidden;position:relative}
+.lw .page{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:6px;align-items:start;align-content:start;overflow-y:auto}
+.lw .page.on{display:grid}
+.lw .col{display:grid;gap:6px;align-content:start}
+.gb{border:1px solid #2a2a2a;border-radius:var(--r);background:#0f0f0f;overflow:hidden}
+.demo.glass .gb{background:rgba(15,15,15,var(--go));border-color:rgba(255,255,255,.12)}
+.gb>header{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-bottom:1px solid #262626;font-size:14px;cursor:pointer}
+.gb>header svg{color:var(--acc)}.gb>header .ar{margin-left:auto;transition:transform .15s;color:#f0f0f0;width:14px;height:14px}
+.gb.shut>header{border-bottom:0}.gb.shut>header .ar{transform:rotate(180deg)}.gb.shut .bd{display:none}
+.gb .bd{display:grid;gap:8px;padding:8px}
+.el{display:grid;gap:4px}.el.hide{display:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px;cursor:pointer}
+.row span{opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row.on span{opacity:1}
+.sw{width:32px;height:18px;border-radius:10px;background:#2a2a2a;position:relative;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s}
+.row.on .sw{background:var(--acc)}.row.on .sw::after{left:17px}
+.ck{width:16px;height:16px;border-radius:4px;border:1px solid #333;background:#191919;flex:none;display:grid;place-items:center}
+.row.on .ck{background:var(--acc);border-color:var(--acc)}.row.on .ck::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.lbl{opacity:.95}
+.bar{position:relative;height:20px;border-radius:calc(var(--r)/2);border:1px solid #2a2a2a;background:#191919;overflow:hidden;cursor:ew-resize;touch-action:none}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.bar em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:12px}
+.btn{height:24px;border-radius:calc(var(--r)/2);border:1px solid #2a2a2a;background:#191919;color:#f0f0f0;font:inherit;opacity:.75;cursor:pointer}
+.btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}.btn:hover{opacity:1}
+.lw .me>div{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lw .me small{overflow:hidden;text-overflow:ellipsis}.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.demo.glass .bar,.demo.glass .btn,.demo.glass .dd,.demo.glass .inp{background:rgba(25,25,25,.45)}
+.dd{position:relative;height:24px;border-radius:calc(var(--r)/2);border:1px solid #2a2a2a;background:#191919;display:flex;align-items:center;justify-content:space-between;padding:0 8px;cursor:pointer}
+.dd svg{width:12px;height:12px}
+.ddl{position:absolute;left:-1px;right:-1px;top:calc(100% + 2px);z-index:5;border:1px solid #2a2a2a;border-radius:calc(var(--r)/2);background:#111;display:none}
+.dd.open .ddl{display:block}
+.ddl div{padding:5px 8px;opacity:.6}.ddl div:hover,.ddl div.on{opacity:1;background:#1c1c1c}
+.inp{height:24px;border-radius:calc(var(--r)/2);border:1px solid #2a2a2a;background:#191919;color:#f0f0f0;font:inherit;padding:0 8px;outline:none;width:100%}
+.inp:focus{border-color:var(--acc)}
+.clr{display:flex;align-items:center;justify-content:space-between}
+.clr input{width:28px;height:18px;border:0;padding:0;background:none;cursor:pointer}
+.wb{border:1px solid #2a2a2a;border-radius:var(--r);padding:6px 8px;grid-column:1/-1;background:#0f0f0f}
+.demo.glass .wb{background:rgba(15,15,15,var(--go))}
+.wb b{color:var(--acc)}
+.lw .ft{grid-column:1/3;display:flex;align-items:center;justify-content:center;border-top:1px solid #262626;font-size:12px;opacity:.55;position:relative}
+.lw .ft::before{content:"";position:absolute;left:8px;width:9px;height:9px;border-radius:50%;background:#00ff64;box-shadow:0 0 8px #00ff64}
+.toast{position:absolute;right:12px;top:12px;padding:8px 12px;border-radius:10px;background:rgba(15,15,15,.92);border:1px solid #2a2a2a;font-size:12px;opacity:0;transform:translateY(-6px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.dhint{font-size:13px;color:var(--dim);margin:0 0 26px}
+.shot{margin:18px 0 6px;border-radius:14px;border:1px solid var(--line);display:block;max-width:100%;height:auto}
+@media(max-width:600px){.demo{height:600px}.lw{height:560px;grid-template-columns:34% minmax(0,1fr)}.lw .page{grid-template-columns:minmax(0,1fr)}.lw .ttl{font-size:14px}.lw .mv{display:none}.lw .me{padding:6px;gap:6px}.lw .me>div{font-size:11px}.btn{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.lw .tabb,.sw,.sw::after,.toast{transition:none}}
 .menu{display:none}
 @media(max-width:900px){.layout{grid-template-columns:1fr}aside{position:fixed;inset:0 auto 0 0;width:min(86vw,300px);z-index:20;transform:translateX(-105%);transition:transform .2s}aside.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}.menu{display:inline-flex;align-items:center;gap:8px;position:sticky;top:10px;z-index:10;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px Inter,sans-serif}main{padding-top:14px}}
-@media(max-width:600px){h1{font-size:32px}.win{inset:5%;grid-template-columns:34% 1fr}.win .body{grid-template-columns:1fr}.win .gb:nth-child(2){display:none}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
+@media(max-width:600px){h1{font-size:32px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}aside{transition:none}}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
@@ -99,19 +155,87 @@ th{font-weight:600;color:var(--dim);font-size:14px}
 <button class="menu" id="menu" aria-controls="side" aria-expanded="false">☰ Menu</button>
 
 <h1 id="getting-started">Getting Started</h1>
-<div class="hero" aria-label="The ObsidianLiquid window with the Liquid Glass theme over a game scene">
-  <div class="sun"></div><div class="tree" style="left:6%"></div><div class="tree" style="left:14%;height:80px"></div><div class="pet"></div>
-  <div class="win">
-    <div class="t">ObsidianLiquid</div><div class="sb"><span></span></div>
-    <div class="side"><div class="tab">Chatbox</div><div class="tab on">Main</div><div class="tab">UI Settings</div><div class="me"><b></b><div>@player<br><small style="opacity:.6">Online · 1h 02m</small></div></div></div>
-    <div class="body">
-      <div class="gb"><strong>Groupbox</strong><div class="row">Toggle <span class="sw"></span></div><div>Slider</div><div class="bar"><i></i></div></div>
-      <div class="gb"><strong>Another groupbox</strong><div class="row">Auto farm <span class="sw"></span></div><div class="row">Notify <span class="sw"></span></div></div>
+<div class="demo glass" id="demo" aria-label="Live demo of the ObsidianLiquid window">
+  <div class="scene" aria-hidden="true"><i class="sun"></i><i class="hill" style="left:-10%;width:60%;height:38%"></i><i class="hill" style="right:-15%;width:70%;height:30%;background:#3e9a3c"></i><i class="tree" style="left:12%"></i><i class="tree" style="left:30%;transform:scale(.8)"></i><i class="tree" style="right:10%"></i><i class="pet" style="left:58%"></i><i class="egg" style="left:76%"></i><i class="egg" style="left:20%;background:#9fd8ff;box-shadow:inset -8px -8px 0 #6fb7ea"></i></div>
+  <div class="lw" id="lw">
+    <div class="ttl" data-drag>Example</div>
+    <div class="top" data-drag>
+      <label class="srch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="dsearch" placeholder="Search" aria-label="Search the demo"></label>
+      <svg class="mv" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3M22 12l-3-3m3 3-3 3"/></svg>
     </div>
-    <div class="ft">Studio test</div>
+    <div class="side">
+      <button class="tabb on" data-tab="main"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Main</button>
+      <button class="tabb" data-tab="visuals"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Visuals</button>
+      <button class="tabb" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1.1z"/></svg>Settings</button>
+      <div class="me" id="dme" title="Opens the profile page in the real UI"><span class="av"><b></b></span><div>@player<small id="dstatus">Online · 0s</small></div></div>
+    </div>
+    <div class="cont">
+      <section class="page on" data-page="main">
+        <div class="wb"><b>Fps/Settings</b><br>Script Settings/Config Saving</div>
+        <div class="col">
+          <div class="gb"><header><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/></svg>Groupbox<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header>
+            <div class="bd">
+              <div class="el row on" data-t="toggle"><span>This is a toggle</span><i class="sw"></i></div>
+              <div class="el row" data-t="checkbox"><span>This is a checkbox</span><i class="ck"></i></div>
+              <div class="el btns"><button class="btn" data-note="Button pressed">Button</button><button class="btn" data-note="Sub button pressed">Sub button</button></div>
+              <div class="el" data-t="slider"><span class="lbl">This is my slider!</span><div class="bar" data-min="0" data-max="5" data-v="3"><i></i><em></em></div></div>
+              <div class="el" data-t="textbox"><span class="lbl">This is a textbox</span><input class="inp" value="My textbox!" aria-label="Textbox"></div>
+            </div></div>
+        </div>
+        <div class="col">
+          <div class="gb"><header><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>Dropdowns<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header>
+            <div class="bd">
+              <div class="el" data-t="dropdown"><span class="lbl">A dropdown</span><div class="dd" data-values="This,is,a,dropdown"><span>This</span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg><div class="ddl"></div></div></div>
+              <div class="el" data-t="team dropdown"><span class="lbl">A team dropdown</span><div class="dd" data-values="Red,Blue,Green"><span>Red</span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg><div class="ddl"></div></div></div>
+              <div class="el row" data-t="auto farm"><span>Auto farm</span><i class="sw"></i></div>
+              <div class="el row on" data-t="auto hatch"><span>Auto hatch eggs</span><i class="sw"></i></div>
+            </div></div>
+        </div>
+      </section>
+      <section class="page" data-page="visuals">
+        <div class="col">
+          <div class="gb"><header><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/></svg>ESP<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header>
+            <div class="bd">
+              <div class="el row on" data-t="pet esp"><span>Pet ESP</span><i class="sw"></i></div>
+              <div class="el row" data-t="egg esp"><span>Egg ESP</span><i class="sw"></i></div>
+              <div class="el" data-t="esp distance"><span class="lbl">Max distance</span><div class="bar" data-min="0" data-max="500" data-v="250"><i></i><em></em></div></div>
+            </div></div>
+        </div>
+        <div class="col">
+          <div class="gb"><header><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>World<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header>
+            <div class="bd">
+              <div class="el row" data-t="fullbright"><span>Fullbright</span><i class="sw"></i></div>
+              <div class="el" data-t="field of view"><span class="lbl">Field of view</span><div class="bar" data-min="70" data-max="120" data-v="90"><i></i><em></em></div></div>
+            </div></div>
+        </div>
+      </section>
+      <section class="page" data-page="settings">
+        <div class="col">
+          <div class="gb"><header><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-1-1-1-2-1h-2a2 2 0 0 1-1-4c1-1 0-4-4-4z"/></svg>Themes<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header>
+            <div class="bd">
+              <div class="el row on" data-t="liquid glass" id="dglass"><span>Liquid Glass</span><i class="sw"></i></div>
+              <div class="el gl" data-t="window opacity"><span class="lbl">Window opacity</span><div class="bar" data-min="0" data-max="100" data-v="90" data-suffix="%" data-set="wo"><i></i><em></em></div></div>
+              <div class="el gl" data-t="groupbox opacity"><span class="lbl">Groupbox opacity</span><div class="bar" data-min="0" data-max="100" data-v="80" data-suffix="%" data-set="go"><i></i><em></em></div></div>
+              <div class="el gl" data-t="sidebar opacity"><span class="lbl">Sidebar opacity</span><div class="bar" data-min="0" data-max="100" data-v="100" data-suffix="%" data-set="so"><i></i><em></em></div></div>
+              <div class="el clr" data-t="accent color"><span>Accent color</span><input type="color" id="dacc" value="#0a84ff" aria-label="Accent color"></div>
+            </div></div>
+        </div>
+        <div class="col">
+          <div class="gb"><header><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4m-2-2h4"/></svg>Controller<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header>
+            <div class="bd">
+              <div class="el" data-t="controller mode"><span class="lbl">Controller mode</span><div class="dd" data-values="Cursor (L1 + R1),Square (D-pad)"><span>Cursor (L1 + R1)</span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg><div class="ddl"></div></div></div>
+              <div class="el" data-t="click"><span class="lbl">Click</span><div class="dd" data-values="A / Cross,B / Circle,X / Square,Y / Triangle"><span>A / Cross</span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg><div class="ddl"></div></div></div>
+            </div></div>
+        </div>
+      </section>
+    </div>
+    <div class="ft">Version Here</div>
   </div>
+  <div class="toast" id="dtoast" role="status"></div>
 </div>
-<p class="cap">The window with Liquid Glass: the game behind it is blurred and tinted.</p>
+<p class="dhint">A live copy of the window: click tabs, toggles and dropdowns, drag the sliders and the title bar, search, and try Liquid Glass and its sliders in Settings. In Roblox, the blur shows the real game.</p>
+<img class="shot" src="ui.png" width="577" height="457" alt="The ObsidianLiquid window in Roblox, Settings tab with the Controller and Configuration groupboxes">
+<p class="cap" style="margin-top:6px">In Roblox: the Settings tab with the Controller and Configuration groupboxes.</p>
 <p class="lead">ObsidianLiquid is a modified <a href="https://docs.mspaint.cc/obsidian">Obsidian</a> UI library. It adds an iOS-style Liquid Glass theme, a player card and profile page, a chatbox addon, full controller support and mobile fixes. Everything from the original Obsidian docs still works the same way; these docs cover what is new.</p>
 
 <h2 id="installation">Installation</h2>
@@ -307,6 +431,64 @@ ThemeManager.NoControllerSettings = <span class="k">true</span> <span class="c">
   q.addEventListener('keydown',e=>{if(e.key==='Enter'){const f=links.find(a=>a.style.display!=='none');if(f)f.click(),location.hash=f.getAttribute('href')}});
   addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();side.classList.add('open');q.focus()}});
   document.querySelectorAll('.cb').forEach(cb=>{const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(cb.querySelector('code').innerText);b.textContent='Copied'}catch(_){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1500)});cb.appendChild(b)});
+}
+
+{
+  const demo=document.getElementById('demo');
+  if(demo){
+    const lw=document.getElementById('lw'),toastEl=document.getElementById('dtoast');
+    let toastTimer;
+    const toast=t=>{toastEl.textContent=t;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),1600)};
+    const tabs=[...demo.querySelectorAll('.tabb')],pages=[...demo.querySelectorAll('.page')];
+    const showTab=name=>{tabs.forEach(t=>t.classList.toggle('on',t.dataset.tab===name));pages.forEach(p=>p.classList.toggle('on',p.dataset.page===name))};
+    tabs.forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
+    // toggles + checkboxes
+    demo.querySelectorAll('.row').forEach(r=>r.addEventListener('click',()=>{
+      r.classList.toggle('on');
+      if(r.id==='dglass'){const on=r.classList.contains('on');demo.classList.toggle('glass',on);demo.querySelectorAll('.gl').forEach(e=>e.style.opacity=on?'':'.35')}
+    }));
+    // collapsible groupboxes
+    demo.querySelectorAll('.gb>header').forEach(h=>h.addEventListener('click',()=>h.parentElement.classList.toggle('shut')));
+    // buttons
+    demo.querySelectorAll('.btn').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.note)));
+    // sliders
+    demo.querySelectorAll('.bar').forEach(bar=>{
+      const min=+bar.dataset.min,max=+bar.dataset.max,suf=bar.dataset.suffix||'';
+      const set=v=>{v=Math.round(Math.min(max,Math.max(min,v)));bar.dataset.v=v;const pct=(v-min)/(max-min)*100;bar.querySelector('i').style.width=pct+'%';bar.querySelector('em').textContent=suf?v+suf:v+'/'+max;if(bar.dataset.set)demo.style.setProperty('--'+bar.dataset.set,(v/100).toFixed(2))};
+      const fromX=x=>{const r=bar.getBoundingClientRect();set(min+(max-min)*(x-r.left)/r.width)};
+      bar.addEventListener('pointerdown',e=>{bar.setPointerCapture(e.pointerId);fromX(e.clientX)});
+      bar.addEventListener('pointermove',e=>{if(bar.hasPointerCapture(e.pointerId))fromX(e.clientX)});
+      set(+bar.dataset.v);
+    });
+    // dropdowns
+    demo.querySelectorAll('.dd').forEach(dd=>{
+      const list=dd.querySelector('.ddl'),label=dd.querySelector('span');
+      list.innerHTML=dd.dataset.values.split(',').map(v=>'<div>'+v.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')+'</div>').join('');
+      const mark=()=>list.querySelectorAll('div').forEach(o=>o.classList.toggle('on',o.textContent===label.textContent));
+      mark();
+      dd.addEventListener('click',e=>{const o=e.target.closest('.ddl div');if(o){label.textContent=o.textContent;mark();dd.classList.remove('open');e.stopPropagation();return}demo.querySelectorAll('.dd.open').forEach(x=>x!==dd&&x.classList.remove('open'));dd.classList.toggle('open')});
+    });
+    document.addEventListener('click',e=>{if(!e.target.closest('.dd'))demo.querySelectorAll('.dd.open').forEach(x=>x.classList.remove('open'))});
+    // accent colour
+    document.getElementById('dacc').addEventListener('input',e=>demo.style.setProperty('--acc',e.target.value));
+    // search across every tab (like GlobalSearch)
+    const q=document.getElementById('dsearch');
+    q.addEventListener('input',()=>{
+      const t=q.value.trim().toLowerCase();let first=null,current=demo.querySelector('.page.on'),currentHit=false;
+      pages.forEach(p=>{let hit=false;p.querySelectorAll('.el').forEach(el=>{const m=!t||(el.dataset.t||el.textContent).toLowerCase().includes(t)||el.textContent.toLowerCase().includes(t);el.classList.toggle('hide',!m);if(m&&t)hit=true});p.querySelectorAll('.gb').forEach(g=>{g.style.display=t&&!g.querySelector('.el:not(.hide)')?'none':''});if(hit&&!first)first=p;if(hit&&p===current)currentHit=true});
+      if(t&&!currentHit&&first)showTab(first.dataset.page);
+    });
+    // drag the window by its top bar
+    let drag=null;
+    lw.querySelectorAll('[data-drag]').forEach(h=>h.addEventListener('pointerdown',e=>{if(e.target.closest('input'))return;const r=lw.getBoundingClientRect(),d=demo.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top,d,w:r.width,h:r.height};h.setPointerCapture(e.pointerId)}));
+    lw.addEventListener('pointermove',e=>{if(!drag)return;const x=Math.min(drag.d.width-drag.w,Math.max(0,e.clientX-drag.d.left-drag.dx)),y=Math.min(drag.d.height-drag.h,Math.max(0,e.clientY-drag.d.top-drag.dy));lw.style.left=x+'px';lw.style.top=y+'px';lw.style.transform='none'});
+    lw.addEventListener('pointerup',()=>drag=null);
+    // player card: live uptime
+    const status=document.getElementById('dstatus'),start=Date.now();
+    const fmt=s=>s>=3600?Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m':s>=60?Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s':s+'s';
+    setInterval(()=>{status.textContent='Online · '+fmt(Math.floor((Date.now()-start)/1000))},1000);
+    document.getElementById('dme').addEventListener('click',()=>toast('In the real UI this opens your profile page'));
+  }
 }
 </script>
 </body>

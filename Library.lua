@@ -1279,41 +1279,68 @@ function Library:UpdateGlassBlur()
     end
 
     if Library.GlassBlurConn then
-        Library.GlassBlur.NearIntensity = math.clamp(Library.GlassBlurSize / 20, 0, 1)
+        if Library.GlassBlur then
+            Library.GlassBlur.NearIntensity = math.clamp(Library.GlassBlurSize / 20, 0, 1)
+        end
         return
     end
 
     local Lighting = cloneref(game:GetService("Lighting"))
 
-    -- other DepthOfField effects fight with ours, so switch them off while the UI is open
+    -- Games often have their own DepthOfField (and some turn it back on, or add new ones,
+    -- from their scripts). Any other DoF wins over ours, so keep them off while the UI is open.
     Library.GlassDisabledEffects = {}
-    for _, Effect in Lighting:GetChildren() do
-        if Effect:IsA("DepthOfFieldEffect") and Effect.Name ~= "ObsidianGlassDoF" then
-            Library.GlassDisabledEffects[Effect] = Effect.Enabled
-            Effect.Enabled = false
-        end
-    end
-    local Camera = workspace.CurrentCamera
-    if Camera then
-        for _, Effect in Camera:GetChildren() do
-            if Effect:IsA("DepthOfFieldEffect") then
-                Library.GlassDisabledEffects[Effect] = Effect.Enabled
-                Effect.Enabled = false
+    local function PauseOtherDoF()
+        local Containers = { Lighting, workspace.CurrentCamera }
+        for _, Container in Containers do
+            if not Container then
+                continue
+            end
+            for _, Effect in Container:GetChildren() do
+                if Effect:IsA("DepthOfFieldEffect") and Effect ~= Library.GlassBlur and Effect.Enabled then
+                    if Library.GlassDisabledEffects[Effect] == nil then
+                        Library.GlassDisabledEffects[Effect] = true
+                    end
+                    Effect.Enabled = false
+                end
             end
         end
     end
 
-    local DoF = Instance.new("DepthOfFieldEffect")
-    DoF.Name = "ObsidianGlassDoF"
-    DoF.FarIntensity = 0
-    DoF.InFocusRadius = 0.1
-    DoF.NearIntensity = math.clamp(Library.GlassBlurSize / 20, 0, 1)
-    DoF.Parent = Lighting
-    Library.GlassBlur = DoF
+    -- (Re)create our DoF if it is missing; some games clean Lighting from their scripts
+    local function EnsureDoF()
+        local DoF = Library.GlassBlur
+        if DoF and DoF.Parent == Lighting then
+            if not DoF.Enabled then
+                DoF.Enabled = true
+            end
+            return
+        end
+        if DoF then
+            pcall(DoF.Destroy, DoF)
+        end
+        DoF = Instance.new("DepthOfFieldEffect")
+        DoF.Name = "ObsidianGlassDoF"
+        DoF.FarIntensity = 0
+        DoF.InFocusRadius = 0.1
+        DoF.NearIntensity = math.clamp(Library.GlassBlurSize / 20, 0, 1)
+        DoF.Parent = Lighting
+        Library.GlassBlur = DoF
+    end
+
+    EnsureDoF()
+    PauseOtherDoF()
 
     Library.GlassBlurParts = {}
+    local FrameCount = 0
 
     Library.GlassBlurConn = RunService.RenderStepped:Connect(function()
+        FrameCount += 1
+        if FrameCount % 15 == 0 then
+            EnsureDoF()
+            PauseOtherDoF()
+        end
+
         local CurrentCamera = workspace.CurrentCamera
         local Targets = {}
         local Main = Library.ScreenGui and Library.ScreenGui:FindFirstChild("Main")
@@ -1333,6 +1360,12 @@ function Library:UpdateGlassBlur()
 
         for _, Frame in Targets do
             local Part = Library.GlassBlurParts[Frame]
+            -- recreate panes that a game script destroyed
+            if Part and Part.Parent == nil and not pcall(function()
+                Part.Parent = nil
+            end) then
+                Part = nil
+            end
             if not Part then
                 Part = CreateBlurPane()
                 Library.GlassBlurParts[Frame] = Part
@@ -1354,8 +1387,22 @@ function Library:UpdateGlassBlur()
 
             local CamCFrame = CurrentCamera.CFrame
             Part.CFrame = CFrame.fromMatrix((TopLeft + BottomRight) / 2, CamCFrame.XVector, CamCFrame.YVector, CamCFrame.ZVector)
-            Part.Mesh.Scale = Vector3.new((TopRight - TopLeft).Magnitude, (TopRight - BottomRight).Magnitude, 0)
-            Part.Parent = workspace
+            local Mesh = Part:FindFirstChildOfClass("SpecialMesh")
+            if not Mesh then
+                Part:Destroy()
+                Library.GlassBlurParts[Frame] = nil
+                continue
+            end
+            Mesh.Scale = Vector3.new((TopRight - TopLeft).Magnitude, (TopRight - BottomRight).Magnitude, 0)
+            -- Under the camera: still rendered, but out of reach of games that clean workspace
+            if Part.Parent ~= CurrentCamera then
+                local Ok = pcall(function()
+                    Part.Parent = CurrentCamera
+                end)
+                if not Ok then
+                    Library.GlassBlurParts[Frame] = nil
+                end
+            end
         end
     end)
 end

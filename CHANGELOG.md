@@ -1,3 +1,13 @@
+## 30.11.2026 (ObsidianLiquid, update 9)
+
+```diff
+[features]
++ Settings > Controller > Controller mode: Cursor (L1 + R1 pointer) or Square (D-pad moves a highlight box)
++ Chatbox buttons work with the controller: X (close), mail, settings, send, accept/deny invites,
++   reply / heart / translate, avatar toggle, context menu items; A on the message box opens the keyboard
++ Library:SetGamepadMode("Cursor" | "Square")
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 8)
 
 ```diff

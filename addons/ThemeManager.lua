@@ -1452,6 +1452,9 @@ function ThemeManager:LoadControllerSettings()
         return HttpService:JSONDecode(readfile(Path))
     end)
     if Ok and typeof(Data) == "table" then
+        if Data.Mode == "Square" or Data.Mode == "Cursor" then
+            Library:SetGamepadMode(Data.Mode)
+        end
         for _, Pair in GamepadActionNames do
             local Saved = Data[Pair[2]]
             if typeof(Saved) == "string" then
@@ -1467,7 +1470,7 @@ function ThemeManager:SaveControllerSettings()
         return
     end
     ThemeManager:CheckFolderTree()
-    local Data = {}
+    local Data = { Mode = Library.GamepadMode }
     for _, Pair in GamepadActionNames do
         local KeyCode = Library.GamepadBinds[Pair[2]]
         Data[Pair[2]] = KeyCode and KeyCode.Name or ""
@@ -1489,6 +1492,17 @@ function ThemeManager:CreateControllerSettings(Groupbox: any)
         table.insert(Labels, Pair[1])
     end
 
+    local ModeLabels = { Cursor = "Cursor (L1 + R1)", Square = "Square (D-pad)" }
+    Groupbox:AddDropdown("ThemeManager_GamepadMode", {
+        Text = "Controller mode",
+        Values = { ModeLabels.Cursor, ModeLabels.Square },
+        Default = ModeLabels[Library.GamepadMode] or ModeLabels.Cursor,
+        Callback = function(Value)
+            Library:SetGamepadMode(Value == ModeLabels.Square and "Square" or "Cursor")
+            ThemeManager:SaveControllerSettings()
+        end,
+    })
+
     for _, Pair in GamepadActionNames do
         local ActionName = Pair[2]
         Groupbox:AddDropdown("ThemeManager_Gamepad_" .. ActionName, {
@@ -1502,7 +1516,7 @@ function ThemeManager:CreateControllerSettings(Groupbox: any)
         })
     end
     Groupbox:AddLabel({
-        Text = "D-pad moves. Previous tab + Next tab together turns the cursor on / off (left stick moves, right stick scrolls).",
+        Text = "Cursor: Previous tab + Next tab together shows the cursor (left stick moves, right stick scrolls). Square: the D-pad moves the highlight, left / right changes sliders.",
         DoesWrap = true,
     })
 end

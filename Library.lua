@@ -1501,6 +1501,16 @@ Library.GamepadBinds = {
     NextTab = Enum.KeyCode.ButtonR1,
 }
 
+-- "Cursor": L1 + R1 brings up a pointer moved with the left stick.
+-- "Square": the D-pad moves a highlight box between controls.
+Library.GamepadMode = "Cursor"
+function Library:SetGamepadMode(Mode: string)
+    Library.GamepadMode = (Mode == "Square") and "Square" or "Cursor"
+    if Library.OnGamepadModeChanged then
+        Library.OnGamepadModeChanged()
+    end
+end
+
 function Library:SetGamepadBind(Action: string, KeyCode: Enum.KeyCode?)
     if Library.GamepadBinds[Action] == nil and KeyCode == nil then
         return
@@ -2186,7 +2196,7 @@ function Library:SetupGamepad(ToggleKey)
             local Other = Side == "Prev" and "Next" or "Prev"
             if State == Enum.UserInputState.Begin then
                 BumperDown[Side] = true
-                if BumperDown[Other] and Library.Toggled then
+                if BumperDown[Other] and Library.Toggled and Library.GamepadMode == "Cursor" then
                     ComboUsed = true
                     SetCursor(not CursorOn)
                 end
@@ -2261,6 +2271,9 @@ function Library:SetupGamepad(ToggleKey)
 
         local Direction = Directions[Key]
         if Direction then
+            if Library.GamepadMode ~= "Square" then
+                return Pass -- Cursor mode: the D-pad is left to the game
+            end
             local Actions = Selected and Library.GamepadActions[Selected]
             if Direction.Y == 0 and Actions and Actions.Adjust then
                 Actions.Adjust(Direction.X) -- sliders: left / right changes the value
@@ -2297,6 +2310,12 @@ function Library:SetupGamepad(ToggleKey)
     end
     BindKeys()
     Library.RebindGamepad = BindKeys
+    Library.OnGamepadModeChanged = function()
+        Selected = nil
+        if Library.GamepadMode ~= "Cursor" then
+            SetCursor(false)
+        end
+    end
 
     -- keep the highlight on the selected control; hide it when the mouse / touch is used
     Library:GiveSignal(RunService.RenderStepped:Connect(function(DeltaTime)

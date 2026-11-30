@@ -46,6 +46,22 @@ return function(Env)
     -- before the panels that own them are created further down.
     local ChatSettings, MailOpen, SettingsOpen, SettingsPanel
 
+    -- Connect a click and let the controller press the same button (A / Cross)
+    local function ConnectClick(Button, Callback)
+        local Connection = Button.MouseButton1Click:Connect(Callback)
+        if Library.SetGamepadAction then
+            Library:SetGamepadAction(Button, { Activate = Callback })
+        end
+        return Connection
+    end
+    local function ConnectActivated(Button, Callback)
+        local Connection = Button.Activated:Connect(Callback)
+        if Library.SetGamepadAction then
+            Library:SetGamepadAction(Button, { Activate = Callback })
+        end
+        return Connection
+    end
+
     local ChatOpen = false
     local ChatMessages = {}
     local ReplyTarget = nil
@@ -617,7 +633,7 @@ return function(Env)
                 })
                 New("UICorner", { CornerRadius = UDim.new(0, 4), Parent = AcceptBtn })
 
-                AcceptBtn.MouseButton1Click:Connect(function()
+                ConnectClick(AcceptBtn, function()
                     deleteInviteOnVPS(inv.Id) -- Deletes from VPS when accepted
                     InviteRow:Destroy()
                     pcall(function()
@@ -644,7 +660,7 @@ return function(Env)
                 })
                 New("UICorner", { CornerRadius = UDim.new(0, 4), Parent = DenyBtn })
 
-                DenyBtn.MouseButton1Click:Connect(function()
+                ConnectClick(DenyBtn, function()
                     deleteInviteOnVPS(inv.Id)
                     InviteRow:Destroy()
                 end)
@@ -660,7 +676,7 @@ return function(Env)
     end
 
     MailOpen = false
-    MailBtn.MouseButton1Click:Connect(function()
+    ConnectClick(MailBtn, function()
         MailOpen = not MailOpen
         MailPanel.Visible = MailOpen
 
@@ -884,7 +900,7 @@ return function(Env)
         }):Play()
     end
 
-    PingSwitchBtn.MouseButton1Click:Connect(function()
+    ConnectClick(PingSwitchBtn, function()
         ChatSettings.EnablePings = not ChatSettings.EnablePings
         UpdatePingSwitch()
         SaveChatSettings()
@@ -970,7 +986,7 @@ return function(Env)
         }):Play()
     end
 
-    InviteSwitchBtn.MouseButton1Click:Connect(function()
+    ConnectClick(InviteSwitchBtn, function()
         ChatSettings.EnableInvites = not ChatSettings.EnableInvites
         UpdateInviteSwitch()
         SaveChatSettings()
@@ -1095,7 +1111,7 @@ return function(Env)
 
     -- Gear toggle
     SettingsOpen = false
-    GearBtn.MouseButton1Click:Connect(function()
+    ConnectClick(GearBtn, function()
         SettingsOpen = not SettingsOpen
         SettingsPanel.Visible = SettingsOpen
     end)
@@ -1453,7 +1469,7 @@ return function(Env)
                 btn.BackgroundColor3 = Color3.fromRGB(43, 45, 49)
             end)
 
-            btn.MouseButton1Click:Connect(function()
+            ConnectClick(btn, function()
                 local text = ChatInput.Text
                 local replaced = false
 
@@ -1578,7 +1594,7 @@ return function(Env)
         end
     end)
 
-    ReplyCancelBtn.MouseButton1Click:Connect(function()
+    ConnectClick(ReplyCancelBtn, function()
         ReplyTarget = nil
         UpdateInputLayout()
         for _, rData in pairs(ActiveMessageRows) do
@@ -1726,7 +1742,7 @@ return function(Env)
         end)
 
         -- Using Activated avoids triggering the global "click outside menu to close" listener
-        ToggleAvatarBtn.Activated:Connect(function()
+        ConnectActivated(ToggleAvatarBtn, function()
             isAvatarVisible = not isAvatarVisible
             ViewportContainer.Visible = isAvatarVisible
 
@@ -1872,7 +1888,7 @@ return function(Env)
                 btn.TextColor3 = textColor or Color3.fromRGB(185, 187, 190)
             end)
 
-            btn.Activated:Connect(function()
+            ConnectActivated(btn, function()
                 CloseContextMenu()
                 task.spawn(callback)
             end)
@@ -2447,7 +2463,7 @@ return function(Env)
             end
         end
 
-        ReplyBtn.MouseButton1Click:Connect(function()
+        ConnectClick(ReplyBtn, function()
             for _, rData in pairs(ActiveMessageRows) do
                 if rData.SetHighlight then rData.SetHighlight(false) end
             end
@@ -2593,7 +2609,7 @@ return function(Env)
             end
         end
 
-        HeartBtn.MouseButton1Click:Connect(OnHeartActivated)
+        ConnectClick(HeartBtn, OnHeartActivated)
         local isHoldingDelete = false
         BinBtn.MouseButton1Down:Connect(function()
             isHoldingDelete = true
@@ -2836,7 +2852,7 @@ return function(Env)
         local showingTranslation = false
         local isTranslating = false
 
-        TranslateBtn.MouseButton1Click:Connect(function()
+        ConnectClick(TranslateBtn, function()
             if isTranslating then return end
 
             -- Toggle back to the original
@@ -3315,12 +3331,19 @@ return function(Env)
         end
     end)
 
-    SendBtn.MouseButton1Click:Connect(SendMessage)
+    ConnectClick(SendBtn, SendMessage)
+    if Library.SetGamepadAction then
+        Library:SetGamepadAction(ChatInput, {
+            Activate = function()
+                ChatInput:CaptureFocus()
+            end,
+        })
+    end
     ChatInput.FocusLost:Connect(function(Enter)
         if Enter then SendMessage() end
     end)
 
-    ChatCloseBtn.MouseButton1Click:Connect(function()
+    ConnectClick(ChatCloseBtn, function()
         ChatGui.Visible = false
         ChatOpen = false
     end)
@@ -3427,7 +3450,7 @@ return function(Env)
             end
         end
     end
-    ChatTabButton.MouseButton1Click:Connect(ToggleChat)
+    ConnectClick(ChatTabButton, ToggleChat)
     if Library.SetGamepadAction then
         Library:SetGamepadAction(ChatTabButton, { Activate = ToggleChat })
     end

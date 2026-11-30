@@ -806,6 +806,8 @@ export type Window = {
     ) -> Dialog,
     ChangeTitle: (self: Window, Title: string) -> (),
     ChangeBackgroundImage: (self: Window, Image: string) -> (),
+    SetBackgroundImage: (self: Window, Image: string, ScaleType: string?) -> (),
+    SetFloatingImage: (self: Window, Image: string?, Options: { [string]: any }?) -> (),
     ChangeFooter: (self: Window, Footer: string) -> (),
 }
 
@@ -861,7 +863,9 @@ export type Library = {
     SetGlass: (self: Library, Enabled: boolean) -> (),
     SetGlassOpacity: (self: Library, WindowOpacity: number?, GroupboxOpacity: number?, SidebarOpacity: number?) -> (),
     SetGlassRole: (self: Library, Inst: GuiObject, Role: "Window" | "Card" | "Sidebar" | "Clear") -> (),
-    SetBackgroundImage: (self: Library, Image: string) -> (),
+    SetBackgroundImage: (self: Library, Image: string, ScaleType: string?) -> (),
+    SetFloatingImage: (self: Library, Image: string?, Options: { [string]: any }?) -> (),
+    ResolveImage: (self: Library, Image: string, Callback: (string) -> ()) -> (),
     Scheme: Scheme,
     Registry: { [GuiObject]: { [string]: string | () -> Color3 } },
     DPIRegistry: { [GuiObject]: { [string]: any } },

@@ -1,3 +1,14 @@
+## 30.11.2026 (Rhyolite, update 12)
+
+```diff
++ SirMeme theme: Sir Meme logo background with small logos floating up the window
++ Library:SetFloatingImage(Image, Options) for animated floating images (any theme can use FloatingImage)
++ Themes can set BackgroundScaleType ("Stretch", "Fit", "Crop")
++ Images that fail to load by rbxassetid (e.g. Decal IDs) fall back to the asset thumbnail
+[fixes]
+- Theme background images did nothing unless the window was created with a BackgroundImage
+```
+
 ## 30.11.2026 (Rhyolite)
 
 ```diff

@@ -9,6 +9,7 @@ local UserInputService: UserInputService = cloneref(game:GetService("UserInputSe
 local TextService: TextService = cloneref(game:GetService("TextService"))
 local Teams: Teams = cloneref(game:GetService("Teams"))
 local TweenService: TweenService = cloneref(game:GetService("TweenService"))
+local ContentProvider: ContentProvider = cloneref(game:GetService("ContentProvider"))
 
 local getgenv = getgenv or function()
     return shared
@@ -1538,10 +1539,63 @@ function Library.FormatDuration(Seconds: number): string
     return string.format("%ds", Secs)
 end
 
+-- Images uploaded as Decals give a decal ID, which rbxassetid:// can't show in a live game.
+-- If an rbxassetid:// image fails to load, it is retried as the asset's thumbnail instead.
+-- A bare number is treated as rbxassetid://<number>.
+local ResolvedImages = {}
+function Library:ResolveImage(Image: string, Callback: (string) -> ())
+    if typeof(Image) ~= "string" then
+        return
+    end
+    if Image:match("^%d+$") then
+        Image = "rbxassetid://" .. Image
+    end
+    local Id = Image:match("^rbxassetid://(%d+)$")
+    if not Id then
+        Callback(Image)
+        return
+    end
+    if ResolvedImages[Image] then
+        Callback(ResolvedImages[Image])
+        return
+    end
+
+    task.spawn(function()
+        local Probe = Instance.new("ImageLabel")
+        Probe.Image = Image
+        local Loaded = true
+        pcall(function()
+            ContentProvider:PreloadAsync({ Probe }, function(_, Status)
+                if Status ~= Enum.AssetFetchStatus.Success then
+                    Loaded = false
+                end
+            end)
+        end)
+        Probe:Destroy()
+
+        local Final = Loaded and Image or ("rbxthumb://type=Asset&id=%s&w=420&h=420"):format(Id)
+        ResolvedImages[Image] = Final
+        Callback(Final)
+    end)
+end
+
 -- The Theme Manager sets the window background image through the library.
-function Library:SetBackgroundImage(Image: string)
+-- ScaleType: "Stretch", "Fit" or "Crop"; leave it out to keep the current one.
+function Library:SetBackgroundImage(Image: string, ScaleType: string?)
+    if ScaleType ~= nil then
+        Library.BackgroundScaleType = ScaleType
+    end
     if Library.Window and Library.Window.SetBackgroundImage then
-        Library.Window:SetBackgroundImage(typeof(Image) == "string" and Image or "")
+        Library.Window:SetBackgroundImage(typeof(Image) == "string" and Image or "", ScaleType)
+    end
+end
+
+-- Small copies of Image float up the window. Pass "" to turn it off. See Window:SetFloatingImage for Options.
+function Library:SetFloatingImage(Image: string?, Options: { [string]: any }?)
+    Library.FloatingImage = typeof(Image) == "string" and Image or ""
+    Library.FloatingImageOptions = Options
+    if Library.Window and Library.Window.SetFloatingImage then
+        Library.Window:SetFloatingImage(Library.FloatingImage, Options)
     end
 end
 
@@ -10254,34 +10308,158 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
         WindowInfo.Title = title
     end
 
-    if WindowInfo.BackgroundImage then
-function Window:SetBackgroundImage(Image: string)
-    assert(typeof(Image) == "string", "Expected string for Image got: " .. typeof(Image))
+    local ScaleTypes = { Stretch = Enum.ScaleType.Stretch, Fit = Enum.ScaleType.Fit, Crop = Enum.ScaleType.Crop }
 
-    if not BackgroundImage then
-        BackgroundImage = New("ImageLabel", {
-            Position = UDim2.fromScale(0, 0),
-            Size = UDim2.fromScale(1, 1),
-            ScaleType = Enum.ScaleType.Stretch,
-            ZIndex = 999,
-            BackgroundTransparency = 1,
-            ImageTransparency = 0.75,
-            Visible = false,
-            Parent = MainFrame,
-        })
-        table.insert(
-            Library.Corners,
-            New("UICorner", {
-                CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
-                Parent = BackgroundImage,
+    -- ScaleType: "Stretch" (default), "Fit" or "Crop". Leave it out to keep the current one.
+    function Window:SetBackgroundImage(Image: string, ScaleType: string?)
+        assert(typeof(Image) == "string", "Expected string for Image got: " .. typeof(Image))
+
+        if not BackgroundImage then
+            BackgroundImage = New("ImageLabel", {
+                Position = UDim2.fromScale(0, 0),
+                Size = UDim2.fromScale(1, 1),
+                ScaleType = Enum.ScaleType.Stretch,
+                ZIndex = 999,
+                BackgroundTransparency = 1,
+                ImageTransparency = 0.75,
+                Visible = false,
+                Parent = MainFrame,
             })
-        )
+            table.insert(
+                Library.Corners,
+                New("UICorner", {
+                    CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+                    Parent = BackgroundImage,
+                })
+            )
+        end
+
+        if ScaleType ~= nil then
+            WindowInfo.BackgroundScaleType = ScaleType
+        end
+        BackgroundImage.ScaleType = ScaleTypes[WindowInfo.BackgroundScaleType or "Stretch"] or Enum.ScaleType.Stretch
+
+        WindowInfo.BackgroundImage = Image
+        BackgroundImage.Image = Image
+        BackgroundImage.Visible = Image ~= ""
+        if Image ~= "" then
+            Library:ResolveImage(Image, function(Final)
+                if WindowInfo.BackgroundImage == Image then
+                    BackgroundImage.Image = Final
+                end
+            end)
+        end
     end
 
-    BackgroundImage.Image = Image
-    BackgroundImage.Visible = Image ~= ""
-    WindowInfo.BackgroundImage = Image
-end
+    if WindowInfo.BackgroundImage then
+        Window:SetBackgroundImage(WindowInfo.BackgroundImage)
+    end
+
+    --// Floating images: small copies of an image that drift up the window (used by the SirMeme theme) \--
+    local FloatLayer, FloatConn
+    local FloatIcons = {}
+
+    -- Options (all optional): Count, MinSize, MaxSize (px wide), MinTime, MaxTime (seconds to cross
+    -- the window), Transparency (0-1), Aspect (image width / height). Pass "" to turn it off.
+    function Window:SetFloatingImage(Image: string?, Options: { [string]: any }?)
+        Image = typeof(Image) == "string" and Image or ""
+        Options = Options or {}
+        WindowInfo.FloatingImage = Image
+
+        if FloatConn then
+            FloatConn:Disconnect()
+            FloatConn = nil
+        end
+        if FloatLayer then
+            FloatLayer:Destroy()
+            FloatLayer = nil
+        end
+        table.clear(FloatIcons)
+        if Image == "" then
+            return
+        end
+
+        local Count = Options.Count or 12
+        local Aspect = Options.Aspect or 1.5
+        local MinSize, MaxSize = Options.MinSize or 22, Options.MaxSize or 46
+        local MinTime, MaxTime = Options.MinTime or 9, Options.MaxTime or 17
+        local BaseTransparency = Options.Transparency or 0.5
+        local Rand = Random.new()
+
+        FloatLayer = New("Frame", {
+            Name = "FloatingImages",
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 998,
+            Parent = MainFrame,
+        })
+
+        local function Reset(Icon, AnyHeight)
+            Icon.Width = Rand:NextNumber(MinSize, MaxSize)
+            Icon.Height = Icon.Width / Aspect
+            Icon.X = Rand:NextNumber(0.04, 0.96)
+            Icon.Speed = 1 / Rand:NextNumber(MinTime, MaxTime)
+            Icon.Progress = AnyHeight and Rand:NextNumber() or 0
+            Icon.Sway = Rand:NextNumber(5, 16)
+            Icon.Freq = Rand:NextNumber(0.35, 0.9)
+            Icon.Phase = Rand:NextNumber(0, math.pi * 2)
+            Icon.Tilt = Rand:NextNumber(-14, 14)
+            Icon.Label.Size = UDim2.fromOffset(Icon.Width, Icon.Height)
+        end
+
+        for _ = 1, Count do
+            local Icon = {
+                Label = New("ImageLabel", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    BackgroundTransparency = 1,
+                    Image = Image,
+                    ImageTransparency = 1,
+                    ScaleType = Enum.ScaleType.Fit,
+                    ZIndex = 998,
+                    Parent = FloatLayer,
+                }),
+            }
+            Reset(Icon, true)
+            table.insert(FloatIcons, Icon)
+        end
+
+        Library:ResolveImage(Image, function(Final)
+            if WindowInfo.FloatingImage ~= Image then
+                return
+            end
+            for _, Icon in FloatIcons do
+                Icon.Label.Image = Final
+            end
+        end)
+
+        local Clock = 0
+        FloatConn = RunService.Heartbeat:Connect(function(DeltaTime)
+            if Library.Unloaded then
+                FloatConn:Disconnect()
+                return
+            end
+            if not Library.Toggled then
+                return
+            end
+            Clock += DeltaTime
+            for _, Icon in FloatIcons do
+                Icon.Progress += Icon.Speed * DeltaTime
+                if Icon.Progress >= 1 then
+                    Reset(Icon, false)
+                end
+                local P = Icon.Progress
+                local Half = Icon.Height / 2 + 2
+                local Wave = math.sin(Clock * Icon.Freq + Icon.Phase)
+                -- fade in at the bottom, out near the top
+                local Fade = math.clamp(math.min(P / 0.15, (1 - P) / 0.25), 0, 1)
+
+                Icon.Label.Position = UDim2.new(Icon.X, Wave * Icon.Sway, 1 - P, Half - P * Half * 2)
+                Icon.Label.Rotation = Wave * Icon.Tilt
+                Icon.Label.ImageTransparency = 1 - (1 - BaseTransparency) * Fade
+            end
+        end)
+        Library:GiveSignal(FloatConn)
     end
 
     function Window:SetFooter(footer: string)

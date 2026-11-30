@@ -155,7 +155,16 @@ local ThemeManager = {
             --// iOS dark Liquid Glass. Surfaces are made translucent + blurred by Library:SetGlass,
             --// Outline strokes are turned into a white specular rim while glass is on.
             { FontColor = "ffffff", MainColor = "3a3a3c", AccentColor = "0a84ff", BackgroundColor = "1c1c1e", OutlineColor = "545458", BackgroundImage = "" },
-        }
+        },
+        ["SirMeme"] = {
+            20,
+            --// Animated: the Sir Meme logo as the background, with small logos floating up the window.
+            {
+                FontColor = "ffffff", MainColor = "1c0b1f", AccentColor = "ff2ad9", BackgroundColor = "0b050c", OutlineColor = "3d1744",
+                BackgroundImage = "rbxassetid://83318025332446", BackgroundScaleType = "Fit",
+                FloatingImage = "rbxassetid://127578501845652",
+            },
+        },
     }
 }
 
@@ -358,7 +367,9 @@ local function BuildCurrentThemeData(): {[string]: any}
     local Library = ThemeManager.Library
     local ThemeData = {
         FontFace = Library.Options.FontFace.Value,
-        BackgroundImage = Library.Options.BackgroundImage.Value
+        BackgroundImage = Library.Options.BackgroundImage.Value,
+        BackgroundScaleType = Library.BackgroundScaleType,
+        FloatingImage = Library.FloatingImage ~= "" and Library.FloatingImage or nil,
     }
 
     for _, SchemeIndex in SchemeIndexes do
@@ -737,8 +748,12 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
         elseif Index == "BackgroundImage" then
             if typeof(Value) ~= "string" then continue end
             if ThemeManager.Library.SetBackgroundImage then
-                ThemeManager.Library:SetBackgroundImage(Value)
+                local ScaleType = ThemeData.BackgroundScaleType
+                ThemeManager.Library:SetBackgroundImage(Value, typeof(ScaleType) == "string" and ScaleType or "Stretch")
             end
+
+        elseif Index == "BackgroundScaleType" or Index == "FloatingImage" then
+            continue --// handled with BackgroundImage / after the loop
 
         elseif table.find(SchemeIndexes, Index) or table.find(ExtraSchemeIndexes, Index) then
             local SuccessColor, Color = pcall(Color3.fromHex, Value)
@@ -754,6 +769,12 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
         if Element then
             Element:SetValue(FinalValue)
         end
+    end
+
+    --// Floating images belong to the theme: a theme without them turns them off
+    if Library.SetFloatingImage then
+        local Floating = ThemeData.FloatingImage
+        Library:SetFloatingImage(typeof(Floating) == "string" and Floating or "")
     end
 
     ThemeManager:ThemeUpdate()
@@ -781,6 +802,16 @@ function ThemeManager:ApplyTheme(ThemeName: string)
     if WantGlass then
         if not ThemeManager.AppliedToTab and ThemeManager.SavedGlassColors then
             ThemeManager:ApplyThemeData(ThemeManager.SavedGlassColors)
+        end
+        --// coming from an animated theme (SirMeme): drop its floating logos and background too
+        if Library.SetFloatingImage and Library.FloatingImage and Library.FloatingImage ~= "" then
+            Library:SetFloatingImage("")
+            local BackgroundOption = Library.Options.BackgroundImage
+            if BackgroundOption then
+                BackgroundOption:SetValue("")
+            elseif Library.SetBackgroundImage then
+                Library:SetBackgroundImage("", "Stretch")
+            end
         end
     else
         local ThemeData = CustomThemeData or Data[2]

@@ -1,3 +1,16 @@
+## 30.11.2026 (ObsidianLiquid, update 4)
+
+```diff
+[features]
++ Search bar is glass; new theme colours SearchColor / SearchTextColor
++ Chatbox top + bottom bars are glass; new theme colours ChatTopBarColor / ChatBottomBarColor / ChatTextColor
++ Sidebar glass layer with its own Sidebar opacity slider
+~ Default opacity: window 90, groupbox 80, sidebar 100
+[fixes]
+- Library:SetBackgroundImage missing (Theme Manager error on every theme apply)
++ Runs in Roblox Studio (studio/Install.lua)
+```
+
 ## 30.11.2026 (ObsidianLiquid, update 3)
 
 ```diff

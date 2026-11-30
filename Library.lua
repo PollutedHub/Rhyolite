@@ -223,8 +223,9 @@ local Library = {
 
     --// Liquid Glass \\--
     GlassEnabled = false,
-    GlassWindowOpacity = 55, -- 0-100, window base tint (lower = more see-through)
-    GlassGroupboxOpacity = 35, -- 0-100, groupbox / card tint
+    GlassWindowOpacity = 90, -- 0-100, window base tint (lower = more see-through)
+    GlassGroupboxOpacity = 80, -- 0-100, groupbox / card tint (also search bar + chat bars)
+    GlassSidebarOpacity = 100, -- 0-100, left sidebar (tab list) tint
     GlassCornerRadius = 12,
     GlassBlurSize = 20, -- 0 turns the background blur off, 20 = strongest
     GlassOriginals = setmetatable({}, { __mode = "k" }),
@@ -245,6 +246,13 @@ local Library = {
         DestructiveColor = Color3.fromRGB(220, 38, 38),
         DarkColor = Color3.new(0, 0, 0),
         WhiteColor = Color3.new(1, 1, 1),
+
+        --// Extra colours (Theme Manager shows a picker for each)
+        SearchColor = Color3.fromRGB(25, 25, 25), -- search bar background
+        SearchTextColor = Color3.new(1, 1, 1), -- search bar text + icon
+        ChatTopBarColor = Color3.fromRGB(25, 25, 25), -- chatbox title bar
+        ChatBottomBarColor = Color3.fromRGB(25, 25, 25), -- chatbox message bar
+        ChatTextColor = Color3.new(1, 1, 1), -- chatbox bar text + icons
     },
 
     Registry = {},
@@ -1101,6 +1109,8 @@ local function GetGlassTarget(Inst, Color)
         return 1 - math.clamp(Library.GlassWindowOpacity, 0, 100) / 100
     elseif Role == "Card" then
         return 1 - math.clamp(Library.GlassGroupboxOpacity, 0, 100) / 100
+    elseif Role == "Sidebar" then
+        return 1 - math.clamp(Library.GlassSidebarOpacity, 0, 100) / 100
     elseif Role == "Clear" then
         return 1
     elseif Color == "BackgroundColor" then
@@ -1145,13 +1155,13 @@ function Library:ApplyGlass(Inst, Props)
         Original = Inst.BackgroundTransparency
         Library.GlassOriginals[Inst] = Original
     end
-    if Original >= 1 then
+    local Role = Inst:GetAttribute("GlassRole")
+    if Original >= 1 and Role ~= "Sidebar" then
         return -- invisible by design (hover-only buttons etc.)
     end
 
-    local Role = Inst:GetAttribute("GlassRole")
-    Inst.BackgroundTransparency = (Role == "Window" or Role == "Card" or Role == "Clear") and Target
-        or math.max(Original, Target)
+    local IsRole = Role == "Window" or Role == "Card" or Role == "Clear" or Role == "Sidebar"
+    Inst.BackgroundTransparency = IsRole and Target or math.max(Original, Target)
 
     -- soft top-down sheen on the window and the cards only
     if (Role == "Window" or Role == "Card") and not Inst:FindFirstChild("GlassSheen") and not HasOtherGradient(Inst, "GlassSheen") then
@@ -1192,16 +1202,17 @@ function Library:SetGlassRole(Inst, Role)
     end
 end
 
--- Change the Liquid Glass opacity (0-100 each). Either value can be nil to keep it.
-function Library:SetGlassOpacity(WindowOpacity, GroupboxOpacity)
+-- Change the Liquid Glass opacity (0-100 each). Any value can be nil to keep it.
+function Library:SetGlassOpacity(WindowOpacity, GroupboxOpacity, SidebarOpacity)
     Library.GlassWindowOpacity = math.clamp(tonumber(WindowOpacity) or Library.GlassWindowOpacity, 0, 100)
     Library.GlassGroupboxOpacity = math.clamp(tonumber(GroupboxOpacity) or Library.GlassGroupboxOpacity, 0, 100)
+    Library.GlassSidebarOpacity = math.clamp(tonumber(SidebarOpacity) or Library.GlassSidebarOpacity, 0, 100)
     if not Library.GlassEnabled then
         return
     end
     for Inst, Props in Library.Registry do
         local Role = typeof(Inst) == "Instance" and Inst:GetAttribute("GlassRole")
-        if (Role == "Window" or Role == "Card") and Library.GlassOriginals[Inst] ~= nil then
+        if (Role == "Window" or Role == "Card" or Role == "Sidebar") and Library.GlassOriginals[Inst] ~= nil then
             Inst.BackgroundTransparency = GetGlassTarget(Inst, Props.BackgroundColor3)
         end
     end
@@ -7559,6 +7570,7 @@ function Library:CreateWindow(WindowInfo)
     local ProfileCard
     local ProfileText
     local ProfileAvatar
+    local SidebarGlass
     local LastExpandedWidth = InitialLeftWidth
 
 local function IsTabItem(Obj)
@@ -8870,13 +8882,19 @@ local SavedGroupboxOrder = LoadGroupboxOrder()
         })
 
         SearchBox = New("TextBox", {
-            BackgroundColor3 = "MainColor",
+            BackgroundColor3 = "SearchColor",
+            PlaceholderColor3 = function()
+                local H, S, V = Library.Scheme.SearchTextColor:ToHSV()
+                return Color3.fromHSV(H, S, V / 2)
+            end,
             PlaceholderText = "Search",
             Size = WindowInfo.SearchbarSize,
+            TextColor3 = "SearchTextColor",
             TextScaled = true,
             Visible = not (WindowInfo.DisableSearch or false),
             Parent = RightWrapper,
         })
+        Library:SetGlassRole(SearchBox, "Card")
         New("UIFlexItem", {
             FlexMode = Enum.UIFlexMode.Shrink,
             Parent = SearchBox,
@@ -8904,7 +8922,7 @@ local SavedGroupboxOrder = LoadGroupboxOrder()
         if SearchIcon then
             New("ImageLabel", {
                 Image = SearchIcon.Url,
-                ImageColor3 = "FontColor",
+                ImageColor3 = "SearchTextColor",
                 ImageRectOffset = SearchIcon.ImageRectOffset,
                 ImageRectSize = SearchIcon.ImageRectSize,
                 ImageTransparency = 0.5,
@@ -9180,6 +9198,19 @@ local ExecutorName = (identifyexecutor and identifyexecutor())
         })
 
         --// Tabs \\--
+        -- Glass layer behind the whole left column (tabs + player card). Invisible unless
+        -- Liquid Glass is on; then it uses the Sidebar opacity slider.
+        SidebarGlass = New("Frame", {
+            BackgroundColor3 = "BackgroundColor",
+            BackgroundTransparency = 1,
+            Name = "SidebarGlass",
+            Position = UDim2.fromOffset(0, 49),
+            Size = UDim2.new(0, InitialLeftWidth, 1, -70),
+            ZIndex = 0,
+            Parent = MainFrame,
+        })
+        Library:SetGlassRole(SidebarGlass, "Sidebar")
+
         Tabs = New("ScrollingFrame", {
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             BackgroundColor3 = "BackgroundColor",
@@ -9468,6 +9499,7 @@ end
         TitleHolder.Size = UDim2.new(0, Width, 1, 0)
         RightWrapper.Size = UDim2.new(1, -Width - 57 - 1, 1, -16)
         Tabs.Size = UDim2.new(0, Width, 1, -70 - ProfileHeight)
+        SidebarGlass.Size = UDim2.new(0, Width, 1, -70)
         if ProfileCard then
             ProfileCard.Size = UDim2.fromOffset(Width, ProfileHeight)
         end

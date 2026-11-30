@@ -24,12 +24,18 @@ local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
 
 Pick **Liquid Glass** in the Theme Manager, or call `Library:SetGlass(true)`.
 
-While Liquid Glass is selected, the Theme Manager shows **Window opacity** and **Groupbox opacity** sliders (0-100, saved automatically). From code:
+While Liquid Glass is selected, the Theme Manager shows **Window opacity**, **Groupbox opacity** and **Sidebar opacity** sliders (0-100, saved automatically; defaults 90 / 80 / 100). The search bar and the chatbox top/bottom bars are glass too and follow Groupbox opacity. From code:
 
 ```lua
-Library:SetGlassOpacity(55, 35) -- window, groupbox (0-100)
+Library:SetGlassOpacity(90, 80, 100) -- window, groupbox, sidebar (0-100)
 Library.GlassBlurSize = 20      -- 0 = no background blur, 20 = strongest
 ```
+
+Background blur needs Roblox **Graphics Quality 8 or higher** (not Automatic).
+
+## Extra theme colours
+
+The Theme Manager has pickers for **Search bar color**, **Search text/icon color**, **Chat top bar color**, **Chat bottom bar color** and **Chat text/icon color**. Themes that don't set them use their Main / Font colours.
 
 ## Player card
 

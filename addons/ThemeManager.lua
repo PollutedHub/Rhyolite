@@ -55,6 +55,16 @@ local ContrastRatioOffset = 0.05 --// Offset added to both luminances when compu
 --// Theme Manager
 local SchemeIndexes = { "FontColor", "MainColor", "AccentColor", "BackgroundColor", "OutlineColor" }
 
+--// Optional colours. Themes that don't set them take them from their own base colours.
+local ExtraSchemeIndexes = { "SearchColor", "SearchTextColor", "ChatTopBarColor", "ChatBottomBarColor", "ChatTextColor" }
+local ExtraSchemeFallback = {
+    SearchColor = "MainColor",
+    SearchTextColor = "FontColor",
+    ChatTopBarColor = "MainColor",
+    ChatBottomBarColor = "MainColor",
+    ChatTextColor = "FontColor",
+}
+
 local ThemeManager = {
     Library = nil,
 
@@ -354,6 +364,13 @@ local function BuildCurrentThemeData(): {[string]: any}
     for _, SchemeIndex in SchemeIndexes do
         ThemeData[SchemeIndex] = Library.Options[SchemeIndex].Value:ToHex()
     end
+    for _, SchemeIndex in ExtraSchemeIndexes do
+        local Option = Library.Options[SchemeIndex]
+        local Color = Option and Option.Value or Library.Scheme[SchemeIndex]
+        if typeof(Color) == "Color3" then
+            ThemeData[SchemeIndex] = Color:ToHex()
+        end
+    end
 
     return ThemeData
 end
@@ -481,6 +498,21 @@ function ThemeManager:SetDefaultTheme(Theme: any)
     else
         LibraryScheme.Font = Font.fromEnum(Enum.Font.Code)
         FinalTheme.FontFace = "Code"
+    end
+
+    --// Optional colours (fall back to the theme's own base colours)
+    for _, SchemeIndex in ExtraSchemeIndexes do
+        local IndexData = Theme[SchemeIndex]
+        local IndexType = typeof(IndexData)
+        if IndexType == "Color3" then
+            LibraryScheme[SchemeIndex] = IndexData
+            FinalTheme[SchemeIndex] = string.format("#%s", IndexData:ToHex())
+        elseif IndexType == "string" and pcall(Color3.fromHex, IndexData) then
+            LibraryScheme[SchemeIndex] = Color3.fromHex(IndexData)
+            FinalTheme[SchemeIndex] = IndexData
+        else
+            LibraryScheme[SchemeIndex] = LibraryScheme[ExtraSchemeFallback[SchemeIndex]]
+        end
     end
 
     --// Default Scheme Colors
@@ -651,6 +683,12 @@ function ThemeManager:ThemeUpdate()
 
         Library.Scheme[SchemeIndex] = Element.Value
     end
+    for _, SchemeIndex in ExtraSchemeIndexes do
+        local Element = Library.Options[SchemeIndex]
+        if not Element then continue end
+
+        Library.Scheme[SchemeIndex] = Element.Value
+    end
 
     Library:UpdateColorsUsingRegistry()
     ThemeManager:UpdateContrastWarning()
@@ -664,6 +702,15 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
     end
 
     local Library = ThemeManager.Library
+
+    --// Fill optional colours the theme doesn't set from its own base colours
+    local Filled = table.clone(ThemeData)
+    for _, SchemeIndex in ExtraSchemeIndexes do
+        if Filled[SchemeIndex] == nil then
+            Filled[SchemeIndex] = Filled[ExtraSchemeFallback[SchemeIndex]]
+        end
+    end
+    ThemeData = Filled
 
     for Index, Value in ThemeData do
         if Index == "VideoLink" then
@@ -683,7 +730,7 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
                 ThemeManager.Library:SetBackgroundImage(Value)
             end
 
-        elseif table.find(SchemeIndexes, Index) then
+        elseif table.find(SchemeIndexes, Index) or table.find(ExtraSchemeIndexes, Index) then
             local SuccessColor, Color = pcall(Color3.fromHex, Value)
             if not SuccessColor then continue end
 
@@ -819,7 +866,7 @@ function ThemeManager:LoadGlassSettings()
     end
     local SuccessDecode, Data = pcall(HttpService.JSONDecode, HttpService, Content)
     if SuccessDecode and typeof(Data) == "table" then
-        ThemeManager.Library:SetGlassOpacity(Data.WindowOpacity, Data.GroupboxOpacity)
+        ThemeManager.Library:SetGlassOpacity(Data.WindowOpacity, Data.GroupboxOpacity, Data.SidebarOpacity)
     end
 end
 
@@ -833,6 +880,7 @@ function ThemeManager:SaveGlassSettings()
     pcall(writefile, Path, HttpService:JSONEncode({
         WindowOpacity = Library.GlassWindowOpacity,
         GroupboxOpacity = Library.GlassGroupboxOpacity,
+        SidebarOpacity = Library.GlassSidebarOpacity,
     }))
 end
 
@@ -884,6 +932,13 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
     local AccentColor = CreateColorOption("Accent color", "AccentColor")
     local OutlineColor = CreateColorOption("Outline color", "OutlineColor")
     local FontColor = CreateColorOption("Font color", "FontColor")
+    local ExtraColorOptions = {
+        CreateColorOption("Search bar color", "SearchColor"),
+        CreateColorOption("Search text/icon color", "SearchTextColor"),
+        CreateColorOption("Chat top bar color", "ChatTopBarColor"),
+        CreateColorOption("Chat bottom bar color", "ChatBottomBarColor"),
+        CreateColorOption("Chat text/icon color", "ChatTextColor"),
+    }
 
     --// Accessibility: live contrast readout for the colors above
     ThemeManager.ContrastLabel = Themesbox:AddLabel({
@@ -963,6 +1018,19 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
                 Visible = false,
                 Callback = function(Value)
                     Library:SetGlassOpacity(nil, Value)
+                    ThemeManager:SaveGlassSettings()
+                end,
+            }),
+            Themesbox:AddSlider("ThemeManager_GlassSidebarOpacity", {
+                Text = "Sidebar opacity",
+                Default = Library.GlassSidebarOpacity,
+                Min = 0,
+                Max = 100,
+                Rounding = 0,
+                Suffix = "%",
+                Visible = false,
+                Callback = function(Value)
+                    Library:SetGlassOpacity(nil, nil, Value)
                     ThemeManager:SaveGlassSettings()
                 end,
             }),
@@ -1253,6 +1321,9 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
     AccentColor:OnChanged(UpdateTheme)
     OutlineColor:OnChanged(UpdateTheme)
     FontColor:OnChanged(UpdateTheme)
+    for _, Option in ExtraColorOptions do
+        Option:OnChanged(UpdateTheme)
+    end
     FontFace:OnChanged(function(Value) ThemeManager.Library:SetFont(Enum.Font[Value]) end)
     BackgroundImage:OnChanged(function(Value)
         if ThemeManager.Library.SetBackgroundImage then

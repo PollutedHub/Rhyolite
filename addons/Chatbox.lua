@@ -188,28 +188,39 @@ return function(Env)
         Library:SetGlassRole(ChatGui, "Window")
     end
 
+    -- Theme colours: ChatTopBarColor / ChatBottomBarColor / ChatTextColor (Theme Manager pickers).
+    -- With Liquid Glass the bars are glass cards; the square corner patches are cleared,
+    -- otherwise the overlap shows as a darker band.
+    local function GlassRole(Inst, Role)
+        if Library.SetGlassRole then
+            Library:SetGlassRole(Inst, Role)
+        end
+    end
+
     local ChatTitleBar = New("Frame", {
-        BackgroundColor3 = "MainColor",
+        BackgroundColor3 = "ChatTopBarColor",
         Size = UDim2.new(1, 0, 0, 36),
         ZIndex = 501,
         Parent = ChatGui,
     })
+    GlassRole(ChatTitleBar, "Card")
     New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius), Parent = ChatTitleBar })
-    New("Frame", {
+    local ChatTitlePatch = New("Frame", {
         AnchorPoint = Vector2.new(0, 1),
-        BackgroundColor3 = "MainColor",
+        BackgroundColor3 = "ChatTopBarColor",
         BorderSizePixel = 0,
         Position = UDim2.fromScale(0, 1),
         Size = UDim2.new(1, 0, 0, Library.CornerRadius),
         ZIndex = 501,
         Parent = ChatTitleBar,
     })
+    GlassRole(ChatTitlePatch, "Clear")
 
     New("TextLabel", {
         BackgroundTransparency = 1,
         Size = UDim2.fromScale(1, 1),
         Text = "Global Chat",
-        TextColor3 = "FontColor",
+        TextColor3 = "ChatTextColor",
         TextSize = 15,
         ZIndex = 502,
         Parent = ChatTitleBar,
@@ -256,7 +267,7 @@ return function(Env)
         New("ImageLabel", {
             BackgroundTransparency = 1,
             Image = MailIcon.Url,
-            ImageColor3 = "FontColor",
+            ImageColor3 = "ChatTextColor",
             ImageRectOffset = MailIcon.ImageRectOffset,
             ImageRectSize = MailIcon.ImageRectSize,
             Size = UDim2.new(1, -6, 1, -6),
@@ -701,7 +712,7 @@ return function(Env)
         New("ImageLabel", {
             BackgroundTransparency = 1,
             Image = GearIcon.Url,
-            ImageColor3 = "FontColor",
+            ImageColor3 = "ChatTextColor",
             ImageRectOffset = GearIcon.ImageRectOffset,
             ImageRectSize = GearIcon.ImageRectSize,
             Size = UDim2.new(1, -6, 1, -6),
@@ -1105,7 +1116,7 @@ return function(Env)
         Position = UDim2.new(1, -8, 0.5, 0),
         Size = UDim2.fromOffset(24, 24),
         Text = "X",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextColor3 = "ChatTextColor",
         TextSize = 13,
         ZIndex = 510,
         Parent = ChatTitleBar,
@@ -1230,20 +1241,22 @@ return function(Env)
 
     local InputBar = New("Frame", {
         AnchorPoint = Vector2.new(0, 1),
-        BackgroundColor3 = "MainColor",
+        BackgroundColor3 = "ChatBottomBarColor",
         Position = UDim2.fromScale(0, 1),
         Size = UDim2.new(1, 0, 0, 46),
         ZIndex = 501,
         Parent = ChatGui,
     })
+    GlassRole(InputBar, "Card")
     New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius), Parent = InputBar })
-    New("Frame", {
-        BackgroundColor3 = "MainColor",
+    local InputBarPatch = New("Frame", {
+        BackgroundColor3 = "ChatBottomBarColor",
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, Library.CornerRadius),
         ZIndex = 501,
         Parent = InputBar,
     })
+    GlassRole(InputBarPatch, "Clear")
 
     local ReplyBanner = New("Frame", {
         BackgroundColor3 = Color3.fromRGB(35, 37, 42),
@@ -1286,11 +1299,11 @@ return function(Env)
         BackgroundColor3 = "BackgroundColor",
         ClearTextOnFocus = false,
         PlaceholderText = "Send a message...",
-        PlaceholderColor3 = "FontColor",
+        PlaceholderColor3 = "ChatTextColor",
         Position = UDim2.new(0, 8, 0, 8),
         Size = UDim2.new(1, -74, 0, 28),
         Text = "",
-        TextColor3 = "FontColor",
+        TextColor3 = "ChatTextColor",
         TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
         ZIndex = 502,
@@ -1533,7 +1546,7 @@ return function(Env)
             MentionMenu.Visible = false
         else
             ChatInput.BackgroundColor3 = Library.Scheme.BackgroundColor or Color3.fromRGB(30, 31, 34)
-            ChatInput.TextColor3 = Library.Scheme.FontColor
+            ChatInput.TextColor3 = Library.Scheme.ChatTextColor or Library.Scheme.FontColor
             ChatInput.TextEditable = true
             SendBtn.Active = true
             SendBtn.BackgroundColor3 = Library.Scheme.AccentColor

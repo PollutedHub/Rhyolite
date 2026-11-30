@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ObsidianLiquid Docs</title>
+<title>Rhyolite Docs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -79,7 +79,8 @@ th{font-weight:600;color:var(--dim);font-size:14px}
 .lw .page{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:6px;align-items:start;align-content:start;overflow-y:auto}
 .lw .page.on{display:grid}
 .lw .col{display:grid;gap:6px;align-content:start}
-.gb{border:1px solid #2a2a2a;border-radius:var(--r);background:#0f0f0f;overflow:hidden}
+.gb{border:1px solid #2a2a2a;border-radius:var(--r);background:#0f0f0f}
+.gb svg,.dd svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}.gb>header>svg:first-child{width:16px;height:16px}
 .demo.glass .gb{background:rgba(15,15,15,var(--go));border-color:rgba(255,255,255,.12)}
 .gb>header{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-bottom:1px solid #262626;font-size:14px;cursor:pointer}
 .gb>header svg{color:var(--acc)}.gb>header .ar{margin-left:auto;transition:transform .15s;color:#f0f0f0;width:14px;height:14px}
@@ -121,6 +122,46 @@ th{font-weight:600;color:var(--dim);font-size:14px}
 .shot{margin:18px 0 6px;border-radius:14px;border:1px solid var(--line);display:block;max-width:100%;height:auto}
 @media(max-width:600px){.demo{height:600px}.lw{height:560px;grid-template-columns:34% minmax(0,1fr)}.lw .page{grid-template-columns:minmax(0,1fr)}.lw .ttl{font-size:14px}.lw .mv{display:none}.lw .me{padding:6px;gap:6px}.lw .me>div{font-size:11px}.btn{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.lw .tabb,.sw,.sw::after,.toast{transition:none}}
+/* playgrounds */
+.pg{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:12px 0 22px;background:var(--card)}
+.pgv{position:relative;min-height:190px;display:grid;place-items:center;padding:30px 16px;background:#0c0c0d;color:#f0f0f0;font:13px/1.35 "Roboto Mono",ui-monospace,monospace;--acc:#0a84ff;--r:8px;user-select:none;-webkit-user-select:none}
+.pgv.solo{border:1px solid var(--line);border-radius:14px;margin:12px 0}
+.pgb{width:min(330px,100%)}
+.pgv .wb{width:min(440px,100%)}
+.pgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,40%),1fr));gap:12px 14px;padding:16px;border-top:1px solid var(--line)}
+.pgc label{display:grid;gap:6px;font-size:14px;font-weight:500;align-content:start}
+.pgc input,.pgc select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font:16px Inter,sans-serif;width:100%}
+.pgc input[type=color]{padding:4px}
+.pgsw{width:44px;height:26px;border-radius:14px;border:1px solid var(--line);background:var(--hl);position:relative;cursor:pointer;padding:0}
+.pgsw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.pgsw.on{background:var(--acc);border-color:var(--acc)}.pgsw.on i{left:21px}
+.pg>.cb{margin:0;border-top:1px solid var(--line)}.pg>.cb pre{border:0;border-radius:0}
+.row.risky span:first-child{color:#ff453a}.row.dis{opacity:.45;cursor:not-allowed}
+.btn:disabled{opacity:.3;cursor:not-allowed}.btn.risky{color:#ff453a}.btn.pri{background:var(--acc);border-color:var(--acc);opacity:1}
+.btn .ic,.gb header .ic{width:13px;height:13px;vertical-align:-2px;margin-right:6px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gb header .ic{width:16px;height:16px;margin-right:0;color:var(--acc)}
+.pgv .btn{width:100%}
+.lbl.wrap{white-space:normal}.lbl.nowrap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ckrow{justify-content:flex-start}
+.addons{display:flex;align-items:center;gap:6px;opacity:1!important;overflow:visible!important}
+.sq{width:16px;height:16px;border-radius:4px;display:inline-block}
+input.sq.big{width:26px;height:18px;padding:0;border:0;background:none;cursor:pointer}
+.kp{font-style:normal;font-size:11px;padding:1px 6px;border:1px solid #333;border-radius:4px;background:#191919;cursor:pointer;opacity:1}
+.hint{opacity:.45;font-size:11px}
+.dd span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbh{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:1px solid #262626}
+.tbb{height:32px;border:0;background:#141414;color:#f0f0f0;opacity:.5;font:inherit;cursor:pointer}.tbb.on{opacity:1;background:transparent}
+.wb.bad{border-color:rgba(255,69,58,.45)}.wb.bad b{color:#ff453a}
+.nwrap{display:grid;gap:14px;justify-items:center}
+.nwrap .btn{width:auto;padding:0 14px}
+.ncard{width:min(270px,100%);border:1px solid #2a2a2a;border-radius:10px;background:#111;padding:10px 12px;display:grid;gap:2px;position:relative;overflow:hidden}
+.ncard span{opacity:.7}.ncard i{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--acc)}
+.ncard.play i{animation:nbar linear forwards}@keyframes nbar{from{width:100%}to{width:0}}
+.dlg{width:min(330px,100%);border:1px solid #2a2a2a;border-radius:12px;background:#111;padding:14px;display:grid;gap:6px}
+.dlg span{opacity:.7}.dlgb{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.dlgb .btn{width:auto;padding:0 14px}
+hr.dv{border:0;border-top:1px solid #2a2a2a;margin:2px 0;width:100%}
+@media(prefers-reduced-motion:reduce){.ncard.play i{animation:none}.pgsw i{transition:none}}
+
 .menu{display:none}
 @media(max-width:900px){.layout{grid-template-columns:1fr}aside{position:fixed;inset:0 auto 0 0;width:min(86vw,300px);z-index:20;transform:translateX(-105%);transition:transform .2s}aside.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}.menu{display:inline-flex;align-items:center;gap:8px;position:sticky;top:10px;z-index:10;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px Inter,sans-serif}main{padding-top:14px}}
 @media(max-width:600px){h1{font-size:32px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
@@ -132,13 +173,19 @@ th{font-weight:600;color:var(--dim);font-size:14px}
 <body>
 <div class="layout">
 <aside id="side">
-  <p class="brand"><i></i>ObsidianLiquid</p>
+  <p class="brand"><i></i>Rhyolite</p>
   <label class="search"><input id="q" type="search" placeholder="Search" aria-label="Search the docs"><kbd>Ctrl K</kbd></label>
   <nav id="nav">
     <h4>Introduction</h4>
     <a href="#getting-started">Getting Started</a><a href="#installation">Installation</a><a href="#studio">Roblox Studio</a><a href="#whats-new">What's new</a>
-    <h4>Window</h4>
-    <a href="#window-options">Window options</a><a href="#player-card">Player card</a><a href="#profile-page">Profile page</a><a href="#search">Search</a><a href="#tabs-scrolling">Tabs and scrolling</a>
+    <h4>Structure</h4>
+    <a href="#window">Window</a><a href="#tabs">Tabs</a><a href="#groupboxes">Groupboxes</a><a href="#tabboxes">Tabboxes</a><a href="#dependency-boxes">Dependency boxes</a><a href="#key-tab">Key tab</a>
+    <h4>Elements</h4>
+    <a href="#label">Label</a><a href="#button">Button</a><a href="#toggle">Toggle</a><a href="#checkbox">Checkbox</a><a href="#slider">Slider</a><a href="#input">Input</a><a href="#dropdown">Dropdown</a><a href="#color-picker">Color picker</a><a href="#key-picker">Key picker</a><a href="#divider">Divider</a><a href="#image">Image</a><a href="#viewport">Viewport</a><a href="#video">Video</a><a href="#ui-passthrough">UI passthrough</a>
+    <h4>Features</h4>
+    <a href="#notifications">Notifications</a><a href="#dialogs">Dialogs</a><a href="#loading-screen">Loading screen</a><a href="#watermark">Watermark</a><a href="#keybind-menu">Keybind menu</a><a href="#library-functions">Library functions</a>
+    <h4>Player</h4>
+    <a href="#player-card">Player card</a><a href="#profile-page">Profile page</a><a href="#search">Search</a><a href="#tabs-scrolling">Tabs and scrolling</a>
     <h4>Liquid Glass</h4>
     <a href="#liquid-glass">Overview</a><a href="#glass-opacity">Opacity</a><a href="#glass-blur">Background blur</a><a href="#glass-roles">Glass roles</a>
     <h4>Chatbox</h4>
@@ -155,7 +202,7 @@ th{font-weight:600;color:var(--dim);font-size:14px}
 <button class="menu" id="menu" aria-controls="side" aria-expanded="false">☰ Menu</button>
 
 <h1 id="getting-started">Getting Started</h1>
-<div class="demo glass" id="demo" aria-label="Live demo of the ObsidianLiquid window">
+<div class="demo glass" id="demo" aria-label="Live demo of the Rhyolite window">
   <div class="scene" aria-hidden="true"><i class="sun"></i><i class="hill" style="left:-10%;width:60%;height:38%"></i><i class="hill" style="right:-15%;width:70%;height:30%;background:#3e9a3c"></i><i class="tree" style="left:12%"></i><i class="tree" style="left:30%;transform:scale(.8)"></i><i class="tree" style="right:10%"></i><i class="pet" style="left:58%"></i><i class="egg" style="left:76%"></i><i class="egg" style="left:20%;background:#9fd8ff;box-shadow:inset -8px -8px 0 #6fb7ea"></i></div>
   <div class="lw" id="lw">
     <div class="ttl" data-drag>Example</div>
@@ -234,9 +281,10 @@ th{font-weight:600;color:var(--dim);font-size:14px}
   <div class="toast" id="dtoast" role="status"></div>
 </div>
 <p class="dhint">A live copy of the window: click tabs, toggles and dropdowns, drag the sliders and the title bar, search, and try Liquid Glass and its sliders in Settings. In Roblox, the blur shows the real game.</p>
-<img class="shot" src="ui.png" width="577" height="457" alt="The ObsidianLiquid window in Roblox, Settings tab with the Controller and Configuration groupboxes">
+<img class="shot" src="ui.png" width="577" height="457" alt="The Rhyolite window in Roblox, Settings tab with the Controller and Configuration groupboxes">
 <p class="cap" style="margin-top:6px">In Roblox: the Settings tab with the Controller and Configuration groupboxes.</p>
-<p class="lead">ObsidianLiquid is a modified <a href="https://docs.mspaint.cc/obsidian">Obsidian</a> UI library. It adds an iOS-style Liquid Glass theme, a player card and profile page, a chatbox addon, full controller support and mobile fixes. Everything from the original Obsidian docs still works the same way; these docs cover what is new.</p>
+<p class="lead">Rhyolite is a UI library for Roblox. It adds an iOS-style Liquid Glass theme, a player card and profile page, a chatbox addon, full controller support and mobile fixes. These docs cover the whole library: every element with a playground you can try, plus everything new in Rhyolite.</p>
+<div class="note"><strong>Based on Obsidian.</strong> Rhyolite is built on <a href="https://github.com/deividcomsono/Obsidian">Obsidian</a>, the UI library made by deivid for the mspaint script hub, by way of a modified version (<a href="https://github.com/PollutedHub/Obsidianmodified">Obsidianmodified</a>). Scripts written for Obsidian work the same way here. The original documentation is at <a href="https://docs.mspaint.cc/obsidian">docs.mspaint.cc/obsidian</a>.</div>
 
 <h2 id="installation">Installation</h2>
 <p>Load the library and its addons from the repository:</p>
@@ -264,25 +312,95 @@ th{font-weight:600;color:var(--dim);font-size:14px}
 <li>Mobile: the chat fits the screen, larger touch targets</li></ul>
 <p>The full list is in <code>CHANGELOG.md</code>.</p>
 
-<h2 id="window-options">Window options</h2>
-<p>New options for <code>Library:CreateWindow</code>. All the original options still work.</p>
-<div class="cb"><pre><code><span class="k">local</span> Window = Library:CreateWindow({
+<h2 id="window">Window</h2><p class="lead">Everything lives in one window. Create it once, then add tabs to it.</p><div class="cb"><pre><code><span class="k">local</span> Window = Library:CreateWindow({
     Title = <span class="s">"My Hub"</span>,
     Footer = <span class="s">"v1.0"</span>,
-    LiquidGlass = <span class="k">true</span>,      <span class="c">-- start with Liquid Glass (default true)</span>
-    Chatbox = <span class="k">true</span>,          <span class="c">-- load the chatbox (default true)</span>
-    ShowProfile = <span class="k">true</span>,      <span class="c">-- player card in the sidebar (default true)</span>
-    GlobalSearch = <span class="k">true</span>,     <span class="c">-- search every tab (default true)</span>
-    GamepadSupport = <span class="k">true</span>,   <span class="c">-- controller support (default true)</span>
-    GamepadToggleKey = Enum.KeyCode.ButtonSelect, <span class="c">-- false: no controller menu button</span>
+    Icon = <span class="n">95816097006870</span>, <span class="c">-- optional image id</span>
+    ToggleKeybind = Enum.KeyCode.RightControl,
+    Center = <span class="k">true</span>,
+    AutoShow = <span class="k">true</span>,
+})</code></pre></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Title</code></td><td><code>string</code></td><td><code>&quot;No Title&quot;</code></td><td>Name at the top of the sidebar</td></tr><tr><td><code>Footer</code></td><td><code>string</code></td><td><code>&quot;No Footer&quot;</code></td><td>Text in the bottom bar</td></tr><tr><td><code>Icon</code></td><td><code>number | string</code></td><td><code>nil</code></td><td>Image shown next to the title</td></tr><tr><td><code>Size</code></td><td><code>UDim2</code></td><td><code>fromOffset(580, 460)</code></td><td>Starting size</td></tr><tr><td><code>Position</code></td><td><code>UDim2</code></td><td><code>fromOffset(6, 6)</code></td><td>Starting position when Center is false</td></tr><tr><td><code>Center</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Open in the middle of the screen</td></tr><tr><td><code>AutoShow</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Open as soon as it is created</td></tr><tr><td><code>Resizable</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Show the resize corner</td></tr><tr><td><code>ToggleKeybind</code></td><td><code>Enum.KeyCode</code></td><td><code>RightControl</code></td><td>Key that opens and closes the window</td></tr><tr><td><code>CornerRadius</code></td><td><code>number</code></td><td><code>4</code></td><td>Roundness of the window and elements</td></tr><tr><td><code>Font</code></td><td><code>Enum.Font | Font</code></td><td><code>Code</code></td><td>Font for the whole UI</td></tr><tr><td><code>NotifySide</code></td><td><code>&quot;Left&quot; | &quot;Right&quot;</code></td><td><code>&quot;Right&quot;</code></td><td>Side notifications appear on</td></tr><tr><td><code>ShowCustomCursor</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Draw the library cursor while open</td></tr><tr><td><code>UnlockMouseWhileOpen</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Free the mouse in first person while open</td></tr><tr><td><code>ShowMobileButtons</code></td><td><code>boolean</code></td><td><code>true</code></td><td>On-screen open and lock buttons on phones</td></tr><tr><td><code>MobileButtonsSide</code></td><td><code>&quot;Left&quot; | &quot;Right&quot;</code></td><td><code>&quot;Left&quot;</code></td><td>Side for those buttons</td></tr><tr><td><code>EnableSidebarResize</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Drag the sidebar edge to resize it</td></tr><tr><td><code>EnableCompacting</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Sidebar can collapse to icons</td></tr><tr><td><code>SidebarCompacted</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Start with the sidebar collapsed</td></tr><tr><td><code>GlobalSearch</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Search every tab, not just the open one</td></tr><tr><td><code>LiquidGlass</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Start with Liquid Glass</td></tr><tr><td><code>Chatbox</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Load the chatbox</td></tr><tr><td><code>ShowProfile</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Player card in the sidebar</td></tr><tr><td><code>GamepadSupport</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Controller navigation</td></tr><tr><td><code>GamepadToggleKey</code></td><td><code>Enum.KeyCode | false</code></td><td><code>ButtonSelect</code></td><td>Controller button that opens and closes the menu</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Window:AddTab(Name, Icon?, Description?)</code></td><td>Adds a tab to the sidebar</td></tr><tr><td><code>Window:AddKeyTab(Name, Icon?)</code></td><td>Adds a key-system tab</td></tr><tr><td><code>Window:AddDialog(Idx, Info)</code></td><td>Shows a dialog, see Dialogs</td></tr><tr><td><code>Window:ChangeTitle(Text)</code></td><td>Changes the title</td></tr><tr><td><code>Window:ChangeFooter(Text)</code></td><td>Changes the footer text</td></tr><tr><td><code>Window:SetSidebarWidth(Width)</code></td><td>Resizes the sidebar</td></tr><tr><td><code>Library:Toggle(Open?)</code></td><td>Opens or closes the window</td></tr><tr><td><code>Library:Unload()</code></td><td>Removes the UI and disconnects everything</td></tr></tbody></table>
+<h2 id="tabs">Tabs</h2><p>Tabs are the pages in the sidebar. Each one has a left and a right column for groupboxes.</p><div class="cb"><pre><code><span class="k">local</span> Tabs = {
+    Main = Window:AddTab(<span class="s">"Main"</span>, <span class="s">"house"</span>), <span class="c">-- name, Lucide icon name</span>
+    Settings = Window:AddTab(<span class="s">"Settings"</span>, <span class="s">"settings"</span>, <span class="s">"UI and config"</span>),
+}</code></pre></div><h3>Warning box</h3><p>A box across the top of a tab, for notes or warnings.</p><h3>Playground</h3><div class="pg" data-pg="warning"></div><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Tab:AddLeftGroupbox(Name, Icon?)</code></td><td>Adds a groupbox to the left column</td></tr><tr><td><code>Tab:AddRightGroupbox(Name, Icon?)</code></td><td>Adds a groupbox to the right column</td></tr><tr><td><code>Tab:AddLeftTabbox(Name?) / AddRightTabbox</code></td><td>Adds a tabbox</td></tr><tr><td><code>Tab:UpdateWarningBox(Info)</code></td><td>Shows, hides or edits the warning box</td></tr><tr><td><code>Tab:Show()</code></td><td>Opens the tab</td></tr><tr><td><code>Tab:SetVisible(Visible)</code></td><td>Shows or hides its sidebar button</td></tr></tbody></table><p>Icons are <a href="https://lucide.dev/icons/">Lucide</a> names such as <code>house</code>, <code>settings</code> or <code>eye</code>.</p>
+<h2 id="groupboxes">Groupboxes</h2><p>Groupboxes hold elements. Click a groupbox header to collapse it; it stays collapsed when the UI is resized, and a controller can open it too.</p><h3>Playground</h3><div class="pg" data-pg="groupbox"></div><p>Every element on this page is added to a groupbox (or a tabbox tab, or a dependency box) the same way.</p>
+<h2 id="tabboxes">Tabboxes</h2><p>A tabbox is a groupbox with its own small tabs along the top. Add elements to each of its tabs.</p><h3>Playground</h3><div class="pg" data-pg="tabbox"></div>
+<h2 id="dependency-boxes">Dependency boxes</h2><p>A dependency box only shows its elements while other elements have certain values, for example extra settings that appear when a toggle is on.</p><div class="cb"><pre><code><span class="k">local</span> Main = Tabs.Main:AddLeftGroupbox(<span class="s">"Aimbot"</span>)
+Main:AddToggle(<span class="s">"AimbotEnabled"</span>, { Text = <span class="s">"Enabled"</span> })
+
+<span class="k">local</span> Extra = Main:AddDependencyBox()
+Extra:AddSlider(<span class="s">"AimbotFOV"</span>, { Text = <span class="s">"FOV"</span>, Default = <span class="n">90</span>, Min = <span class="n">10</span>, Max = <span class="n">180</span>, Rounding = <span class="n">0</span> })
+Extra:AddDropdown(<span class="s">"AimbotPart"</span>, { Text = <span class="s">"Target part"</span>, Values = { <span class="s">"Head"</span>, <span class="s">"Torso"</span> }, Default = <span class="s">"Head"</span> })
+
+<span class="c">-- shown only while the toggle is on</span>
+Extra:SetupDependencies({
+    { Library.Toggles.AimbotEnabled, <span class="k">true</span> },
+})</code></pre></div><p>Each dependency is <code>{ Element, Value }</code>. Toggles compare to <code>true</code>/<code>false</code>; dropdowns compare to the picked value. <code>Groupbox:AddDependencyGroupbox()</code> does the same for a whole groupbox.</p>
+<h2 id="key-tab">Key tab</h2><p>A tab with a key box, for key systems.</p><div class="cb"><pre><code><span class="k">local</span> KeyTab = Window:AddKeyTab(<span class="s">"Key System"</span>, <span class="s">"key"</span>)
+KeyTab:AddLabel(<span class="s">"Enter your key below"</span>)
+KeyTab:AddKeyBox(<span class="s">"my-secret-key"</span>, <span class="k">function</span>(Success, Key)
+    Library:Notify(Success <span class="k">and</span> <span class="s">"Correct key!"</span> <span class="k">or</span> <span class="s">"Wrong key"</span>, <span class="n">3</span>)
+<span class="k">end</span>)</code></pre></div>
+<h2 id="label">Label</h2><p>Plain text. Long text can wrap onto several lines.</p><h3>Playground</h3><div class="pg" data-pg="label"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>The text</td></tr><tr><td><code>DoesWrap</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Wrap long text instead of cutting it off</td></tr><tr><td><code>Size</code></td><td><code>number</code></td><td><code>14</code></td><td>Text size</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Label:SetText(Text)</code></td><td>Changes the text</td></tr><tr><td><code>Label:SetVisible(Visible)</code></td><td>Shows or hides it</td></tr><tr><td><code>Label:AddColorPicker(Idx, Info)</code></td><td>Adds a colour box on the right</td></tr><tr><td><code>Label:AddKeyPicker(Idx, Info)</code></td><td>Adds a keybind box on the right</td></tr></tbody></table>
+<h2 id="button">Button</h2><p>Runs a function when clicked. A button can have a second, smaller button next to it.</p><h3>Playground</h3><div class="pg" data-pg="button"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>Button text</td></tr><tr><td><code>Func</code></td><td><code>function</code></td><td></td><td>Runs on click</td></tr><tr><td><code>DoubleClick</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Needs a second click to confirm (good for risky actions)</td></tr><tr><td><code>Risky</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Red text</td></tr><tr><td><code>Tooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover</td></tr><tr><td><code>DisabledTooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover while disabled</td></tr><tr><td><code>Disabled</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Greys it out and blocks input</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Button:AddButton(Info)</code></td><td>Adds a sub button next to it</td></tr><tr><td><code>Button:SetText(Text)</code></td><td>Changes the text</td></tr><tr><td><code>Button:SetDisabled(Disabled)</code></td><td>Enables or disables it</td></tr><tr><td><code>Button:SetVisible(Visible)</code></td><td>Shows or hides it</td></tr></tbody></table>
+<h2 id="toggle">Toggle</h2><p>An on/off switch. Read it any time with <code>Library.Toggles.Idx.Value</code>. A toggle can carry colour pickers and keybinds on its right.</p><h3>Playground</h3><div class="pg" data-pg="toggle"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>Label text</td></tr><tr><td><code>Default</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Starting value</td></tr><tr><td><code>Callback</code></td><td><code>function(Value)</code></td><td></td><td>Runs when it changes</td></tr><tr><td><code>Risky</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Red text</td></tr><tr><td><code>Tooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover</td></tr><tr><td><code>DisabledTooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover while disabled</td></tr><tr><td><code>Disabled</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Greys it out and blocks input</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Toggle:SetValue(Value)</code></td><td>Turns it on or off (runs the callback)</td></tr><tr><td><code>Toggle:OnChanged(Func)</code></td><td>Another function to run on change</td></tr><tr><td><code>Toggle:SetText(Text)</code></td><td>Changes the label</td></tr><tr><td><code>Toggle:SetDisabled(Disabled)</code></td><td>Enables or disables it</td></tr><tr><td><code>Toggle:SetVisible(Visible)</code></td><td>Shows or hides it</td></tr><tr><td><code>Toggle:AddColorPicker(Idx, Info)</code></td><td>Adds a colour box</td></tr><tr><td><code>Toggle:AddKeyPicker(Idx, Info)</code></td><td>Adds a keybind box</td></tr></tbody></table>
+<h2 id="checkbox">Checkbox</h2><p>Works exactly like a toggle, drawn as a tick box. It is stored in <code>Library.Toggles</code> too.</p><h3>Playground</h3><div class="pg" data-pg="checkbox"></div><p>Options and methods are the same as <a href="#toggle">Toggle</a>.</p>
+<h2 id="slider">Slider</h2><p>Picks a number in a range by dragging. On a controller, left and right move it.</p><h3>Playground</h3><div class="pg" data-pg="slider"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>Label text</td></tr><tr><td><code>Default</code></td><td><code>number</code></td><td><code>0</code></td><td>Starting value</td></tr><tr><td><code>Min</code></td><td><code>number</code></td><td><code>0</code></td><td>Lowest value</td></tr><tr><td><code>Max</code></td><td><code>number</code></td><td><code>100</code></td><td>Highest value</td></tr><tr><td><code>Rounding</code></td><td><code>number</code></td><td><code>0</code></td><td>Decimal places</td></tr><tr><td><code>Prefix</code></td><td><code>string</code></td><td><code>&quot;&quot;</code></td><td>Text before the value</td></tr><tr><td><code>Suffix</code></td><td><code>string</code></td><td><code>&quot;&quot;</code></td><td>Text after the value</td></tr><tr><td><code>Compact</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Puts the label inside the bar</td></tr><tr><td><code>HideMax</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Shows only the value, not /Max</td></tr><tr><td><code>FormatDisplayValue</code></td><td><code>function(Slider, Value)</code></td><td></td><td>Return the text to show instead</td></tr><tr><td><code>Callback</code></td><td><code>function(Value)</code></td><td></td><td>Runs when it changes</td></tr><tr><td><code>Tooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover</td></tr><tr><td><code>DisabledTooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover while disabled</td></tr><tr><td><code>Disabled</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Greys it out and blocks input</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Slider:SetValue(Value)</code></td><td>Sets the value</td></tr><tr><td><code>Slider:SetMin(Value) / SetMax(Value)</code></td><td>Changes the range</td></tr><tr><td><code>Slider:SetPrefix(Text) / SetSuffix(Text)</code></td><td>Changes the text around the value</td></tr><tr><td><code>Slider:OnChanged(Func)</code></td><td>Another function to run on change</td></tr></tbody></table>
+<h2 id="input">Input</h2><p>A text box. Use <code>Numeric</code> for numbers only, or <code>Finished</code> to react only when Enter is pressed.</p><h3>Playground</h3><div class="pg" data-pg="input"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>Label text</td></tr><tr><td><code>Default</code></td><td><code>string</code></td><td><code>&quot;&quot;</code></td><td>Starting text</td></tr><tr><td><code>Placeholder</code></td><td><code>string</code></td><td><code>&quot;&quot;</code></td><td>Grey hint when empty</td></tr><tr><td><code>Numeric</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Only allow numbers</td></tr><tr><td><code>Finished</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Callback only on Enter</td></tr><tr><td><code>ClearTextOnFocus</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Clear the box when clicked</td></tr><tr><td><code>MaxLength</code></td><td><code>number</code></td><td><code>nil</code></td><td>Most characters allowed</td></tr><tr><td><code>AllowEmpty</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Allow an empty value</td></tr><tr><td><code>EmptyReset</code></td><td><code>string</code></td><td><code>&quot;---&quot;</code></td><td>Value used when emptied (if AllowEmpty is false)</td></tr><tr><td><code>Callback</code></td><td><code>function(Value)</code></td><td></td><td>Runs when it changes</td></tr><tr><td><code>Tooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover</td></tr><tr><td><code>DisabledTooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover while disabled</td></tr><tr><td><code>Disabled</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Greys it out and blocks input</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Input:SetValue(Text)</code></td><td>Sets the text</td></tr><tr><td><code>Input:OnChanged(Func)</code></td><td>Another function to run on change</td></tr></tbody></table>
+<h2 id="dropdown">Dropdown</h2><p>Pick one value, or several with <code>Multi</code>. <code>SpecialType = "Player"</code> fills it with the players in the server and keeps it updated.</p><h3>Playground</h3><div class="pg" data-pg="dropdown"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>Label text</td></tr><tr><td><code>Values</code></td><td><code>{ any }</code></td><td></td><td>The choices</td></tr><tr><td><code>Default</code></td><td><code>any | number</code></td><td></td><td>Starting value, or its index</td></tr><tr><td><code>Multi</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Several values; Value becomes { [value] = true }</td></tr><tr><td><code>Searchable</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Type to filter the list</td></tr><tr><td><code>AllowNull</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Allow nothing to be picked</td></tr><tr><td><code>DisabledValues</code></td><td><code>{ any }</code></td><td><code>{}</code></td><td>Choices shown but not pickable</td></tr><tr><td><code>MaxVisibleDropdownItems</code></td><td><code>number</code></td><td><code>8</code></td><td>Rows before the list scrolls</td></tr><tr><td><code>SpecialType</code></td><td><code>&quot;Player&quot; | &quot;Team&quot;</code></td><td><code>nil</code></td><td>Auto-filled list</td></tr><tr><td><code>ExcludeLocalPlayer</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Leave yourself out of a Player list</td></tr><tr><td><code>FormatDisplayValue</code></td><td><code>function(Value)</code></td><td></td><td>Return the text to show</td></tr><tr><td><code>Callback</code></td><td><code>function(Value)</code></td><td></td><td>Runs when it changes</td></tr><tr><td><code>Tooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover</td></tr><tr><td><code>DisabledTooltip</code></td><td><code>string</code></td><td><code>nil</code></td><td>Text shown on hover while disabled</td></tr><tr><td><code>Disabled</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Greys it out and blocks input</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Dropdown:SetValue(Value)</code></td><td>Sets the value</td></tr><tr><td><code>Dropdown:SetValues(Values)</code></td><td>Replaces the choices</td></tr><tr><td><code>Dropdown:AddValues(Values)</code></td><td>Adds choices</td></tr><tr><td><code>Dropdown:SetDisabledValues(Values)</code></td><td>Sets choices that can't be picked</td></tr><tr><td><code>Dropdown:GetActiveValues()</code></td><td>Picked values (Multi) or count</td></tr><tr><td><code>Dropdown:OnChanged(Func)</code></td><td>Another function to run on change</td></tr></tbody></table>
+<h2 id="color-picker">Color picker</h2><p>A colour box added to a label or a toggle. Click it to open the picker. Read it with <code>Library.Options.Idx.Value</code>.</p><h3>Playground</h3><div class="pg" data-pg="colorpicker"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Default</code></td><td><code>Color3</code></td><td><code>white</code></td><td>Starting colour</td></tr><tr><td><code>Title</code></td><td><code>string</code></td><td><code>nil</code></td><td>Title at the top of the picker</td></tr><tr><td><code>Transparency</code></td><td><code>number</code></td><td><code>nil</code></td><td>Set a number to add a transparency slider</td></tr><tr><td><code>Callback</code></td><td><code>function(Color)</code></td><td></td><td>Runs when it changes</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>ColorPicker:SetValueRGB(Color, Transparency?)</code></td><td>Sets the colour</td></tr><tr><td><code>ColorPicker:OnChanged(Func)</code></td><td>Another function to run on change</td></tr></tbody></table>
+<h2 id="key-picker">Key picker</h2><p>A keybind box added to a label or a toggle. Click it and press a key or mouse button. Active keybinds show in the keybind menu.</p><h3>Playground</h3><div class="pg" data-pg="keypicker"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Default</code></td><td><code>string</code></td><td></td><td>Key name, e.g. "E", "LeftShift", "MB2"</td></tr><tr><td><code>Mode</code></td><td><code>&quot;Toggle&quot; | &quot;Hold&quot; | &quot;Always&quot; | &quot;Press&quot;</code></td><td><code>&quot;Toggle&quot;</code></td><td>How the key behaves</td></tr><tr><td><code>Text</code></td><td><code>string</code></td><td></td><td>Name shown in the keybind menu</td></tr><tr><td><code>NoUI</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Hide from the keybind menu</td></tr><tr><td><code>SyncToggleState</code></td><td><code>boolean</code></td><td><code>false</code></td><td>On a toggle: the key flips the toggle</td></tr><tr><td><code>Callback</code></td><td><code>function(Active)</code></td><td></td><td>Runs when the key is used</td></tr><tr><td><code>ChangedCallback</code></td><td><code>function(Key)</code></td><td></td><td>Runs when the key is changed</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>KeyPicker:GetState()</code></td><td>Whether it is active right now</td></tr><tr><td><code>KeyPicker:SetValue({ Key, Mode })</code></td><td>Sets the key and mode</td></tr><tr><td><code>KeyPicker:OnClick(Func)</code></td><td>Runs when pressed (Toggle mode)</td></tr><tr><td><code>KeyPicker:OnChanged(Func)</code></td><td>Runs when the key is changed</td></tr></tbody></table>
+<h2 id="divider">Divider</h2><p>A thin line between elements.</p><div class="pgv solo"><div class="gb pgb"><div class="bd"><div class="el row on"><span>Above</span><i class="sw"></i></div><hr class="dv"><div class="el row"><span>Below</span><i class="sw"></i></div></div></div></div><div class="cb"><pre><code>Groupbox:AddDivider()
+Groupbox:AddDivider(<span class="n">8</span>, <span class="n">8</span>) <span class="c">-- space above and below</span></code></pre></div>
+<h2 id="image">Image</h2><p>Shows an image inside a groupbox.</p><div class="cb"><pre><code>Groupbox:AddImage(<span class="s">"MyImage"</span>, {
+    Image = <span class="s">"rbxassetid://1234567890"</span>,
+    Height = <span class="n">160</span>,
+    ScaleType = Enum.ScaleType.Fit,
+})</code></pre></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Image</code></td><td><code>string</code></td><td></td><td>Asset id or rbxasset URL</td></tr><tr><td><code>Height</code></td><td><code>number</code></td><td><code>200</code></td><td>Height in pixels</td></tr><tr><td><code>Color</code></td><td><code>Color3</code></td><td><code>white</code></td><td>Tint</td></tr><tr><td><code>Transparency</code></td><td><code>number</code></td><td><code>0</code></td><td>See-through amount</td></tr><tr><td><code>ScaleType</code></td><td><code>Enum.ScaleType</code></td><td><code>Fit</code></td><td>How it fills the box</td></tr><tr><td><code>Visible</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Hides it when false</td></tr></tbody></table>
+<h2 id="viewport">Viewport</h2><p>Shows a 3D model, which can be rotated with the mouse when <code>Interactive</code> is on.</p><div class="cb"><pre><code>Groupbox:AddViewport(<span class="s">"MyViewport"</span>, {
+    Object = workspace.SomeModel,
+    Clone = <span class="k">true</span>,       <span class="c">-- show a copy, not the real one</span>
+    AutoFocus = <span class="k">true</span>,   <span class="c">-- point the camera at it</span>
+    Interactive = <span class="k">true</span>, <span class="c">-- drag to rotate</span>
+    Height = <span class="n">200</span>,
 })</code></pre></div>
-<table class="stack"><thead><tr><th>Option</th><th>Default</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>LiquidGlass</code></td><td><code>true</code></td><td>Turns Liquid Glass on when the window is created</td></tr>
-<tr><td><code>Chatbox</code></td><td><code>true</code></td><td><code>false</code> skips loading the chatbox</td></tr>
-<tr><td><code>ShowProfile</code></td><td><code>true</code></td><td><code>false</code> hides the player card</td></tr>
-<tr><td><code>GlobalSearch</code></td><td><code>true</code></td><td><code>false</code> searches only the open tab</td></tr>
-<tr><td><code>GamepadSupport</code></td><td><code>true</code></td><td><code>false</code> turns off controller navigation</td></tr>
-<tr><td><code>GamepadToggleKey</code></td><td><code>ButtonSelect</code></td><td>Controller button that opens and closes the menu; <code>false</code> for none</td></tr></tbody></table>
+<h2 id="video">Video</h2><p>Plays a Roblox video asset.</p><div class="cb"><pre><code>Groupbox:AddVideo(<span class="s">"MyVideo"</span>, {
+    Video = <span class="s">"rbxassetid://1234567890"</span>,
+    Looped = <span class="k">true</span>,
+    Playing = <span class="k">true</span>,
+    Volume = <span class="n">0.5</span>,
+    Height = <span class="n">200</span>,
+})</code></pre></div>
+<h2 id="ui-passthrough">UI passthrough</h2><p>Puts your own GUI object inside a groupbox.</p><div class="cb"><pre><code><span class="k">local</span> MyFrame = Instance.new(<span class="s">"Frame"</span>)
+Groupbox:AddUIPassthrough(<span class="s">"MyPassthrough"</span>, {
+    Instance = MyFrame,
+    Height = <span class="n">120</span>,
+})</code></pre></div>
+<h2 id="notifications">Notifications</h2><p>Small messages in the corner of the screen.</p><h3>Playground</h3><div class="pg" data-pg="notification"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Title</code></td><td><code>string</code></td><td><code>nil</code></td><td>Bold first line</td></tr><tr><td><code>Description</code></td><td><code>string</code></td><td></td><td>The message</td></tr><tr><td><code>Time</code></td><td><code>number | Instance</code></td><td><code>5</code></td><td>Seconds on screen, or stays until the Instance is destroyed</td></tr><tr><td><code>Icon</code></td><td><code>string</code></td><td><code>nil</code></td><td>Lucide icon name</td></tr><tr><td><code>SoundId</code></td><td><code>number | string</code></td><td><code>nil</code></td><td>Sound to play</td></tr><tr><td><code>Persist</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Stays until closed</td></tr><tr><td><code>Steps</code></td><td><code>number</code></td><td><code>nil</code></td><td>Shows a progress bar with this many steps</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Notification:ChangeTitle(Text)</code></td><td>Changes the title</td></tr><tr><td><code>Notification:ChangeDescription(Text)</code></td><td>Changes the message</td></tr><tr><td><code>Notification:ChangeStep(Step)</code></td><td>Moves the progress bar</td></tr><tr><td><code>Notification:Destroy()</code></td><td>Closes it</td></tr></tbody></table>
+<h2 id="dialogs">Dialogs</h2><p>A message in the middle of the window with buttons, for confirmations.</p><h3>Playground</h3><div class="pg" data-pg="dialog"></div><h3>Options</h3><table class="stack"><thead><tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>Title</code></td><td><code>string</code></td><td></td><td>Heading</td></tr><tr><td><code>Description</code></td><td><code>string</code></td><td><code>nil</code></td><td>Message</td></tr><tr><td><code>Icon</code></td><td><code>string</code></td><td><code>nil</code></td><td>Lucide icon name</td></tr><tr><td><code>AutoDismiss</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Close when a button is pressed</td></tr><tr><td><code>OutsideClickDismiss</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Close when clicking outside</td></tr><tr><td><code>FooterButtons</code></td><td><code>{ [Idx] = ButtonInfo }</code></td><td></td><td>Title, Variant (Primary, Secondary, Destructive, Ghost), Order, WaitTime, Callback</td></tr></tbody></table><h3>Methods</h3><table class="stack"><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Dialog:SetTitle(Text) / SetDescription(Text)</code></td><td>Changes the text</td></tr><tr><td><code>Dialog:AddFooterButton(Idx, Info)</code></td><td>Adds a button</td></tr><tr><td><code>Dialog:SetButtonDisabled(Idx, Disabled)</code></td><td>Enables or disables a button</td></tr><tr><td><code>Dialog:Dismiss()</code></td><td>Closes it</td></tr></tbody></table>
+<h2 id="loading-screen">Loading screen</h2><p>An optional loading window shown before the main UI, with steps and an error page.</p><div class="cb"><pre><code><span class="k">local</span> Loading = Library:CreateLoading({
+    Title = <span class="s">"My Hub"</span>,
+    TotalSteps = <span class="n">3</span>,
+})
+Loading:SetMessage(<span class="s">"Checking game..."</span>)
+Loading:SetCurrentStep(<span class="n">1</span>)
+<span class="c">-- ... load things ...</span>
+Loading:SetCurrentStep(<span class="n">3</span>)
+Loading:Continue() <span class="c">-- closes it and shows the window</span></code></pre></div>
+<h2 id="watermark">Watermark and draggable labels</h2><p>A small box you can drag around the screen, often used for FPS and ping. It is glass with Liquid Glass and has its own opacity slider.</p><div class="cb"><pre><code><span class="k">local</span> Watermark = Library:AddDraggableLabel(<span class="s">"My Hub | 60 fps"</span>)
+Watermark:SetText(<span class="s">"My Hub | 59 fps"</span>)
+Watermark:SetVisible(<span class="k">false</span>)</code></pre></div>
+<h2 id="keybind-menu">Keybind menu</h2><p>A small list of active keybinds. Show or hide it with <code>Library.KeybindFrame.Visible</code>.</p><div class="cb"><pre><code>MenuGroup:AddToggle(<span class="s">"ShowKeybinds"</span>, {
+    Text = <span class="s">"Show keybind menu"</span>,
+    Default = Library.KeybindFrame.Visible,
+    Callback = <span class="k">function</span>(Value)
+        Library.KeybindFrame.Visible = Value
+    <span class="k">end</span>,
+})</code></pre></div>
+<h2 id="library-functions">Library functions</h2><table class="stack"><thead><tr><th>Function</th><th>What it does</th></tr></thead><tbody><tr><td><code>Library.Toggles.Idx / Library.Options.Idx</code></td><td>Read any element by its Idx</td></tr><tr><td><code>Library:Notify(Info)</code></td><td>Shows a notification</td></tr><tr><td><code>Library:Toggle(Open?)</code></td><td>Opens or closes the window</td></tr><tr><td><code>Library:Unload()</code></td><td>Removes everything</td></tr><tr><td><code>Library:OnUnload(Func)</code></td><td>Runs when unloaded</td></tr><tr><td><code>Library:SetFont(Font)</code></td><td>Changes the font</td></tr><tr><td><code>Library:SetDPIScale(Percent)</code></td><td>UI size, e.g. 100</td></tr><tr><td><code>Library:SetNotifySide(&quot;Left&quot; | &quot;Right&quot;)</code></td><td>Where notifications go</td></tr><tr><td><code>Library.ToggleKeybind = Options.Idx</code></td><td>Use a key picker as the menu key</td></tr><tr><td><code>Library.ShowCustomCursor = Bool</code></td><td>Library cursor on or off</td></tr></tbody></table><div class="cb"><pre><code>Library:OnUnload(<span class="k">function</span>()
+    print(<span class="s">"Unloaded!"</span>)
+<span class="k">end</span>)</code></pre></div>
 
 <h2 id="player-card">Player card</h2>
 <p>The card at the bottom of the sidebar shows your avatar, <code>@username</code> and a status:</p>
@@ -423,8 +541,11 @@ ThemeManager.NoControllerSettings = <span class="k">true</span> <span class="c">
   const links=[...document.querySelectorAll('#nav a')];
   const sections=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
   const side=document.getElementById('side'),menu=document.getElementById('menu'),q=document.getElementById('q');
-  const spy=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}}},{rootMargin:'0px 0px -75% 0px'});
-  sections.forEach(s=>spy.observe(s));
+  // highlight the section whose heading was passed last
+  let ticking=false;
+  const spy=()=>{ticking=false;let cur=sections[0];for(const sec of sections){if(sec.getBoundingClientRect().top<=140)cur=sec;else break}links.forEach(a=>a.classList.toggle('on',cur&&a.getAttribute('href')==='#'+cur.id));const on=links.find(a=>a.classList.contains('on'));if(on&&!side.classList.contains('open')){const r=on.getBoundingClientRect(),sr=side.getBoundingClientRect();if(r.top<sr.top+80||r.bottom>sr.bottom-20)side.scrollTop+=r.top-sr.top-sr.height/2}};
+  addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(spy)}},{passive:true});
+  spy();
   menu.addEventListener('click',()=>{const o=side.classList.toggle('open');menu.setAttribute('aria-expanded',o)});
   links.forEach(a=>a.addEventListener('click',()=>{side.classList.remove('open');menu.setAttribute('aria-expanded','false')}));
   q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();links.forEach(a=>{const s=document.querySelector(a.getAttribute('href'));let txt=a.textContent.toLowerCase();let n=s?s.nextElementSibling:null,c=0;while(n&&n.tagName!=='H2'&&n.tagName!=='H1'&&c<8){txt+=' '+n.textContent.toLowerCase();n=n.nextElementSibling;c++}a.style.display=!t||txt.includes(t)?'':'none'})});
@@ -433,63 +554,152 @@ ThemeManager.NoControllerSettings = <span class="k">true</span> <span class="c">
   document.querySelectorAll('.cb').forEach(cb=>{const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(cb.querySelector('code').innerText);b.textContent='Copied'}catch(_){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1500)});cb.appendChild(b)});
 }
 
+
 {
-  const demo=document.getElementById('demo');
-  if(demo){
-    const lw=document.getElementById('lw'),toastEl=document.getElementById('dtoast');
-    let toastTimer;
-    const toast=t=>{toastEl.textContent=t;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),1600)};
-    const tabs=[...demo.querySelectorAll('.tabb')],pages=[...demo.querySelectorAll('.page')];
-    const showTab=name=>{tabs.forEach(t=>t.classList.toggle('on',t.dataset.tab===name));pages.forEach(p=>p.classList.toggle('on',p.dataset.page===name))};
-    tabs.forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
-    // toggles + checkboxes
-    demo.querySelectorAll('.row').forEach(r=>r.addEventListener('click',()=>{
+  // ---------- shared behaviour for the demo window and every playground ----------
+  const escH=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const toastIn=(host,text)=>{let el=host.querySelector(':scope > .toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');host.appendChild(el)}el.textContent=text;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1600)};
+  window.ObsidianWire=root=>{
+    const host=root.closest('.demo')||root;
+    const demo=root.closest('.demo');
+    root.querySelectorAll('.row').forEach(r=>r.addEventListener('click',e=>{
+      if(r.classList.contains('dis')||e.target.closest('input,.kp'))return;
       r.classList.toggle('on');
-      if(r.id==='dglass'){const on=r.classList.contains('on');demo.classList.toggle('glass',on);demo.querySelectorAll('.gl').forEach(e=>e.style.opacity=on?'':'.35')}
+      if(r.id==='dglass'&&demo){const on=r.classList.contains('on');demo.classList.toggle('glass',on);demo.querySelectorAll('.gl').forEach(x=>x.style.opacity=on?'':'.35')}
     }));
-    // collapsible groupboxes
-    demo.querySelectorAll('.gb>header').forEach(h=>h.addEventListener('click',()=>h.parentElement.classList.toggle('shut')));
-    // buttons
-    demo.querySelectorAll('.btn').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.note)));
-    // sliders
-    demo.querySelectorAll('.bar').forEach(bar=>{
-      const min=+bar.dataset.min,max=+bar.dataset.max,suf=bar.dataset.suffix||'';
-      const set=v=>{v=Math.round(Math.min(max,Math.max(min,v)));bar.dataset.v=v;const pct=(v-min)/(max-min)*100;bar.querySelector('i').style.width=pct+'%';bar.querySelector('em').textContent=suf?v+suf:v+'/'+max;if(bar.dataset.set)demo.style.setProperty('--'+bar.dataset.set,(v/100).toFixed(2))};
+    root.querySelectorAll('.gb>header').forEach(h=>h.addEventListener('click',()=>h.parentElement.classList.toggle('shut')));
+    root.querySelectorAll('.btn[data-note]').forEach(b=>b.addEventListener('click',()=>{if(!b.disabled)toastIn(host,b.dataset.note)}));
+    root.querySelectorAll('.bar').forEach(bar=>{
+      const min=+bar.dataset.min,max=+bar.dataset.max,suf=bar.dataset.suffix||'',pre=bar.dataset.prefix||'',hide=bar.dataset.hidemax==='1';
+      const set=v=>{v=Math.round(Math.min(max,Math.max(min,v)));bar.dataset.v=v;bar.querySelector('i').style.width=(max>min?(v-min)/(max-min)*100:0)+'%';bar.querySelector('em').textContent=pre+(bar.dataset.set?v+suf:v+suf+(hide?'':'/'+max+suf));if(bar.dataset.set&&demo)demo.style.setProperty('--'+bar.dataset.set,(v/100).toFixed(2))};
       const fromX=x=>{const r=bar.getBoundingClientRect();set(min+(max-min)*(x-r.left)/r.width)};
       bar.addEventListener('pointerdown',e=>{bar.setPointerCapture(e.pointerId);fromX(e.clientX)});
       bar.addEventListener('pointermove',e=>{if(bar.hasPointerCapture(e.pointerId))fromX(e.clientX)});
       set(+bar.dataset.v);
     });
-    // dropdowns
-    demo.querySelectorAll('.dd').forEach(dd=>{
-      const list=dd.querySelector('.ddl'),label=dd.querySelector('span');
-      list.innerHTML=dd.dataset.values.split(',').map(v=>'<div>'+v.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')+'</div>').join('');
-      const mark=()=>list.querySelectorAll('div').forEach(o=>o.classList.toggle('on',o.textContent===label.textContent));
+    root.querySelectorAll('.dd').forEach(dd=>{
+      const list=dd.querySelector('.ddl'),label=dd.querySelector('span'),multi=dd.classList.contains('multi');
+      const picked=new Set(multi?label.textContent.split(',').map(s=>s.trim()).filter(s=>s&&s!=='---'):[]);
+      list.innerHTML=dd.dataset.values.split(',').map(v=>'<div>'+escH(v.trim())+'</div>').join('');
+      const mark=()=>list.querySelectorAll('div').forEach(o=>o.classList.toggle('on',multi?picked.has(o.textContent):o.textContent===label.textContent));
       mark();
-      dd.addEventListener('click',e=>{const o=e.target.closest('.ddl div');if(o){label.textContent=o.textContent;mark();dd.classList.remove('open');e.stopPropagation();return}demo.querySelectorAll('.dd.open').forEach(x=>x!==dd&&x.classList.remove('open'));dd.classList.toggle('open')});
+      dd.addEventListener('click',e=>{
+        const o=e.target.closest('.ddl div');
+        if(o){if(multi){picked.has(o.textContent)?picked.delete(o.textContent):picked.add(o.textContent);label.textContent=[...picked].join(', ')||'---'}else{label.textContent=o.textContent;dd.classList.remove('open')}mark();e.stopPropagation();return}
+        document.querySelectorAll('.dd.open').forEach(x=>x!==dd&&x.classList.remove('open'));dd.classList.toggle('open');
+      });
     });
-    document.addEventListener('click',e=>{if(!e.target.closest('.dd'))demo.querySelectorAll('.dd.open').forEach(x=>x.classList.remove('open'))});
-    // accent colour
+    root.querySelectorAll('.tbx').forEach(t=>t.querySelectorAll('.tbb').forEach(b=>b.addEventListener('click',()=>{t.querySelectorAll('.tbb').forEach(x=>x.classList.toggle('on',x===b));t.querySelectorAll('.tbp').forEach(p=>p.hidden=p.dataset.i!==b.dataset.i)})));
+    root.querySelectorAll('.kp[data-key]').forEach(k=>{k.tabIndex=0;k.addEventListener('click',e=>{e.stopPropagation();k.textContent='...';const on=ev=>{ev.preventDefault();k.textContent=ev.key.length===1?ev.key.toUpperCase():ev.key;removeEventListener('keydown',on,true)};addEventListener('keydown',on,true)})});
+    root.querySelectorAll('.shownote').forEach(b=>b.addEventListener('click',()=>{const c=b.parentElement.querySelector('.ncard');c.classList.remove('play');void c.offsetWidth;c.classList.add('play')}));
+  };
+  document.addEventListener('click',e=>{if(!e.target.closest('.dd'))document.querySelectorAll('.dd.open').forEach(x=>x.classList.remove('open'))});
+
+  const demo=document.getElementById('demo');
+  if(demo){
+    const lw=document.getElementById('lw');
+    window.ObsidianWire(demo);
+    const tabs=[...demo.querySelectorAll('.tabb')],pages=[...demo.querySelectorAll('.page')];
+    const showTab=name=>{tabs.forEach(t=>t.classList.toggle('on',t.dataset.tab===name));pages.forEach(p=>p.classList.toggle('on',p.dataset.page===name))};
+    tabs.forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
     document.getElementById('dacc').addEventListener('input',e=>demo.style.setProperty('--acc',e.target.value));
-    // search across every tab (like GlobalSearch)
     const q=document.getElementById('dsearch');
     q.addEventListener('input',()=>{
       const t=q.value.trim().toLowerCase();let first=null,current=demo.querySelector('.page.on'),currentHit=false;
-      pages.forEach(p=>{let hit=false;p.querySelectorAll('.el').forEach(el=>{const m=!t||(el.dataset.t||el.textContent).toLowerCase().includes(t)||el.textContent.toLowerCase().includes(t);el.classList.toggle('hide',!m);if(m&&t)hit=true});p.querySelectorAll('.gb').forEach(g=>{g.style.display=t&&!g.querySelector('.el:not(.hide)')?'none':''});if(hit&&!first)first=p;if(hit&&p===current)currentHit=true});
+      pages.forEach(p=>{let hit=false;p.querySelectorAll('.el').forEach(el=>{const m=!t||(el.dataset.t||'').toLowerCase().includes(t)||el.textContent.toLowerCase().includes(t);el.classList.toggle('hide',!m);if(m&&t)hit=true});p.querySelectorAll('.gb').forEach(g=>{g.style.display=t&&!g.querySelector('.el:not(.hide)')?'none':''});if(hit&&!first)first=p;if(hit&&p===current)currentHit=true});
       if(t&&!currentHit&&first)showTab(first.dataset.page);
     });
-    // drag the window by its top bar
     let drag=null;
     lw.querySelectorAll('[data-drag]').forEach(h=>h.addEventListener('pointerdown',e=>{if(e.target.closest('input'))return;const r=lw.getBoundingClientRect(),d=demo.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top,d,w:r.width,h:r.height};h.setPointerCapture(e.pointerId)}));
     lw.addEventListener('pointermove',e=>{if(!drag)return;const x=Math.min(drag.d.width-drag.w,Math.max(0,e.clientX-drag.d.left-drag.dx)),y=Math.min(drag.d.height-drag.h,Math.max(0,e.clientY-drag.d.top-drag.dy));lw.style.left=x+'px';lw.style.top=y+'px';lw.style.transform='none'});
     lw.addEventListener('pointerup',()=>drag=null);
-    // player card: live uptime
     const status=document.getElementById('dstatus'),start=Date.now();
     const fmt=s=>s>=3600?Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m':s>=60?Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s':s+'s';
     setInterval(()=>{status.textContent='Online · '+fmt(Math.floor((Date.now()-start)/1000))},1000);
-    document.getElementById('dme').addEventListener('click',()=>toast('In the real UI this opens your profile page'));
+    document.getElementById('dme').addEventListener('click',()=>toastIn(demo,'In the real UI this opens your profile page'));
   }
 }
+
+
+{
+  // ---------- playgrounds: live preview + controls + generated Lua ----------
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const q=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+  const list=s=>String(s).split(',').map(x=>x.trim()).filter(Boolean);
+  const num=(v,d)=>{const n=parseFloat(v);return isFinite(n)?n:d};
+  // comma goes before a trailing comment, or Lua would treat it as part of the comment
+  const field=f=>{const m=!f.includes('\n')&&f.match(/^(.*?)(\s--.*)$/);return m?m[1]+','+m[2]:f+','};
+  const lua=(head,fields,tail='})')=>head+'\n'+fields.filter(Boolean).map(f=>'    '+field(f)).join('\n')+'\n'+tail;
+  const ICONS={'mouse-pointer-click':'M9 9l5 12 1.8-5.2L21 14zM7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2','plus':'M12 5v14M5 12h14','house':'m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z','boxes':'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7','settings':'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','eye':'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z','star':'m12 2 3 7 7 .6-5.3 4.6 1.6 7L12 17l-6.3 4.2 1.6-7L2 9.6 9 9z','bell':'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4','info':'M12 16v-4M12 8h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z'};
+  const icon=n=>ICONS[n]?'<svg class="ic" viewBox="0 0 24 24"><path d="'+ICONS[n]+'"/></svg>':'';
+  const shell=(inner,title='Groupbox',ic='boxes')=>'<div class="gb pgb"><header>'+icon(ic)+esc(title)+'<svg class="ar" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></header><div class="bd">'+inner+'</div></div>';
+  const bar=(min,max,v,label,suffix,hideMax,compact,text)=>{const pct=max>min?(Math.min(max,Math.max(min,v))-min)/(max-min)*100:0;const shown=(compact?text+': ':'')+v+suffix+(hideMax?'':'/'+max+suffix);return '<div class="bar" data-min="'+min+'" data-max="'+max+'" data-v="'+v+'" data-suffix="'+esc(suffix)+'" data-hidemax="'+(hideMax?1:0)+'" data-prefix="'+esc(compact?text+': ':'')+'"><i style="width:'+pct+'%"></i><em>'+esc(shown)+'</em></div>'};
+  const dd=(values,value,multi)=>'<div class="dd'+(multi?' multi':'')+'" data-values="'+esc(values.join(','))+'"><span>'+esc(value||'---')+'</span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg><div class="ddl"></div></div>';
+
+  const PG={
+    label:{props:[['Text','text','This is a label'],['DoesWrap','bool',false],['Size','num',14]],
+      view:p=>shell('<div class="el lbl'+(p.DoesWrap?' wrap':' nowrap')+'" style="font-size:'+num(p.Size,14)+'px">'+esc(p.Text)+'</div>'),
+      code:p=>p.DoesWrap||num(p.Size,14)!==14?lua('Groupbox:AddLabel({',['Text = '+q(p.Text),p.DoesWrap&&'DoesWrap = true',num(p.Size,14)!==14&&'Size = '+num(p.Size,14)]):'Groupbox:AddLabel('+q(p.Text)+')'},
+    button:{props:[['Text','text','Button'],['Icon','text','mouse-pointer-click'],['SubButton','bool',false],['SubText','text','Sub button'],['Risky','bool',false],['DoubleClick','bool',false],['Disabled','bool',false]],
+      view:p=>{const b=(t,i)=>'<button class="btn'+(p.Risky?' risky':'')+'"'+(p.Disabled?' disabled':'')+' data-note="'+esc(p.DoubleClick?'Click again to confirm':t+' pressed')+'">'+icon(i)+esc(t)+'</button>';return shell('<div class="el '+(p.SubButton?'btns':'')+'">'+b(p.Text,p.Icon)+(p.SubButton?b(p.SubText,'plus'):'')+'</div>')},
+      code:p=>{let c=lua('local MyButton = Groupbox:AddButton({',['Text = '+q(p.Text),'Func = function()\n        print("Clicked!")\n    end',p.DoubleClick&&'DoubleClick = true',p.Risky&&'Risky = true',p.Disabled&&'Disabled = true']);if(p.SubButton)c+='\n\nMyButton:AddButton({\n    Text = '+q(p.SubText)+',\n    Func = function()\n        print("Sub button clicked!")\n    end,\n})';return c}},
+    toggle:{props:[['Text','text','This is a toggle'],['Default','bool',true],['Risky','bool',false],['Disabled','bool',false],['ColorPicker','bool',false],['KeyPicker','bool',false]],
+      view:p=>shell('<div class="el row'+(p.Default?' on':'')+(p.Risky?' risky':'')+(p.Disabled?' dis':'')+'"><span>'+esc(p.Text)+'</span><span class="addons">'+(p.ColorPicker?'<i class="sq" style="background:#ff3b30"></i>':'')+(p.KeyPicker?'<i class="kp">MB2</i>':'')+'<i class="sw"></i></span></div>'),
+      code:p=>{let c=lua('Groupbox:AddToggle("MyToggle", {',['Text = '+q(p.Text),'Default = '+p.Default,p.Risky&&'Risky = true',p.Disabled&&'Disabled = true','Callback = function(Value)\n        print("MyToggle is now", Value)\n    end']);if(p.ColorPicker)c+='\n    :AddColorPicker("MyToggleColor", { Default = Color3.new(1, 0, 0) })';if(p.KeyPicker)c+='\n    :AddKeyPicker("MyToggleKey", { Default = "MB2", Mode = "Toggle", SyncToggleState = true, Text = '+q(p.Text)+' })';return c+'\n\n-- read it anywhere:\nprint(Library.Toggles.MyToggle.Value)'}},
+    checkbox:{props:[['Text','text','This is a checkbox'],['Default','bool',true],['Risky','bool',false],['Disabled','bool',false]],
+      view:p=>shell('<div class="el row ckrow'+(p.Default?' on':'')+(p.Risky?' risky':'')+(p.Disabled?' dis':'')+'"><i class="ck"></i><span>'+esc(p.Text)+'</span></div>'),
+      code:p=>lua('Groupbox:AddCheckbox("MyCheckbox", {',['Text = '+q(p.Text),'Default = '+p.Default,p.Risky&&'Risky = true',p.Disabled&&'Disabled = true','Callback = function(Value)\n        print("MyCheckbox is now", Value)\n    end'])},
+    slider:{props:[['Text','text','This is my slider!'],['Min','num',0],['Max','num',5],['Default','num',3],['Rounding','num',0],['Suffix','text',''],['Compact','bool',false],['HideMax','bool',false]],
+      view:p=>{const mn=num(p.Min,0),mx=num(p.Max,5);return shell('<div class="el">'+(p.Compact?'':'<span class="lbl">'+esc(p.Text)+'</span>')+bar(mn,mx,num(p.Default,mn),'',p.Suffix,p.HideMax,p.Compact,p.Text)+'</div>')},
+      code:p=>lua('Groupbox:AddSlider("MySlider", {',['Text = '+q(p.Text),'Default = '+num(p.Default,0),'Min = '+num(p.Min,0),'Max = '+num(p.Max,5),'Rounding = '+num(p.Rounding,0),p.Suffix&&'Suffix = '+q(p.Suffix),p.Compact&&'Compact = true',p.HideMax&&'HideMax = true','Callback = function(Value)\n        print("MySlider is now", Value)\n    end'])},
+    input:{props:[['Text','text','This is a textbox'],['Default','text','My textbox!'],['Placeholder','text','Type here...'],['Numeric','bool',false],['Finished','bool',false]],
+      view:p=>shell('<div class="el"><span class="lbl">'+esc(p.Text)+'</span><input class="inp" '+(p.Numeric?'inputmode="numeric" ':'')+'value="'+esc(p.Default)+'" placeholder="'+esc(p.Placeholder)+'" aria-label="'+esc(p.Text)+'"></div>'),
+      code:p=>lua('Groupbox:AddInput("MyTextbox", {',['Text = '+q(p.Text),'Default = '+q(p.Default),'Placeholder = '+q(p.Placeholder),p.Numeric&&'Numeric = true',p.Finished&&'Finished = true -- only fires when Enter is pressed','Callback = function(Value)\n        print("Text is now", Value)\n    end'])},
+    dropdown:{props:[['Text','text','A dropdown'],['Values','text','This, is, a, dropdown'],['Default','text','This'],['Multi','bool',false],['Searchable','bool',false]],
+      view:p=>shell('<div class="el"><span class="lbl">'+esc(p.Text)+'</span>'+dd(list(p.Values),p.Default,p.Multi)+'</div>'),
+      code:p=>lua('Groupbox:AddDropdown("MyDropdown", {',['Text = '+q(p.Text),'Values = { '+list(p.Values).map(q).join(', ')+' }','Default = '+(p.Multi?'{ '+q(p.Default)+' }':q(p.Default)),p.Multi&&'Multi = true -- Value is a table: { [value] = true }',p.Searchable&&'Searchable = true','Callback = function(Value)\n        print("Picked", Value)\n    end'])},
+    colorpicker:{props:[['Label','text','Color'],['Default','color','#00ff88'],['Title','text','Pick a color'],['Transparency','bool',false]],
+      view:p=>shell('<div class="el row"><span style="opacity:1">'+esc(p.Label)+'</span><input type="color" class="sq big" value="'+esc(p.Default)+'" aria-label="'+esc(p.Title)+'"></div>'),
+      code:p=>{const h=p.Default.replace('#','');const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return lua('Groupbox:AddLabel('+q(p.Label)+'):AddColorPicker("MyColor", {',['Default = Color3.fromRGB('+r+', '+g+', '+b+')','Title = '+q(p.Title),p.Transparency&&'Transparency = 0 -- adds a transparency slider','Callback = function(Value)\n        print("Color is now", Value)\n    end'])}},
+    keypicker:{props:[['Label','text','Keybind'],['Default','text','MB2'],['Mode','select','Toggle|Hold|Always|Press'],['NoUI','bool',false]],
+      view:p=>shell('<div class="el row"><span style="opacity:1">'+esc(p.Label)+'</span><i class="kp" data-key>'+esc(p.Default)+'</i></div><div class="el hint">Click the key box, then press a key.</div>'),
+      code:p=>lua('Groupbox:AddLabel('+q(p.Label)+'):AddKeyPicker("MyKeybind", {',['Default = '+q(p.Default)+' -- MB1 / MB2 for mouse buttons','Mode = '+q(p.Mode)+' -- Always, Toggle, Hold or Press','Text = '+q(p.Label)+' -- shown in the keybind menu',p.NoUI&&'NoUI = true -- hide from the keybind menu','Callback = function(Active)\n        print("Keybind active:", Active)\n    end'])+'\n\n-- in a loop: Library.Options.MyKeybind:GetState()'},
+    groupbox:{props:[['Name','text','Groupbox'],['Icon','text','boxes'],['Side','select','Left|Right']],
+      view:p=>shell('<div class="el row on"><span>Some toggle</span><i class="sw"></i></div><div class="el"><button class="btn" data-note="Pressed">Button</button></div>',p.Name,p.Icon),
+      code:p=>'local MyGroupbox = Tabs.Main:Add'+p.Side+'Groupbox('+q(p.Name)+(p.Icon?', '+q(p.Icon):'')+')\nMyGroupbox:AddToggle("SomeToggle", { Text = "Some toggle", Default = true })\nMyGroupbox:AddButton("Button", function() end)'},
+    tabbox:{props:[['Tabs','text','Tab 1, Tab 2']],
+      view:p=>{const t=list(p.Tabs);return '<div class="gb pgb tbx"><div class="tbh">'+t.map((n,i)=>'<button class="tbb'+(i?'':' on')+'" data-i="'+i+'">'+esc(n)+'</button>').join('')+'</div>'+t.map((n,i)=>'<div class="bd tbp" data-i="'+i+'"'+(i?' hidden':'')+'><div class="el row'+(i?'':' on')+'"><span>Toggle in '+esc(n)+'</span><i class="sw"></i></div></div>').join('')+'</div>'},
+      code:p=>'local TabBox = Tabs.Main:AddLeftTabbox()\n'+list(p.Tabs).map((n,i)=>'local Tab'+(i+1)+' = TabBox:AddTab('+q(n)+')\nTab'+(i+1)+':AddToggle("Toggle'+(i+1)+'", { Text = "Toggle in '+n.replace(/"/g,'')+'" })').join('\n')},
+    warning:{props:[['Title','text','Fps/Settings'],['Text','text','Script Settings/Config Saving'],['IsNormal','bool',true]],
+      view:p=>'<div class="wb'+(p.IsNormal?'':' bad')+'"><b>'+esc(p.Title)+'</b><br>'+esc(p.Text)+'</div>',
+      code:p=>lua('Tabs.Main:UpdateWarningBox({',['Visible = true','IsNormal = '+p.IsNormal+' -- false shows it in red','Title = '+q(p.Title),'Text = '+q(p.Text)])},
+    notification:{props:[['Title','text','Hello!'],['Description','text','This is a notification'],['Time','num',4]],
+      view:p=>'<div class="nwrap"><button class="btn shownote" data-title="'+esc(p.Title)+'" data-desc="'+esc(p.Description)+'" data-time="'+num(p.Time,4)+'">Show notification</button><div class="ncard"><b>'+esc(p.Title)+'</b><span>'+esc(p.Description)+'</span><i style="animation-duration:'+num(p.Time,4)+'s"></i></div></div>',
+      code:p=>lua('Library:Notify({',['Title = '+q(p.Title),'Description = '+q(p.Description),'Time = '+num(p.Time,4)])+'\n\n-- short form:\nLibrary:Notify('+q(p.Description)+', '+num(p.Time,4)+')'},
+    dialog:{props:[['Title','text','Are you sure?'],['Description','text','This will reset your config.'],['Confirm','text','Confirm'],['Cancel','text','Cancel']],
+      view:p=>'<div class="dlg"><b>'+esc(p.Title)+'</b><span>'+esc(p.Description)+'</span><div class="dlgb"><button class="btn" data-note="'+esc(p.Cancel)+'">'+esc(p.Cancel)+'</button><button class="btn pri" data-note="'+esc(p.Confirm)+'">'+esc(p.Confirm)+'</button></div></div>',
+      code:p=>'Window:AddDialog("MyDialog", {\n    Title = '+q(p.Title)+',\n    Description = '+q(p.Description)+',\n    FooterButtons = {\n        Cancel = { Title = '+q(p.Cancel)+', Variant = "Secondary", Order = 1 },\n        Confirm = {\n            Title = '+q(p.Confirm)+',\n            Variant = "Primary",\n            Order = 2,\n            Callback = function()\n                print("Confirmed")\n            end,\n        },\n    },\n})'},
+  };
+
+  document.querySelectorAll('.pg').forEach(pg=>{
+    const def=PG[pg.dataset.pg];if(!def)return;
+    const state={};def.props.forEach(([k,t,v])=>state[k]=t==='select'?v.split('|')[0]:v);
+    pg.innerHTML='<div class="pgv"></div><div class="pgc">'+def.props.map(([k,t,v])=>{const id=pg.dataset.pg+'-'+k;let ctl;
+      if(t==='bool')ctl='<button type="button" class="pgsw'+(v?' on':'')+'" id="'+id+'" data-k="'+k+'" aria-pressed="'+v+'"><i></i></button>';
+      else if(t==='select')ctl='<select id="'+id+'" data-k="'+k+'">'+v.split('|').map(o=>'<option>'+esc(o)+'</option>').join('')+'</select>';
+      else if(t==='color')ctl='<input type="color" id="'+id+'" data-k="'+k+'" value="'+v+'">';
+      else ctl='<input id="'+id+'" data-k="'+k+'" value="'+esc(v)+'"'+(t==='num'?' inputmode="decimal"':'')+'>';
+      return '<label for="'+id+'"><span>'+k+'</span>'+ctl+'</label>'}).join('')+'</div><div class="cb"><pre><code></code></pre></div>';
+    const view=pg.querySelector('.pgv'),code=pg.querySelector('code');
+    const render=()=>{view.innerHTML=def.view(state);code.textContent=def.code(state);if(window.ObsidianWire)window.ObsidianWire(view)};
+    pg.querySelectorAll('[data-k]').forEach(c=>{
+      if(c.classList.contains('pgsw'))c.addEventListener('click',()=>{state[c.dataset.k]=!state[c.dataset.k];c.classList.toggle('on',state[c.dataset.k]);c.setAttribute('aria-pressed',state[c.dataset.k]);render()});
+      else c.addEventListener('input',()=>{state[c.dataset.k]=c.value;render()});
+    });
+    render();
+  });
+}
+
 </script>
 </body>
 </html>

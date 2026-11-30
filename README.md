@@ -1,8 +1,10 @@
-# ObsidianLiquid
+# Rhyolite
 
-**Docs:** open `docs/index.html` (or enable GitHub Pages on the `docs` folder).
+A Roblox UI library with an iOS-style **Liquid Glass** theme, a player card and profile page, a chatbox addon, full controller support and mobile fixes.
 
-A modified [Obsidian UI Library](https://docs.mspaint.cc/obsidian) with an iOS-style **Liquid Glass** theme and a separate chatbox addon.
+**Docs:** open `docs/index.html`, or the GitHub Pages site for this repo (every element has a live playground).
+
+**Based on Obsidian.** Rhyolite is built on [Obsidian](https://github.com/deividcomsono/Obsidian) by deivid (made for the mspaint script hub), by way of [Obsidianmodified](https://github.com/PollutedHub/Obsidianmodified). Scripts written for Obsidian work the same way. Original documentation: https://docs.mspaint.cc/obsidian
 
 ## Loading
 
@@ -59,4 +61,3 @@ The background blur uses the Glass material, so it needs Roblox graphics quality
 - Turn it off: `Library:CreateWindow({ ..., Chatbox = false })`
 - Load it from somewhere else: `getgenv().ObsidianChatboxURL = "https://.../Chatbox.lua"` before `CreateWindow`
 
-**Original documentation:** https://docs.mspaint.cc/obsidian

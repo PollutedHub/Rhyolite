@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 65)
+
+```diff
+[RhyoliteLoader 1.35.3]
+- Clicking the app (off a Roblox) flashed the Roblox windows black for a moment: the app came in front of
+- them until they were raised again
+~ While you're using the app or one of its Roblox windows they now stay on top, so clicking the app never
+~ covers them; switching to another program puts them just under it
+~ "Robloxes" is now called "Instances"
+```
+
 ## 01.12.2026 (Rhyolite, update 64)
 
 ```diff

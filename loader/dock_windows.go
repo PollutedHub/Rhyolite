@@ -49,6 +49,7 @@ var docked = struct {
 	m      map[uint32]*dockedWin
 	app    uintptr
 	widget uintptr
+	zmode  uintptr // 1: on top (app in use); otherwise the program they sit under
 }{m: map[uint32]*dockedWin{}}
 
 func dockPath() string { return filepath.Join(filepath.Dir(dataPath()), "docked.json") }
@@ -155,6 +156,7 @@ func dockWindow(pid uint32, h uintptr) *dockedWin {
 
 func putBack(d *dockedWin) {
 	h := d.HWND
+	procSetWindowPos.Call(h, ^uintptr(1), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // not on top any more
 	procShowWindow.Call(h, 0)
 	procSetWindowLongPtrW.Call(h, gwlStyle, d.Style&^wsMaximize)
 	procSetWindowLongPtrW.Call(h, gwlExStyle, d.Ex)
@@ -168,6 +170,7 @@ func putBack(d *dockedWin) {
 
 func undockAll() {
 	docked.Lock()
+	docked.zmode = 0
 	list := docked.m
 	docked.m = map[uint32]*dockedWin{}
 	saveDocked()
@@ -177,23 +180,6 @@ func undockAll() {
 			putBack(d)
 		}
 	}
-}
-
-// is h above the app window in the z-order
-func aboveApp(app uintptr, want map[uintptr]bool) bool {
-	left := len(want)
-	h := app
-	for i := 0; i < 2000 && left > 0; i++ {
-		prev, _, _ := procGetWindow.Call(h, 3) // GW_HWNDPREV: the window above
-		if prev == 0 {
-			break
-		}
-		if want[prev] {
-			left--
-		}
-		h = prev
-	}
-	return left == 0
 }
 
 func dockTick(l dockLayout) {
@@ -282,16 +268,32 @@ func dockTick(l dockLayout) {
 			procSetWindowPos.Call(d.HWND, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), swpNoZOrder|swpNoActivate|swpNoOwnerZ)
 		}
 	}
-	// when the app is clicked it comes to the front: put the Roblox windows back on top of it
+	// While you're using the app or one of its Roblox windows, they're kept "always on top", so
+	// clicking the app never covers them (no flash). When you switch to another program they drop to
+	// just under it (still above the app).
 	if !parked && len(hwnds) > 0 {
-		if fg, _, _ := procGetForegroundWindow.Call(); fg == app && !aboveApp(app, hwnds) {
-			// another program can't simply raise a window over the one in front, but making it
-			// "always on top" and then not, leaves it at the front, above the app
-			for h := range hwnds {
-				procSetWindowPos.Call(h, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_TOPMOST (-1)
-				procSetWindowPos.Call(h, ^uintptr(1), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_NOTOPMOST (-2)
+		fg, _, _ := procGetForegroundWindow.Call()
+		ours := fg == app || hwnds[fg]
+		docked.Lock()
+		mode := docked.zmode
+		docked.Unlock()
+		switch {
+		case ours:
+			if mode != 1 || !allTopmost(hwnds) {
+				for h := range hwnds {
+					procSetWindowPos.Call(h, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_TOPMOST
+				}
+				mode = 1
 			}
+		case fg != 0 && !isTopmost(fg) && mode != fg:
+			for h := range hwnds {
+				procSetWindowPos.Call(h, fg, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // just under it (no longer on top)
+			}
+			mode = fg
 		}
+		docked.Lock()
+		docked.zmode = mode
+		docked.Unlock()
 	}
 }
 
@@ -306,4 +308,18 @@ func hasGameWindow(pid uint32) bool {
 	_, in := docked.m[pid]
 	docked.Unlock()
 	return in || robloxWindow(pid) != 0
+}
+
+func isTopmost(h uintptr) bool {
+	ex, _, _ := procGetWindowLongPtrW.Call(h, gwlExStyle)
+	return ex&0x8 != 0 // WS_EX_TOPMOST
+}
+
+func allTopmost(list map[uintptr]bool) bool {
+	for h := range list {
+		if !isTopmost(h) {
+			return false
+		}
+	}
+	return true
 }

@@ -679,7 +679,7 @@ const Robloxes = (() => {
     grid.innerHTML = "";
     const list = visibleProcs();
     if (!list.length) {
-      const e = el("div", "muted empty", "No Roblox windows open. Launch games from Settings > Games, and every Roblox window shows up here.");
+      const e = el("div", "muted empty", "No Roblox windows open. Launch games from Settings > Games, and each one shows up here.");
       e.style.cssText = "text-align:center;padding:40px"; grid.style.gridTemplateColumns = "1fr"; grid.style.gridAutoRows = "auto"; grid.append(e);
       report(); return;
     }
@@ -701,7 +701,7 @@ const Robloxes = (() => {
       c.style.overflow = "hidden";
       if (root && grid) { c.append(root); layout(); return; } // re-shown as it was (nothing rebuilt)
       root = el("div", "rbxview");
-      const bar = el("div", "rbxbar"); bar.append(el("b", null, "Robloxes"), el("span", "muted", ""), el("span", "sp"));
+      const bar = el("div", "rbxbar"); bar.append(el("b", null, "Instances"), el("span", "muted", ""), el("span", "sp"));
       const all = el("button", null, "Back to the desktop"); all.title = "Put every Roblox window back"; all.onclick = () => { for (const p of procs) out.add(p.pid); draw(); };
       bar.append(all);
       grid = el("div", "rbxgrid"); root.append(bar, grid); c.append(root);
@@ -851,7 +851,7 @@ function appActivity() {
   }
   if (S.view === "player") return ["Changing player settings", ""];
   if (S.view === "editor") return ["Writing a script", Editor.activity()];
-  if (S.view === "robloxes") return ["Watching Robloxes", ""];
+  if (S.view === "robloxes") return ["Managing Instances", ""];
   if (S.view === "loader" || !(S.layout || S.mirror)) return ["Using Rhyolite", ""];
   if (S.mode === "mirror" && S.mirror) return ["Using Rhyolite", clean(S.mirror.title || "")];
   const tab = S.tab || "";
@@ -878,7 +878,7 @@ function renderSide() {
   const side = $("#side"); [...side.querySelectorAll(".tabb")].forEach(b => b.remove());
   side.querySelectorAll(".rbxsep").forEach(b => b.remove());
   const grow = side.querySelector(".grow");
-  const rb = el("button", "tabb rbxtab" + (S.view === "robloxes" ? " on" : "")); rb.append(iconEl("layout-grid"), el("span", null, "Robloxes"));
+  const rb = el("button", "tabb rbxtab" + (S.view === "robloxes" ? " on" : "")); rb.append(iconEl("layout-grid"), el("span", null, "Instances"));
   rb.onclick = () => { S.view = "robloxes"; renderAll(); }; side.insertBefore(rb, side.firstChild);
   $("#title").textContent = S.layout ? clean(S.layout.title) : "RhyoliteLoader";
   document.title = S.layout ? clean(S.layout.title) + " · RhyoliteLoader" : "RhyoliteLoader";

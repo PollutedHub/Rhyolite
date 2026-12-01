@@ -1,7 +1,7 @@
 {
-  "version": "1.35.2",
+  "version": "1.35.3",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "85986d2dc0c99f1be00136fba4cdbb6cd7296fdf1ac9c29ba950649f86955fa4",
-  "notes": "Robloxes: only Roblox with a window",
+  "sha256": "68de3dbf381b24f8bc127f4f855915b6a0a35437f50d138aad7d77e114a9e83c",
+  "notes": "Instances: no flash when clicking the app",
   "discordAppId": "1577298871292403802"
 }

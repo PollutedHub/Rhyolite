@@ -201,6 +201,22 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .clrram:hover{border-color:var(--acc)}.clrram:disabled{opacity:.5;cursor:default}
 .pcard .badge{display:inline-block;margin-top:8px;font-size:11px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc);margin-right:6px}
 .pcard .warn{font-size:11px;color:#ffb347;margin-top:6px}
+/* Robloxes view: Roblox windows as tiles (the windows themselves sit over the .slot areas) */
+.rbxview{display:flex;flex-direction:column;gap:8px;height:100%}
+.rbxbar{display:flex;align-items:center;gap:10px;padding:2px 4px}.rbxbar b{font-size:15px}.rbxbar .muted{font-size:12px}
+.rbxbar .sp{flex:1}.rbxbar button{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--out);background:var(--main);color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.rbxbar button:hover{border-color:var(--acc)}
+.rbxgrid{flex:1;min-height:0;display:grid;gap:10px;align-content:start;justify-content:center}
+.rbxtile{background:var(--main);border:1px solid var(--out);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.rbxtile.fg{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.rbxtile .th{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;font-size:12px;min-width:0}
+.rbxtile .th img{width:22px;height:22px;border-radius:50%;background:var(--bg);flex:none}
+.rbxtile .th .nm{font-weight:700;white-space:nowrap}.rbxtile .th .gm{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.rbxtile .th button{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid transparent;background:transparent;color:inherit;cursor:pointer;opacity:.7}
+.rbxtile .th button:hover{opacity:1;border-color:var(--out);background:var(--bg)}
+.rbxtile .th button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rbxtile .slot{flex:1;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:12px;color:rgba(255,255,255,.55);position:relative}
+.rbxtile .slot .btn{height:28px;font-size:12px}
 /* themes */
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
 .tcard{border:1px solid var(--out);border-radius:12px;padding:10px;cursor:pointer;background:var(--main);transition:border-color .15s}
@@ -587,6 +603,130 @@ function buildFx(kind) {
   }
 }
 
+/* ---------- Robloxes: every Roblox window as a tile in the app (the app places the real windows) ---------- */
+const Robloxes = (() => {
+  const HEAD = 34, GAP = 10;
+  let procs = [], timer = null, beat = null, lastSent = "", grid = null, root = null, ro = null;
+  const out = new Set();  // sent back to the desktop
+  let focus = 0;          // one shown big (0 = all)
+  const svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  const ICON = {
+    focus: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
+    back: svg('<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>'),
+    out: svg('<path d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>'),
+  };
+  const visibleProcs = () => procs.filter(p => !focus || p.pid === focus);
+  // biggest 16:9 tiles that fit the space without scrolling
+  const fit = (n, W, H) => {
+    let best = { cols: 1, w: 0, h: 0 };
+    for (let cols = 1; cols <= Math.max(1, n); cols++) {
+      const rows = Math.ceil(n / cols);
+      let w = (W - GAP * (cols - 1)) / cols, sh = w * 9 / 16;
+      if (rows * (sh + HEAD) + GAP * (rows - 1) > H) { sh = (H - GAP * (rows - 1)) / rows - HEAD; w = sh * 16 / 9; }
+      if (sh > 40 && w * sh > best.w * (best.h - HEAD)) best = { cols, w: Math.floor(w), h: Math.floor(sh + HEAD) };
+    }
+    return best;
+  };
+  const report = (force) => {
+    if (S.view !== "robloxes" || !grid || !grid.isConnected) return;
+    const parked = !$("#settingsPanel").hidden || !$("#npanel").hidden || !!(menuEl && menuEl.isConnected) || document.hidden;
+    const slots = [];
+    for (const t of grid.querySelectorAll(".rbxtile[data-pid]")) {
+      const pid = +t.dataset.pid; if (out.has(pid)) continue;
+      const r = t.querySelector(".slot").getBoundingClientRect();
+      slots.push({ pid, x: r.left + 1, y: r.top, w: r.width - 2, h: r.height - 1 });
+    }
+    // windows not shown right now (another one is big) stay in the app, out of sight
+    if (focus) for (const p of procs) if (p.pid !== focus && !out.has(p.pid) && !p.headless) slots.push({ pid: p.pid, hide: true });
+    const body = { on: true, parked, vw: window.innerWidth, vh: window.innerHeight, slots };
+    const key = JSON.stringify(body);
+    if (!force && key === lastSent) return;
+    lastSent = key;
+    api("/roblox/dock", body).catch(() => {});
+  };
+  const layout = () => {
+    if (!grid || !grid.isConnected) return;
+    const n = grid.children.length; if (!n || grid.querySelector(".empty")) return;
+    const r = grid.getBoundingClientRect();
+    const H = window.innerHeight - r.top - 12, W = r.width;
+    const f = fit(n, W, H);
+    grid.style.gridTemplateColumns = `repeat(${f.cols}, ${f.w}px)`;
+    grid.style.gridAutoRows = f.h + "px";
+    report();
+  };
+  const tile = p => {
+    const t = el("div", "rbxtile"); t.dataset.pid = p.pid;
+    const th = el("div", "th");
+    const av = el("img"); av.src = p.userId ? "/roblox/avatar/" + p.userId : "logo.png"; av.onerror = () => { av.src = "logo.png"; };
+    th.append(av, el("span", "nm", clean(p.display || p.name || "Roblox")), el("span", "gm", clean(p.game || "")));
+    const btn = (icon, tip, fn) => { const b = el("button"); b.innerHTML = icon; b.title = tip; b.onclick = fn; th.append(b); };
+    if (focus) btn(ICON.back, "Show all", () => { focus = 0; draw(); });
+    else if (procs.length > 1) btn(ICON.focus, "Make this one big", () => { focus = p.pid; draw(); });
+    btn(ICON.out, "Back to the desktop", () => { out.add(p.pid); draw(); toast("Moved back to your desktop"); });
+    const slot = el("div", "slot");
+    if (out.has(p.pid)) {
+      slot.append(el("div", null, "On your desktop"));
+      const b = el("button", "btn", "Bring it back"); b.onclick = () => { out.delete(p.pid); draw(); }; slot.append(b);
+    } else if (p.headless) {
+      slot.append(el("div", null, "Headless (hidden)"));
+      const b = el("button", "btn", "Show it"); b.onclick = async () => { await api("/roblox/headless", { pid: p.pid, on: false }).catch(() => {}); refresh(); }; slot.append(b);
+    } else slot.append(el("div", null, "Placing the Roblox window…"));
+    t.append(th, slot);
+    return t;
+  };
+  const draw = () => {
+    if (!grid) return;
+    grid.innerHTML = "";
+    const list = visibleProcs();
+    if (!list.length) {
+      const e = el("div", "muted empty", "No Roblox open. Launch games from Settings > Games, and every Roblox window shows up here.");
+      e.style.cssText = "text-align:center;padding:40px"; grid.style.gridTemplateColumns = "1fr"; grid.style.gridAutoRows = "auto"; grid.append(e);
+      report(); return;
+    }
+    for (const p of list) grid.append(tile(p));
+    layout();
+  };
+  const refresh = async () => {
+    const list = await getProcs(); if (!list || S.view !== "robloxes") return;
+    const sig = l => l.map(p => p.pid + ":" + (p.headless ? 1 : 0) + ":" + (p.userId || 0)).join(",");
+    for (const pid of out) if (!list.some(p => p.pid === pid)) out.delete(pid);
+    if (focus && !list.some(p => p.pid === focus)) focus = 0;
+    const changed = sig(list) !== sig(procs);
+    procs = list; if (changed) draw();
+    const cnt = root && root.querySelector(".rbxbar .muted"); if (cnt) cnt.textContent = list.length === 1 ? "1 open" : list.length + " open";
+  };
+  return {
+    render(c) {
+      c.style.overflow = "hidden";
+      if (root && grid) { c.append(root); layout(); return; } // re-shown as it was (nothing rebuilt)
+      root = el("div", "rbxview");
+      const bar = el("div", "rbxbar"); bar.append(el("b", null, "Robloxes"), el("span", "muted", ""), el("span", "sp"));
+      const all = el("button", null, "Back to the desktop"); all.title = "Put every Roblox window back"; all.onclick = () => { for (const p of procs) out.add(p.pid); draw(); };
+      bar.append(all);
+      grid = el("div", "rbxgrid"); root.append(bar, grid); c.append(root);
+      c.style.overflow = "hidden";
+      draw();
+      if (!timer) timer = setInterval(refresh, 2000);
+      if (!beat) beat = setInterval(() => report(true), 1000); // keeps them in the app (stops if the app closes)
+      if (!ro) { ro = new ResizeObserver(() => layout()); }
+      ro.observe(c);
+      refresh();
+    },
+    leave() {
+      if (!timer && !beat) return;
+      clearInterval(timer); clearInterval(beat); timer = beat = null;
+      if (ro) ro.disconnect();
+      const c = $("#cont"); if (c) c.style.overflow = "";
+      grid = null; root = null; lastSent = "";
+      api("/roblox/dock", { on: false, slots: [] }).catch(() => {});
+    },
+    tick() { report(); },
+  };
+})();
+setInterval(() => Robloxes.tick(), 150); // settings / menus opening move them out of the way quickly
+window.addEventListener("resize", () => { if (S.view === "robloxes") Robloxes.tick(); });
+document.addEventListener("visibilitychange", () => Robloxes.tick());
+
 /* ---------- Synthesiser theme: spectrum bars that move with whatever is playing on this PC ---------- */
 const Synth = (() => {
   const N = 48; // bands from the app (low to high notes)
@@ -710,6 +850,7 @@ function appActivity() {
   }
   if (S.view === "player") return ["Changing player settings", ""];
   if (S.view === "editor") return ["Writing a script", Editor.activity()];
+  if (S.view === "robloxes") return ["Watching Robloxes", ""];
   if (S.view === "loader" || !(S.layout || S.mirror)) return ["Using Rhyolite", ""];
   if (S.mode === "mirror" && S.mirror) return ["Using Rhyolite", clean(S.mirror.title || "")];
   const tab = S.tab || "";
@@ -734,7 +875,10 @@ function renderAll() { $(".app").classList.toggle("full", S.mode === "mirror" &&
   $("#conn").classList.toggle("on", S.view === "player"); $("#editorBtn").classList.toggle("on", S.view === "editor"); renderSide(); renderContent(); icons(); }
 function renderSide() {
   const side = $("#side"); [...side.querySelectorAll(".tabb")].forEach(b => b.remove());
+  side.querySelectorAll(".rbxsep").forEach(b => b.remove());
   const grow = side.querySelector(".grow");
+  const rb = el("button", "tabb rbxtab" + (S.view === "robloxes" ? " on" : "")); rb.append(iconEl("layout-grid"), el("span", null, "Robloxes"));
+  rb.onclick = () => { S.view = "robloxes"; renderAll(); }; side.insertBefore(rb, side.firstChild);
   $("#title").textContent = S.layout ? clean(S.layout.title) : "RhyoliteLoader";
   document.title = S.layout ? clean(S.layout.title) + " · RhyoliteLoader" : "RhyoliteLoader";
   if (S.view === "player") {
@@ -761,6 +905,8 @@ function renderContent() {
   if (S.view === "player") return renderPlayer();
   if (S.view === "editor") return Editor.render(c);
   Editor.closed();
+  if (S.view === "robloxes") return Robloxes.render(c);
+  Robloxes.leave();
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
@@ -2001,6 +2147,7 @@ function padLoop(t) {
   if (!gp) { PAD.name = ""; return; }
   PAD.name = gp.id;
   const now = PADKEYS.map((_, i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)));
+  if (S.view === "robloxes" && !document.hasFocus()) { PAD.prev = now; return; } // the controller is driving a Roblox
   const prev = PAD.prev.length === now.length ? PAD.prev : now.map(() => false);
   PAD.prev = now;
   const pressed = i => now[i] && !prev[i];

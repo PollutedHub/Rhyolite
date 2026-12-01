@@ -1,3 +1,19 @@
+## 01.12.2026 (Rhyolite, update 62)
+
+```diff
+[RhyoliteLoader 1.35.0]
++ Robloxes (always at the top of the left bar): every open Roblox window shows inside the app as a tile,
++ sized to fit them all without scrolling. They're the real Roblox windows, so mouse, keyboard and
++ controller work as normal. While they're in the app they have no title bar or taskbar button, and they
++ move / resize with the app
++ Each tile: make it big (the others wait out of sight), or send it back to the desktop. "Back to the
++ desktop" puts them all back. Headless ones show a button to bring them back
++ Settings or notifications opening, or minimising the app, moves them out of the way; leaving the view or
++ closing the app puts every window back exactly how it was (even after a crash, on the next start)
+~ The app's controller navigation pauses while a Roblox has focus in this view, so the controller only
+~ drives the game
+```
+
 ## 01.12.2026 (Rhyolite, update 61)
 
 ```diff

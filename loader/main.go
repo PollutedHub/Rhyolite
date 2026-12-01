@@ -390,6 +390,7 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
 		go func() {
 			time.Sleep(200 * time.Millisecond)
+			undockAll()
 			overlayKill()
 			os.Exit(0)
 		}()
@@ -499,6 +500,8 @@ func main() {
 	mux.HandleFunc("/roblox/autoclear", guard(serveAutoClear))
 	mux.HandleFunc("/roblox/no3d", guard(serveNo3D))
 	mux.HandleFunc("/audio/levels", readable(serveAudio))
+	mux.HandleFunc("/roblox/dock", guard(serveDock))
+	go restoreDocked()
 	go watchInstances()
 	go watchAutoCPU()
 	go watchAutoClear()
@@ -536,6 +539,7 @@ func main() {
 		idle := time.Since(hub.lastSeen)
 		hub.mu.Unlock()
 		if empty && idle > 12*time.Second {
+			undockAll()
 			overlayKill()
 			os.Exit(0)
 		}

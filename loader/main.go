@@ -113,6 +113,12 @@ func (h *Hub) handleGame(conn *WSConn, remote bool, addr string) {
 		}
 		if head.Type == "loaded" {
 			dev.Loaded = true
+			var lm struct {
+				Place int64 `json:"place"`
+			}
+			if json.Unmarshal(msg, &lm) == nil && lm.Place != 0 {
+				dev.Place = lm.Place
+			}
 		}
 		if head.Type == "loaded" || (head.Type == "hello" && dev.Loaded) {
 			noteBridgeLoaded(dev.Place)

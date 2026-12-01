@@ -90,8 +90,8 @@ local function ShowLoadingScreen()
         AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(1.25, 1.25), ScaleType = Enum.ScaleType.Crop, ImageTransparency = 1, Parent = Back,
     })
-    Make("UIAspectRatioConstraint", { AspectRatio = 1, AspectType = Enum.AspectType.ScaleWithParentSize, DominantAxis = Enum.DominantAxis.Width, Parent = Art })
-    Loop(Art, 22, { Size = UDim2.fromScale(1.4, 1.4), Rotation = 4 }, Enum.EasingStyle.Sine, true)
+    -- Crop fills the whole screen whatever its shape (the picture is cut, not shrunk)
+    Loop(Art, 22, { Size = UDim2.fromScale(1.4, 1.4), Rotation = 3 }, Enum.EasingStyle.Sine, true)
     -- darken, more at the edges
     Make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back })
     Make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back }, {
@@ -304,6 +304,7 @@ local function ShowLoadingScreen()
         Percent.Text = "100%"
         Status.Text = "Ready"
         SetStep(4)
+        Env.RhyoliteLoadingDone = true -- tells RhyoliteLoader its loading screen can go too
         local Info = TweenInfo.new(0.6, Enum.EasingStyle.Quad)
         TweenService:Create(Panel.UIScale, Info, { Scale = 1.06 }):Play()
         task.delay(0.25, function()
@@ -398,7 +399,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.15" }
+local Bridge = { Running = true, Version = "1.16" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -2131,6 +2132,11 @@ local function Inspect(Data)
     Send({ type = "inspect", text = table.concat(Lines, "\n") })
 end
 
+-- loaded, and the in-game loading screen finished if it was showing
+local function FullyLoaded()
+    return game:IsLoaded() and (not Env.RhyoliteLoadingShown or Env.RhyoliteLoadingDone == true)
+end
+
 -- what this device is, for the app's Devices page
 local function DeviceInfo()
     local Info = {}
@@ -2161,7 +2167,7 @@ local function Greet()
         display = Player and Player.DisplayName or "?",
         place = game.PlaceId,
         bridge = Bridge.Version,
-        loaded = game:IsLoaded(), -- RhyoliteLoader's loading screen waits for this
+        loaded = FullyLoaded(), -- RhyoliteLoader's loading screen waits for this
     }
     for Key, Value in DeviceInfo() do
         Hello[Key] = Value
@@ -2176,10 +2182,13 @@ local function Greet()
     SendLibs()
 end
 
--- tells the app when the game has finished loading (its loading screen goes away then)
-if not game:IsLoaded() then
+-- tells the app when the game has finished loading (its loading screen goes away then): loaded,
+-- and the in-game loading screen finished if it was showing
+if not FullyLoaded() then
     task.spawn(function()
-        game.Loaded:Wait()
+        repeat
+            task.wait(0.2)
+        until FullyLoaded()
         Send({ type = "loaded", place = game.PlaceId })
     end)
 end

@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 53)
+
+```diff
+[Remote Bridge 1.16 + RhyoliteLoader 1.29.0]
+- In-game loading screen: the game's art didn't fill wide screens; it now fills the whole screen
+- RhyoliteLoader's loading screen (smooth: it runs outside Roblox) lifted too early when the bridge's in-game
+- screen was showing (that screen looked "loaded" to it). It now waits until the bridge says the game has
+- finished loading, so Roblox's freezes while it loads stay hidden behind the smooth one
+```
+
 ## 01.12.2026 (Rhyolite, update 52)
 
 ```diff

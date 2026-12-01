@@ -1,7 +1,7 @@
 {
-  "version": "1.28.0",
+  "version": "1.29.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "3d11fa83658a8e600b17991b9bd3f241b9a8080ad54eb6ed1fded26560a78a50",
-  "notes": "New in-game loading screen; live views not cut off, no stray circles (run the new bridge)",
+  "sha256": "849603e467c5b949f85784c7fe2e9932d77cb5096e66d49e5d1051f044c77146",
+  "notes": "Loading screen stays smooth until the game has really loaded",
   "discordAppId": "1577298871292403802"
 }

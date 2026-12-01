@@ -294,6 +294,28 @@ var bridgeLoaded = struct {
 	at map[int64]time.Time // place id -> when a bridge said that game finished loading
 }{at: map[int64]time.Time{}}
 
+// is a bridge (1.16 or newer) connected from this game that hasn't finished loading yet
+func bridgeStillLoading(place int64) bool {
+	if theHub == nil {
+		return false
+	}
+	theHub.mu.Lock()
+	defer theHub.mu.Unlock()
+	for _, d := range theHub.devices {
+		// (a bridge from autoexec can connect before Roblox knows the place: 0)
+		if (d.Place == place || d.Place == 0) && !d.Remote && !d.Loaded && bridgeAtLeast(d.Bridge, 1, 16) {
+			return true
+		}
+	}
+	return false
+}
+
+func bridgeAtLeast(v string, major, minor int) bool {
+	var a, b int
+	fmt.Sscanf(v, "%d.%d", &a, &b)
+	return a > major || (a == major && b >= minor)
+}
+
 func noteBridgeLoaded(place int64) {
 	bridgeLoaded.Lock()
 	bridgeLoaded.at[place] = time.Now()
@@ -317,6 +339,12 @@ func checkLoaded() {
 	bridgeLoaded.Unlock()
 	if ok && said.After(since) {
 		finishActive(pid, "Ready", "the bridge says the game has loaded")
+		return
+	}
+	// A bridge in this game (one that reports loading properly) knows best: while it says it's still
+	// loading, what's on screen doesn't count (its own in-game loading screen looks "loaded")
+	if bridgeStillLoading(place) {
+		loadCheck.inGame = 0
 		return
 	}
 	// look twice a second, from a moment after joining

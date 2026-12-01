@@ -32,6 +32,7 @@ type dockSlot struct {
 type dockLayout struct {
 	On     bool       `json:"on"`
 	Parked bool       `json:"parked"` // the view is covered (settings open): move them out of sight
+	Hold   bool       `json:"hold"`   // on another tab (Keep Docked): keep the ones already in, out of sight
 	VW     float64    `json:"vw"`     // page width (to turn page pixels into screen pixels)
 	VH     float64    `json:"vh"`
 	Slots  []dockSlot `json:"slots"`

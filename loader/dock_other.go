@@ -25,6 +25,9 @@ func undockAll() {
 }
 
 func dockTick(l dockLayout) {
+	if l.Hold {
+		return
+	}
 	var pids []uint32
 	for _, s := range l.Slots {
 		pids = append(pids, s.PID)

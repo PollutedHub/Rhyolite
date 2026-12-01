@@ -515,6 +515,7 @@ func main() {
 	go restoreDocked(afterUpdate)
 	go watchInstances()
 	go watchAutoCPU()
+	go watchAlerts()
 	go watchAutoClear()
 	mux.HandleFunc("/roblox/loading/skip", guard(serveLoadingSkip))
 	go func() {

@@ -408,10 +408,24 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 	procs := listProcesses()
 	fg := foregroundPID()
 	for i := range procs {
+		procs[i].HasWindow = hasGameWindow(procs[i].PID)
+		procs[i].Headless = isHeadless(procs[i].PID)
+	}
+	matchByBridge(procs)
+	for i := range procs {
 		procs[i].Focused = procs[i].PID == fg
 		if procs[i].UserID != 0 {
-			fps, player, display := bridgeInfo(procs[i].UserID)
+			fps, player, display, place := bridgeInfoPlace(procs[i].UserID)
 			procs[i].FPS = fps
+			if procs[i].Name == "" && procs[i].Display == "" {
+				procs[i].Name, procs[i].Display = userName(procs[i].UserID)
+			}
+			if procs[i].PlaceID == 0 && place != 0 { // its log didn't say: the game the bridge is in
+				procs[i].PlaceID = place
+				if g := placeInfo(place); g != nil {
+					procs[i].Game, procs[i].GameIcon = g.Name, g.Icon
+				}
+			}
 			if procs[i].Name == "" {
 				procs[i].Name = player
 			}
@@ -569,6 +583,11 @@ func serveData(w http.ResponseWriter, r *http.Request) {
 
 // live FPS and names from the bridge running for that account on this PC
 func bridgeInfo(user int64) (fps int, player, display string) {
+	fps, player, display, _ = bridgeInfoPlace(user)
+	return
+}
+
+func bridgeInfoPlace(user int64) (fps int, player, display string, place int64) {
 	if theHub == nil {
 		return
 	}
@@ -579,7 +598,7 @@ func bridgeInfo(user int64) (fps int, player, display string) {
 			if time.Since(d.FPSAt) < 6*time.Second {
 				fps = d.FPS
 			}
-			return fps, d.Player, d.Display
+			return fps, d.Player, d.Display, d.Place
 		}
 	}
 	return

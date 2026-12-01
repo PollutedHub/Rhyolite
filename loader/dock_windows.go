@@ -70,7 +70,7 @@ func saveDocked() {
 
 // windows left in the app when it closed unexpectedly get their title bar and taskbar button back
 // After an update (keep) they stay where they are: the app's window comes back on Instances and
-// carries on placing them. If it doesn't within 20 s, they go back too.
+// carries on placing them (out of sight until then). If it doesn't within 60 s, they go back too.
 func restoreDocked(keep bool) {
 	data, err := os.ReadFile(dockPath())
 	if err != nil {
@@ -87,11 +87,18 @@ func restoreDocked(keep bool) {
 			docked.Lock()
 			for pid, d := range saved {
 				docked.m[pid] = d
+				// out of sight until the app's Instances tab places them again
+				w, hh := d.Rect.R-d.Rect.L, d.Rect.B-d.Rect.T
+				if w <= 0 {
+					w, hh = 640, 360
+				}
+				d.last = winRect{-32000, -32000, -32000 + w, -32000 + hh}
+				procSetWindowPos.Call(d.HWND, 0, uintptr(d.last.L), uintptr(d.last.T), uintptr(w), uintptr(hh), swpNoZOrder|swpNoActivate)
 			}
 			saveDocked()
 			docked.Unlock()
 			go func() {
-				time.Sleep(20 * time.Second)
+				time.Sleep(60 * time.Second)
 				dock.Lock()
 				running := dock.running
 				dock.Unlock()
@@ -240,6 +247,13 @@ func dockTick(l dockLayout) {
 	want := map[uint32]dockSlot{}
 	for _, s := range l.Slots {
 		want[s.PID] = s
+	}
+	if l.Hold {
+		docked.Lock()
+		for pid := range docked.m {
+			want[pid] = dockSlot{PID: pid, Hide: true}
+		}
+		docked.Unlock()
 	}
 	// windows that left the view (or Roblox closed)
 	docked.Lock()

@@ -289,3 +289,64 @@ func userName(id int64) (string, string) {
 	}
 	return "", ""
 }
+
+// remembers an account found another way (the bridge), for a Roblox whose log didn't say
+func setPidUser(pid uint32, id int64) {
+	userLock.Lock()
+	pidUsers[pid] = id
+	userLock.Unlock()
+}
+
+// Roblox still without an account: the bridges running on this PC say which accounts are in game.
+// One left over for one Roblox (or one in the same game as it) must be that one.
+func matchByBridge(procs []Proc) {
+	if theHub == nil {
+		return
+	}
+	known := map[int64]bool{}
+	var missing []int
+	for i, p := range procs {
+		if p.UserID != 0 {
+			known[p.UserID] = true
+		} else if p.HasWindow || p.Headless {
+			missing = append(missing, i)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	type dev struct {
+		user  int64
+		place int64
+	}
+	var free []dev
+	theHub.mu.Lock()
+	for _, d := range theHub.devices {
+		if !d.Remote && d.UserID != 0 && !known[d.UserID] {
+			free = append(free, dev{d.UserID, d.Place})
+		}
+	}
+	theHub.mu.Unlock()
+	if len(free) == 0 {
+		return
+	}
+	assign := func(i int, user int64) {
+		procs[i].UserID = user
+		setPidUser(procs[i].PID, user)
+	}
+	if len(missing) == 1 && len(free) == 1 {
+		assign(missing[0], free[0].user)
+		return
+	}
+	for _, i := range missing {
+		var hit []int64
+		for _, d := range free {
+			if procs[i].PlaceID != 0 && d.place == procs[i].PlaceID {
+				hit = append(hit, d.user)
+			}
+		}
+		if len(hit) == 1 {
+			assign(i, hit[0])
+		}
+	}
+}

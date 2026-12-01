@@ -553,6 +553,12 @@ function handle(m) {
       if (S.version && S.version !== m.version) { sessionStorage.setItem("justUpdated", m.version); sessionStorage.setItem("justUpdatedNotes", (N.update && N.update.notes) || ""); location.reload(); return; }
       S.version = m.version; $("#ver").textContent = "v" + m.version; break;
     case "update": onUpdate(m); break;
+    case "alert": {
+      const o = (S.data.options && S.data.options.alerts) || {};
+      if (o[m.kind] === false) break;
+      notify(m.title, m.text); toast(m.title + (m.text ? " · " + m.text : ""));
+      break;
+    }
     case "exec": case "check": case "output": Editor.onMessage(m); break;
     case "devices":
       S.devices = m.devices || []; S.lanOn = !!m.lan; Editor.devicesChanged();
@@ -794,16 +800,14 @@ const Robloxes = (() => {
   // Keep Docked: on another tab they stay in the app, out of sight, until you come back
   const awayReport = () => {
     if (S.view === "robloxes") return;
-    const slots = procs.filter(p => !out.has(p.pid) && !p.headless).map(p => ({ pid: p.pid, hide: true }));
-    api("/roblox/dock", { on: true, parked: true, vw: window.innerWidth, vh: window.innerHeight, slots }).catch(() => {});
+    // hold: only the windows already in the app stay (out of sight); nothing new is taken in
+    api("/roblox/dock", { on: true, parked: true, hold: true, vw: window.innerWidth, vh: window.innerHeight, slots: [] }).catch(() => {});
   };
-  const goAway = async () => {
+  const goAway = () => {
     away = true;
     try { sessionStorage.setItem("instancesAway", "1"); } catch {}
-    clearInterval(timer); clearInterval(beat);
-    if (!procs.length) { const l = await getProcs(); procs = (l || []).filter(p => p.hasWindow || p.headless); }
+    clearInterval(timer); clearInterval(beat); timer = null;
     awayReport();
-    timer = setInterval(async () => { if (S.view === "robloxes") return; const l = await getProcs(); if (l) procs = l.filter(p => p.hasWindow || p.headless); }, 3000);
     beat = setInterval(awayReport, 1000);
   };
   return {
@@ -840,7 +844,7 @@ const Robloxes = (() => {
       grid = null; root = null; lastSent = ""; procs = [];
       api("/roblox/dock", { on: false, slots: [] }).catch(() => {});
     },
-    resumeAway() { if (keepDocked()) goAway(); },
+    resumeAway() { if (keepDocked() && !away) goAway(); },
     tick() { report(); },
   };
 })();
@@ -1023,11 +1027,11 @@ function renderSide() {
 }
 function renderContent() {
   const c = $("#cont"); c.innerHTML = ""; S.updaters = {}; closeMenu(); views = new Set();
+  if (S.view !== "robloxes") Robloxes.leave(); // (Keep Docked: they stay in the app, out of sight)
   if (S.view === "player") return renderPlayer();
   if (S.view === "editor") return Editor.render(c);
   Editor.closed();
   if (S.view === "robloxes") return Robloxes.render(c);
-  Robloxes.leave();
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
@@ -2022,6 +2026,12 @@ function discordSettings(m) {
 }
 function appSettings(m) {
   discordSettings(m);
+  m.append(el("div", "lt", "Notifications"));
+  const al = () => (S.data.options && S.data.options.alerts) || {};
+  const setAl = (k, v) => { S.data.options = Object.assign(S.data.options || {}, { alerts: Object.assign({}, al(), { [k]: v }) }); saveData(); };
+  m.append(switchRow("Over RAM / CPU limit", "", al().limit !== false, v => setAl("limit", v)));
+  m.append(switchRow("Back under the limit", "", al().normal !== false, v => setAl("normal", v)));
+  m.append(switchRow("RAM cleared", "Auto clear, at most every 2 minutes", al().cleared !== false, v => setAl("cleared", v)));
   m.append(el("div", "lt", "Theme"));
   const grid = el("div", "tgrid"); const choice = themeChoice();
   const pick = id => { S.data.options = Object.assign(S.data.options || {}, { theme: id }); saveData(); applyAppTheme(); renderSettings(); };
@@ -2394,7 +2404,9 @@ document.addEventListener("mousedown", e => { const p = $("#npanel"); if (!p.hid
 drawNotifs();
 
 // the Instances view comes back after the app updates / reloads (its windows stay in place)
-try { if (sessionStorage.getItem("instancesOpen")) S.view = "robloxes"; else if (sessionStorage.getItem("instancesAway")) setTimeout(() => Robloxes.resumeAway(), 500); } catch {}
+try { if (sessionStorage.getItem("instancesOpen")) S.view = "robloxes"; } catch {}
+// Keep Docked: windows still in the app (after an update / reload) stay out of sight until Instances opens
+setTimeout(() => { if (S.view !== "robloxes") Robloxes.resumeAway(); }, 300);
 connect(); renderAll();
 (async () => {
   // splash: letters, sparks and real startup steps

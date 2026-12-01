@@ -72,6 +72,9 @@ func watchAutoClear() {
 				note = err.Error()
 			} else if before > after {
 				note = fmt.Sprintf("Cleared %s → %s at %s", mb(before), mb(after), time.Now().Format("15:04:05"))
+				if before-after >= 20<<20 { // a real drop, not a few MB
+					go alertCleared(j.pid, before, after)
+				}
 			} else {
 				note = fmt.Sprintf("Already at %s (%s)", mb(after), time.Now().Format("15:04:05"))
 			}

@@ -1,3 +1,20 @@
+## 01.12.2026 (Rhyolite, update 71)
+
+```diff
+[RhyoliteLoader 1.41.0]
++ Notifications when an instance goes over its RAM / CPU limit, when it settles back under, and when
++ auto clear frees RAM (at most every 2 minutes per instance). Each can be turned off in Options >
++ App settings > Notifications
+- Going to the script editor (or player settings) from Instances put every Roblox back on the desktop,
+- even with Keep Docked on. With Keep Docked they now stay in the app, out of sight, until you open
+- Instances again, whatever tab you go to
+- After an update the Instances windows showed in place before the app was ready. They now stay out of
+- sight until Instances is open again (or go back to the desktop if the app isn't back within a minute).
+- Only windows already in the app are kept; none are taken in while you're on another tab
+- An instance in game could stay on "Finding account" when its Roblox log didn't name the account. The
+- account (and game) the bridge reports is used for it now
+```
+
 ## 01.12.2026 (Rhyolite, update 70)
 
 ```diff

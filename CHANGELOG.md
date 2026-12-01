@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 22)
+
+```diff
+[fixes]
+- Live view: clicking toggles / buttons did nothing (now their click handlers are fired directly, so it
+- works with Roblox in the background); the virtual mouse is only used for sliders and dragging
+- Live view: text and sizes wrong in UIs that use UIScale (e.g. Rayfield)
+- Live view: toggles / boxes drawn with 9-slice images had no colour; tinted icons showed untinted
++ RhyoliteLoader 1.4.0: draws 9-slice images as rounded shapes, tinted icons, truncated text
+```
+
 ## 01.12.2026 (Rhyolite, update 21)
 
 ```diff

@@ -216,10 +216,17 @@ local function MirrorSnapshot(Entry)
     local Ids = Entry.Ids
     Entry.NextNode = Entry.NextNode or 0
 
-    local function Visit(Inst, Clip)
+    -- Cum: how much UIScales above (and on) this frame scale it; text sizes, corner radii and
+    -- stroke widths are in the frame's own units, so they're multiplied by Cum / Scale
+    local function Visit(Inst, Clip, Cum)
         if #Nodes >= MaxNodes then
             return
         end
+        local OwnScale = Inst:FindFirstChildOfClass("UIScale")
+        if OwnScale and OwnScale.Scale > 0 then
+            Cum *= OwnScale.Scale
+        end
+        local Unit = Cum / Scale
         local Pos, Size = Inst.AbsolutePosition, Inst.AbsoluteSize
         local Rect = { (Pos.X - Origin.X) / Scale, (Pos.Y - Origin.Y) / Scale, Size.X / Scale, Size.Y / Scale }
         local Shown = Intersect(Rect, Clip)
@@ -250,11 +257,11 @@ local function MirrorSnapshot(Entry)
         end
         local Corner = Inst:FindFirstChildOfClass("UICorner")
         if Corner then
-            Node.r = Round(Corner.CornerRadius.Scale * math.min(Rect[3], Rect[4]) + Corner.CornerRadius.Offset)
+            Node.r = Round(Corner.CornerRadius.Scale * math.min(Rect[3], Rect[4]) + Corner.CornerRadius.Offset * Unit)
         end
         local Stroke = Inst:FindFirstChildOfClass("UIStroke")
         if Stroke and Stroke.Enabled and Stroke.Transparency < 1 and Stroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
-            Node.s = { Hex3(Stroke.Color), Round(Stroke.Thickness), Round(Stroke.Transparency) }
+            Node.s = { Hex3(Stroke.Color), Round(math.max(Stroke.Thickness * Unit, 0.5)), Round(Stroke.Transparency) }
         end
         local Gradient = Inst:FindFirstChildOfClass("UIGradient")
         if Gradient and Gradient.Enabled then
@@ -276,7 +283,7 @@ local function MirrorSnapshot(Entry)
                 Node.t = Text
                 Node.tc = Hex3(Inst.TextColor3)
                 -- TextScaled text fills its box, so size it from the box
-                Node.ts = Round(Inst.TextScaled and math.min(Rect[4] * 0.8, 100) or Inst.TextSize)
+                Node.ts = Round(Inst.TextScaled and math.min(Rect[4] * 0.8, 100) or Inst.TextSize * Unit)
                 if Inst.TextTransparency > 0 then
                     Node.tt = Round(Inst.TextTransparency)
                 end
@@ -284,6 +291,9 @@ local function MirrorSnapshot(Entry)
                 Node.ay = Inst.TextYAlignment.Name
                 if Inst.TextWrapped then
                     Node.wr = 1
+                end
+                if Inst.TextTruncate ~= Enum.TextTruncate.None then
+                    Node.tr = 1
                 end
                 local Ok, Weight = pcall(function()
                     return Inst.FontFace.Weight.Value
@@ -293,21 +303,29 @@ local function MirrorSnapshot(Entry)
                 end
             elseif Inst:IsA("TextBox") and Inst.PlaceholderText ~= "" then
                 Node.tc = Hex3(Inst.PlaceholderColor3)
-                Node.ts = Round(Inst.TextSize)
+                Node.ts = Round(Inst.TextSize * Unit)
                 Node.ax = Inst.TextXAlignment.Name
                 Node.ay = Inst.TextYAlignment.Name
             end
         elseif Inst:IsA("ImageLabel") or Inst:IsA("ImageButton") then
-            local Id2 = ImageId(Inst.Image)
-            if Id2 and Inst.ImageTransparency < 1 then
-                Node.im = Id2
+            if Inst.Image ~= "" and Inst.ImageTransparency < 1 then
+                local Id2 = ImageId(Inst.Image)
                 Node.ic = Hex3(Inst.ImageColor3)
                 if Inst.ImageTransparency > 0 then
                     Node.it = Round(Inst.ImageTransparency)
                 end
-                Node.sc = Inst.ScaleType.Name
-                if Inst.ImageRectSize.X > 0 then
-                    Node.sp = 1 -- part of a sprite sheet (the app can't cut these yet)
+                if Inst.ScaleType == Enum.ScaleType.Slice or not Id2 then
+                    -- 9-slice images are almost always rounded boxes / pills (toggle tracks, cards):
+                    -- drawn as a rounded box in ImageColor3
+                    Node.sh = 1
+                    local Corner = Inst.SliceCenter.Min.X * Inst.SliceScale * Unit
+                    Node.sr = Round(math.min(Corner > 0 and Corner or math.min(Rect[3], Rect[4]) / 2, math.min(Rect[3], Rect[4]) / 2))
+                else
+                    Node.im = Id2
+                    Node.sc = Inst.ScaleType.Name
+                    if Inst.ImageRectSize.X > 0 then
+                        Node.sp = 1 -- part of a sprite sheet (the app can't cut these yet)
+                    end
                 end
             end
         end
@@ -336,11 +354,20 @@ local function MirrorSnapshot(Entry)
             return A[2] < B[2]
         end)
         for _, Item in Children do
-            Visit(Item[1], ChildClip)
+            Visit(Item[1], ChildClip, Cum)
         end
     end
 
-    Visit(Main, { 0, 0, Width, Height })
+    local Above = 1
+    local Node0 = Main.Parent
+    while Node0 and Node0 ~= game do
+        local S = Node0:FindFirstChildOfClass("UIScale")
+        if S and S.Scale > 0 then
+            Above *= S.Scale
+        end
+        Node0 = Node0.Parent
+    end
+    Visit(Main, { 0, 0, Width, Height }, Above)
     Entry.Nodes = ById
     return { w = Round(Width), h = Round(Height), nodes = Nodes, title = tostring(Entry.State.Title or "UI") }
 end
@@ -373,25 +400,54 @@ local function SendMouse(Point, Down, Move)
     end)
 end
 
+local function HasConnections(Signal)
+    if not getconnections then
+        return nil -- unknown
+    end
+    local Ok, Connections = pcall(getconnections, Signal)
+    return Ok and Connections ~= nil and #Connections > 0
+end
+
+-- fires a button's own click handlers (works with Roblox in the background and the UI hidden)
 local function FireButton(Button)
     if not firesignal then
         return false
     end
-    if getconnections then
-        for _, Signal in { Button.MouseButton1Click, Button.Activated, Button.MouseButton1Down } do
-            local Ok, Connections = pcall(getconnections, Signal)
-            if Ok and Connections and #Connections > 0 then
-                pcall(firesignal, Signal)
-                if Signal == Button.MouseButton1Down then
-                    pcall(firesignal, Button.MouseButton1Up)
-                end
-                return true
-            end
+    for _, Signal in { Button.MouseButton1Click, Button.Activated } do
+        if HasConnections(Signal) ~= false then
+            pcall(firesignal, Signal)
+            return true
         end
-        return false
     end
-    pcall(firesignal, Button.MouseButton1Click)
-    return true
+    if HasConnections(Button.MouseButton1Down) then
+        pcall(firesignal, Button.MouseButton1Down)
+        pcall(firesignal, Button.MouseButton1Up)
+        return true
+    end
+    return false
+end
+
+-- the button that a click on Inst belongs to
+local function ButtonFor(Inst, Stop)
+    local Node = Inst
+    while Node and Node ~= Stop do
+        if Node:IsA("GuiButton") then
+            return Node
+        end
+        Node = Node.Parent
+    end
+    return nil
+end
+
+-- sliders / drag areas listen for the press itself, so they need the virtual mouse
+local function NeedsMouse(Button)
+    if not Button then
+        return true
+    end
+    if HasConnections(Button.MouseButton1Down) or HasConnections(Button.InputBegan) then
+        return true
+    end
+    return HasConnections(Button.MouseButton1Click) == false and HasConnections(Button.Activated) == false
 end
 
 local function MirrorInput(Data)
@@ -437,38 +493,44 @@ local function MirrorInput(Data)
         end
     end
 
-    if MirrorOnScreen(Entry) and VirtualInputManager then
-        if Data.ev == "down" then
-            Entry.MouseDown = SendMouse(Point, true)
-        elseif Data.ev == "move" then
-            if Entry.MouseDown then
-                SendMouse(Point, false, true)
-            end
-        elseif Data.ev == "up" then
-            if Entry.MouseDown then
-                Entry.MouseDown = false
-                SendMouse(Point, false)
-                return
-            end
-        end
-        if Data.ev ~= "up" then
+    local Button = Inst and ButtonFor(Inst, Main.Parent)
+
+    if Data.ev == "down" then
+        -- plain buttons / toggles: pressed directly when you let go
+        Entry.Pressing = nil
+        if not NeedsMouse(Button) then
+            Entry.Pressing = Button
             return
         end
-    end
-
-    -- not on screen: press the button directly
-    if Data.ev == "up" and Data.click then
-        local Node = Inst
-        while Node and Node ~= Main.Parent do
-            if Node:IsA("GuiButton") then
-                if FireButton(Node) then
-                    return
-                end
-                break
-            end
-            Node = Node.Parent
+        if MirrorOnScreen(Entry) and VirtualInputManager then
+            Entry.MouseDown = SendMouse(Point, true)
         end
-        Send({ type = "hint", text = "Open this UI's OffLoad tab in Roblox (or pop it out) to use this part" })
+        return
+    elseif Data.ev == "move" then
+        if Entry.MouseDown then
+            SendMouse(Point, false, true)
+        end
+        return
+    elseif Data.ev == "up" then
+        if Entry.MouseDown then
+            Entry.MouseDown = false
+            SendMouse(Point, false)
+            return
+        end
+        local Target = Entry.Pressing or Button
+        Entry.Pressing = nil
+        if Data.click and Target and FireButton(Target) then
+            return
+        end
+        if Data.click and Target and MirrorOnScreen(Entry) and VirtualInputManager then
+            SendMouse(Point, true)
+            task.wait(0.03)
+            SendMouse(Point, false)
+            return
+        end
+        if Data.click then
+            Send({ type = "hint", text = "Open this UI's OffLoad tab in Roblox (or pop it out) to use this part" })
+        end
     end
 end
 

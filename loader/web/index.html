@@ -97,7 +97,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 
 /* live view */
 .mwrap{display:flex;justify-content:center;padding:4px}
-.mstage{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none;cursor:default;font-family:"Segoe UI",Arial,sans-serif}
+.mstage{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none;cursor:default;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;line-height:1}
 .mn{position:absolute;box-sizing:border-box}
 .mn .tx{position:absolute;inset:0;display:flex;padding:0 1px;line-height:1.1;pointer-events:none}
 .mn img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
@@ -418,11 +418,24 @@ function mirrorNode(n) {
   if (n.s) d.style.boxShadow = `0 0 0 ${n.s[1]}px ${rgba(n.s[0], n.s[2])}`;
   if (n.ro) d.style.transform = `rotate(${n.ro}deg)`;
   if (n.c) d.style.clipPath = `inset(${n.c[1] - n.y}px ${n.x + n.w - n.c[0] - n.c[2]}px ${n.y + n.h - n.c[1] - n.c[3]}px ${n.c[0] - n.x}px)`;
-  if (n.im && !n.sp) { const i = el("img"); i.src = "/asset/" + n.im; i.style.objectFit = FIT[n.sc] || "fill"; if (n.it) i.style.opacity = 1 - n.it; i.onerror = () => i.remove(); d.append(i); }
+  if (n.sh) {
+    // 9-slice image (rounded box / pill), drawn in its ImageColor3
+    const fill = rgba(n.ic || "ffffff", n.it);
+    if (!n.bg) { d.style.background = fill; d.style.borderRadius = (n.sr || 0) + "px"; }
+    else { const k = el("div"); k.style.cssText = `position:absolute;inset:0;background:${fill};border-radius:${n.sr || 0}px`; d.append(k); }
+  } else if (n.im && !n.sp) {
+    const tint = n.ic && n.ic !== "ffffff";
+    if (tint) {
+      // tinted icon: the image as a mask filled with ImageColor3 (same as Roblox does for white icons)
+      const k = el("div"); const fit = { Fit: "contain", Crop: "cover" }[n.sc] || "100% 100%";
+      k.style.cssText = `position:absolute;inset:0;background:${rgba(n.ic, n.it)};-webkit-mask:url(/asset/${n.im}) center/${fit} no-repeat;mask:url(/asset/${n.im}) center/${fit} no-repeat`;
+      d.append(k);
+    } else { const i = el("img"); i.src = "/asset/" + n.im; i.style.objectFit = FIT[n.sc] || "fill"; if (n.it) i.style.opacity = 1 - n.it; i.onerror = () => i.remove(); d.append(i); }
+  }
   const text = n.t != null ? n.t : (n.box && n.ph ? n.ph : null);
   if (text != null && n.tc) {
     const t = el("div", "tx", text);
-    t.style.cssText = `justify-content:${AX[n.ax] || "center"};align-items:${AY[n.ay] || "center"};font-size:${n.ts || 14}px;color:${rgba(n.tc, n.t != null ? n.tt : .5)};white-space:${n.wr ? "normal" : "pre"};text-align:${(n.ax || "Center").toLowerCase()};font-weight:${n.b ? 700 : 400}`;
+    t.style.cssText = `justify-content:${AX[n.ax] || "center"};align-items:${AY[n.ay] || "center"};font-size:${n.ts || 14}px;color:${rgba(n.tc, n.t != null ? n.tt : .5)};white-space:${n.wr ? "normal" : "pre"};${n.tr ? "overflow:hidden;text-overflow:ellipsis;display:block;line-height:" + n.h + "px;" : ""}text-align:${(n.ax || "Center").toLowerCase()};font-weight:${n.b ? 700 : 400}`;
     d.append(t);
   }
   return d;

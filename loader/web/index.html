@@ -1204,7 +1204,7 @@ function gameSettings(m) {
     const n2 = el("div", "muted", "Also turns off Roblox's own \"minimize to tray\" setting when it can find it. While RhyoliteLoader is open, a Roblox that gets hidden to the tray is closed a few seconds later (a minimised window is left alone)."); n2.style.marginBottom = "14px"; box.append(n2);
 
     box.append(el("div", "lt", "Loading screen"));
-    box.append(switchRow("Replace Roblox's loading screen", "While Roblox joins a game (or teleports), the Rhyolite loading screen covers Roblox's one. Works without an executor", st.cover, v => { st.cover = v; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
+    box.append(switchRow("Replace Roblox's loading screen", "While Roblox joins a game (or teleports), the Rhyolite loading screen covers Roblox's one. Works without an executor", st.cover, v => { st.cover = v; st.coverSet = true; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
     const o = S.data.options || {};
     const bgRow = el("div", "pair");
     bgRow.append(el("span", null, "Background:"));

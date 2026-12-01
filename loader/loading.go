@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sync"
 	"time"
@@ -49,8 +50,10 @@ var loading struct {
 // noteLaunch: the app is launching Roblox; the cover goes up straight away ("Starting Roblox")
 func noteLaunch(place int64) {
 	if !cachedLaunchSettings().Cover {
+		coverNote("launch (place %d): loading screen is switched off", place)
 		return
 	}
+	coverNote("launch (place %d): loading screen up", place)
 	now := time.Now()
 	loading.Lock()
 	loading.active = &loadState{Step: 0, Stage: "Starting Roblox", PlaceID: place, Since: now.UnixMilli(), StepAt: now.UnixMilli(), begun: now}
@@ -84,6 +87,30 @@ func hasAny(line []byte, hints [][]byte) bool {
 	return false
 }
 
+// A short log of what the loading screen did (RhyoliteLoader\cover.log), for when it doesn't show.
+var coverLog struct {
+	sync.Mutex
+	last string
+}
+
+func coverNote(format string, args ...any) {
+	line := fmt.Sprintf(format, args...)
+	coverLog.Lock()
+	defer coverLog.Unlock()
+	if line == coverLog.last {
+		return
+	}
+	coverLog.last = line
+	path := filepath.Join(filepath.Dir(dataPath()), "cover.log")
+	if info, err := os.Stat(path); err == nil && info.Size() > 256<<10 {
+		os.Rename(path, path+".old")
+	}
+	if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		f.WriteString(time.Now().Format("15:04:05.000") + " " + line + "\n")
+		f.Close()
+	}
+}
+
 // launch settings, cached (read every tick by the watcher)
 var launchCache struct {
 	sync.Mutex
@@ -109,6 +136,7 @@ func forgetLaunchCache() {
 
 func (st *loadState) finish(stage string) {
 	if st.Loaded == 0 {
+		coverNote("done: %s (Roblox %d, after %s)", stage, st.PID, time.Since(st.begun).Round(time.Second))
 		st.Step, st.Stage = 3, stage
 		st.doneAt = time.Now()
 		st.Loaded = st.doneAt.UnixMilli()
@@ -161,6 +189,7 @@ func tickLoading(starts map[uint32]int64) {
 		if !loading.ticked || now.Sub(time.UnixMilli(started)) > 20*time.Second {
 			continue
 		}
+		coverNote("new Roblox process %d", pid)
 		if st := loading.active; st != nil && st.Loaded == 0 && st.PID == 0 {
 			st.PID = pid // the app's launch: this is its Roblox
 		} else if st == nil || st.Loaded != 0 {
@@ -180,8 +209,10 @@ func tickLoading(starts map[uint32]int64) {
 		if t == nil {
 			path := findLogFor(started)
 			if path == "" {
+				coverNote("no log found yet for Roblox %d", pid)
 				continue
 			}
+			coverNote("reading %s for Roblox %d", filepath.Base(path), pid)
 			t = &logTail{path: path}
 			// a Roblox that was already running: only what it writes from now on
 			if now.Sub(time.UnixMilli(started)) > 30*time.Second {
@@ -195,6 +226,7 @@ func tickLoading(starts map[uint32]int64) {
 			if m := joinLine.FindSubmatch(line); m != nil {
 				var place int64
 				fmt.Sscan(string(m[1]), &place)
+				coverNote("Roblox %d joining place %d", pid, place)
 				if st := loading.active; st.waitingFor(pid) && st.Step == 0 {
 					// the launch that was "Starting Roblox" is now joining: same screen carries on
 					st.PID, st.PlaceID = pid, place

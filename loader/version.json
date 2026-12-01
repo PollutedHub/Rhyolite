@@ -1,6 +1,6 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "189abf4684c8c54c27b60e4396beb362bba16771130f8b7a8126b9e7eb0586af",
-  "notes": "Loading screen shows as soon as you press Launch"
+  "sha256": "f9f70a37184f5fe677ab7ccc458f75817d8d39eb0d19529723e2186ff125b5af",
+  "notes": "Loading screen on by default; finds its window more reliably"
 }

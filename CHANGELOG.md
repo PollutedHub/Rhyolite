@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 43)
+
+```diff
+[RhyoliteLoader 1.20.0]
+~ "Replace Roblox's loading screen" is on by default (it was off, so only the bridge's in-game screen showed)
++ The loading window is found by its process too, not only its title
++ RhyoliteLoader\cover.log records what the loading screen did, to find out why if it doesn't show
+```
+
 ## 01.12.2026 (Rhyolite, update 42)
 
 ```diff

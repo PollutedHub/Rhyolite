@@ -25,6 +25,7 @@ type LaunchSettings struct {
 	Fullscreen bool   `json:"fullscreen"` // start Roblox in fullscreen
 	Exclusive  bool   `json:"exclusive"`  // Alt+Enter switches to exclusive fullscreen
 	Cover      bool   `json:"cover"`      // RhyoliteLoader's loading screen over Roblox's
+	CoverSet   bool   `json:"coverSet"`   // Cover was chosen in the app (otherwise it's on)
 	NoTray     bool   `json:"noTray"`     // closing Roblox's window ends it (no system tray)
 }
 
@@ -52,6 +53,9 @@ func loadLaunchSettings() LaunchSettings {
 	case "d3d11", "vulkan", "opengl":
 	default:
 		s.Render = "auto"
+	}
+	if !s.CoverSet {
+		s.Cover = true // the loading screen is on until it's switched off
 	}
 	return s
 }

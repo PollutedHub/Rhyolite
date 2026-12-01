@@ -151,15 +151,28 @@ var cover struct {
 
 const coverTitle = "Rhyolite Loading"
 
-func findCoverWindow() uintptr {
-	var found uintptr
+// the loading window: by its title, or the browser window of the process that was started for it
+func findCoverWindow(pid uint32) uintptr {
+	var found, byProcess uintptr
 	eachWindow(func(h uintptr) bool {
-		if windowText(procGetClassNameW, h) == "Chrome_WidgetWin_1" && strings.HasPrefix(windowText(procGetWindowTextW, h), coverTitle) {
+		if windowText(procGetClassNameW, h) != "Chrome_WidgetWin_1" {
+			return true
+		}
+		if strings.Contains(windowText(procGetWindowTextW, h), coverTitle) {
 			found = h
 			return false
 		}
+		if byProcess == 0 && windowPID(h) == pid && visible(h) {
+			r := rectOf(h)
+			if r.R-r.L > 200 && r.B-r.T > 150 {
+				byProcess = h
+			}
+		}
 		return true
 	})
+	if found == 0 {
+		found = byProcess
+	}
 	return found
 }
 
@@ -230,6 +243,7 @@ func overlayShow(pid uint32) {
 	if cover.cmd == nil || cover.exited {
 		path, _ := findBrowser()
 		if path == "" {
+			coverNote("no Edge / Chrome found for the loading window")
 			return
 		}
 		var x, y, w, h int32
@@ -246,9 +260,11 @@ func overlayShow(pid uint32) {
 			"--window-size="+itoa(int(w))+","+itoa(int(h)+32),
 			"--no-first-run", "--no-default-browser-check", "--disable-features=Translate",
 		)
-		if cmd.Start() != nil {
+		if err := cmd.Start(); err != nil {
+			coverNote("couldn't start the loading window: %v", err)
 			return
 		}
+		coverNote("loading window starting (%s)", filepath.Base(path))
 		cover.cmd, cover.exited, cover.hwnd, cover.shown, cover.owner = cmd, false, 0, false, 0
 		cover.startedAt = time.Now()
 		go func(c *exec.Cmd) {
@@ -261,11 +277,18 @@ func overlayShow(pid uint32) {
 		}(cmd)
 	}
 	if cover.hwnd == 0 {
-		cover.hwnd = findCoverWindow()
+		cover.hwnd = findCoverWindow(uint32(cover.cmd.Process.Pid))
 		if cover.hwnd == 0 {
+			if time.Since(cover.startedAt) > 8*time.Second {
+				coverNote("loading window opened but can't be found")
+			}
 			return
 		}
+		coverNote("loading window found")
 		cover.shown = true // it opened visible
+	}
+	if target != 0 && cover.owner != target {
+		coverNote("covering Roblox's window")
 	}
 	// owned by Roblox: stays just above it, hides when it's minimised
 	if cover.owner != target {

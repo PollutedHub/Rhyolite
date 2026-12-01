@@ -20,7 +20,13 @@ type dockSlot struct {
 	Y    float64 `json:"y"`
 	W    float64 `json:"w"`
 	H    float64 `json:"h"`
-	Hide bool    `json:"hide"` // in the app but not shown (another one is big): out of sight
+	Hide bool    `json:"hide"` // in the app but not shown (another one is big / scrolled away): out of sight
+	// partly scrolled out of view: only this part (page pixels, from the tile's top-left) shows
+	Clip bool    `json:"clip"`
+	CX   float64 `json:"cx"`
+	CY   float64 `json:"cy"`
+	CW   float64 `json:"cw"`
+	CH   float64 `json:"ch"`
 }
 
 type dockLayout struct {

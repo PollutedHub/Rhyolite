@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 67)
+
+```diff
+[RhyoliteLoader 1.37.0]
++ Instances scrolls (scroll bar on the right) when there are more than fit; a Roblox window that's partly
++ scrolled out of view is cut to the part that shows, and one scrolled fully away waits out of sight
++ Resize any instance by dragging its sides, top, bottom or corners, like a window. Sizes are kept per
++ account; "Reset sizes" goes back to the default
+~ Default size fits three to a row when there's room (two or one in a narrow window)
+- Long names / stats in an instance's top bar no longer push into its buttons
+```
+
 ## 01.12.2026 (Rhyolite, update 66)
 
 ```diff

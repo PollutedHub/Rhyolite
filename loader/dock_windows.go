@@ -42,6 +42,7 @@ type dockedWin struct {
 	Rect   winRect `json:"rect"`
 	WasMax bool    `json:"wasMax"`
 	last   winRect
+	clip   winRect // region set on it (zero = none)
 }
 
 var docked = struct {
@@ -156,6 +157,7 @@ func dockWindow(pid uint32, h uintptr) *dockedWin {
 
 func putBack(d *dockedWin) {
 	h := d.HWND
+	procSetWindowRgn.Call(h, 0, 1)                                                       // whole window again
 	procSetWindowPos.Call(h, ^uintptr(1), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // not on top any more
 	procShowWindow.Call(h, 0)
 	procSetWindowLongPtrW.Call(h, gwlStyle, d.Style&^wsMaximize)
@@ -266,6 +268,22 @@ func dockTick(l dockLayout) {
 		if r != d.last {
 			d.last = r
 			procSetWindowPos.Call(d.HWND, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), swpNoZOrder|swpNoActivate|swpNoOwnerZ)
+		}
+		// partly scrolled out of view: cut it to the visible part
+		var clip winRect
+		if s.Clip && !parked && !s.Hide {
+			clip = winRect{
+				L: int32(math.Round(s.CX * scale)), T: int32(math.Round(s.CY * scale)),
+				R: int32(math.Round((s.CX + s.CW) * scale)), B: int32(math.Round((s.CY + s.CH) * scale)),
+			}
+		}
+		if clip != d.clip {
+			d.clip = clip
+			if clip == (winRect{}) {
+				procSetWindowRgn.Call(d.HWND, 0, 1)
+			} else if rgn, _, _ := procCreateRectRgn.Call(uintptr(clip.L), uintptr(clip.T), uintptr(clip.R), uintptr(clip.B)); rgn != 0 {
+				procSetWindowRgn.Call(d.HWND, rgn, 1) // Windows owns the region from here
+			}
 		}
 	}
 	// While you're using the app or one of its Roblox windows, they're kept "always on top", so

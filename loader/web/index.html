@@ -206,12 +206,24 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxbar{display:flex;align-items:center;gap:10px;padding:2px 4px}.rbxbar b{font-size:15px}.rbxbar .muted{font-size:12px}
 .rbxbar .sp{flex:1}.rbxbar button{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--out);background:var(--main);color:inherit;font:inherit;font-size:12px;cursor:pointer}
 .rbxbar button:hover{border-color:var(--acc)}
-.rbxgrid{flex:1;min-height:0;display:grid;gap:10px;align-content:start;justify-content:center}
-.rbxtile{background:var(--main);border:1px solid var(--out);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.rbxgrid{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;overflow-y:auto;overflow-x:hidden;padding-right:4px}
+.rbxgrid::-webkit-scrollbar{width:10px}.rbxgrid::-webkit-scrollbar-track{background:transparent}
+.rbxgrid::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 45%,transparent);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.rbxgrid::-webkit-scrollbar-thumb:hover{background-color:var(--acc)}
+.rbxtile .rz{position:absolute;z-index:3}
+.rbxtile .rz.l,.rbxtile .rz.r{top:8px;bottom:8px;width:7px;cursor:ew-resize}.rbxtile .rz.l{left:-1px}.rbxtile .rz.r{right:-1px}
+.rbxtile .rz.t,.rbxtile .rz.b{left:8px;right:8px;height:6px;cursor:ns-resize}.rbxtile .rz.t{top:-1px}.rbxtile .rz.b{bottom:-1px}
+.rbxtile .rz.tl,.rbxtile .rz.tr,.rbxtile .rz.bl,.rbxtile .rz.br{width:12px;height:12px}
+.rbxtile .rz.tl{left:-1px;top:-1px;cursor:nwse-resize}.rbxtile .rz.br{right:-1px;bottom:-1px;cursor:nwse-resize}
+.rbxtile .rz.tr{right:-1px;top:-1px;cursor:nesw-resize}.rbxtile .rz.bl{left:-1px;bottom:-1px;cursor:nesw-resize}
+.rbxtile:hover{border-color:color-mix(in srgb,var(--acc) 50%,var(--out))}
+.rbxtile{position:relative;flex:none;box-sizing:border-box;background:var(--main);border:1px solid var(--out);border-radius:12px;display:flex;flex-direction:column;min-width:0;padding:0 6px 6px}
 .rbxtile.fg{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.rbxtile .th{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;font-size:12px;min-width:0}
+.rbxtile .th{height:34px;flex:none;margin:0 -6px;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;font-size:12px;min-width:0}
 .rbxtile .th img{width:22px;height:22px;border-radius:50%;background:var(--bg);flex:none}
-.rbxtile .th .nm{font-weight:700;white-space:nowrap}.rbxtile .th .un{opacity:.55;white-space:nowrap}
+.rbxtile .th{overflow:hidden}
+.rbxtile .th .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:30px}
+.rbxtile .th .un{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 3 auto;min-width:0}
 .rbxtile .th .gm{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .rbxtile .th .st{flex:none;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--font) 10%,transparent);opacity:.75}
 .rbxtile .th .st.on{background:color-mix(in srgb,#3fd17a 22%,transparent);color:#6ee69c;opacity:1}
@@ -219,7 +231,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxtile .th button{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid transparent;background:transparent;color:inherit;cursor:pointer;opacity:.7}
 .rbxtile .th button:hover{opacity:1;border-color:var(--out);background:var(--bg)}
 .rbxtile .th button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.rbxtile .slot{flex:1;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:12px;color:rgba(255,255,255,.55);position:relative}
+.rbxtile .slot{flex:1;min-height:0;border-radius:4px;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:12px;color:rgba(255,255,255,.55);position:relative}
 .rbxtile .slot .btn{height:28px;font-size:12px}
 /* themes */
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
@@ -620,25 +632,35 @@ const Robloxes = (() => {
     out: svg('<path d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>'),
   };
   const visibleProcs = () => procs.filter(p => !focus || p.pid === focus);
-  // biggest 16:9 tiles that fit the space without scrolling
-  const fit = (n, W, H) => {
-    let best = { cols: 1, w: 0, h: 0 };
-    for (let cols = 1; cols <= Math.max(1, n); cols++) {
-      const rows = Math.ceil(n / cols);
-      let w = (W - GAP * (cols - 1)) / cols, sh = w * 9 / 16;
-      if (rows * (sh + HEAD) + GAP * (rows - 1) > H) { sh = (H - GAP * (rows - 1)) / rows - HEAD; w = sh * 16 / 9; }
-      if (sh > 40 && w * sh > best.w * (best.h - HEAD)) best = { cols, w: Math.floor(w), h: Math.floor(sh + HEAD) };
-    }
-    return best;
+  // tile sizes you dragged, per account (kept between sessions)
+  const PAD = 6; // the tile's edge around the Roblox window: grab it to resize
+  let sizes = {}; try { sizes = JSON.parse(localStorage.getItem("instanceSizes") || "{}"); } catch {}
+  const saveSizes = () => { try { localStorage.setItem("instanceSizes", JSON.stringify(sizes)); } catch {} };
+  const keyOf = p => String(p.userId || p.pid);
+  // three to a row when there's room, 16:9
+  const defaultSize = () => {
+    const W = grid.clientWidth;
+    const cols = W >= 3 * 300 + 2 * GAP ? 3 : W >= 2 * 280 + GAP ? 2 : 1;
+    const w = Math.floor((W - GAP * (cols - 1)) / cols);
+    return { w, h: Math.round((w - PAD * 2) * 9 / 16) + HEAD + PAD };
   };
+  let raf = 0;
+  const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; report(); }); };
   const report = (force) => {
     if (S.view !== "robloxes" || !grid || !grid.isConnected) return;
     const parked = !$("#settingsPanel").hidden || !$("#npanel").hidden || !!(menuEl && menuEl.isConnected) || document.hidden;
     const slots = [];
+    const view = grid.getBoundingClientRect();
     for (const t of grid.querySelectorAll(".rbxtile[data-pid]")) {
       const pid = +t.dataset.pid; if (out.has(pid)) continue;
       const r = t.querySelector(".slot").getBoundingClientRect();
-      slots.push({ pid, x: r.left + 1, y: r.top, w: r.width - 2, h: r.height - 1 });
+      const x = r.left, y = r.top, w = r.width, h = r.height;
+      // only the part inside the scroll area shows (scrolled out of view: out of sight)
+      const x0 = Math.max(x, view.left), y0 = Math.max(y, view.top), x1 = Math.min(x + w, view.right), y1 = Math.min(y + h, view.bottom);
+      if (x1 - x0 < 4 || y1 - y0 < 4) { slots.push({ pid, hide: true }); continue; }
+      const slot = { pid, x, y, w, h };
+      if (x0 > x + 0.5 || y0 > y + 0.5 || x1 < x + w - 0.5 || y1 < y + h - 0.5) Object.assign(slot, { clip: true, cx: x0 - x, cy: y0 - y, cw: x1 - x0, ch: y1 - y0 });
+      slots.push(slot);
     }
     // windows not shown right now (another one is big) stay in the app, out of sight
     if (focus) for (const p of procs) if (p.pid !== focus && !out.has(p.pid) && !p.headless) slots.push({ pid: p.pid, hide: true });
@@ -650,16 +672,39 @@ const Robloxes = (() => {
   };
   const layout = () => {
     if (!grid || !grid.isConnected) return;
-    const n = grid.children.length; if (!n || grid.querySelector(".empty")) return;
-    const r = grid.getBoundingClientRect();
-    const H = window.innerHeight - r.top - 12, W = r.width;
-    const f = fit(n, W, H);
-    grid.style.gridTemplateColumns = `repeat(${f.cols}, ${f.w}px)`;
-    grid.style.gridAutoRows = f.h + "px";
+    const tiles = grid.querySelectorAll(".rbxtile[data-pid]");
+    if (!tiles.length) { report(); return; }
+    if (focus) { const t = tiles[0]; t.style.width = grid.clientWidth + "px"; t.style.height = (grid.clientHeight - 2) + "px"; report(); return; }
+    const d = defaultSize();
+    for (const t of tiles) {
+      const sz = sizes[t.dataset.key];
+      t.style.width = Math.min(sz ? sz.w : d.w, grid.clientWidth) + "px"; t.style.height = (sz ? sz.h : d.h) + "px";
+    }
     report();
   };
+  // drag a tile's sides / corners to resize it, like a window
+  const resizer = (t, edge) => {
+    const h = el("div", "rz " + edge);
+    h.onpointerdown = e => {
+      if (focus) return;
+      e.preventDefault(); h.setPointerCapture(e.pointerId);
+      const sx = e.clientX, sy = e.clientY, sw = t.offsetWidth, sh = t.offsetHeight;
+      const move = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        let w = sw, hh = sh;
+        if (edge.includes("r")) w = sw + dx; if (edge.includes("l")) w = sw - dx;
+        if (edge.includes("b")) hh = sh + dy; if (edge.includes("t")) hh = sh - dy;
+        w = Math.max(260, Math.min(grid.clientWidth, Math.round(w))); hh = Math.max(170, Math.round(hh));
+        t.style.width = w + "px"; t.style.height = hh + "px";
+        sizes[t.dataset.key] = { w, h: hh }; soon();
+      };
+      const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up); saveSizes(); report(); };
+      h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+    };
+    return h;
+  };
   const tile = p => {
-    const t = el("div", "rbxtile"); t.dataset.pid = p.pid;
+    const t = el("div", "rbxtile"); t.dataset.pid = p.pid; t.dataset.key = keyOf(p);
     const th = el("div", "th");
     const av = el("img"); av.src = p.userId ? "/roblox/avatar/" + p.userId : "logo.png"; av.onerror = () => { av.src = "logo.png"; };
     const nm = el("span", "nm"), un = el("span", "un"), gm = el("span", "gm"), st = el("span", "st"), live = el("span", "live");
@@ -688,6 +733,7 @@ const Robloxes = (() => {
       const b = el("button", "btn", "Show it"); b.onclick = async () => { await api("/roblox/headless", { pid: p.pid, on: false }).catch(() => {}); refresh(); }; slot.append(b);
     } else slot.append(el("div", null, "Placing the Roblox window…"));
     t.append(th, slot);
+    if (!focus) for (const e of ["l", "r", "t", "b", "tl", "tr", "bl", "br"]) t.append(resizer(t, e));
     return t;
   };
   const draw = () => {
@@ -696,7 +742,7 @@ const Robloxes = (() => {
     const list = visibleProcs();
     if (!list.length) {
       const e = el("div", "muted empty", "No Roblox windows open. Launch games from Settings > Games, and each one shows up here.");
-      e.style.cssText = "text-align:center;padding:40px"; grid.style.gridTemplateColumns = "1fr"; grid.style.gridAutoRows = "auto"; grid.append(e);
+      e.style.cssText = "text-align:center;padding:40px;width:100%"; grid.append(e);
       report(); return;
     }
     for (const p of list) grid.append(tile(p));
@@ -721,8 +767,9 @@ const Robloxes = (() => {
       root = el("div", "rbxview");
       const bar = el("div", "rbxbar"); bar.append(el("b", null, "Instances"), el("span", "muted", ""), el("span", "sp"));
       const all = el("button", null, "Back to the desktop"); all.title = "Put every Roblox window back"; all.onclick = () => { for (const p of procs) out.add(p.pid); draw(); };
-      bar.append(all);
-      grid = el("div", "rbxgrid"); root.append(bar, grid); c.append(root);
+      const reset = el("button", null, "Reset sizes"); reset.title = "Back to three to a row"; reset.onclick = () => { sizes = {}; saveSizes(); layout(); };
+      bar.append(reset, all);
+      grid = el("div", "rbxgrid"); grid.addEventListener("scroll", soon, { passive: true }); root.append(bar, grid); c.append(root);
       c.style.overflow = "hidden";
       draw();
       if (!timer) timer = setInterval(refresh, 1000);

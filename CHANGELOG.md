@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 38)
+
+```diff
+~ SplitToTabs adds a Rhyolite tab for each of the loaded UI's tabs (Farm, Pets, Quests...), with its icon when it can;
+~ each section of that tab is its own collapsible groupbox, laid out left and right like the rest of the UI
++ Finds which page each tab shows by pressing the loaded UI's tab buttons once (then goes back to the tab it was on);
++ only tab-like buttons outside the pages are pressed, and it stops if they don't switch pages
+- The loaded UI's tab list and window title no longer turn into buttons
++ Rebuilding or closing removes the split tabs; errors show as a notification
+```
+
 ## 01.12.2026 (Rhyolite, update 37)
 
 ```diff

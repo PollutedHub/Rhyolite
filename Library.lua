@@ -8703,7 +8703,28 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
 
     --// SplitToTabs: Rhyolite buttons for the loaded UI's own buttons, one groupbox per page \\--
     local SplitBoxes = {}
+    local SplitTabs = {} -- tabs SplitToTabs added (one per tab of the loaded UI)
     local function ClearSplit()
+        for _, SplitTab in SplitTabs do
+            pcall(function()
+                SplitTab:SetVisible(false)
+                for Name, Other in Library.Tabs do
+                    if Other == SplitTab then
+                        Library.Tabs[Name] = nil
+                    end
+                end
+                if SplitTab.Button then
+                    SplitTab.Button:Destroy()
+                end
+                if SplitTab.Container then
+                    SplitTab.Container:Destroy()
+                end
+            end)
+        end
+        if #SplitTabs > 0 and Library.ActiveTab == nil and Tab.Button and Tab.Button.Visible then
+            Tab:Show()
+        end
+        table.clear(SplitTabs)
         for _, Box in SplitBoxes do
             pcall(function()
                 for Name, Other in Tab.Groupboxes do
@@ -9181,6 +9202,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             end
         end
         -- section headers (a "row" that holds other controls) aren't controls themselves
+        local Headers = {}
         local Kept = {}
         for _, Item in Items do
             local Container = false
@@ -9192,53 +9214,287 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     end
                 end
             end
-            if not IsOption[Item] and not Container then
+            if Container then
+                table.insert(Headers, Item)
+            elseif not IsOption[Item] then
                 table.insert(Kept, Item)
             end
         end
         Items = Kept
 
-        -- 3. build matching Rhyolite controls, one groupbox per page
-        local Pages, Order = {}, {}
-        for _, Item in Items do
-            if not Pages[Item.Page] then
-                Pages[Item.Page] = {}
-                table.insert(Order, Item.Page)
+        -- 3. the loaded UI's tabs: press each tab button once and see which page it shows
+        local function PageShown(Page)
+            local Node = Page
+            while Node and Node ~= Main.Parent do
+                if Node:IsA("GuiObject") and not Node.Visible then
+                    return false
+                end
+                Node = Node.Parent
             end
-            table.insert(Pages[Item.Page], Item)
+            -- paged layouts keep every page visible and slide them, so it also has to be over the window
+            local P, S = Page.AbsolutePosition, Page.AbsoluteSize
+            local M, MS = Main.AbsolutePosition, Main.AbsoluteSize
+            local Wide = math.min(P.X + S.X, M.X + MS.X) - math.max(P.X, M.X)
+            local Tall = math.min(P.Y + S.Y, M.Y + MS.Y) - math.max(P.Y, M.Y)
+            return S.X > 0 and Wide > S.X * 0.5 and Tall > 0
+        end
+        local function Plain(Item)
+            if Item.Info or Item.Dropdown or Item.Target:IsA("TextBox") then
+                return false
+            end
+            return #FindSwitches(Item.HasRow and Item.Row or Item.Target) == 0
+        end
+
+        -- content pages: the biggest set of sibling pages (each tab's page sits next to the others)
+        local ByParent, Biggest = {}, nil
+        for _, Item in Items do
+            local Page = Item.Page
+            if Page and Page.Parent then
+                ByParent[Page.Parent] = ByParent[Page.Parent] or {}
+                if not table.find(ByParent[Page.Parent], Page) then
+                    table.insert(ByParent[Page.Parent], Page)
+                end
+            end
+        end
+        for _, Set in ByParent do
+            if #Set >= 2 and (not Biggest or #Set > #Biggest) then
+                Biggest = Set
+            end
+        end
+        local GroupsByPage, GroupKeys = {}, {}
+        for _, Item in Items do
+            local Key = Item.Page
+            if GroupsByPage[Key] == nil then
+                GroupsByPage[Key] = {}
+                table.insert(GroupKeys, Key)
+            end
+            table.insert(GroupsByPage[Key], Item)
+        end
+
+        -- Only a group of plain buttons outside the pages, about as many as there are pages, is
+        -- test-pressed; it stops if the first presses don't switch pages, so real actions aren't pressed.
+        local TabBar, TabOf = nil, {}
+        if Biggest then
+            for _, Key in GroupKeys do
+                local Group = {}
+                for _, Item in GroupsByPage[Key] do
+                    if Plain(Item) then
+                        table.insert(Group, Item)
+                    end
+                end
+                local Content = {}
+                for _, Page in Biggest do
+                    if Page ~= Key then
+                        table.insert(Content, Page)
+                    end
+                end
+                local AllPlain = #Group == #GroupsByPage[Key]
+                if (Key == false or AllPlain) and #Group >= 2 and #Content >= 2 and math.abs(#Group - #Content) <= 2 then
+                    Library:Notify("SplitToTabs: reading the UI's tabs...", 2)
+                    local Start = {}
+                    for _, Page in Content do
+                        if PageShown(Page) then
+                            table.insert(Start, Page)
+                        end
+                    end
+                    local Map, Count = {}, 0
+                    for Position, TabItem in Group do
+                        PressForeign(TabItem.Target)
+                        task.wait(0.35)
+                        local Shown, Number = nil, 0
+                        for _, Page in Content do
+                            if PageShown(Page) then
+                                Shown, Number = Page, Number + 1
+                            end
+                        end
+                        if Number == 1 and not Map[Shown] then
+                            Map[Shown] = TabItem
+                            Count += 1
+                        end
+                        if Position >= 2 and Count == 0 then
+                            break -- not switching pages: these aren't tab buttons
+                        end
+                    end
+                    if Count == 0 and #Group == #Content then
+                        -- pressing didn't work here: tabs and pages are usually in the same order
+                        for Position, Page in Content do
+                            Map[Page] = Group[Position]
+                        end
+                        Count = #Content
+                    end
+                    if Count >= 2 then
+                        TabBar, TabOf = Group, Map
+                        -- back to the tab it was on
+                        if #Start == 1 and Map[Start[1]] then
+                            PressForeign(Map[Start[1]].Target)
+                        end
+                        break
+                    end
+                end
+            end
+        end
+
+        -- 4. plan: a Rhyolite tab per loaded-UI tab, a groupbox per section
+        local IconWords = {
+            farm = "sprout", pet = "paw-print", egg = "egg", collect = "gem", quest = "scroll", minigame = "gamepad-2",
+            craft = "hammer", event = "sparkles", teleport = "map-pin", misc = "sliders-horizontal", setting = "settings",
+            main = "house", home = "house", shop = "shopping-cart", player = "user", combat = "swords", visual = "eye",
+            esp = "eye", auto = "bot", world = "globe", info = "info", credit = "info", upgrade = "circle-arrow-up",
+            rebirth = "refresh-cw", fish = "fish", mine = "pickaxe", boss = "skull", game = "gamepad-2",
+        }
+        local function IconFor(Name, TabItem)
+            if TabItem then
+                local Candidates = TabItem.Target:GetDescendants()
+                table.insert(Candidates, 1, TabItem.Target)
+                for _, Inst in Candidates do
+                    if (Inst:IsA("ImageLabel") or Inst:IsA("ImageButton")) and Inst.Image ~= "" and Inst.ImageRectSize.X == 0 and IsValidCustomIcon(Inst.Image) then
+                        return Inst.Image -- the loaded UI's own icon
+                    end
+                end
+            end
+            local Lower = Name:lower()
+            for Word, Icon in IconWords do
+                if Lower:find(Word, 1, true) then
+                    return Icon
+                end
+            end
+            return "app-window"
+        end
+
+        local Plan, PlanOf = {}, {}
+        local function NewTab(Name, TabItem)
+            local Entry = { Name = Name, Icon = IconFor(Name, TabItem), Items = {} }
+            table.insert(Plan, Entry)
+            return Entry
+        end
+        local InTabBar = {}
+        if TabBar then
+            for _, TabItem in TabBar do
+                InTabBar[TabItem] = true
+                for Page, Mapped in TabOf do
+                    if Mapped == TabItem and not PlanOf[Page] then
+                        PlanOf[Page] = NewTab(TabItem.Label, TabItem)
+                    end
+                end
+            end
+        end
+        local Other
+        for _, Item in Items do
+            if not InTabBar[Item] then
+                local Entry = Item.Page and PlanOf[Item.Page]
+                -- with tabs found, things outside every page are window chrome (title etc.)
+                if not Entry and not (TabBar and not Item.Page) then
+                    Other = Other or NewTab(TabBar and "More" or (TabName .. " Split"), nil)
+                    Entry = Other
+                end
+                if Entry then
+                    table.insert(Entry.Items, Item)
+                end
+            end
+        end
+
+        -- sections: a header the loaded UI has, or a title label above the first control in a frame
+        local ScopeSet, HeaderOfRow, SectionCache = {}, {}, {}
+        for _, Item in Items do
+            ScopeSet[Item.HasRow and Item.Row or Item.Target] = true
+        end
+        for _, Header in Headers do
+            HeaderOfRow[Header.Row] = Header
+        end
+        local function SectionOf(Item)
+            local Node = (Item.HasRow and Item.Row or Item.Target).Parent
+            while Node and Node ~= Main and Node ~= Item.Page do
+                if SectionCache[Node] == nil then
+                    local Name = false
+                    if HeaderOfRow[Node] then
+                        Name = HeaderOfRow[Node].Label
+                    else
+                        for _, Inst in Node:GetDescendants() do
+                            if ScopeSet[Inst] then
+                                break -- reached the first control: no title above it at this level
+                            end
+                            if Inst:IsA("TextLabel") then
+                                local Text = TextOf(Inst)
+                                if #Text > 1 then
+                                    Name = Text:sub(1, 40)
+                                    break
+                                end
+                            end
+                        end
+                    end
+                    SectionCache[Node] = Name
+                end
+                if SectionCache[Node] then
+                    return SectionCache[Node]
+                end
+                Node = Node.Parent
+            end
+            return nil
+        end
+
+        local Boxes = {}
+        for _, Entry in Plan do
+            if #Entry.Items > 0 then
+                local Name, Extra = Entry.Name, 2
+                while Library.Tabs[Name] do
+                    Name = Entry.Name .. " " .. Extra
+                    Extra += 1
+                end
+                Entry.Tab = Window:AddTab(Name, Entry.Icon)
+                table.insert(SplitTabs, Entry.Tab)
+
+                local Sections, SectionOrder = {}, {}
+                for _, Item in Entry.Items do
+                    local Section = SectionOf(Item) or "General"
+                    if not Sections[Section] then
+                        Sections[Section] = {}
+                        table.insert(SectionOrder, Section)
+                    end
+                    table.insert(Sections[Section], Item)
+                end
+                -- left / right: each box goes in the shorter column
+                local Load, Used = { 0, 0 }, {}
+                for _, Section in SectionOrder do
+                    local Side = Load[1] <= Load[2] and 1 or 2
+                    Load[Side] += #Sections[Section] + 2
+                    local BoxName, Number = Section, 2
+                    while Used[BoxName] do
+                        BoxName = Section .. " " .. Number
+                        Number += 1
+                    end
+                    Used[BoxName] = true
+                    table.insert(Boxes, { Tab = Entry.Tab, Name = BoxName, Side = Side, Items = Sections[Section] })
+                end
+            end
         end
 
         Library.SplitCounter = (Library.SplitCounter or 0) + 1
         local Prefix = "Split_" .. Library.SplitCounter .. "_"
-        local Synced = {} -- { Element, Read, Equal }
+        local Synced = {} -- { Element, Read, Multi }
         local Counts = { toggle = 0, slider = 0, dropdown = 0, input = 0, button = 0, skipped = 0 }
-        local Used, Number = {}, 0
+        local Number = 0
 
         local function Register(Element, Registry, Idx)
             SplitOwned[Element] = true
             SplitIdx[Idx] = Registry
         end
 
-        for Index, Page in Order do
-            local Base = "Split · " .. PageName(Page, Index)
-            local Name, Extra = Base, 2
-            while Tab.Groupboxes[Name] or Used[Name] do
-                Name = Base .. " " .. Extra
-                Extra += 1
-            end
-            Used[Name] = true
-            local Box = Tab:AddLeftGroupbox(Name, "mouse-pointer-click")
+        for _, BoxPlan in Boxes do
+            local SplitTab = BoxPlan.Tab
+            local Box = BoxPlan.Side == 2 and SplitTab:AddRightGroupbox(BoxPlan.Name) or SplitTab:AddLeftGroupbox(BoxPlan.Name)
             table.insert(SplitBoxes, Box)
+            -- keep it where it was put even if a saved groupbox position says otherwise
             local function Pin()
-                if Box.BoxHolder and Box.BoxHolder.Parent and Box.BoxHolder.Parent ~= Tab.Sides[1] then
-                    Box.BoxHolder.Parent = Tab.Sides[1]
+                local Side = SplitTab.Sides and SplitTab.Sides[BoxPlan.Side]
+                if Side and Box.BoxHolder and Box.BoxHolder.Parent and Box.BoxHolder.Parent ~= Side then
+                    Box.BoxHolder.Parent = Side
                 end
             end
             Pin()
             task.defer(Pin)
             task.delay(0.5, Pin)
 
-            for _, Item in Pages[Page] do
+            for _, Item in BoxPlan.Items do
                 Number += 1
                 local Idx = Prefix .. Number
                 local Alive = function()
@@ -9492,7 +9748,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 table.insert(Parts, Counts[Kind] .. " " .. Kind .. (Counts[Kind] > 1 and "s" or ""))
             end
         end
-        local Text = "Split into " .. table.concat(Parts, ", ")
+        local Text = ("Split into %d tab%s: "):format(#SplitTabs, #SplitTabs == 1 and "" or "s") .. table.concat(Parts, ", ")
         if Counts.skipped > 0 then
             Text ..= (" (%d slider%s couldn't be read; use the live view for those)"):format(Counts.skipped, Counts.skipped > 1 and "s" or "")
         end
@@ -9506,9 +9762,20 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         table.clear(SplitIdx)
     end
 
+    local Splitting = false
     local SplitButton = Groupbox:AddButton({
         Text = "SplitToTabs",
-        Func = SplitToTabs,
+        Func = function()
+            if Splitting then
+                return
+            end
+            Splitting = true
+            local Ok, Error = pcall(SplitToTabs)
+            Splitting = false
+            if not Ok then
+                Library:Notify("SplitToTabs failed: " .. tostring(Error), 6)
+            end
+        end,
     })
     SplitButton:SetVisible(false)
 

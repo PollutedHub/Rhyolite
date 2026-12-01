@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 32)
+
+```diff
++ RhyoliteLoader 1.13.0: only one at a time; opening the exe again brings the open window to the front
+[fixes]
+- Updates could be missed for a few minutes after release (GitHub caches its raw files); the updater now
+- reads the update from the newest commit, so it's found straight away
+```
+
 ## 01.12.2026 (Rhyolite, update 31)
 
 ```diff

@@ -225,7 +225,10 @@ func main() {
 		if resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req); err == nil {
 			resp.Body.Close()
 		}
-		openWindow()
+		// only one at a time: show the window that's already open
+		if !focusExisting() {
+			openWindow() // it's running but its window was closed
+		}
 		return
 	}
 	go cleanupOldExe()

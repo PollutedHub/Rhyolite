@@ -1,6 +1,6 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "5ae0cf68295c6990a4bdc7ee16dc46d7f8d8fee708a8d0d2aa9ed441dad931f0",
-  "notes": "Launched shows the account in every Roblox window"
+  "sha256": "0e444487226a87f08165b5e1fb751c19ffb4d9df294de93c1094d36c7c493ec2",
+  "notes": "One window at a time; updates found straight away"
 }

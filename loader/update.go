@@ -21,7 +21,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.12.0"
+var Version = "1.13.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -50,6 +50,24 @@ func newer(a, b string) bool {
 	return false
 }
 
+// the newest commit on main, or "" if GitHub's API can't be reached (then the branch URL is used)
+func latestCommit() string {
+	req, _ := http.NewRequest(http.MethodGet, "https://api.github.com/repos/PollutedHub/Rhyolite/commits/main", nil)
+	req.Header.Set("Accept", "application/vnd.github.sha")
+	req.Header.Set("User-Agent", "RhyoliteLoader")
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+	sha := strings.TrimSpace(string(body))
+	if resp.StatusCode != http.StatusOK || len(sha) != 40 || strings.Trim(sha, "0123456789abcdef") != "" {
+		return ""
+	}
+	return sha
+}
+
 func fetchManifest() (*Manifest, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	source := ManifestURL
@@ -58,7 +76,15 @@ func fetchManifest() (*Manifest, error) {
 	if test := os.Getenv("RHYOLITELOADER_TEST_MANIFEST"); strings.HasPrefix(test, "http://127.0.0.1:") {
 		source, local = test, true
 	}
-	// the query string skips GitHub's raw cache
+	// GitHub's raw files can be up to 5 minutes stale on the branch URL, so read them from the
+	// newest commit instead (a commit's files never change)
+	sha := ""
+	if !local {
+		sha = latestCommit()
+		if sha != "" {
+			source = strings.Replace(ManifestURL, "refs/heads/main", sha, 1)
+		}
+	}
 	resp, err := client.Get(fmt.Sprintf("%s?t=%d", source, time.Now().Unix()))
 	if err != nil {
 		return nil, err
@@ -76,6 +102,9 @@ func fetchManifest() (*Manifest, error) {
 	}
 	if !local && !strings.HasPrefix(m.URL, "https://raw.githubusercontent.com/PollutedHub/Rhyolite/") {
 		return nil, errors.New("manifest points somewhere unexpected")
+	}
+	if sha != "" {
+		m.URL = strings.Replace(m.URL, "refs/heads/main", sha, 1)
 	}
 	return &m, nil
 }

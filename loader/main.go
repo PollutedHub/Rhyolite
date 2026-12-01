@@ -41,10 +41,12 @@ type Hub struct {
 	mirrors  map[string][]byte // live views by id
 	values   map[string]json.RawMessage
 	lastSeen time.Time
+	devices  map[*WSConn]*Device // every connected Roblox; game is the one the app controls
+	nextID   int
 }
 
 func NewHub() *Hub {
-	return &Hub{uis: map[*WSConn]bool{}, values: map[string]json.RawMessage{}, mirrors: map[string][]byte{}, lastSeen: time.Now()}
+	return &Hub{uis: map[*WSConn]bool{}, values: map[string]json.RawMessage{}, mirrors: map[string][]byte{}, lastSeen: time.Now(), devices: map[*WSConn]*Device{}}
 }
 
 func (h *Hub) broadcast(msg []byte) {
@@ -58,16 +60,36 @@ func status(connected bool) []byte {
 	return b
 }
 
-func (h *Hub) handleGame(conn *WSConn) {
-	h.mu.Lock()
-	if h.game != nil {
-		h.game.Close()
+// activate makes conn the Roblox the app shows and controls (h.mu held).
+func (h *Hub) activate(conn *WSConn) {
+	h.game = conn
+	dev := h.devices[conn]
+	h.hello, h.libs, h.layout = nil, nil, nil
+	h.values = map[string]json.RawMessage{}
+	h.mirrors = map[string][]byte{}
+	h.broadcast(status(true))
+	if dev != nil && dev.hello != nil {
+		h.hello = dev.hello
+		h.broadcast(dev.hello)
 	}
+	// ask it to send everything again (older bridges know "refresh")
+	conn.WriteText([]byte(`{"type":"activate"}`))
+	conn.WriteText([]byte(`{"type":"refresh"}`))
+	h.broadcastDevices()
+}
+
+func (h *Hub) handleGame(conn *WSConn, remote bool, addr string) {
+	h.mu.Lock()
+	h.nextID++
+	dev := &Device{ID: h.nextID, Remote: remote, Address: addr, Since: time.Now().UnixMilli()}
+	h.devices[conn] = dev
+	// the newest Roblox is shown; the others stay connected and can be picked in Devices
 	h.game = conn
 	h.hello, h.libs, h.layout = nil, nil, nil
 	h.values = map[string]json.RawMessage{}
 	h.mirrors = map[string][]byte{}
 	h.broadcast(status(true))
+	h.broadcastDevices()
 	h.mu.Unlock()
 
 	for {
@@ -84,6 +106,14 @@ func (h *Hub) handleGame(conn *WSConn) {
 			continue
 		}
 		h.mu.Lock()
+		if head.Type == "hello" {
+			dev.fromHello(msg)
+			h.broadcastDevices()
+		}
+		if h.game != conn {
+			h.mu.Unlock()
+			continue // not the one shown: only its device details are kept
+		}
 		switch head.Type {
 		case "hello":
 			h.hello = msg
@@ -104,10 +134,23 @@ func (h *Hub) handleGame(conn *WSConn) {
 	}
 
 	h.mu.Lock()
+	delete(h.devices, conn)
 	if h.game == conn {
 		h.game = nil
-		h.broadcast(status(false))
+		// switch to the newest one still connected
+		var next *WSConn
+		for c, d := range h.devices {
+			if next == nil || d.ID > h.devices[next].ID {
+				next = c
+			}
+		}
+		if next != nil {
+			h.activate(next)
+		} else {
+			h.broadcast(status(false))
+		}
 	}
+	h.broadcastDevices()
 	h.mu.Unlock()
 	conn.Close()
 }
@@ -130,12 +173,28 @@ func (h *Hub) handleUI(conn *WSConn) {
 	for _, m := range h.mirrors {
 		conn.WriteText(m)
 	}
+	conn.WriteText(h.devicesMessage())
 	h.mu.Unlock()
 
 	for {
 		msg, err := conn.ReadMessage()
 		if err != nil {
 			break
+		}
+		var head struct {
+			Type string `json:"type"`
+			ID   int    `json:"id"`
+		}
+		json.Unmarshal(msg, &head)
+		if head.Type == "useDevice" {
+			h.mu.Lock()
+			for c, d := range h.devices {
+				if d.ID == head.ID && c != h.game {
+					h.activate(c)
+				}
+			}
+			h.mu.Unlock()
+			continue
 		}
 		h.mu.Lock()
 		game := h.game
@@ -252,7 +311,7 @@ func main() {
 		if err != nil {
 			return
 		}
-		hub.handleGame(conn)
+		hub.handleGame(conn, false, "this PC")
 	})
 	mux.HandleFunc("/ui", func(w http.ResponseWriter, r *http.Request) {
 		if !originOK(r, true) {
@@ -362,6 +421,24 @@ func main() {
 	mux.HandleFunc("/roblox/limit", guard(serveLimit))
 	mux.HandleFunc("/roblox/trim", guard(serveTrim))
 	mux.HandleFunc("/roblox/avatar/", readable(serveAvatar))
+	mux.HandleFunc("/roblox/launch-settings", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			guard(serveLaunchSettings)(w, r)
+		} else {
+			readable(serveLaunchSettings)(w, r)
+		}
+	})
+	mux.HandleFunc("/devices/lan", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			guard(serveLan(hub))(w, r)
+		} else {
+			readable(serveLan(hub))(w, r)
+		}
+	})
+	go func() {
+		applyLaunchSettings() // Roblox may have updated (a new version folder) since last time
+		startLanFromSaved(hub)
+	}()
 	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			guard(serveData)(w, r)

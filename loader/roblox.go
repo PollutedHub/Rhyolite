@@ -310,6 +310,7 @@ func launchRoblox(placeID int64, jobID, link string) error {
 		return fmt.Errorf("nothing to launch")
 	}
 
+	applyLaunchSettings() // render mode / fullscreen, written just before Roblox starts
 	if path := os.Getenv("RHYOLITELOADER_TEST_LAUNCH"); path != "" {
 		noteLaunched()
 		return os.WriteFile(path, []byte(target+"\n"), 0o644)

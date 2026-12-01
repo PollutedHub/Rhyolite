@@ -1,3 +1,24 @@
+## 01.12.2026 (Rhyolite, update 40)
+
+```diff
+[fixes]
+- UI Loader: parts of some loaded UIs (a title bar or side bar built next to the window rather than inside it)
+- were drawn outside the OffLoad box. Those parts now come into the box with the window, keep their places,
+- and are included in SplitToTabs, the controller and the app's live view
+
+[RhyoliteLoader 1.17.0]
++ Options > Launch settings: render mode (Automatic, DirectX 11, Vulkan, OpenGL), launch in fullscreen, and
++ exclusive fullscreen with Alt+Enter. Written to Roblox's settings (and Bloxstrap / Fishstrap) before each launch
++ Rhyolite loading screen in Roblox: replaces Roblox's loading screen with the Rhyolite logo, the game's name and
++ icon, and a progress bar, when the bridge runs from autoexec. On / off in Options
++ Devices page: every connected Roblox with what it's on (Windows PC, Mac, iPhone / iPad, Android), and which
++ one the app controls. A second Roblox no longer kicks the first off; pick one with "Show this one"
++ Phones and other computers on the same Wi-Fi can connect with a pairing code (off by default)
+
+[Remote Bridge 1.12]
++ Sends what device it's on; the loading screen; switches cleanly when the app picks another device
+```
+
 ## 01.12.2026 (Rhyolite, update 39)
 
 ```diff

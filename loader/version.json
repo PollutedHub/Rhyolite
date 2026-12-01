@@ -1,6 +1,6 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "788a0a4795743645966b1bfa9ba76636ea4b0f123097989a61c0c2505b0b51d9",
-  "notes": "Clear RAM on Launched cards; new launch screen"
+  "sha256": "d2b077690b8b3b13e669cf5ed8eaff7bb9fdb550d00ad8516c20e7116fd0256c",
+  "notes": "Launch settings (render mode, fullscreen), Rhyolite loading screen in game, Devices page with phone pairing"
 }

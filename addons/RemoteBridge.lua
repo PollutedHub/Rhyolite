@@ -18,6 +18,375 @@ local HttpService = cloneref(game:GetService("HttpService"))
 local Players = cloneref(game:GetService("Players"))
 local Env = getgenv and getgenv() or shared
 
+--// Loading screen \\--
+-- When the bridge runs before the game has loaded (from your executor's autoexec folder), Roblox's
+-- loading screen is swapped for a Rhyolite one. Turn it off in RhyoliteLoader > Options.
+local function ShowLoadingScreen()
+    if game:IsLoaded() or Env.RhyoliteLoadingShown then
+        return
+    end
+    -- the setting is in the bridge's save file (read straight away; the game isn't loaded yet)
+    local Enabled = true
+    pcall(function()
+        if isfile and isfile("RhyoliteLoader/player.json") then
+            local Saved = HttpService:JSONDecode(readfile("RhyoliteLoader/player.json"))
+            if typeof(Saved) == "table" and typeof(Saved.gfx) == "table" and Saved.gfx.loading == false then
+                Enabled = false
+            end
+        end
+    end)
+    if not Enabled then
+        return
+    end
+    Env.RhyoliteLoadingShown = true
+
+    local RunService = cloneref(game:GetService("RunService"))
+    local TweenService = cloneref(game:GetService("TweenService"))
+    local ContentProvider = cloneref(game:GetService("ContentProvider"))
+    local CoreGui = cloneref(game:GetService("CoreGui"))
+
+    local Accent = Color3.fromRGB(125, 85, 255)
+    local Dark = Color3.fromRGB(10, 10, 12)
+    local function Make(Class, Props, Children)
+        local Inst = Instance.new(Class)
+        for Key, Value in Props do
+            Inst[Key] = Value
+        end
+        for _, Child in Children or {} do
+            Child.Parent = Inst
+        end
+        return Inst
+    end
+    local function Corner(Radius)
+        return Make("UICorner", { CornerRadius = Radius or UDim.new(1, 0) })
+    end
+
+    local Gui = Make("ScreenGui", {
+        Name = "RhyoliteLoading",
+        IgnoreGuiInset = true,
+        ResetOnSpawn = false,
+        DisplayOrder = 2147483000,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+    pcall(function()
+        Gui.ScreenInsets = Enum.ScreenInsets.None
+    end)
+    local Parented = pcall(function()
+        Gui.Parent = (gethui and gethui()) or CoreGui
+    end)
+    if not Parented then
+        task.spawn(function()
+            local Player = Players.LocalPlayer or Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+            Gui.Parent = Player:WaitForChild("PlayerGui")
+        end)
+    end
+
+    local Back = Make("Frame", { BackgroundColor3 = Dark, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Gui })
+    -- slow-moving glow behind everything
+    local Glow = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Accent,
+        BackgroundTransparency = 0.82,
+        BorderSizePixel = 0,
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(1.6, 1.6),
+        Parent = Back,
+    }, {
+        Make("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.45, 0.35),
+                NumberSequenceKeypoint.new(0.55, 0.35),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+        }),
+    })
+    local GlowGradient = Glow:FindFirstChildOfClass("UIGradient")
+
+    -- little dots drifting up
+    local Dots = {}
+    for Index = 1, 26 do
+        local Size = math.random(3, 7)
+        local Dot = Make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            BackgroundColor3 = Index % 3 == 0 and Color3.new(1, 1, 1) or Accent,
+            BackgroundTransparency = 0.55,
+            BorderSizePixel = 0,
+            Size = UDim2.fromOffset(Size, Size),
+            Parent = Back,
+        }, { Corner() })
+        table.insert(Dots, { Frame = Dot, X = math.random(), Y = math.random(), Speed = 0.03 + math.random() * 0.06, Sway = math.random() * 6.28 })
+    end
+
+    local Center = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Position = UDim2.fromScale(0.5, 0.46),
+        Size = UDim2.fromOffset(420, 330),
+        Parent = Back,
+    })
+    -- spinning ring around the logo
+    local Ring = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0.5, 0, 0, 0),
+        Size = UDim2.fromOffset(150, 150),
+        Parent = Center,
+    }, { Corner() })
+    local RingStroke = Make("UIStroke", { Color = Accent, Thickness = 3, Parent = Ring })
+    local RingGradient = Make("UIGradient", {
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0),
+            NumberSequenceKeypoint.new(0.5, 0.25),
+            NumberSequenceKeypoint.new(0.75, 1),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Parent = RingStroke,
+    })
+    local Badge = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Color3.fromRGB(22, 20, 30),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(118, 118),
+        Parent = Ring,
+    }, { Corner(), Make("UIStroke", { Color = Color3.fromRGB(50, 42, 80), Thickness = 1 }) })
+    local Logo = Make("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(84, 84),
+        ScaleType = Enum.ScaleType.Fit,
+        Parent = Badge,
+    })
+    local Letter = Make("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.fromScale(1, 1),
+        Font = Enum.Font.GothamBlack,
+        Text = "R",
+        TextColor3 = Accent,
+        TextSize = 58,
+        Parent = Badge,
+    })
+    -- the Rhyolite logo, downloaded once into the executor's folder
+    task.spawn(function()
+        pcall(function()
+            local Path = "RhyoliteLoader/logo.png"
+            if not (isfile and isfile(Path)) then
+                local Data = game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/web/logo.png")
+                if makefolder and isfolder and not isfolder("RhyoliteLoader") then
+                    makefolder("RhyoliteLoader")
+                end
+                writefile(Path, Data)
+            end
+            local Asset = (getcustomasset or getsynasset)(Path)
+            Logo.Image = Asset
+            Letter.Visible = false
+        end)
+    end)
+
+    local GameIcon = Make("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundColor3 = Color3.fromRGB(22, 20, 30),
+        ImageTransparency = 1,
+        Position = UDim2.new(0.5, -110, 0, 176),
+        Size = UDim2.fromOffset(44, 44),
+        Visible = false,
+        Parent = Center,
+    }, { Corner(UDim.new(0, 10)) })
+    local Title = Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0.5, 0, 0, 172),
+        Size = UDim2.new(1, 0, 0, 30),
+        Font = Enum.Font.GothamBold,
+        Text = "Joining game",
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 24,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Parent = Center,
+    })
+    local Status = Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0.5, 0, 0, 206),
+        Size = UDim2.new(1, 0, 0, 20),
+        Font = Enum.Font.Gotham,
+        Text = "Connecting to the server...",
+        TextColor3 = Color3.fromRGB(170, 165, 190),
+        TextSize = 15,
+        Parent = Center,
+    })
+    local Track = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundColor3 = Color3.fromRGB(32, 30, 42),
+        BorderSizePixel = 0,
+        Position = UDim2.new(0.5, 0, 0, 244),
+        Size = UDim2.fromOffset(300, 6),
+        Parent = Center,
+    }, { Corner() })
+    local Fill = Make("Frame", { BackgroundColor3 = Accent, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), Parent = Track }, {
+        Corner(),
+        Make("UIGradient", {
+            Color = ColorSequence.new(Color3.fromRGB(170, 140, 255), Accent),
+        }),
+    })
+    local Percent = Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0),
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0.5, 0, 0, 256),
+        Size = UDim2.fromOffset(300, 18),
+        Font = Enum.Font.GothamMedium,
+        Text = "0%",
+        TextColor3 = Color3.fromRGB(120, 115, 140),
+        TextSize = 13,
+        Parent = Center,
+    })
+    Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 1),
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0.5, 0, 1, -22),
+        Size = UDim2.fromOffset(300, 18),
+        Font = Enum.Font.GothamMedium,
+        Text = "RHYOLITE",
+        TextColor3 = Color3.fromRGB(90, 85, 110),
+        TextSize = 13,
+        Parent = Back,
+    })
+    local Skip = Make("TextButton", {
+        AnchorPoint = Vector2.new(1, 1),
+        AutoButtonColor = false,
+        BackgroundColor3 = Color3.fromRGB(28, 26, 38),
+        Position = UDim2.new(1, -20, 1, -18),
+        Size = UDim2.fromOffset(70, 28),
+        Font = Enum.Font.GothamMedium,
+        Text = "Skip",
+        TextColor3 = Color3.fromRGB(170, 165, 190),
+        TextSize = 13,
+        Parent = Back,
+    }, { Corner(UDim.new(0, 8)) })
+
+    -- the game's name and icon (public info, fetched once the place is known)
+    task.spawn(function()
+        while game.PlaceId == 0 or game.GameId == 0 do
+            task.wait(0.1)
+        end
+        pcall(function()
+            GameIcon.Image = ("rbxthumb://type=GameIcon&id=%d&w=150&h=150"):format(game.GameId)
+        end)
+        pcall(function()
+            local Info = cloneref(game:GetService("MarketplaceService")):GetProductInfo(game.PlaceId)
+            if Info and Info.Name and Gui.Parent then
+                Title.Text = Info.Name
+                -- icon left of the name
+                local Width = math.min(Title.TextBounds.X, 340)
+                Title.Position = UDim2.new(0.5, 27, 0, 172)
+                GameIcon.Position = UDim2.new(0.5, -Width / 2 - 5, 0, 166)
+                GameIcon.Visible = true
+                TweenService:Create(GameIcon, TweenInfo.new(0.4), { ImageTransparency = 0 }):Play()
+            end
+        end)
+    end)
+
+    -- Roblox's own loading screen stays hidden while this one shows
+    pcall(function()
+        cloneref(game:GetService("ReplicatedFirst")):RemoveDefaultLoadingScreen()
+    end)
+    local function HideDefault()
+        pcall(function()
+            for _, Name in { "RobloxLoadingGUI", "RobloxLoadingGui" } do
+                local Default = CoreGui:FindFirstChild(Name)
+                if Default and Default:IsA("ScreenGui") and Default.Enabled then
+                    Default.Enabled = false
+                end
+            end
+        end)
+    end
+
+    local Shown, Done, Started = 0, false, os.clock()
+    local MaxQueue = 1
+    local LoadedAt
+    local Connection
+    local function Finish()
+        if Done then
+            return
+        end
+        Done = true
+        Connection:Disconnect()
+        Fill.Size = UDim2.fromScale(1, 1)
+        Percent.Text = "100%"
+        local Info = TweenInfo.new(0.55, Enum.EasingStyle.Quad)
+        for _, Inst in Gui:GetDescendants() do
+            local Goal = {}
+            if Inst:IsA("GuiObject") then
+                Goal.BackgroundTransparency = 1
+            end
+            if Inst:IsA("TextLabel") or Inst:IsA("TextButton") then
+                Goal.TextTransparency = 1
+            elseif Inst:IsA("ImageLabel") then
+                Goal.ImageTransparency = 1
+            elseif Inst:IsA("UIStroke") then
+                Goal.Transparency = 1
+            end
+            if next(Goal) then
+                TweenService:Create(Inst, Info, Goal):Play()
+            end
+        end
+        task.delay(0.6, function()
+            Gui:Destroy()
+        end)
+    end
+    Skip.MouseButton1Click:Connect(Finish)
+
+    Connection = RunService.RenderStepped:Connect(function(Delta)
+        HideDefault()
+        local Now = os.clock()
+        RingGradient.Rotation = (RingGradient.Rotation + Delta * 260) % 360
+        GlowGradient.Rotation = (Now * 12) % 360
+        for _, Dot in Dots do
+            Dot.Y -= Dot.Speed * Delta
+            if Dot.Y < -0.05 then
+                Dot.Y, Dot.X = 1.05, math.random()
+            end
+            Dot.Frame.Position = UDim2.new(Dot.X, math.sin(Now + Dot.Sway) * 12, Dot.Y, 0)
+        end
+
+        -- progress: joining (0-25%), downloading the game's assets (25-90%), character (90-100%)
+        local Queue = 0
+        pcall(function()
+            Queue = ContentProvider.RequestQueueSize
+        end)
+        MaxQueue = math.max(MaxQueue, Queue)
+        local Target
+        local Player = Players.LocalPlayer
+        if not game:IsLoaded() then
+            Target = 0.08 + math.min((Now - Started) / 20, 1) * 0.17
+            if Queue > 0 then
+                Target = math.max(Target, 0.25 + (1 - Queue / MaxQueue) * 0.6)
+                Status.Text = ("Loading the game (%d left)"):format(Queue)
+            else
+                Status.Text = "Joining the server..."
+            end
+        elseif not (Player and Player.Character) then
+            Target = 0.9
+            Status.Text = "Loading your character..."
+        else
+            LoadedAt = LoadedAt or Now
+            Target = Queue > 0 and math.max(0.9, 0.25 + (1 - Queue / MaxQueue) * 0.75) or 1
+            Status.Text = Queue > 0 and ("Almost there (%d left)"):format(Queue) or "Ready"
+            if Queue == 0 or Now - LoadedAt > 6 then
+                Target = 1
+            end
+        end
+        Shown += (math.max(Target, Shown) - Shown) * math.min(Delta * 4, 1)
+        Fill.Size = UDim2.fromScale(Shown, 1)
+        Percent.Text = ("%d%%"):format(math.floor(Shown * 100 + 0.5))
+        if (Target >= 1 and Shown > 0.985 and LoadedAt and Now - LoadedAt > 0.6) or Now - Started > 90 then
+            Finish()
+        end
+    end)
+end
+pcall(ShowLoadingScreen)
+
 local URL = Env.RhyoliteLoaderURL or "ws://127.0.0.1:47821/game"
 local Connect = (WebSocket and WebSocket.connect)
     or (Websocket and Websocket.connect)
@@ -33,7 +402,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.11" }
+local Bridge = { Running = true, Version = "1.12" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -207,7 +576,9 @@ end
 local MaxNodes = 1500
 
 local function MirrorSnapshot(Entry)
-    local Main = Entry.State.Main
+    -- the box the window and its pieces (title bar, side bar...) are in, when the Library has one
+    local State = Entry.State
+    local Main = (State.Pieces and #State.Pieces > 0 and State.Canvas and State.Canvas.Parent and State.Canvas) or State.Main
     local Origin = Main.AbsolutePosition
     local Scale = MirrorScale(Main)
     local Width, Height = Main.AbsoluteSize.X / Scale, Main.AbsoluteSize.Y / Scale
@@ -1051,7 +1422,7 @@ pcall(function()
         end
     end
 end)
-local GfxDefaults = { fps = 0, distance = 0, quality = 0, shadows = true, render3d = true }
+local GfxDefaults = { fps = 0, distance = 0, quality = 0, shadows = true, render3d = true, loading = true }
 if typeof(Settings.gfx) ~= "table" then
     Settings.gfx = {}
 end
@@ -1580,6 +1951,50 @@ local function Inspect(Data)
     Send({ type = "inspect", text = table.concat(Lines, "\n") })
 end
 
+-- what this device is, for the app's Devices page
+local function DeviceInfo()
+    local Info = {}
+    local UIS = game:GetService("UserInputService")
+    pcall(function()
+        Info.platform = UIS:GetPlatform().Name
+    end)
+    pcall(function()
+        Info.executor = tostring((identifyexecutor or getexecutorname)())
+    end)
+    pcall(function()
+        Info.touch = UIS.TouchEnabled
+        Info.keyboard = UIS.KeyboardEnabled
+    end)
+    pcall(function()
+        Info.console = game:GetService("GuiService"):IsTenFootInterface()
+    end)
+    return Info
+end
+
+-- everything the app needs, sent on connecting (and when the app switches to this device)
+local function Greet()
+    local Player = Players.LocalPlayer
+    local Hello = {
+        type = "hello",
+        player = Player and Player.Name or "?",
+        userId = Player and Player.UserId or 0,
+        display = Player and Player.DisplayName or "?",
+        place = game.PlaceId,
+        bridge = Bridge.Version,
+    }
+    for Key, Value in DeviceInfo() do
+        Hello[Key] = Value
+    end
+    Send(Hello)
+    LastPlayerState = nil
+    pcall(SendPlayerState, true)
+    LastSignature = nil
+    for _, Entry in Libs do
+        Entry.Signature = nil
+    end
+    SendLibs()
+end
+
 local function OnMessage(Raw)
     local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Raw)
     if not Ok or typeof(Data) ~= "table" then
@@ -1610,6 +2025,8 @@ local function OnMessage(Raw)
     elseif Type == "mirrorInput" then
         LastMirrorInput = os.clock()
         pcall(MirrorInput, Data)
+    elseif Type == "activate" then
+        Greet()
     elseif Type == "refresh" then
         LastSignature = nil
         for _, Entry in Libs do
@@ -1640,22 +2057,7 @@ local function TryConnect()
             Socket = nil
         end)
     end
-    local Player = Players.LocalPlayer
-    Send({
-        type = "hello",
-        player = Player and Player.Name or "?",
-        userId = Player and Player.UserId or 0,
-        display = Player and Player.DisplayName or "?",
-        place = game.PlaceId,
-        bridge = Bridge.Version,
-    })
-    LastPlayerState = nil
-    pcall(SendPlayerState, true)
-    LastSignature = nil
-    for _, Entry in Libs do
-        Entry.Signature = nil
-    end
-    SendLibs()
+    Greet()
     return true
 end
 

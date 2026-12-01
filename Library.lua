@@ -9272,7 +9272,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
     end
 
     local function SplitToTabs()
-        local Main = State.Main
+        local Main = State.Main and (State.Canvas or State.Main) -- the window and its pieces
         if not Main then
             return
         end
@@ -9822,7 +9822,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Number += 1
                 local Idx = Prefix .. Number
                 local Alive = function()
-                    return Item.Target.Parent ~= nil and State.Main ~= nil and Item.Target:IsDescendantOf(State.Main)
+                    return Item.Target.Parent ~= nil and State.Main ~= nil and Item.Target:IsDescendantOf(State.Canvas or State.Main)
                 end
                 local Info = Item.Info
 
@@ -10281,15 +10281,120 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         CanvasScale.Parent = Canvas
         State.Clip = Clip
 
+        State.Canvas = Canvas
+
+        -- Some UIs build the window from separate pieces (title bar, side bar, pages) placed next to
+        -- each other instead of inside one frame. Those pieces come into the box too, keeping their
+        -- places around the window; otherwise they'd be drawn outside it.
+        local Pieces = {} -- { Inst, Rel (to the window's top-left), Size, Original }
+        local Pad = { Left = 0, Top = 0, Right = 0, Bottom = 0 } -- room around the window for them
+        local function OwnScaleOf(Inst)
+            local Scale = Inst:FindFirstChildOfClass("UIScale")
+            return Scale and Scale.Scale > 0 and Scale.Scale or 1
+        end
+        local function UpdatePad()
+            local G = GuiScale()
+            local Left, Top, Right, Bottom = 0, 0, 0, 0
+            local W, H = Width * InnerScale(), Height * InnerScale()
+            for _, Piece in Pieces do
+                Left = math.max(Left, -Piece.Rel.X)
+                Top = math.max(Top, -Piece.Rel.Y)
+                Right = math.max(Right, Piece.Rel.X + Piece.Size.X - W)
+                Bottom = math.max(Bottom, Piece.Rel.Y + Piece.Size.Y - H)
+            end
+            Pad.Left, Pad.Top, Pad.Right, Pad.Bottom = Left, Top, Right, Bottom
+            return G
+        end
+        local function TakePiece(Inst, Rel)
+            for _, Piece in Pieces do
+                if Piece.Inst == Inst then
+                    return
+                end
+            end
+            local G = GuiScale()
+            local Own = OwnScaleOf(Inst)
+            table.insert(Pieces, {
+                Inst = Inst,
+                Rel = Rel,
+                Size = Inst.AbsoluteSize / G,
+                Own = Own,
+                Original = { Parent = Inst.Parent, Position = Inst.Position, Size = Inst.Size, AnchorPoint = Inst.AnchorPoint },
+            })
+        end
+        do
+            local G = GuiScale()
+            local ScreenArea = math.max(Gui.AbsoluteSize.X * Gui.AbsoluteSize.Y, 1)
+            local function Touches(A, B)
+                local Gap = 6
+                local AP, AS, BP, BS = A.AbsolutePosition, A.AbsoluteSize, B.AbsolutePosition, B.AbsoluteSize
+                return AP.X - Gap < BP.X + BS.X and BP.X - Gap < AP.X + AS.X and AP.Y - Gap < BP.Y + BS.Y and BP.Y - Gap < AP.Y + AS.Y
+            end
+            local Candidates = {}
+            for _, Child in (Main.Parent or Gui):GetChildren() do
+                if
+                    Child ~= Main
+                    and Child ~= Clip
+                    and Child:IsA("GuiObject")
+                    and Child.Visible
+                    and Child.AbsoluteSize.X >= 8
+                    and Child.AbsoluteSize.Y >= 8
+                    and Child.AbsoluteSize.X * Child.AbsoluteSize.Y < ScreenArea * 0.6
+                then
+                    table.insert(Candidates, Child)
+                end
+            end
+            local Cluster = { Main }
+            local Grew = true
+            while Grew do
+                Grew = false
+                for Index = #Candidates, 1, -1 do
+                    local Child = Candidates[Index]
+                    for _, Member in Cluster do
+                        if Touches(Child, Member) then
+                            table.insert(Cluster, Child)
+                            table.remove(Candidates, Index)
+                            TakePiece(Child, (Child.AbsolutePosition - Main.AbsolutePosition) / G)
+                            Grew = true
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        State.Pieces = Pieces
+
         local Pinned
+        local function PinPiece(Piece)
+            local Position = UDim2.fromOffset(Pad.Left + Piece.Rel.X, Pad.Top + Piece.Rel.Y)
+            local Inst = Piece.Inst
+            if Inst.AnchorPoint ~= Vector2.zero then
+                Inst.AnchorPoint = Vector2.zero
+            end
+            if Inst.Position ~= Position then
+                Inst.Position = Position
+            end
+            local Size = UDim2.fromOffset(Piece.Size.X / Piece.Own, Piece.Size.Y / Piece.Own)
+            if Inst.Size ~= Size then
+                Inst.Size = Size
+            end
+        end
         local function Pin()
-            Pinned = UDim2.fromOffset(Main.AnchorPoint.X * Width * InnerScale(), Main.AnchorPoint.Y * Height * InnerScale())
+            UpdatePad()
+            Pinned = UDim2.fromOffset(Pad.Left + Main.AnchorPoint.X * Width * InnerScale(), Pad.Top + Main.AnchorPoint.Y * Height * InnerScale())
             if Main.Position ~= Pinned then
                 Main.Position = Pinned
+            end
+            for _, Piece in Pieces do
+                if Piece.Inst.Parent == Canvas then
+                    PinPiece(Piece)
+                end
             end
         end
         Main.Parent = Canvas
         Main.Size = UDim2.fromOffset(Width, Height)
+        for _, Piece in Pieces do
+            Piece.Inst.Parent = Canvas
+        end
         Pin()
 
         -- the scroll area in the groupbox (our side); the window is drawn over it
@@ -10339,8 +10444,11 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Width, Height = Size.X.Offset, Size.Y.Offset
             end
             local Inner, G = InnerScale(), GuiScale()
-            local W, H = Width * Inner * G, Height * Inner * G -- its size on screen at full size
-            Canvas.Size = UDim2.fromOffset(Width * Inner, Height * Inner)
+            UpdatePad()
+            local CanvasW = Width * Inner + Pad.Left + Pad.Right
+            local CanvasH = Height * Inner + Pad.Top + Pad.Bottom
+            local W, H = CanvasW * G, CanvasH * G -- its size on screen at full size
+            Canvas.Size = UDim2.fromOffset(CanvasW, CanvasH)
 
             local K = 1
             if State.Docked then
@@ -10466,6 +10574,76 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         table.insert(State.Connections, Main:GetPropertyChangedSignal("Size"):Connect(function()
             task.defer(Refit)
         end))
+        local function WatchPiece(Piece)
+            local Inst = Piece.Inst
+            table.insert(State.Connections, Inst:GetPropertyChangedSignal("Position"):Connect(function()
+                if Inst.Parent == Canvas then
+                    PinPiece(Piece)
+                end
+            end))
+            local Taken = 0
+            table.insert(State.Connections, Inst.AncestryChanged:Connect(function()
+                if State.Main == Main and Inst.Parent and Inst.Parent ~= Canvas and Inst:IsDescendantOf(game) and Taken < 6 then
+                    Taken += 1
+                    task.defer(function()
+                        if State.Main == Main and Inst.Parent and Inst.Parent ~= Canvas then
+                            Inst.Parent = Canvas
+                            PinPiece(Piece)
+                        end
+                    end)
+                end
+            end))
+        end
+        for _, Piece in Pieces do
+            WatchPiece(Piece)
+        end
+        -- A piece the UI shows later (or keeps lined up with the window itself) ends up drawn over
+        -- the box from outside it: take it in too.
+        local Roots = { Gui }
+        if State.Original.Parent and State.Original.Parent ~= Gui then
+            table.insert(Roots, State.Original.Parent)
+        end
+        task.spawn(function()
+            while State.Main == Main and Clip.Parent do
+                task.wait(1)
+                if State.Main ~= Main or not Clip.Visible then
+                    continue
+                end
+                local Area = Canvas.AbsoluteSize
+                local From = Canvas.AbsolutePosition
+                if Area.X < 2 or Area.Y < 2 then
+                    continue
+                end
+                local Added = false
+                for _, Root in Roots do
+                    if Root.Parent then
+                        for _, Child in Root:GetChildren() do
+                            if Child ~= Clip and Child ~= Main and Child:IsA("GuiObject") and Child.Visible and not Child:IsAncestorOf(Clip) then
+                                local P, S = Child.AbsolutePosition, Child.AbsoluteSize
+                                local Min = Vector2.new(math.max(P.X, From.X), math.max(P.Y, From.Y))
+                                local Max = Vector2.new(math.min(P.X + S.X, From.X + Area.X), math.min(P.Y + S.Y, From.Y + Area.Y))
+                                local Inside = (Max.X > Min.X and Max.Y > Min.Y) and (Max.X - Min.X) * (Max.Y - Min.Y) or 0
+                                -- mostly over the window, and lined up with it at full size: one of its pieces
+                                if S.X >= 8 and S.Y >= 8 and Inside >= S.X * S.Y * 0.3 and CanvasScale.Scale > 0.98 then
+                                    local G = GuiScale()
+                                    TakePiece(Child, (P - Main.AbsolutePosition) / G)
+                                    local Piece = Pieces[#Pieces]
+                                    if Piece.Inst == Child then
+                                        Child.Parent = Canvas
+                                        WatchPiece(Piece)
+                                        Added = true
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                if Added then
+                    Refit()
+                    Pin()
+                end
+            end
+        end)
         table.insert(State.Connections, Host:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
             task.defer(Refit)
         end))
@@ -10481,6 +10659,15 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     Main.AnchorPoint = State.Original.AnchorPoint
                     Main.Size = State.Original.Size
                     Main.Position = State.Original.Position
+                end
+                for _, Piece in Pieces do
+                    local Inst, Original = Piece.Inst, Piece.Original
+                    if Inst.Parent and Original.Parent and Original.Parent.Parent then
+                        Inst.Parent = Original.Parent
+                        Inst.AnchorPoint = Original.AnchorPoint
+                        Inst.Size = Original.Size
+                        Inst.Position = Original.Position
+                    end
                 end
                 if Gui.Parent then
                     Gui.DisplayOrder = State.Original.DisplayOrder
@@ -10519,11 +10706,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end,
             })
         end
-        for _, Inst in Main:GetDescendants() do
+        for _, Inst in Canvas:GetDescendants() do
             RegisterPad(Inst)
         end
-        RegisterPad(Main)
-        table.insert(State.Connections, Main.DescendantAdded:Connect(RegisterPad))
+        table.insert(State.Connections, Canvas.DescendantAdded:Connect(RegisterPad))
         Library.EmbeddedStages[State] = true
         table.insert(State.Connections, {
             Disconnect = function()

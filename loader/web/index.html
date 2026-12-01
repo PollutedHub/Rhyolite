@@ -288,6 +288,17 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 .opage:hover{opacity:1;border-color:color-mix(in srgb,var(--acc) 60%,var(--out))}
 .opage.on{opacity:1;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);color:var(--acc)}
 .opth{font-size:15px;margin:0 0 4px}
+.pcard .auto{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--out);border-radius:12px;background:var(--bg)}
+.pcard .auto .ah{font-size:12px;font-weight:700;opacity:.85}
+.pcard .arow{display:grid;grid-template-columns:62px 1fr 108px;align-items:center;gap:10px;font-size:12px}
+.pcard .arow .al{opacity:.6}.pcard .arow .aval{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pcard .arow input{width:100%;accent-color:var(--acc)}.pcard .arow input:disabled{opacity:.35}
+.pcard .auto .an{font-size:11px;opacity:.55}
+.pcard .crow{display:flex;align-items:center;gap:10px;cursor:pointer;padding-top:4px;border-top:1px solid var(--out);margin-top:2px}
+.pcard .crow .t{flex:1;font-size:12px;font-weight:600}.pcard .crow .t small{display:block;font-weight:400;opacity:.55;font-size:11px}
+.pcard .crow.on .sw{background:var(--acc)}.pcard .crow.on .sw::after{left:16px;opacity:1}
+.hbadge{font-size:11px;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);align-self:flex-start;margin:-4px 0 2px}
+.iconbtn.on{color:var(--acc);border-color:var(--acc)}
 /* script editor */
 .ed{height:100%;min-height:420px;display:flex;flex-direction:column;border:1px solid var(--out);border-radius:var(--r);overflow:hidden;background:#1e1e1e;color:#d4d4d4}
 .edbar{display:flex;align-items:center;gap:6px;padding:6px;background:#181818;border-bottom:1px solid #2b2b2b}
@@ -1186,6 +1197,33 @@ function tabLaunched(m) {
     : el("div", "note", "Run the bridge in Roblox to change its graphics (FPS cap, quality, view distance, shadows, 3D rendering).");
   m.append(gfx);
 }
+// Auto clear RAM (every N seconds, down to a target) and the CPU cleaner, on a Launched card
+function autoClearBox(p) {
+  const box = el("div", "auto");
+  const st = { every: p.autoEvery || 0, target: p.autoTarget || 0, cpu: !!p.cpuClean };
+  const save = () => api("/roblox/autoclear", { pid: p.pid, ...st }).catch(() => toast("Couldn't save"));
+  const EVERY = [0, 5, 10, 15, 30, 45, 60, 90, 120, 180, 300, 600];
+  const everyText = v => v ? (v >= 60 ? (v / 60) + " min" : v + " s") : "Off";
+  const targetText = v => v ? (v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, "") + " GB" : v + " MB") : "Lowest";
+  const row = (label, input, out) => { const r = el("label", "arow"); r.append(el("span", "al", label), input, out); return r; };
+  const every = el("input"); every.type = "range"; every.min = 0; every.max = EVERY.length - 1; every.step = 1;
+  every.value = Math.max(0, EVERY.indexOf(st.every)); if (st.every && EVERY.indexOf(st.every) < 0) every.value = 4;
+  const everyOut = el("span", "aval", everyText(st.every));
+  every.oninput = () => { st.every = EVERY[+every.value]; everyOut.textContent = everyText(st.every); target.disabled = !st.every; };
+  every.onchange = () => { save(); toast(st.every ? `Clearing this Roblox's RAM every ${everyText(st.every)}` : "Auto clear off"); };
+  const target = el("input"); target.type = "range"; target.min = 0; target.max = 4000; target.step = 50; target.value = st.target; target.disabled = !st.every;
+  const targetOut = el("span", "aval", targetText(st.target));
+  target.oninput = () => { st.target = +target.value; targetOut.textContent = targetText(st.target); };
+  target.onchange = save;
+  box.append(el("div", "ah", "Auto clear RAM"), row("Every", every, everyOut), row("Clear to", target, targetOut));
+  if (p.autoNote) box.append(el("div", "an", p.autoNote));
+  const cpu = el("div", "crow" + (st.cpu ? " on" : ""));
+  const ct = el("div", "t", "CPU cleaner"); ct.append(el("small", null, p.headless ? "Headless already runs it at the lowest CPU" : "Power-saving mode and a lower priority for this Roblox"));
+  cpu.append(ct, el("div", "sw"));
+  cpu.onclick = () => { if (p.headless) return; st.cpu = !st.cpu; cpu.classList.toggle("on", st.cpu); save(); toast(st.cpu ? "CPU cleaner on" : "CPU cleaner off"); };
+  box.append(cpu);
+  return box;
+}
 function procCard(p, count) {
   const c = el("div", "pcard"); const hd = el("div", "hd");
   // the account in this window: from Roblox's log for it; or the bridge's player when only one Roblox is open
@@ -1198,7 +1236,13 @@ function procCard(p, count) {
   const lim = el("button", "iconbtn"); lim.title = "Limit RAM / CPU"; lim.innerHTML = ICON.ram;
   const kill = el("button", "iconbtn danger"); kill.title = "End this Roblox"; kill.innerHTML = ICON.power;
   kill.onclick = async () => { await api("/roblox/kill", { pid: p.pid }).catch(() => {}); toast("Ended Roblox (PID " + p.pid + ")"); };
-  hd.append(av, who, lim, kill); c.append(hd);
+  // headless: runs hidden with almost no load; the eye button shows / hides its window
+  const eye = el("button", "iconbtn" + (p.headless ? " on" : ""));
+  eye.title = p.headless ? "Headless (hidden, nothing drawn). Click to show its window again" : "Make headless: hide its window and stop it drawing";
+  eye.innerHTML = p.headless ? '<svg class="i" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  eye.onclick = async () => { await api("/roblox/headless", { pid: p.pid, on: !p.headless }).catch(() => {}); toast(p.headless ? "Showing its window again" : "Headless: hidden and not drawing"); };
+  hd.append(av, who, eye, lim, kill); c.append(hd);
+  if (p.headless) { const b = el("div", "hbadge", "Headless · hidden, nothing drawn, low power"); c.append(b); }
   const stats = el("div", "stats");
   const stat = (icon, label, value) => { const d = el("div", "stat"); const l = el("div", "l"); l.innerHTML = icon; l.append(label); d.append(l, el("div", "v", value)); return d; };
   const up = stat(ICON.clock, "Uptime", fmtUp(Date.now() - p.started));
@@ -1214,6 +1258,7 @@ function procCard(p, count) {
   up.append(clr);
   stats.append(up, stat(ICON.ram, "RAM", fmtRam(p.ram)), stat(ICON.cpu, "CPU", p.cpu.toFixed(1) + "%"));
   c.append(stats);
+  c.append(autoClearBox(p));
   if (p.placeId) {
     const g = el("div", "pgame"); const gi = el("img"); gi.src = p.gameIcon || "logo.png"; gi.onerror = () => { gi.src = "logo.png"; };
     const gt = el("div"); gt.append(el("span", "lbl2", "Playing"), el("b", null, clean(p.game || "Place " + p.placeId)));
@@ -1320,7 +1365,7 @@ function tabDevices(m) {
 function gameSettings(m) {
   m.append(el("p", "setsub", "How Roblox starts and loads. Launch settings apply the next time Roblox starts (close it first if it's open)."));
   const box = el("div"); m.append(box);
-  let st = { render: "auto", fullscreen: false, exclusive: false, cover: false, noTray: false };
+  let st = { render: "auto", fullscreen: false, exclusive: false, cover: false, noTray: false, headless: false };
   const save = async (msg) => {
     const r = await api("/roblox/launch-settings", st).catch(() => null);
     if (!r) return toast("Couldn't save");
@@ -1344,6 +1389,10 @@ function gameSettings(m) {
     box.append(switchRow("Launch in fullscreen", "Roblox opens fullscreen (the same setting as Roblox's own menu)", st.fullscreen, v => { st.fullscreen = v; save(); }));
     box.append(switchRow("Exclusive fullscreen with Alt+Enter", "Alt+Enter switches to true fullscreen instead of a borderless window", st.exclusive, v => { st.exclusive = v; save(); }));
     const n1 = el("div", "muted", "Roblox has no DirectX 12 mode you can switch to, so it isn't listed. Metal is Mac only." + (installs && installs.length ? " Found: " + installs.join(", ") + "." : " Roblox wasn't found on this PC yet.")); n1.style.marginBottom = "14px"; box.append(n1);
+
+    box.append(el("div", "lt", "Headless client"));
+    box.append(switchRow("Launch Roblox headless", "Games you launch from the app run hidden: no window, nothing drawn, 5 FPS, no sound, low CPU / RAM. Bring one back from Launched (the eye button)", st.headless, v => { st.headless = v; save(v ? "Games you launch now run headless" : "Saved"); }));
+    const nh = el("div", "muted", "Roblox can't run with no window or graphics at all, so the window is hidden and the game is told to draw nothing: GPU use drops to almost none. Turning off the 3D drawing, the 5 FPS cap and muting need the bridge running in that Roblox (autoexec). It applies to a new Roblox; if Roblox is already open, the game joins that one instead."); nh.style.marginBottom = "14px"; box.append(nh);
 
     box.append(el("div", "lt", "System tray"));
     box.append(switchRow("Close Roblox fully when its window is closed", "Stops Roblox staying in the system tray (hidden, still running) after you close it", st.noTray, v => { st.noTray = v; save(v ? "Roblox will close fully when you close its window" : "Saved"); }));

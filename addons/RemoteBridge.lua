@@ -399,7 +399,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.16" }
+local Bridge = { Running = true, Version = "1.17" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1805,7 +1805,13 @@ local Lighting = cloneref(game:GetService("Lighting"))
 local GfxApplied = {}
 local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 
+-- headless (set by RhyoliteLoader for a Roblox it runs hidden): nothing drawn, 5 FPS, no sound
+local Headless = { On = false }
+
 local function ApplyGfx()
+    if Headless.On then
+        return -- headless overrides the graphics settings until it's turned off
+    end
     local G = Settings.gfx
     -- FPS cap (executor function; 0 = no cap)
     local Fps = math.floor(tonumber(G.fps) or 0)
@@ -1871,6 +1877,48 @@ local function ApplyGfx()
         pcall(function()
             RunService:Set3dRenderingEnabled(Render)
         end)
+    end
+end
+
+local function SetHeadless(On)
+    if On == Headless.On then
+        return
+    end
+    Headless.On = On
+    local RunService = cloneref(game:GetService("RunService"))
+    if On then
+        pcall(function()
+            RunService:Set3dRenderingEnabled(false)
+        end)
+        if setfpscap then
+            pcall(setfpscap, 5)
+        end
+        pcall(function()
+            local Game = UserSettings():GetService("UserGameSettings")
+            Headless.Volume, Headless.Quality = Game.MasterVolume, Game.SavedQualityLevel
+            Game.MasterVolume = 0
+            Game.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
+        end)
+        print("[Rhyolite Bridge] Headless: rendering off, 5 FPS, no sound")
+    else
+        pcall(function()
+            RunService:Set3dRenderingEnabled(true)
+        end)
+        if setfpscap then
+            pcall(setfpscap, 0)
+        end
+        pcall(function()
+            local Game = UserSettings():GetService("UserGameSettings")
+            if Headless.Volume then
+                Game.MasterVolume = Headless.Volume
+            end
+            if Headless.Quality then
+                Game.SavedQualityLevel = Headless.Quality
+            end
+        end)
+        for Key in GfxApplied do
+            GfxApplied[Key] = nil -- your own graphics settings apply again
+        end
     end
 end
 
@@ -2223,6 +2271,8 @@ local function OnMessage(Raw)
     elseif Type == "mirrorInput" then
         NoteMirrorInput()
         pcall(MirrorInput, Data)
+    elseif Type == "headless" then
+        pcall(SetHeadless, Data.on == true)
     elseif Type == "exec" then
         task.spawn(ExecForEditor, Data)
     elseif Type == "check" then

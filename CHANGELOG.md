@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 55)
+
+```diff
+[RhyoliteLoader 1.31.0 + Remote Bridge 1.17]
++ Headless client (Options > Game settings): games you launch run hidden: window hidden, idle priority in
++ Windows' power-saving mode, RAM trimmed every 30 s; with the bridge running in it: 3D rendering off, 5 FPS,
++ lowest graphics, no sound. Launched shows it as headless; the eye button shows / hides any Roblox's window
++ Launched cards: Auto clear RAM: every 5 s to 10 min, down to a target (e.g. 200 MB) or as low as it goes;
++ a RAM limit you set comes back straight after each clear. Shows the last result
++ Launched cards: CPU cleaner: power-saving mode and below-normal priority for that Roblox
+```
+
 ## 01.12.2026 (Rhyolite, update 54)
 
 ```diff

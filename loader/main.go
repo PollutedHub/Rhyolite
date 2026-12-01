@@ -495,6 +495,9 @@ func main() {
 		}
 	})
 	mux.HandleFunc("/roblox/loading", readable(serveLoading))
+	mux.HandleFunc("/roblox/headless", guard(serveHeadless))
+	mux.HandleFunc("/roblox/autoclear", guard(serveAutoClear))
+	go watchAutoClear()
 	mux.HandleFunc("/roblox/loading/skip", guard(serveLoadingSkip))
 	go func() {
 		applyLaunchSettings() // Roblox may have updated (a new version folder) since last time

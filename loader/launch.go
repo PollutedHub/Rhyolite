@@ -27,6 +27,7 @@ type LaunchSettings struct {
 	Cover      bool   `json:"cover"`      // RhyoliteLoader's loading screen over Roblox's
 	CoverSet   bool   `json:"coverSet"`   // Cover was chosen in the app (otherwise it's on)
 	NoTray     bool   `json:"noTray"`     // closing Roblox's window ends it (no system tray)
+	Headless   bool   `json:"headless"`   // launches run hidden with as little load as possible
 }
 
 var launchLock sync.Mutex

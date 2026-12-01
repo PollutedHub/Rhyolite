@@ -401,6 +401,9 @@ func watchLoading() {
 	for {
 		time.Sleep(200 * time.Millisecond)
 		s := cachedLaunchSettings()
+		if headlessActive() {
+			tickHeadless(robloxStarts())
+		}
 		if !s.Cover && !s.NoTray {
 			overlayHide()
 			overlayIdle()

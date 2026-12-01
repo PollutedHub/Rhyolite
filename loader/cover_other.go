@@ -22,3 +22,7 @@ func trayCheck(starts map[uint32]int64) {}
 func overlayKill() {}
 
 func robloxLooksLoaded(pid uint32) (bool, bool) { return false, false }
+
+func hideWindowsOf(pid uint32) []uintptr { return nil }
+func showWindows(list []uintptr)         {}
+func setLowPower(pid uint32, on bool)    {}

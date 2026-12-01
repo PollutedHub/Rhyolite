@@ -287,3 +287,69 @@ func closeAllRoblox() {
 		hiddenCmd("taskkill", "/F", "/T", "/IM", name).Run()
 	}
 }
+
+// Trims a Roblox's RAM down to targetMB (0: as low as it goes). It's capped at the target for a
+// moment, which makes Windows move the rest out straight away, then the cap goes back to how it was
+// (its RAM limit if one is set, otherwise none). The game takes back what it needs.
+func trimTo(pid uint32, targetMB int) (uint64, uint64, error) {
+	if targetMB <= 0 {
+		return trimProcess(pid)
+	}
+	if !isRoblox(pid) {
+		return 0, 0, fmt.Errorf("that isn't a Roblox process")
+	}
+	before := ramOf(pid)
+	if before <= uint64(targetMB)<<20 {
+		return before, before, nil
+	}
+	h, err := syscall.OpenProcess(accessSetQuota|accessQueryLimited, false, pid)
+	if err != nil {
+		return before, before, fmt.Errorf("Windows didn't allow changing that process")
+	}
+	defer syscall.CloseHandle(h)
+	const minDisable, maxEnable, maxDisable = 0x2, 0x4, 0x8
+	target := uintptr(targetMB) << 20
+	low := target / 2
+	if low > 16<<20 {
+		low = 16 << 20
+	}
+	if r, _, e := procSetWorkingSetEx.Call(uintptr(h), low, target, minDisable|maxEnable); r == 0 {
+		return before, before, fmt.Errorf("couldn't clear RAM: %v", e)
+	}
+	time.Sleep(300 * time.Millisecond)
+	after := ramOf(pid)
+	procLock.Lock()
+	l := limits[pid]
+	procLock.Unlock()
+	if l != nil && l.RAM > 0 {
+		procSetWorkingSetEx.Call(uintptr(h), 16<<20, uintptr(l.RAM)<<20, minDisable|maxEnable)
+	} else {
+		procSetWorkingSetEx.Call(uintptr(h), 204800, 1413120, minDisable|maxDisable)
+	}
+	return before, after, nil
+}
+
+// CPU cleaner: Windows' power-saving mode ("efficiency mode") and below-normal priority, so Roblox
+// gets less CPU when other things want it, and runs its threads on efficient settings
+func setCPUClean(pid uint32, on bool) {
+	if isHeadless(pid) {
+		return // headless already runs it at idle priority in power-saving mode
+	}
+	h, err := syscall.OpenProcess(accessSetInfo|accessQueryLimited, false, pid)
+	if err != nil {
+		return
+	}
+	defer syscall.CloseHandle(h)
+	class := uintptr(0x20) // NORMAL_PRIORITY_CLASS
+	if on {
+		class = 0x4000 // BELOW_NORMAL_PRIORITY_CLASS
+	}
+	procSetPriorityClass.Call(uintptr(h), class)
+	if procSetProcessInformation.Find() == nil {
+		state := struct{ Version, ControlMask, StateMask uint32 }{1, 1, 0}
+		if on {
+			state.StateMask = 1
+		}
+		procSetProcessInformation.Call(uintptr(h), 4, uintptr(unsafe.Pointer(&state)), unsafe.Sizeof(state))
+	}
+}

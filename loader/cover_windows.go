@@ -449,6 +449,9 @@ var trayState = map[uint32]*struct {
 // A minimised window still counts as open.
 func trayCheck(starts map[uint32]int64) {
 	for pid := range starts {
+		if isHeadless(pid) {
+			continue // hidden on purpose
+		}
 		st := trayState[pid]
 		if st == nil {
 			st = &struct {
@@ -588,4 +591,45 @@ func robloxLooksLoaded(pid uint32) (loaded, known bool) {
 		return false, false
 	}
 	return looksLoaded(pix, w, hgt)
+}
+
+// --- headless client ---
+
+var procSetProcessInformation = kernel32DLL.NewProc("SetProcessInformation")
+
+// hides the process's visible windows; returns the ones it hid
+func hideWindowsOf(pid uint32) []uintptr {
+	var hid []uintptr
+	for _, h := range windowsOf(pid) {
+		procShowWindow.Call(h, 0) // SW_HIDE
+		hid = append(hid, h)
+	}
+	return hid
+}
+
+func showWindows(list []uintptr) {
+	for _, h := range list {
+		procShowWindow.Call(h, 5) // SW_SHOW
+	}
+}
+
+// idle priority and Windows' power-saving mode ("efficiency mode"), or back to normal
+func setLowPower(pid uint32, on bool) {
+	h, err := syscall.OpenProcess(accessSetInfo|accessQueryLimited, false, pid)
+	if err != nil {
+		return
+	}
+	defer syscall.CloseHandle(h)
+	class := uintptr(0x20) // NORMAL_PRIORITY_CLASS
+	if on {
+		class = 0x40 // IDLE_PRIORITY_CLASS
+	}
+	procSetPriorityClass.Call(uintptr(h), class)
+	if procSetProcessInformation.Find() == nil {
+		state := struct{ Version, ControlMask, StateMask uint32 }{1, 1, 0} // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+		if on {
+			state.StateMask = 1
+		}
+		procSetProcessInformation.Call(uintptr(h), 4, uintptr(unsafe.Pointer(&state)), unsafe.Sizeof(state)) // ProcessPowerThrottling
+	}
 }

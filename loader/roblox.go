@@ -314,7 +314,11 @@ func launchRoblox(placeID int64, jobID, link string) error {
 	if placeID == 0 {
 		placeID = parsePlaceID(link)
 	}
-	noteLaunch(placeID) // loading screen up straight away
+	if cachedLaunchSettings().Headless {
+		noteHeadlessLaunch() // runs hidden: no loading screen
+	} else {
+		noteLaunch(placeID) // loading screen up straight away
+	}
 	if path := os.Getenv("RHYOLITELOADER_TEST_LAUNCH"); path != "" {
 		noteLaunched()
 		return os.WriteFile(path, []byte(target+"\n"), 0o644)
@@ -362,6 +366,12 @@ type Proc struct {
 	PlaceID  int64   `json:"placeId,omitempty"`
 	Game     string  `json:"game,omitempty"`
 	GameIcon string  `json:"gameIcon,omitempty"`
+	Headless bool    `json:"headless,omitempty"`
+	// auto clear / CPU cleaner (Launched card)
+	AutoEvery  int    `json:"autoEvery"`
+	AutoTarget int    `json:"autoTarget"`
+	CPUClean   bool   `json:"cpuClean"`
+	AutoNote   string `json:"autoNote,omitempty"`
 }
 
 type procLimit struct {
@@ -371,7 +381,12 @@ type procLimit struct {
 
 func serveProcs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"procs": listProcesses()})
+	procs := listProcesses()
+	for i := range procs {
+		procs[i].Headless = isHeadless(procs[i].PID)
+		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
+	}
+	json.NewEncoder(w).Encode(map[string]any{"procs": procs})
 }
 
 func serveKill(w http.ResponseWriter, r *http.Request) {

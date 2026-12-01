@@ -89,3 +89,17 @@ func closeAllRoblox() {
 		exec.Command("pkill", "-f", "RobloxPlayer").Run()
 	}
 }
+
+func isRoblox(pid uint32) bool {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	for _, p := range fakeProcs {
+		if p.PID == pid {
+			return true
+		}
+	}
+	return false
+}
+
+func trimTo(pid uint32, targetMB int) (uint64, uint64, error) { return trimProcess(pid) }
+func setCPUClean(pid uint32, on bool)                         {}

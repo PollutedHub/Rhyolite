@@ -1,7 +1,7 @@
 {
-  "version": "1.30.0",
+  "version": "1.31.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "2f4ace8b6b4c2c068cd4a72a262431b65f679105344e0a6fe9f88105369127da",
-  "notes": "Loading screen covers Roblox's title bar (no more two title bars)",
+  "sha256": "2f9a9ebeffba48bb40f3166e63bde942a6231fe20fe5c737d5ed80c6a622baf4",
+  "notes": "Headless client, auto clear RAM to a target, CPU cleaner",
   "discordAppId": "1577298871292403802"
 }

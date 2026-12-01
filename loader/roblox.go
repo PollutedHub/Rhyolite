@@ -354,6 +354,9 @@ type Proc struct {
 	UserID   int64   `json:"userId,omitempty"`
 	Name     string  `json:"name,omitempty"`
 	Display  string  `json:"display,omitempty"`
+	PlaceID  int64   `json:"placeId,omitempty"`
+	Game     string  `json:"game,omitempty"`
+	GameIcon string  `json:"gameIcon,omitempty"`
 }
 
 type procLimit struct {

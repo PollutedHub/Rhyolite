@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 34)
+
+```diff
++ RhyoliteLoader 1.15.0: Launched cards show the game each account is playing (icon + name, click to open it)
++ Fly on the Player page: toggle, speed, keyboard and controller binds (Space / A up, Ctrl / B down)
++ Notifications (bell left of "In game"): new versions show there; press Update to download (0-100%) and restart
++ New loading screen: moving glow, sparks, orbiting logo, letters, and a progress bar for the real startup steps
+[fixes]
+- Graphics switches showed off when the bridge hadn't sent them yet
++ Bridge 1.11: fly
+```
+
 ## 01.12.2026 (Rhyolite, update 33)
 
 ```diff

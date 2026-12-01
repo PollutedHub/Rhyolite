@@ -314,6 +314,14 @@ func main() {
 	}()
 	// "check for updates" from the window, or from opening the exe again while it's running.
 	// Browsers can't add the custom header to a cross-site request, so web pages can't trigger it.
+	mux.HandleFunc("/install-update", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("X-Rhyolite") != "1" || !originOK(r, false) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		go installUpdate(hub, release)
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("/check-update", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.Header.Get("X-Rhyolite") != "1" || !originOK(r, false) {
 			http.Error(w, "forbidden", http.StatusForbidden)

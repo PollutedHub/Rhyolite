@@ -21,7 +21,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.14.0"
+var Version = "1.15.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -109,7 +109,24 @@ func fetchManifest() (*Manifest, error) {
 	return &m, nil
 }
 
-func download(m *Manifest, to string) error {
+type progressWriter struct {
+	total, done int64
+	last        int
+	report      func(int)
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	p.done += int64(len(b))
+	if p.total > 0 {
+		if pct := int(p.done * 100 / p.total); pct != p.last {
+			p.last = pct
+			p.report(pct)
+		}
+	}
+	return len(b), nil
+}
+
+func download(m *Manifest, to string, report func(int)) error {
 	client := &http.Client{Timeout: 3 * time.Minute}
 	resp, err := client.Get(fmt.Sprintf("%s?t=%d", m.URL, time.Now().Unix()))
 	if err != nil {
@@ -124,7 +141,8 @@ func download(m *Manifest, to string) error {
 		return err
 	}
 	hash := sha256.New()
-	_, err = io.Copy(io.MultiWriter(file, hash), io.LimitReader(resp.Body, 100<<20))
+	progress := &progressWriter{total: resp.ContentLength, last: -1, report: report}
+	_, err = io.Copy(io.MultiWriter(file, hash, progress), io.LimitReader(resp.Body, 100<<20))
 	file.Close()
 	if err != nil {
 		os.Remove(to)
@@ -135,6 +153,7 @@ func download(m *Manifest, to string) error {
 		return errors.New("downloaded file didn't match (checksum)")
 	}
 	os.Chmod(to, 0o755) // needed off Windows; harmless on it
+	report(100)
 	return nil
 }
 
@@ -171,12 +190,15 @@ var updating sync.Mutex
 
 // checkForUpdate: on a successful update it starts the new exe and exits this one.
 // manual: say so when there's nothing new (the footer's "check for updates").
+var pendingUpdate *Manifest
+
+// Finds a newer version and shows it in the app's notifications; it installs when you press Update.
 func checkForUpdate(hub *Hub, release func(), manual bool) {
 	if os.Getenv("RHYOLITELOADER_NO_UPDATE") != "" {
 		return
 	}
 	if !updating.TryLock() {
-		return // already checking
+		return // already checking / installing
 	}
 	defer updating.Unlock()
 	m, err := fetchManifest()
@@ -192,15 +214,36 @@ func checkForUpdate(hub *Hub, release func(), manual bool) {
 		}
 		return
 	}
+	pendingUpdate = m
+	hub.setUpdate(updateMessage("available", m, ""))
+}
+
+// Downloads the update (reporting 0-100%), swaps it in and restarts.
+func installUpdate(hub *Hub, release func()) {
+	if !updating.TryLock() {
+		return
+	}
+	defer updating.Unlock()
+	m := pendingUpdate
+	if m == nil {
+		return
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
-	hub.setUpdate(updateMessage("downloading", m, ""))
-
+	fail := func(text string) { hub.setUpdate(updateMessage("failed", m, text)) }
 	fresh := exe + ".new"
-	if err := download(m, fresh); err != nil {
-		hub.setUpdate(updateMessage("failed", m, err.Error()))
+	err = download(m, fresh, func(pct int) {
+		msg := updateMessage("downloading", m, "")
+		var obj map[string]any
+		json.Unmarshal(msg, &obj)
+		obj["progress"] = pct
+		b, _ := json.Marshal(obj)
+		hub.setUpdate(b)
+	})
+	if err != nil {
+		fail(err.Error())
 		return
 	}
 	// Windows can't overwrite a running exe, but it can rename it.
@@ -208,27 +251,25 @@ func checkForUpdate(hub *Hub, release func(), manual bool) {
 	os.Remove(old)
 	if err := os.Rename(exe, old); err != nil {
 		os.Remove(fresh)
-		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		fail(err.Error())
 		return
 	}
 	if err := os.Rename(fresh, exe); err != nil {
 		os.Rename(old, exe)
-		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		fail(err.Error())
 		return
 	}
-
 	// the new process waits for the port, so start it first, then step aside
 	cmd := exec.Command(exe, "--after-update")
 	if err := cmd.Start(); err != nil {
-		// couldn't start the new one: put the old one back and carry on
 		os.Rename(exe, fresh)
 		os.Rename(old, exe)
 		os.Remove(fresh)
-		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		fail(err.Error())
 		return
 	}
 	hub.setUpdate(updateMessage("restarting", m, ""))
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(400 * time.Millisecond)
 	release()
 	os.Exit(0)
 }

@@ -133,6 +133,11 @@ func listProcesses() []Proc {
 		if p.Started != 0 {
 			p.UserID = userForProcess(pid, p.Started)
 			p.Name, p.Display = userName(p.UserID)
+			if p.PlaceID = placeForProcess(pid); p.PlaceID != 0 {
+				if g := placeInfo(p.PlaceID); g != nil {
+					p.Game, p.GameIcon = g.Name, g.Icon
+				}
+			}
 		}
 		out = append(out, p)
 	}

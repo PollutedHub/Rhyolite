@@ -15,7 +15,11 @@ import (
 
 var (
 	userLock   sync.Mutex
-	pidUsers   = map[uint32]int64{}     // pid -> user id (found)
+	pidUsers   = map[uint32]int64{}    // pid -> user id (found)
+	pidLogs    = map[uint32]string{}   // pid -> its log file
+	pidPlaces  = map[uint32][2]int64{} // pid -> place id, unix time it was read
+	gameInfo   = map[int64]*Game{}     // place id -> name / icon
+	gameAsked  = map[int64]bool{}
 	pidChecked = map[uint32]time.Time{} // pid -> last time we looked and didn't find one
 	userNames  = map[int64][2]string{}  // user id -> name, display name
 	nameAsked  = map[int64]bool{}
@@ -31,6 +35,8 @@ func forgetUser(pid uint32) {
 	userLock.Lock()
 	delete(pidUsers, pid)
 	delete(pidChecked, pid)
+	delete(pidLogs, pid)
+	delete(pidPlaces, pid)
 	userLock.Unlock()
 }
 
@@ -48,19 +54,26 @@ func userForProcess(pid uint32, startedMs int64) int64 {
 	pidChecked[pid] = time.Now()
 	userLock.Unlock()
 
-	id := findUserInLogs(startedMs)
-	if id != 0 {
-		userLock.Lock()
-		pidUsers[pid] = id
-		userLock.Unlock()
+	path := findLogFor(startedMs)
+	id := userInLog(path)
+	userLock.Lock()
+	if path != "" {
+		pidLogs[pid] = path
 	}
+	if id != 0 {
+		pidUsers[pid] = id
+	}
+	userLock.Unlock()
 	return id
 }
 
-func findUserInLogs(startedMs int64) int64 {
+func findUserInLogs(startedMs int64) int64 { return userInLog(findLogFor(startedMs)) }
+
+// the log Roblox created when this process started
+func findLogFor(startedMs int64) string {
 	entries, err := os.ReadDir(robloxLogDir())
 	if err != nil {
-		return 0
+		return ""
 	}
 	started := time.UnixMilli(startedMs)
 	best, bestDiff := "", time.Duration(1<<62)
@@ -85,10 +98,14 @@ func findUserInLogs(startedMs int64) int64 {
 			best, bestDiff = path, diff
 		}
 	}
-	if best == "" {
+	return best
+}
+
+func userInLog(path string) int64 {
+	if path == "" {
 		return 0
 	}
-	f, err := os.Open(best)
+	f, err := os.Open(path)
 	if err != nil {
 		return 0
 	}
@@ -101,6 +118,71 @@ func findUserInLogs(startedMs int64) int64 {
 		return id
 	}
 	return 0
+}
+
+var placePattern = regexp.MustCompile(`(?i)(?:Joining game '[^']*' place |placeid[:= ]+|"placeId"\s*:\s*)(\d{3,})`)
+
+// the place this Roblox is in now: the last one its log says it joined (so teleports count)
+func placeForProcess(pid uint32) int64 {
+	userLock.Lock()
+	path := pidLogs[pid]
+	cached, ok := pidPlaces[pid]
+	userLock.Unlock()
+	if path == "" {
+		return 0
+	}
+	if ok && time.Now().Unix()-cached[1] < 8 {
+		return cached[0]
+	}
+	var place int64
+	if f, err := os.Open(path); err == nil {
+		if info, err := f.Stat(); err == nil {
+			start := info.Size() - 4<<20
+			if start < 0 {
+				start = 0
+			}
+			buf := make([]byte, info.Size()-start)
+			if n, _ := f.ReadAt(buf, start); n > 0 {
+				if all := placePattern.FindAllSubmatch(buf[:n], -1); len(all) > 0 {
+					fmt.Sscan(string(all[len(all)-1][1]), &place)
+				}
+			}
+		}
+		f.Close()
+	}
+	userLock.Lock()
+	pidPlaces[pid] = [2]int64{place, time.Now().Unix()}
+	userLock.Unlock()
+	return place
+}
+
+// game name and icon, looked up in the background and cached
+func placeInfo(place int64) *Game {
+	if place == 0 {
+		return nil
+	}
+	userLock.Lock()
+	defer userLock.Unlock()
+	if g, ok := gameInfo[place]; ok {
+		return g
+	}
+	if !gameAsked[place] {
+		gameAsked[place] = true
+		go func() {
+			if g, err := gameByPlace(place); err == nil && g != nil {
+				userLock.Lock()
+				gameInfo[place] = g
+				userLock.Unlock()
+			} else {
+				time.AfterFunc(30*time.Second, func() {
+					userLock.Lock()
+					delete(gameAsked, place)
+					userLock.Unlock()
+				})
+			}
+		}()
+	}
+	return nil
 }
 
 // cached; looked up in the background so the list never waits on Roblox

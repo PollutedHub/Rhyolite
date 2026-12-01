@@ -33,7 +33,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.10" }
+local Bridge = { Running = true, Version = "1.11" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1006,7 +1006,7 @@ end
 
 --// Player page in the app: walk speed, jump power, noclip \\--
 local RunService = cloneref(game:GetService("RunService"))
-local Mods = { WalkSpeed = nil, JumpPower = nil, Noclip = false }
+local Mods = { WalkSpeed = nil, JumpPower = nil, Noclip = false, Fly = false }
 local Defaults = {}
 local NoclipParts = {}
 
@@ -1031,6 +1031,7 @@ local Settings = {
     padBinds = {}, -- controller: "ButtonL1+DPadUp" (hold the first, press the second) or a single button
     speedStep = 5,
     jumpStep = 10,
+    flySpeed = 60,
     walkspeed = nil,
     jumppower = nil,
 }
@@ -1093,13 +1094,15 @@ local function PlayerState()
         ["p:walkspeed"] = Mods.WalkSpeed or (Humanoid and Round(Humanoid.WalkSpeed)) or 16,
         ["p:jumppower"] = Mods.JumpPower or (Humanoid and Round(CurrentJump(Humanoid))) or 50,
         ["p:noclip"] = Mods.Noclip,
+        ["p:fly"] = Mods.Fly,
+        ["p:flySpeed"] = tonumber(Settings.flySpeed) or 60,
         ["p:speedStep"] = Settings.speedStep,
         ["p:jumpStep"] = Settings.jumpStep,
     }
     for Key, Value in Settings.gfx do
         Values["g:" .. Key] = Value
     end
-    for _, Name in { "speedUp", "speedDown", "jumpUp", "jumpDown", "noclip" } do
+    for _, Name in { "speedUp", "speedDown", "jumpUp", "jumpDown", "noclip", "fly" } do
         Values["p:key_" .. Name] = { key = Settings.binds[Name] or "None" }
         Values["p:pad_" .. Name] = { key = Settings.padBinds[Name] or "None" }
     end
@@ -1169,6 +1172,80 @@ local function SetNoclip(On)
         end
         table.clear(NoclipParts)
     end
+end
+
+--// fly: move where the camera points; Space / A up, Ctrl / B down \\--
+local FlyConnection, FlyVelocity, FlyGyro
+local function ClearFlyMovers()
+    for _, Mover in { FlyVelocity, FlyGyro } do
+        if Mover then
+            Mover:Destroy()
+        end
+    end
+    FlyVelocity, FlyGyro = nil, nil
+end
+
+local function SetFly(On)
+    Mods.Fly = On
+    if FlyConnection then
+        FlyConnection:Disconnect()
+        FlyConnection = nil
+    end
+    ClearFlyMovers()
+    local Humanoid = MyHumanoid()
+    if not On then
+        if Humanoid then
+            Humanoid.PlatformStand = false
+        end
+        return
+    end
+    FlyConnection = RunService.Heartbeat:Connect(function()
+        local Humanoid, Character = MyHumanoid()
+        local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+        local Camera = workspace.CurrentCamera
+        if not (Humanoid and Root and Camera) or Humanoid.Health <= 0 then
+            ClearFlyMovers()
+            return
+        end
+        -- recreated after a respawn
+        if not FlyVelocity or FlyVelocity.Parent ~= Root then
+            ClearFlyMovers()
+            FlyVelocity = Instance.new("BodyVelocity")
+            FlyVelocity.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+            FlyVelocity.Velocity = Vector3.zero
+            FlyVelocity.Parent = Root
+            FlyGyro = Instance.new("BodyGyro")
+            FlyGyro.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+            FlyGyro.P = 9e4
+            FlyGyro.Parent = Root
+        end
+        Humanoid.PlatformStand = true
+        local Look, Right = Camera.CFrame.LookVector, Camera.CFrame.RightVector
+        local FlatLook = Vector3.new(Look.X, 0, Look.Z)
+        local FlatRight = Vector3.new(Right.X, 0, Right.Z)
+        local Move = Humanoid.MoveDirection
+        local Direction = Vector3.zero
+        if FlatLook.Magnitude > 0 then
+            Direction += Look * Move:Dot(FlatLook.Unit)
+        end
+        if FlatRight.Magnitude > 0 then
+            Direction += Right * Move:Dot(FlatRight.Unit)
+        end
+        local Typing = UserInputService:GetFocusedTextBox() ~= nil
+        if not Typing then
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA) then
+                Direction += Vector3.yAxis
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonB) then
+                Direction -= Vector3.yAxis
+            end
+        end
+        if Direction.Magnitude > 1 then
+            Direction = Direction.Unit
+        end
+        FlyVelocity.Velocity = Direction * (tonumber(Settings.flySpeed) or 60)
+        FlyGyro.CFrame = Camera.CFrame
+    end)
 end
 
 --// graphics (Launched tab in the app) \\--
@@ -1270,6 +1347,10 @@ local function PlayerCommand(Data)
         Settings.jumppower = Mods.JumpPower
     elseif Key == "noclip" then
         SetNoclip(Value == true)
+    elseif Key == "fly" then
+        SetFly(Value == true)
+    elseif Key == "flySpeed" then
+        Settings.flySpeed = math.clamp(tonumber(Value) or 60, 1, 500)
     elseif Key == "speedStep" then
         Settings.speedStep = math.clamp(tonumber(Value) or 5, 1, 100)
     elseif Key == "jumpStep" then
@@ -1304,6 +1385,7 @@ local function PlayerCommand(Data)
         Mods.WalkSpeed, Mods.JumpPower = nil, nil
         Settings.walkspeed, Settings.jumppower = nil, nil
         SetNoclip(false)
+        SetFly(false)
         local Humanoid = MyHumanoid()
         if Humanoid and Defaults.WalkSpeed ~= nil then
             Humanoid.WalkSpeed = Defaults.WalkSpeed
@@ -1351,6 +1433,9 @@ local function RunBind(Name)
     elseif Name == "noclip" then
         SetNoclip(not Mods.Noclip)
         Notify("Noclip " .. (Mods.Noclip and "on" or "off"))
+    elseif Name == "fly" then
+        SetFly(not Mods.Fly)
+        Notify("Fly " .. (Mods.Fly and "on" or "off"))
     end
     ApplyMods()
     SendPlayerState(true)
@@ -1361,7 +1446,7 @@ local Held = {}
 local function FireBind(Name, KeyCode)
     RunBind(Name)
     -- hold the speed / jump keys to keep changing
-    if Name ~= "noclip" then
+    if Name ~= "noclip" and Name ~= "fly" then
         local Token = {}
         Held[KeyCode] = Token
         task.delay(0.35, function()
@@ -1577,6 +1662,7 @@ end
 function Bridge.Stop()
     Bridge.Running = false
     pcall(SetNoclip, false)
+    pcall(SetFly, false)
     pcall(function()
         RunService:Set3dRenderingEnabled(true)
     end)

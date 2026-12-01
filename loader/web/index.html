@@ -99,6 +99,16 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 
 
 
+/* notifications */
+#notif{position:relative;cursor:pointer}
+.nbadge{position:absolute;top:5px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--bg)}
+.npanel{position:fixed;top:52px;right:12px;width:340px;max-height:70vh;overflow:auto;z-index:160;background:var(--bg);border:1px solid var(--out);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:spUp .18s both}
+.nhead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--out)}.nhead b{flex:1}
+.nitem{padding:12px;border-bottom:1px solid var(--out);display:flex;flex-direction:column;gap:6px}
+.nitem .nt{display:flex;align-items:center;gap:8px;font-weight:600}.nitem .nt .dot2{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+.nitem .nx{font-size:12px;opacity:.7;line-height:1.45}.nitem .nw{font-size:10px;opacity:.4}
+.nitem .uprog{height:6px;border-radius:3px;background:var(--main);overflow:hidden}.nitem .uprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.nempty{padding:18px;text-align:center;opacity:.5;font-size:12px}
 /* controller */
 #padCur{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(255,255,255,.9);border:2px solid var(--acc);box-shadow:0 0 10px rgba(0,0,0,.6);z-index:1000;pointer-events:none;display:none}
 #padCur.down{transform:scale(.8)}
@@ -106,23 +116,43 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .padhelp{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;opacity:.7;margin-top:10px}
 .padhelp b{display:inline-block;min-width:22px;padding:1px 6px;border-radius:5px;background:var(--main);border:1px solid var(--out);text-align:center;margin-right:4px}
 /* splash */
-#splash{position:fixed;inset:0;z-index:500;background:radial-gradient(circle at 50% 42%,#1c1028,#050307 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s,visibility .6s}
+#splash{position:fixed;inset:0;z-index:500;background:#050307;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;overflow:hidden;transition:opacity .7s ease,visibility .7s}
 #splash.out{opacity:0;visibility:hidden}
-.splogo{position:relative;width:128px;height:128px;animation:spIn .9s cubic-bezier(.2,.9,.3,1.25) both}
-.splogo img{width:100%;height:100%;border-radius:28px;display:block;animation:spFloat 3s ease-in-out .9s infinite;box-shadow:0 0 70px rgba(143,91,255,.35),0 0 30px rgba(63,185,80,.2)}
-.splogo::before{content:"";position:absolute;inset:-14px;border-radius:38px;border:2px solid transparent;border-top-color:#8f5bff;border-right-color:#3fb950;animation:spSpin 1.3s linear infinite}
-.splogo::after{content:"";position:absolute;inset:0;border-radius:28px;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);background-size:260% 100%;animation:spShine 2.4s ease-in-out .8s infinite;mix-blend-mode:overlay;pointer-events:none}
-.spname{font-size:24px;letter-spacing:.4em;padding-left:.4em;font-weight:700;background:linear-gradient(90deg,#9b6bff,#5fd36a,#9b6bff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:spText 3s linear infinite,spUp .7s .35s both}
-.spbar{width:180px;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
-.spbar i{display:block;height:100%;width:40%;border-radius:2px;background:linear-gradient(90deg,#8f5bff,#3fb950);animation:spLoad 1.15s ease-in-out infinite}
-.spsub{font-size:11px;letter-spacing:.2em;opacity:.4;text-transform:uppercase;animation:spUp .7s .5s both}
-@keyframes spIn{from{opacity:0;transform:scale(.6) rotate(-8deg)}to{opacity:1;transform:none}}
-@keyframes spFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#splash.out .splogo{transform:scale(1.35);opacity:0;transition:transform .7s cubic-bezier(.4,0,.2,1),opacity .6s}
+.spbg{position:absolute;inset:0;filter:blur(60px);opacity:.75}
+.spbg i{position:absolute;width:46vmax;height:46vmax;border-radius:50%;mix-blend-mode:screen}
+.spbg .b1{background:radial-gradient(circle,#6a2cff 0,transparent 65%);left:-10vmax;top:-12vmax;animation:blob1 9s ease-in-out infinite alternate}
+.spbg .b2{background:radial-gradient(circle,#1f9a4a 0,transparent 65%);right:-14vmax;bottom:-16vmax;animation:blob2 11s ease-in-out infinite alternate}
+.spbg .b3{background:radial-gradient(circle,#b23dff 0,transparent 60%);left:30%;top:40%;width:30vmax;height:30vmax;opacity:.5;animation:blob3 7s ease-in-out infinite alternate}
+@keyframes blob1{to{transform:translate(18vmax,14vmax) scale(1.15)}}
+@keyframes blob2{to{transform:translate(-16vmax,-12vmax) scale(1.1)}}
+@keyframes blob3{to{transform:translate(-12vmax,-10vmax) scale(.8)}}
+.spsparks{position:absolute;inset:0;pointer-events:none}
+.spsparks i{position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;background:#c9a8ff;box-shadow:0 0 6px #b48cff;animation:spark linear infinite;opacity:0}
+.spsparks i.g{background:#8ef0ad;box-shadow:0 0 6px #3fd17a}
+@keyframes spark{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-105vh) translateX(var(--dx));opacity:0}}
+.splogo{position:relative;width:124px;height:124px;z-index:1;animation:spIn 1s cubic-bezier(.2,.9,.3,1.25) both}
+.splogo img{position:relative;width:100%;height:100%;border-radius:28px;display:block;animation:spGlow 2.6s ease-in-out 1s infinite}
+.splogo::after{content:"";position:absolute;inset:0;border-radius:28px;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);background-size:260% 100%;animation:spShine 2.6s ease-in-out .9s infinite;mix-blend-mode:overlay;pointer-events:none}
+.orbit{position:absolute;inset:-18px;border-radius:50%;border:1px solid rgba(255,255,255,.07);animation:spSpin 2.4s linear infinite}
+.orbit i{position:absolute;width:9px;height:9px;border-radius:50%;top:-4px;left:50%;margin-left:-4px;background:#9b6bff;box-shadow:0 0 12px #9b6bff}
+.orbit i+i{top:auto;bottom:-4px;background:#3fd17a;box-shadow:0 0 12px #3fd17a}
+.spname{z-index:1;display:flex;gap:.42em;font-size:25px;font-weight:700;padding-left:.42em;height:32px}
+.spname span{background:linear-gradient(180deg,#e4d4ff,#9b6bff 55%,#4fd17f);-webkit-background-clip:text;background-clip:text;color:transparent;animation:letter .5s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes letter{from{opacity:0;transform:translateY(14px) scale(.7);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.spprog{z-index:1;width:210px;height:4px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.spprog i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#8f5bff,#3fd17a);box-shadow:0 0 10px rgba(143,91,255,.8);transition:width .45s cubic-bezier(.4,0,.2,1)}
+.spsub{z-index:1;font-size:11px;letter-spacing:.22em;opacity:.55;text-transform:uppercase;min-height:14px;transition:opacity .2s}
+.spver{position:absolute;bottom:18px;font-size:11px;opacity:.3;letter-spacing:.1em}
+@keyframes spIn{from{opacity:0;transform:scale(.55) rotate(-10deg)}to{opacity:1;transform:none}}
+@keyframes spGlow{0%,100%{box-shadow:0 0 40px rgba(143,91,255,.35),0 0 18px rgba(63,185,80,.15);transform:translateY(0)}50%{box-shadow:0 0 75px rgba(143,91,255,.6),0 0 35px rgba(63,185,80,.35);transform:translateY(-5px)}}
 @keyframes spSpin{to{transform:rotate(360deg)}}
 @keyframes spShine{0%{background-position:130% 0}60%,100%{background-position:-30% 0}}
-@keyframes spText{to{background-position:-200% 0}}
 @keyframes spUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes spLoad{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+.spbar{width:180px;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.spbar i{display:block;height:100%;width:40%;border-radius:2px;background:linear-gradient(90deg,#8f5bff,#3fb950);animation:spLoad 1.15s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.spbg i,.spsparks,.orbit,.splogo img,.splogo::after{animation:none}}
 /* launching */
 #launching{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center}
 .lcard{width:320px;background:var(--bg);border:1px solid var(--out);border-radius:18px;padding:26px 22px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;animation:spUp .3s both}
@@ -145,6 +175,10 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .pcard .lim{margin-top:10px;padding-top:10px;border-top:1px solid var(--out);display:flex;flex-direction:column;gap:8px}
 .pcard .lim label{display:flex;justify-content:space-between;font-size:12px;opacity:.8}
 .pcard input[type=range]{width:100%;accent-color:var(--acc)}
+.pgame{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px;border-radius:10px;background:var(--bg);border:1px solid var(--out);cursor:pointer;transition:border-color .15s}
+.pgame:hover{border-color:var(--acc)}.pgame img{width:38px;height:38px;border-radius:8px;object-fit:cover;flex:none}
+.pgame div{min-width:0}.pgame .lbl2{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.5}
+.pgame b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcard .badge{display:inline-block;margin-top:8px;font-size:11px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc);margin-right:6px}
 .pcard .warn{font-size:11px;color:#ffb347;margin-top:6px}
 /* themes */
@@ -163,7 +197,7 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 #fx .big{position:absolute;left:50%;top:50%;width:min(58vw,640px);transform:translate(-50%,-50%);opacity:.16}
 #fx .fl{position:absolute;bottom:-70px;opacity:0;animation:floatUp linear infinite}
 @keyframes floatUp{0%{transform:translate(0,0) rotate(-8deg);opacity:0}12%{opacity:.55}50%{transform:translate(22px,-55vh) rotate(8deg)}88%{opacity:.4}100%{transform:translate(-12px,-115vh) rotate(-6deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){#fx .fl,.splogo::before,.splogo::after,.splogo img,.spname{animation:none}}
+@media (prefers-reduced-motion:reduce){#fx .fl{animation:none}}
 /* settings overlay */
 #settings{cursor:pointer}
 .settings{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150;display:flex;align-items:center;justify-content:center}
@@ -231,13 +265,22 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 </head>
 <body>
 <div id="fx"></div>
-<div id="splash"><div class="splogo"><img src="logo.png" alt=""></div><div class="spname">RHYOLITE</div><div class="spbar"><i></i></div><div class="spsub">Loading</div></div>
+<div id="splash">
+  <div class="spbg"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+  <div class="spsparks" id="spSparks"></div>
+  <div class="splogo"><div class="orbit"><i></i><i></i></div><img src="logo.png" alt=""></div>
+  <div class="spname" id="spName"></div>
+  <div class="spprog"><i id="spFill"></i></div>
+  <div class="spsub" id="spStep">Starting</div>
+  <div class="spver" id="spVer"></div>
+</div>
 <div id="launching" hidden><div class="lcard"><div class="licon"><img id="lImg" alt=""></div><div class="ltitle">Launching</div><div class="lname" id="lName"></div><div class="spbar"><i></i></div><div class="lstat" id="lStat">Opening Roblox...</div><button class="btn" id="lCancel" style="flex:none;padding:0 18px;height:30px">Hide</button></div></div>
 <div class="app">
   <div class="ttl"><img src="logo.png" alt=""><span id="title">RhyoliteLoader</span></div>
   <div class="top">
     <label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="search" placeholder="Search"></label>
     <div class="pill" id="libPill" hidden title="Which loaded UI to show"><select id="libs"></select></div>
+    <div class="pill" id="notif" title="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="nbadge" id="nbadge" hidden></span></div>
     <div class="pill" id="showPill" hidden title="Show or hide the UI inside Roblox"><span>In game</span><div class="row" id="showRow" style="cursor:pointer"><div class="sw"></div></div></div>
     <div class="pill" id="topLoad" title="Load another UI"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Load UI</span></div>
     <div class="pill" id="settings" title="Settings: games, groups, launch Roblox"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
@@ -265,6 +308,7 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
     <button class="setx" id="closeSettings"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
 </div>
+<div class="npanel" id="npanel" hidden><div class="nhead"><b>Notifications</b><button class="btn" id="nclear" style="flex:none;height:26px;padding:0 10px">Clear</button></div><div id="nlist"></div></div>
 <div class="toast" id="toast"></div>
 <div id="padHL"></div><div id="padCur"></div>
 
@@ -342,14 +386,9 @@ function handle(m) {
     case "hint": toast(m.text); break;
     case "version":
       // the app updated itself: this page is still the old one, so load the new one
-      if (S.version && S.version !== m.version) { sessionStorage.setItem("justUpdated", m.version); location.reload(); return; }
+      if (S.version && S.version !== m.version) { sessionStorage.setItem("justUpdated", m.version); sessionStorage.setItem("justUpdatedNotes", (N.update && N.update.notes) || ""); location.reload(); return; }
       S.version = m.version; $("#ver").textContent = "v" + m.version; break;
-    case "update":
-      if (m.state === "downloading") toast("Downloading update v" + m.version + "...");
-      else if (m.state === "restarting") toast("Updating to v" + m.version + ", one moment...");
-      else if (m.state === "failed") toast("Update failed: " + (m.text || "unknown error"));
-      else if (m.state === "current") toast("You're on the latest version (v" + (m.current || S.version) + ")");
-      break;
+    case "update": onUpdate(m); break;
     case "run":
       setRun(m.ok ? (m.pending ? "busy" : "ok") : "err", m.text);
       if (m.ok && !m.pending) { S.view = "ui"; renderAll(); }
@@ -914,6 +953,7 @@ function tabLaunched(m) {
   clearInterval(procTimer); procTimer = setInterval(tick, 1500); tick();
 
   // graphics for the game the bridge is in
+  for (const [k, v] of [["g:shadows", true], ["g:render3d", true], ["g:fps", 0], ["g:quality", 0], ["g:distance", 0]]) if (S.values[k] === undefined) S.values[k] = v;
   const gfx = S.game
     ? groupbox({ name: "Graphics" + (S.player ? " · @" + S.player : ""), key: "set/gfx", elements: [
         { k: "g:fps", t: "slider", text: "FPS cap (0 = no cap)", min: 0, max: 360, rounding: 0, suffix: "" },
@@ -943,6 +983,12 @@ function procCard(p, count) {
   const stat = (icon, label, value) => { const d = el("div", "stat"); const l = el("div", "l"); l.innerHTML = icon; l.append(label); d.append(l, el("div", "v", value)); return d; };
   stats.append(stat(ICON.clock, "Uptime", fmtUp(Date.now() - p.started)), stat(ICON.ram, "RAM", fmtRam(p.ram)), stat(ICON.cpu, "CPU", p.cpu.toFixed(1) + "%"));
   c.append(stats);
+  if (p.placeId) {
+    const g = el("div", "pgame"); const gi = el("img"); gi.src = p.gameIcon || "logo.png"; gi.onerror = () => { gi.src = "logo.png"; };
+    const gt = el("div"); gt.append(el("span", "lbl2", "Playing"), el("b", null, clean(p.game || "Place " + p.placeId)));
+    g.append(gi, gt); g.title = "Open this game"; g.onclick = () => { S.settingsTab = "games"; document.querySelectorAll(".settab").forEach(x => x.classList.toggle("on", x.dataset.tab === "games")); openGame(p.placeId); };
+    c.append(g);
+  }
   if (p.ramLimit) c.append(el("span", "badge", "RAM ≤ " + fmtRam(p.ramLimit * (1 << 20))));
   if (p.cpuLimit) c.append(el("span", "badge", "CPU ≤ " + p.cpuLimit + "%"));
   if (p.note) c.append(el("div", "warn", p.note));
@@ -1016,6 +1062,8 @@ function renderPlayer() {
     { k: "p:walkspeed", t: "slider", text: "Walk speed", min: 0, max: 250, rounding: 0, suffix: "" },
     { k: "p:jumppower", t: "slider", text: "Jump power", min: 0, max: 300, rounding: 0, suffix: "" },
     { k: "p:noclip", t: "toggle", variant: "switch", text: "Noclip" },
+    { k: "p:fly", t: "toggle", variant: "switch", text: "Fly (Space / A up, Ctrl / B down)" },
+    { k: "p:flySpeed", t: "slider", text: "Fly speed", min: 5, max: 300, rounding: 0, suffix: "" },
     { k: "p:reset", t: "button", text: "Reset to normal" },
   ] }));
   R.append(groupbox({ name: "Keybinds", key: "player/keybinds", elements: [
@@ -1026,6 +1074,7 @@ function renderPlayer() {
     { k: "p:lk4", t: "label", text: "Jump power down", addons: [{ k: "p:key_jumpDown", t: "key", press: true }] },
     { k: "p:jumpStep", t: "slider", text: "Jump power step", min: 1, max: 50, rounding: 0, suffix: "" },
     { k: "p:lk5", t: "label", text: "Noclip on / off", addons: [{ k: "p:key_noclip", t: "key", press: true }] },
+    { k: "p:lk6", t: "label", text: "Fly on / off", addons: [{ k: "p:key_fly", t: "key", press: true }] },
     { k: "p:info2", t: "label", wrap: true, text: "Click a key to change it (Esc clears it). Hold a speed / jump key to keep changing. The keys work in Roblox even with this app minimised or closed, and everything here saves by itself." },
   ] }));
   L.append(groupbox({ name: "Controller binds", key: "player/pad", elements: [
@@ -1034,6 +1083,7 @@ function renderPlayer() {
     { k: "p:pl3", t: "label", text: "Jump power up", addons: [{ k: "p:pad_jumpUp", t: "pad" }] },
     { k: "p:pl4", t: "label", text: "Jump power down", addons: [{ k: "p:pad_jumpDown", t: "pad" }] },
     { k: "p:pl5", t: "label", text: "Noclip on / off", addons: [{ k: "p:pad_noclip", t: "pad" }] },
+    { k: "p:pl6", t: "label", text: "Fly on / off", addons: [{ k: "p:pad_fly", t: "pad" }] },
     { k: "p:pinfo", t: "label", wrap: true, text: "Click a bind, then press a controller button. For a combo, hold one button and press another (e.g. hold LB, press D-Pad Up) so it doesn't clash with the game. Esc clears it. These work in Roblox like the keyboard keys." },
   ] }));
   L.append(groupbox({ name: "About", key: "player/about", elements: [
@@ -1282,14 +1332,69 @@ function padLoop(t) {
 requestAnimationFrame(padLoop);
 window.addEventListener("gamepadconnected", e => toast("Controller connected"));
 
+
+/* ---------- notifications: updates (press Update to install with progress) ---------- */
+const N = { items: [], update: null };
+try { N.items = JSON.parse(localStorage.getItem("notifs") || "[]"); } catch {}
+function saveNotifs() { localStorage.setItem("notifs", JSON.stringify(N.items.slice(0, 30))); }
+function notify(title, text, unread = true) { N.items.unshift({ title, text, at: Date.now(), unread }); saveNotifs(); drawNotifs(); }
+function drawNotifs() {
+  $("#nbadge").hidden = !(N.update && N.update.state === "available") && !N.items.some(n => n.unread);
+  const list = $("#nlist"); if (!list) return; list.innerHTML = "";
+  const u = N.update;
+  if (u && ["available", "downloading", "restarting", "failed"].includes(u.state) && u.version) {
+    const it = el("div", "nitem"); const t = el("div", "nt"); t.append(el("span", "dot2"), "Update v" + u.version + " available"); it.append(t);
+    if (u.notes) it.append(el("div", "nx", clean(u.notes)));
+    const bar = el("div", "uprog"); const fill = el("i"); bar.append(fill);
+    const status = el("div", "nx");
+    if (u.state === "available") {
+      const b = el("button", "bigbtn"); b.style.height = "34px"; b.textContent = "Update";
+      b.onclick = () => { N.update = Object.assign({}, u, { state: "downloading", progress: 0 }); drawNotifs(); fetch("/install-update", { method: "POST", headers: { "X-Rhyolite": "1" } }).catch(() => toast("Couldn't start the update")); };
+      it.append(b);
+    } else if (u.state === "downloading") { fill.style.width = (u.progress || 0) + "%"; status.textContent = "Downloading... " + (u.progress || 0) + "%"; it.append(bar, status); }
+    else if (u.state === "restarting") { fill.style.width = "100%"; status.textContent = "Installed, restarting..."; it.append(bar, status); }
+    else if (u.state === "failed") { status.textContent = "Update failed: " + clean(u.text || "unknown error"); const b = el("button", "btn", "Try again"); b.onclick = () => fetch("/install-update", { method: "POST", headers: { "X-Rhyolite": "1" } }); it.append(status, b); }
+    list.append(it);
+  }
+  for (const n of N.items) {
+    const it = el("div", "nitem"); const t = el("div", "nt"); if (n.unread) t.append(el("span", "dot2")); t.append(clean(n.title)); it.append(t);
+    if (n.text) it.append(el("div", "nx", clean(n.text)));
+    it.append(el("div", "nw", new Date(n.at).toLocaleString())); list.append(it);
+  }
+  if (!list.children.length) list.append(el("div", "nempty", "Nothing new"));
+}
+function onUpdate(m) {
+  if (m.state === "current") return toast("You're on the latest version (v" + (m.current || S.version) + ")");
+  if (m.state === "available" && (!N.update || N.update.version !== m.version || N.update.state !== "available")) toast("Update v" + m.version + " available, see notifications");
+  if (m.state === "failed" && !m.version) return toast("Update check failed: " + (m.text || ""));
+  N.update = m; drawNotifs();
+}
+$("#notif").onclick = e => {
+  e.stopPropagation(); const p = $("#npanel"); p.hidden = !p.hidden;
+  if (!p.hidden) { drawNotifs(); setTimeout(() => { N.items.forEach(n => n.unread = false); saveNotifs(); $("#nbadge").hidden = !(N.update && N.update.state === "available"); }, 1500); }
+};
+$("#nclear").onclick = () => { N.items = []; saveNotifs(); drawNotifs(); };
+document.addEventListener("mousedown", e => { const p = $("#npanel"); if (!p.hidden && !p.contains(e.target) && !$("#notif").contains(e.target)) p.hidden = true; });
+drawNotifs();
+
 connect(); renderAll();
 (async () => {
+  // splash: letters, sparks and real startup steps
+  "RHYOLITE".split("").forEach((ch, i) => { const sp = el("span", null, ch); sp.style.animationDelay = (0.45 + i * 0.07) + "s"; $("#spName").append(sp); });
+  for (let i = 0; i < 26; i++) { const k = el("i", i % 3 ? "" : "g"); k.style.cssText = `left:${Math.random() * 100}%;animation-duration:${4 + Math.random() * 5}s;animation-delay:${Math.random() * 4}s;--dx:${(Math.random() - .5) * 80}px`; $("#spSparks").append(k); }
+  const step = (pct, text) => { $("#spFill").style.width = pct + "%"; $("#spStep").textContent = text; };
+  const wait = ms => new Promise(res => setTimeout(res, ms));
   const started = Date.now();
-  await loadData(); S.data.loaded = true; applyAppTheme();
-  await new Promise(res => setTimeout(res, Math.max(0, 1600 - (Date.now() - started))));
-  $("#splash").classList.add("out"); setTimeout(() => $("#splash").remove(), 700);
+  step(18, "Starting"); await wait(350);
+  step(45, "Loading your settings"); await loadData(); S.data.loaded = true; applyAppTheme();
+  step(72, "Connecting");
+  for (let i = 0; i < 12 && !(S.ws && S.ws.readyState === 1); i++) await wait(100);
+  $("#spVer").textContent = S.version ? "v" + S.version : "";
+  step(100, S.game ? "Roblox connected" : "Ready");
+  await wait(Math.max(450, 2100 - (Date.now() - started)));
+  $("#splash").classList.add("out"); setTimeout(() => $("#splash").remove(), 800);
 })();
-{ const u = sessionStorage.getItem("justUpdated"); if (u) { sessionStorage.removeItem("justUpdated"); setTimeout(() => toast("Updated to v" + u), 400); } }
+{ const u = sessionStorage.getItem("justUpdated"); if (u) { sessionStorage.removeItem("justUpdated"); setTimeout(() => { toast("Updated to v" + u); notify("Updated to v" + u, sessionStorage.getItem("justUpdatedNotes") || ""); }, 400); } }
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "c92988a676d9e86c850c70ff906e9cc9a5ffb46dbac3559324534726bc1bf4cf",
-  "notes": "Controller support in the app; controller binds for walk speed, jump power, noclip"
+  "sha256": "a5974a46d45a8da4aefb5e5aa55e89a1c63f539938a4e34ba573e1f8d2a8739f",
+  "notes": "Fly; the game each account is playing on Launched cards; notifications with one-press updates; a new loading screen"
 }

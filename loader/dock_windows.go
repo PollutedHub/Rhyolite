@@ -299,3 +299,11 @@ func clientRect(h uintptr) winRect {
 	x, y, w, hh := clientArea(h)
 	return winRect{x, y, x + w, y + hh}
 }
+
+// a Roblox with a window on screen (in the app or not); one closed to the tray has none
+func hasGameWindow(pid uint32) bool {
+	docked.Lock()
+	_, in := docked.m[pid]
+	docked.Unlock()
+	return in || robloxWindow(pid) != 0
+}

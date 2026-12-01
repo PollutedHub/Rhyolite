@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 64)
+
+```diff
+[RhyoliteLoader 1.35.2]
+- Robloxes listed Roblox processes that had no window (left running in the system tray after their window
+- was closed), as empty "Placing the Roblox window" tiles
+~ Only Roblox with a window open (or headless ones) show there now
+```
+
 ## 01.12.2026 (Rhyolite, update 63)
 
 ```diff

@@ -1,7 +1,7 @@
 {
-  "version": "1.35.1",
+  "version": "1.35.2",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "2ed052f68e17cd2cb2f7367961335e8c32485d56d89377c6b3390328a9a64706",
-  "notes": "Robloxes: windows show above the app and fit their tiles",
+  "sha256": "85986d2dc0c99f1be00136fba4cdbb6cd7296fdf1ac9c29ba950649f86955fa4",
+  "notes": "Robloxes: only Roblox with a window",
   "discordAppId": "1577298871292403802"
 }

@@ -377,6 +377,7 @@ type Proc struct {
 	CPUClean   bool   `json:"cpuClean"`
 	AutoNote   string `json:"autoNote,omitempty"`
 	No3D       bool   `json:"no3d,omitempty"`
+	HasWindow  bool   `json:"hasWindow,omitempty"` // a game window is open (not just a process left in the tray)
 	AutoCores  int    `json:"autoCores,omitempty"` // CPU limiter Auto: cores / FPS cap it has now
 	AutoFps    int    `json:"autoFps,omitempty"`
 	Bridge     bool   `json:"bridge,omitempty"` // a bridge is connected in it
@@ -407,6 +408,7 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 		procs[i].Headless = isHeadless(procs[i].PID)
 		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
 		procs[i].No3D = isNo3D(procs[i].PID)
+		procs[i].HasWindow = hasGameWindow(procs[i].PID)
 		procs[i].AutoCores, procs[i].AutoFps, _ = autoCPUOf(procs[i].PID)
 		procs[i].Bridge = procs[i].UserID != 0 && hasBridge(procs[i].PID)
 	}

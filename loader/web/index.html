@@ -679,7 +679,7 @@ const Robloxes = (() => {
     grid.innerHTML = "";
     const list = visibleProcs();
     if (!list.length) {
-      const e = el("div", "muted empty", "No Roblox open. Launch games from Settings > Games, and every Roblox window shows up here.");
+      const e = el("div", "muted empty", "No Roblox windows open. Launch games from Settings > Games, and every Roblox window shows up here.");
       e.style.cssText = "text-align:center;padding:40px"; grid.style.gridTemplateColumns = "1fr"; grid.style.gridAutoRows = "auto"; grid.append(e);
       report(); return;
     }
@@ -687,7 +687,8 @@ const Robloxes = (() => {
     layout();
   };
   const refresh = async () => {
-    const list = await getProcs(); if (!list || S.view !== "robloxes") return;
+    let list = await getProcs(); if (!list || S.view !== "robloxes") return;
+    list = list.filter(p => p.hasWindow || p.headless); // not ones left running in the tray with no window
     const sig = l => l.map(p => p.pid + ":" + (p.headless ? 1 : 0) + ":" + (p.userId || 0)).join(",");
     for (const pid of out) if (!list.some(p => p.pid === pid)) out.delete(pid);
     if (focus && !list.some(p => p.pid === focus)) focus = 0;

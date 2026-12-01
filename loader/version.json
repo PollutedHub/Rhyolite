@@ -1,6 +1,6 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "db6457ad144d0081b141d1c6dcdb99966d5078953e6043aa17762527bfedbf58",
-  "notes": "Splash and launch screens, Launched tab, graphics options, themes"
+  "sha256": "5ae0cf68295c6990a4bdc7ee16dc46d7f8d8fee708a8d0d2aa9ed441dad931f0",
+  "notes": "Launched shows the account in every Roblox window"
 }

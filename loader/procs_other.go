@@ -21,7 +21,10 @@ var (
 
 func init() {
 	if fakeOn {
-		fakeProcs = []Proc{{PID: 4242, Started: time.Now().Add(-115 * time.Second).UnixMilli(), RAM: 1800 << 20, CPU: 2.2}}
+		fakeProcs = []Proc{
+			{PID: 4242, Started: time.Now().Add(-115 * time.Second).UnixMilli(), RAM: 1800 << 20, CPU: 2.2, UserID: 9308567322, Name: "IXPureXSadness", Display: "IXPureSadness"},
+			{PID: 4343, Started: time.Now().Add(-600 * time.Second).UnixMilli(), RAM: 937 << 20, CPU: 0.9, UserID: 11117216138, Name: "pollutedbot", Display: "pollutedbot"},
+		}
 	}
 }
 

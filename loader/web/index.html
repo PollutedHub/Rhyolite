@@ -920,9 +920,13 @@ function tabLaunched(m) {
 }
 function procCard(p, count) {
   const c = el("div", "pcard"); const hd = el("div", "hd");
-  const mine = S.game && count === 1; // the bridge's player, when there's only one Roblox
-  const av = el("img", "av"); if (mine && S.userId) av.src = "/roblox/avatar/" + S.userId; else av.src = "logo.png"; av.onerror = () => { av.src = "logo.png"; };
-  const who = el("div", "who"); who.append(el("b", null, mine && S.player ? "@" + S.player : "Roblox"), el("span", null, "PID " + p.pid));
+  // the account in this window: from Roblox's log for it; or the bridge's player when only one Roblox is open
+  const mine = S.game && count === 1;
+  const uid = p.userId || (mine ? S.userId : 0);
+  const user = p.name || (mine ? S.player : "");
+  const title = p.display || user || (uid ? "Loading name..." : "Roblox");
+  const av = el("img", "av"); av.src = uid ? "/roblox/avatar/" + uid : "logo.png"; av.onerror = () => { av.src = "logo.png"; };
+  const who = el("div", "who"); who.append(el("b", null, clean(title)), el("span", null, (user ? "@" + clean(user) + " · " : "") + "PID " + p.pid));
   const lim = el("button", "iconbtn"); lim.title = "Limit RAM / CPU"; lim.innerHTML = ICON.ram;
   const kill = el("button", "iconbtn danger"); kill.title = "End this Roblox"; kill.innerHTML = ICON.power;
   kill.onclick = async () => { await api("/roblox/kill", { pid: p.pid }).catch(() => {}); toast("Ended Roblox (PID " + p.pid + ")"); };

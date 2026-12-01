@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 31)
+
+```diff
++ RhyoliteLoader 1.12.0: Launched shows the account (display name, @username, avatar) for every Roblox window,
++ including ones not opened from the app; matched from the log Roblox writes for each window (only the user ID is read)
+[fixes]
+- RAM limit now trims Roblox down to the limit straight away instead of gradually
+```
+
 ## 01.12.2026 (Rhyolite, update 30)
 
 ```diff

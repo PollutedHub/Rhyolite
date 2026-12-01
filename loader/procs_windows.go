@@ -26,6 +26,7 @@ var (
 	procSetJobInfo       = kernel32DLL.NewProc("SetInformationJobObject")
 	procAssignJob        = kernel32DLL.NewProc("AssignProcessToJobObject")
 	procSetPriorityClass = kernel32DLL.NewProc("SetPriorityClass")
+	procEmptyWorkingSet  = kernel32DLL.NewProc("K32EmptyWorkingSet")
 )
 
 const (
@@ -129,6 +130,10 @@ func listProcesses() []Proc {
 		if l := limits[pid]; l != nil {
 			p.RAMLimit, p.CPULimit, p.Note = l.RAM, l.CPU, l.Note
 		}
+		if p.Started != 0 {
+			p.UserID = userForProcess(pid, p.Started)
+			p.Name, p.Display = userName(p.UserID)
+		}
 		out = append(out, p)
 	}
 	for pid := range cpuSamples {
@@ -142,6 +147,7 @@ func listProcesses() []Proc {
 
 func forget(pid uint32) {
 	delete(cpuSamples, pid)
+	forgetUser(pid)
 	delete(limits, pid)
 	if job, ok := jobs[pid]; ok {
 		syscall.CloseHandle(job)
@@ -187,6 +193,7 @@ func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
 			syscall.CloseHandle(h)
 			return "", fmt.Errorf("couldn't limit memory: %v", e)
 		}
+		procEmptyWorkingSet.Call(uintptr(h)) // drop down to the cap now, not gradually
 	} else {
 		procSetWorkingSetEx.Call(uintptr(h), 204800, 1413120, minDisable|maxDisable)
 	}

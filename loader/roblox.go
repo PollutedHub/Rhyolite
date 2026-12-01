@@ -351,6 +351,9 @@ type Proc struct {
 	RAMLimit int     `json:"ramLimit"`
 	CPULimit int     `json:"cpuLimit"`
 	Note     string  `json:"note,omitempty"`
+	UserID   int64   `json:"userId,omitempty"`
+	Name     string  `json:"name,omitempty"`
+	Display  string  `json:"display,omitempty"`
 }
 
 type procLimit struct {

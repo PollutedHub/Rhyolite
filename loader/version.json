@@ -1,7 +1,7 @@
 {
-  "version": "1.26.1",
+  "version": "1.27.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "afdf770de9290733eaccd52ca48a480c3ecf03aed7a31716cba47873b2f7d65d",
-  "notes": "Title bar matches the app's colours",
+  "sha256": "42349c88ac3f705cc07535b8b4097aa870b061c3cf535532d47b57c1e212e34c",
+  "notes": "Live views are much faster and react to clicks straight away (run the new bridge too)",
   "discordAppId": "1577298871292403802"
 }

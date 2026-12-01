@@ -1,3 +1,16 @@
+## 01.12.2026 (Rhyolite, update 51)
+
+```diff
+[Remote Bridge 1.14 + RhyoliteLoader 1.27.0]
+- Live views (and loaded UIs in OffLoad tabs) in the app were laggy and slow to react to clicks: the whole UI
+- (up to 1500 parts) was rebuilt, encoded and sent every update, up to 30 times a second after a click
++ Only the parts that changed are sent, and drawn; the drawing order only when it changes
++ Each part's children are looked at once per update instead of five separate searches
++ After a click, a few quick updates show what it did (instead of 2 seconds of full-speed updates)
++ Big UIs are updated less often by themselves if a snapshot takes long, so the game keeps its frame rate
++ The app draws live views at most once per screen frame
+```
+
 ## 01.12.2026 (Rhyolite, update 50)
 
 ```diff

@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"io/fs"
@@ -141,7 +142,10 @@ func (h *Hub) handleGame(conn *WSConn, remote bool, addr string) {
 			h.layout = msg
 			h.values = map[string]json.RawMessage{}
 		case "mirror":
-			h.mirrors[string(head.ID)] = msg
+			// live views come as changes; only a whole one is kept for windows that open later
+			if bytes.Contains(msg[:min(len(msg), 200)], []byte(`"full":true`)) || !bytes.Contains(msg[:min(len(msg), 200)], []byte(`"full":`)) {
+				h.mirrors[string(head.ID)] = msg
+			}
 		case "values":
 			for k, v := range head.Values {
 				h.values[k] = v
@@ -190,6 +194,9 @@ func (h *Hub) handleUI(conn *WSConn) {
 	}
 	for _, m := range h.mirrors {
 		conn.WriteText(m)
+	}
+	if h.game != nil {
+		h.game.WriteText([]byte(`{"type":"refresh"}`)) // live views: send them whole again for this window
 	}
 	conn.WriteText(h.devicesMessage())
 	h.mu.Unlock()

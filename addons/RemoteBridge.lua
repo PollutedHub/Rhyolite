@@ -402,7 +402,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.13" }
+local Bridge = { Running = true, Version = "1.14" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -603,7 +603,26 @@ local function MirrorSnapshot(Entry)
         local function Fade(Transparency)
             return Round(1 - (1 - Transparency) * Alpha)
         end
-        local OwnScale = Inst:FindFirstChildOfClass("UIScale")
+        -- one pass over the children: its modifiers and its child frames (much cheaper than a
+        -- FindFirstChildOfClass for each kind)
+        local OwnScale, Corner, Stroke, Gradient
+        local Kids = Inst:GetChildren()
+        local Children = {}
+        for Index, Child in Kids do
+            if Child:IsA("GuiObject") then
+                if Child.Visible then
+                    table.insert(Children, { Child, Index })
+                end
+            elseif Child:IsA("UIScale") then
+                OwnScale = OwnScale or Child
+            elseif Child:IsA("UICorner") then
+                Corner = Corner or Child
+            elseif Child:IsA("UIStroke") then
+                Stroke = Stroke or Child
+            elseif Child:IsA("UIGradient") then
+                Gradient = Gradient or Child
+            end
+        end
         if OwnScale and OwnScale.Scale > 0 then
             Cum *= OwnScale.Scale
         end
@@ -636,15 +655,12 @@ local function MirrorSnapshot(Entry)
         if Inst.Rotation ~= 0 then
             Node.ro = Round(Inst.Rotation)
         end
-        local Corner = Inst:FindFirstChildOfClass("UICorner")
         if Corner then
             Node.r = Round(Corner.CornerRadius.Scale * math.min(Rect[3], Rect[4]) + Corner.CornerRadius.Offset * Unit)
         end
-        local Stroke = Inst:FindFirstChildOfClass("UIStroke")
         if Stroke and Stroke.Enabled and Stroke.Transparency < 1 and Stroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
             Node.s = { Hex3(Stroke.Color), Round(math.max(Stroke.Thickness * Unit, 0.5)), Fade(Stroke.Transparency) }
         end
-        local Gradient = Inst:FindFirstChildOfClass("UIGradient")
         if Gradient and Gradient.Enabled then
             local Stops, Fades = {}, {}
             for _, Key in Gradient.Color.Keypoints do
@@ -731,12 +747,6 @@ local function MirrorSnapshot(Entry)
             ChildClip = Intersect(Clip, Rect)
             if not ChildClip then
                 return
-            end
-        end
-        local Children = {}
-        for Index, Child in Inst:GetChildren() do
-            if Child:IsA("GuiObject") and Child.Visible then
-                table.insert(Children, { Child, Index })
             end
         end
         table.sort(Children, function(A, B)
@@ -1223,25 +1233,93 @@ local function BuildLayout(Lib)
     return Layout, Values
 end
 
-local LastMirrorInput = 0 -- updates come faster for a moment after you click in a live view
+-- After a click in a live view, quick updates (to show what the click did) for a moment
+local MirrorBurst = {} -- times to take an extra snapshot
 local function MirrorActive()
-    return os.clock() - LastMirrorInput < 2
+    return MirrorBurst[1] ~= nil
+end
+local function NoteMirrorInput()
+    local Now = os.clock()
+    MirrorBurst = { Now + 0.04, Now + 0.15, Now + 0.35, Now + 0.7 }
 end
 
-local function SyncMirror(Entry)
-    if os.clock() - (Entry.LastSent or 0) < (MirrorActive() and 0.03 or 0.15) then
+local function SendRaw(Text)
+    if not Socket then
         return
     end
-    Entry.LastSent = os.clock()
+    local Sent = pcall(function()
+        Socket:Send(Text)
+    end)
+    if not Sent then
+        Socket = nil
+    end
+end
+
+-- Sends what changed since last time: the parts that are new or different, the ones that went,
+-- and the drawing order only when it changed. The whole thing only the first time (or on refresh).
+-- Snapshots that take long are spaced out, so the game keeps its frame rate.
+local function SyncMirror(Entry)
+    local Now = os.clock()
+    local Wait = math.max(0.1, (Entry.Cost or 0) * 6)
+    local Due = Now - (Entry.LastSent or 0) >= Wait
+    if not Due and MirrorBurst[1] and Now >= MirrorBurst[1] and Now - (Entry.LastSent or 0) >= math.max(0.03, (Entry.Cost or 0) * 2) then
+        Due = true
+    end
+    if not Due then
+        return
+    end
+    while MirrorBurst[1] and MirrorBurst[1] <= Now do
+        table.remove(MirrorBurst, 1)
+    end
+    Entry.LastSent = Now
+    local Started = os.clock()
     local Ok, Snapshot = pcall(MirrorSnapshot, Entry)
     if not Ok or not Snapshot then
         return
     end
-    local Signature = HttpService:JSONEncode(Snapshot)
-    if Signature ~= Entry.Signature then
-        Entry.Signature = Signature
-        Send({ type = "mirror", id = Entry.Id, mirror = Snapshot })
+    local Full = Entry.Signature == nil or Entry.Prev == nil
+    local Prev = Full and {} or Entry.Prev
+    local Next, Changed, Order = {}, {}, table.create(#Snapshot.nodes)
+    for Index, Node in Snapshot.nodes do
+        local Encoded = HttpService:JSONEncode(Node)
+        Next[Node.i] = Encoded
+        Order[Index] = Node.i
+        if Prev[Node.i] ~= Encoded then
+            table.insert(Changed, Encoded)
+        end
     end
+    local Removed = {}
+    if not Full then
+        for Id in Prev do
+            if not Next[Id] then
+                table.insert(Removed, Id)
+            end
+        end
+    end
+    local OrderKey = table.concat(Order, ",")
+    local Head = HttpService:JSONEncode({ w = Snapshot.w, h = Snapshot.h, title = Snapshot.title })
+    local OrderChanged = OrderKey ~= Entry.OrderKey
+    Entry.Prev, Entry.Signature, Entry.OrderKey = Next, true, OrderKey
+    Entry.Cost = (Entry.Cost or 0) * 0.7 + (os.clock() - Started) * 0.3
+    if not Full and #Changed == 0 and #Removed == 0 and not OrderChanged and Head == Entry.Head then
+        return -- nothing changed
+    end
+    Entry.Head = Head
+    -- built by hand from the parts already encoded above (no second encode of everything)
+    local Parts = {
+        '{"type":"mirror","id":', tostring(Entry.Id),
+        ',"full":', Full and "true" or "false",
+        ',"head":', Head,
+        ',"set":[', table.concat(Changed, ","), "]",
+    }
+    if #Removed > 0 then
+        table.insert(Parts, ',"del":[' .. table.concat(Removed, ",") .. "]")
+    end
+    if Full or OrderChanged then
+        table.insert(Parts, ',"order":[' .. OrderKey .. "]")
+    end
+    table.insert(Parts, "}")
+    SendRaw(table.concat(Parts))
 end
 
 local function Sync()
@@ -1258,6 +1336,12 @@ local function Sync()
             SyncMirror(Entry)
         end
     end
+    -- the Rhyolite layout itself: no more often than before (the loop now wakes more often for live views)
+    local Now = os.clock()
+    if Now - (Bridge.LastLayout or 0) < 0.15 then
+        return
+    end
+    Bridge.LastLayout = Now
     local Lib = Selected.Lib
     local Ok, Layout, Values = pcall(BuildLayout, Lib)
     if not Ok then
@@ -2110,7 +2194,7 @@ local function OnMessage(Raw)
     elseif Type == "inspect" then
         pcall(Inspect, Data)
     elseif Type == "mirrorInput" then
-        LastMirrorInput = os.clock()
+        NoteMirrorInput()
         pcall(MirrorInput, Data)
     elseif Type == "exec" then
         task.spawn(ExecForEditor, Data)
@@ -2193,11 +2277,7 @@ task.spawn(function()
                 pcall(SendPlayerState)
             end
             pcall(Sync)
-            if Selected and Selected.Kind == "mirror" then
-                task.wait(MirrorActive() and 0.03 or 0.12)
-            else
-                task.wait(0.15)
-            end
+            task.wait(MirrorActive() and 0.03 or 0.05)
         end
     end
 end)

@@ -474,10 +474,10 @@ function handle(m) {
       break;
     case "shown": setShown(m.shown); break;
     case "mirror": {
-      S.mirrors[m.id] = m.mirror;
+      const mm = applyMirror(m);
       if (m.id !== S.selected) { updateViews(m.id); break; } // shown inside an OffLoad groupbox
       const first = S.mode !== "mirror" || !S.mirror;
-      S.mode = "mirror"; S.mirror = m.mirror;
+      S.mode = "mirror"; S.mirror = mm;
       if (first || runKind === "busy" || !S.layout && S.view === "loader") S.view = "ui";
       if (first || !$(".mstage")) renderAll(); else updateViews(m.id);
       updateConn(); break;
@@ -863,19 +863,25 @@ function MirrorView(entry, mode) {
   v.update = () => {
     const m = S.mirrors[entry]; if (!m || !wrap.isConnected || stage.querySelector(".medit")) return;
     stage.style.width = m.w + "px"; stage.style.height = m.h + "px";
-    const seen = new Set();
-    // keyed: only parts that changed are rebuilt (no flicker, much less work per update)
-    m.nodes.forEach((n, index) => {
-      const sig = JSON.stringify(n); seen.add(n.i);
-      let item = v.nodes.get(n.i);
-      if (!item || item.sig !== sig) {
-        const d = mirrorNode(n);
-        if (item) item.el.replaceWith(d); else stage.append(d);
-        item = { el: d, sig }; v.nodes.set(n.i, item);
-      }
-      if (item.z !== index) { item.z = index; item.el.style.zIndex = index; }
-    });
-    for (const [id, item] of v.nodes) if (!seen.has(id)) { item.el.remove(); v.nodes.delete(id); }
+    // only the parts that changed since this view last drew (all of them the first time)
+    const all = v.drawn !== m.full;
+    const ids = all ? m.nodes.keys() : (v.dirty || new Set());
+    v.dirty = new Set(); v.drawn = m.full;
+    if (all) { for (const [id, item] of v.nodes) if (!m.nodes.has(id)) { item.el.remove(); v.nodes.delete(id); } }
+    for (const id of ids) {
+      const n = m.nodes.get(id); let item = v.nodes.get(id);
+      if (!n) { if (item) { item.el.remove(); v.nodes.delete(id); } continue; }
+      const d = mirrorNode(n);
+      if (item) item.el.replaceWith(d); else stage.append(d);
+      item = { el: d, z: -1 }; v.nodes.set(id, item);
+    }
+    // drawing order: only rewritten when it changed (or for parts just drawn)
+    if (all || v.orderSeen !== m.orderVersion) {
+      v.orderSeen = m.orderVersion;
+      m.order.forEach((id, index) => { const item = v.nodes.get(id); if (item && item.z !== index) { item.z = index; item.el.style.zIndex = index; } });
+    } else {
+      for (const [id, item] of v.nodes) if (item.z === -1) { const index = m.index.get(id) || 0; item.z = index; item.el.style.zIndex = index; }
+    }
     if (mode === "fill") { const c = $("#cont"); v.scale = Math.max(0.2, Math.min((c.clientWidth - 24) / m.w, (c.clientHeight - 46) / m.h, 2)); }
     else v.scale = Math.max(0.2, Math.min((wrap.clientWidth || m.w) / m.w, 1.5));
     stage.style.transform = `scale(${v.scale})`;
@@ -903,13 +909,46 @@ function MirrorView(entry, mode) {
   requestAnimationFrame(v.update);
   return v;
 }
-function updateViews(entry) { for (const v of views) { if (!v.wrap.isConnected) views.delete(v); else if (entry == null || v.entry === entry) v.update(); } }
+// Live-view updates arrive as "what changed"; they're kept per view and drawn once per frame.
+function applyMirror(m) {
+  const prev = S.mirrors[m.id];
+  let mm = prev;
+  const changed = new Set();
+  if (m.mirror) {
+    // older bridges send the whole UI every time: work out what changed here
+    mm = { w: m.mirror.w, h: m.mirror.h, title: m.mirror.title, nodes: new Map(m.mirror.nodes.map(n => [n.i, n])), order: m.mirror.nodes.map(n => n.i), full: prev ? prev.full : 1, orderVersion: (prev ? prev.orderVersion : 0) + 1 };
+    if (prev) {
+      for (const n of m.mirror.nodes) { const o = prev.nodes.get(n.i); if (!o || JSON.stringify(o) !== JSON.stringify(n)) changed.add(n.i); }
+      for (const id of prev.nodes.keys()) if (!mm.nodes.has(id)) changed.add(id);
+    }
+  } else {
+    if (m.full || !mm) mm = { nodes: new Map(), order: [], full: (prev ? prev.full : 0) + 1, orderVersion: prev ? prev.orderVersion : 0 };
+    Object.assign(mm, m.head || {});
+    for (const n of m.set || []) { mm.nodes.set(n.i, n); changed.add(n.i); }
+    for (const id of m.del || []) { mm.nodes.delete(id); changed.add(id); }
+    if (m.order) { mm.order = m.order; mm.orderVersion++; }
+  }
+  if (m.order || m.mirror) { mm.index = new Map(); mm.order.forEach((id, i) => mm.index.set(id, i)); }
+  S.mirrors[m.id] = mm;
+  for (const v of views) if (v.entry === m.id) { if (!v.dirty) v.dirty = new Set(); for (const id of changed) v.dirty.add(id); }
+  return mm;
+}
+let viewsQueued = null;
+function updateViews(entry) {
+  if (viewsQueued === "all") return;
+  if (viewsQueued) { if (entry == null) viewsQueued = "all"; else viewsQueued.add(entry); return; }
+  viewsQueued = entry == null ? "all" : new Set([entry]);
+  requestAnimationFrame(() => {
+    const which = viewsQueued; viewsQueued = null;
+    for (const v of views) { if (!v.wrap.isConnected) views.delete(v); else if (which === "all" || which.has(v.entry)) v.update(); }
+  });
+}
 function renderMirror() {
   const c = $("#cont"); const v = MirrorView(S.selected, "fill");
   c.append(v.wrap, el("div", "mnote", "Live view · Ctrl+click a part to inspect it · sliders and dragging need its OffLoad tab open in Roblox (or popped out)"));
 }
 function editBox(v, node) {
-  const m = S.mirrors[v.entry]; const n = m && m.nodes.find(x => x.i === +node.dataset.id); if (!n) return;
+  const m = S.mirrors[v.entry]; const n = m && m.nodes.get(+node.dataset.id); if (!n) return;
   const i = el("input", "medit"); i.value = n.t || ""; i.style.cssText += `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;font-size:${n.ts || 14}px`;
   i.style.userSelect = "text"; v.stage.append(i); setTimeout(() => { i.focus(); i.select(); });
   let finished = false;

@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.22" }
+local Bridge = { Running = true, Version = "1.23" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1845,7 +1845,8 @@ local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 -- headless (set by RhyoliteLoader for a Roblox it runs hidden): nothing drawn, 5 FPS, no sound.
 -- No3D: 3D rendering off for this Roblox, set from RhyoliteLoader's Launched page.
 -- CpuFps: an FPS cap from RhyoliteLoader's CPU limiter (Auto), which tunes it to hit the CPU %
-local Headless = { On = false, No3D = false, CpuFps = 0 }
+-- CpuLean: the limiter's FPS is at its lowest and still over: 3D off and lowest graphics too
+local Headless = { On = false, No3D = false, CpuFps = 0, CpuLean = false }
 
 -- While 3D rendering is off, Roblox shows a plain white screen: a Rhyolite standby screen instead
 -- (the game's own UI stays on top of it). Everything moving is a tween run by the engine; the
@@ -2239,6 +2240,9 @@ local function ApplyGfx()
     end
     -- graphics quality, same as Roblox's own slider (0 = automatic)
     local Quality = math.clamp(math.floor(tonumber(G.quality) or 0), 0, 10)
+    if Headless.CpuLean then
+        Quality = 1
+    end
     if GfxApplied.quality ~= Quality and (Quality > 0 or GfxApplied.quality ~= nil) then
         GfxApplied.quality = Quality
         pcall(function()
@@ -2289,7 +2293,7 @@ local function ApplyGfx()
     ApplyDetail(G)
     -- 3D rendering off: a blank screen that saves CPU / GPU (handy for AFK); also set for this
     -- Roblox from RhyoliteLoader's Launched page
-    local Render = G.render3d ~= false and not Headless.No3D
+    local Render = G.render3d ~= false and not Headless.No3D and not Headless.CpuLean
     if GfxApplied.render3d ~= Render then
         GfxApplied.render3d = Render
         pcall(function()
@@ -2696,6 +2700,7 @@ local function OnMessage(Raw)
         pcall(SetHeadless, Data.on == true)
     elseif Type == "cpulimit" then
         Headless.CpuFps = math.max(math.floor(tonumber(Data.fps) or 0), 0)
+        Headless.CpuLean = Data.lean == true
         pcall(ApplyGfx)
     elseif Type == "no3d" then
         Headless.No3D = Data.on == true

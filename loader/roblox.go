@@ -392,8 +392,9 @@ type Proc struct {
 	FPS        int    `json:"fps,omitempty"`       // live, from the bridge in it
 	AutoCores  int    `json:"autoCores,omitempty"` // CPU limiter Auto: cores / FPS cap it has now
 	AutoFps    int    `json:"autoFps,omitempty"`
-	AutoWhy    string `json:"autoWhy,omitempty"` // Auto can't steer the FPS: "bridge" / "fpscap"
-	Bridge     bool   `json:"bridge,omitempty"`  // a bridge is connected in it
+	AutoWhy    string `json:"autoWhy,omitempty"`  // Auto can't steer the FPS: "bridge" / "fpscap"
+	AutoLean   bool   `json:"autoLean,omitempty"` // Auto turned 3D off to reach the limit
+	Bridge     bool   `json:"bridge,omitempty"`   // a bridge is connected in it
 }
 
 type procLimit struct {
@@ -452,6 +453,7 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 		procs[i].AutoCores, procs[i].AutoFps, autoOn = autoCPUOf(procs[i].PID)
 		if autoOn {
 			procs[i].AutoWhy = leverState(procs[i].PID)
+			procs[i].AutoLean = autoLean(procs[i].PID)
 		}
 		procs[i].Bridge = procs[i].UserID != 0 && hasBridge(procs[i].PID)
 	}

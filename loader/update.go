@@ -25,7 +25,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.44.1"
+var Version = "1.45.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 

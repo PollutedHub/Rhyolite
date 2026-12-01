@@ -1582,7 +1582,7 @@ function tabLaunched(m) {
     const seen = new Set();
     procs.forEach((p, index) => {
       seen.add(p.pid);
-      const { started, ram, cpu, autoNote, autoCores, autoFps, autoWhy, fps, focused, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
+      const { started, ram, cpu, autoNote, autoCores, autoFps, autoWhy, autoLean, fps, focused, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
       let item = cards.get(p.pid);
       if (item && item.sig === sig) { item.el.updateStats(p); }
       else { const c = procCard(p, procs.length); if (item) item.el.replaceWith(c); else grid.append(c); item = { el: c, sig }; cards.set(p.pid, item); }
@@ -1692,13 +1692,14 @@ function limiterPanel(p) {
     if (st.cpu && st.mode === "auto" && p.cpuMode === "auto") {
       const now = [F().cores && p.autoCores ? p.autoCores + " cores" : "", p.autoFps ? p.autoFps + " FPS" : ""].filter(Boolean).join(", ");
       if (now) t += " · now " + now;
+      if (p.autoLean) t += ", 3D off";
       // why it can't steer the FPS (the only way on a Mac)
       if (p.autoWhy === "bridge") t += F().cores ? " · FPS needs the bridge" : " · needs the bridge in this Roblox";
       if (p.autoWhy === "fpscap") t += " · your executor can't cap FPS";
     }
     cpuL.lastChild.textContent = t;
   };
-  panel.updateAuto = q => { p.autoCores = q.autoCores; p.autoFps = q.autoFps; p.autoWhy = q.autoWhy; cpuText(); };
+  panel.updateAuto = q => { p.autoCores = q.autoCores; p.autoFps = q.autoFps; p.autoWhy = q.autoWhy; p.autoLean = q.autoLean; cpuText(); };
   cpu.oninput = () => { st.cpu = +cpu.value; cpuText(); }; cpu.onchange = () => apply(st.cpu ? "CPU limit set" : "CPU limit off"); cpuText();
   // style
   const seg = (options, value, pick) => {
@@ -1706,7 +1707,7 @@ function limiterPanel(p) {
     for (const [id, label, tip] of options) { const b = el("button", value === id ? "on" : "", label); if (tip) b.title = tip; b.onclick = () => { w.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); pick(id); }; w.append(b); }
     return w;
   };
-  const modes = [["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge) and cores. No stutter"], ["smooth", "Smooth", "Fixed number of cores"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]]
+  const modes = [["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge) and cores; if that's not enough, turns 3D off. No stutter"], ["smooth", "Smooth", "Fixed number of cores"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]]
     .filter(m => (m[0] !== "strict" || F().strict) && (m[0] !== "smooth" || F().cores));
   const mode = seg(modes, st.mode, v => { st.mode = v; cpuText(); apply({ auto: "Auto limit", smooth: "Smooth limit", strict: "Strict limit" }[v]); });
   // cores

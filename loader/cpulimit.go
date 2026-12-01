@@ -22,12 +22,13 @@ type autoCPU struct {
 	cores    int     // cores it has now
 	fixed    bool    // you picked the cores: only the FPS is steered
 	fps      int     // FPS cap sent to the bridge (0 = none)
+	lean     bool    // FPS at its lowest and still over: 3D off + lowest graphics too
 	lastCPU  uint64  // process CPU time (100 ns) at lastAt
 	lastAt   time.Time
 	smooth   float64 // averaged CPU %
 	over     int     // seconds in a row over / under the target
 	under    int
-	bridgeAt map[*WSConn]int // FPS cap each bridge was last sent
+	bridgeAt map[*WSConn]string // what each bridge was last sent
 }
 
 var autoCPUs = struct {
@@ -43,15 +44,21 @@ func setAutoCPU(pid uint32, target int, coresMax int, fixed bool) {
 		delete(autoCPUs.m, pid)
 		autoCPUs.Unlock()
 		if a != nil {
-			sendCPUFps(pid, a, 0) // the FPS goes back to normal
+			autoCPUs.Lock()
+			a.lean = false
+			autoCPUs.Unlock()
+			sendCPUFps(pid, a, 0) // the FPS (and 3D) go back to normal
 		}
 		return
 	}
 	if a == nil {
-		a = &autoCPU{bridgeAt: map[*WSConn]int{}}
+		a = &autoCPU{bridgeAt: map[*WSConn]string{}}
 		autoCPUs.m[pid] = a
 		// start near where it needs to be, then steer from there
 		a.cores = int(math.Ceil(float64(target)*float64(coresMax)/100)) + 1
+	}
+	if a.target != float64(target) {
+		a.lean = false // a new limit: start again from the FPS
 	}
 	a.target, a.coresMax, a.fixed = float64(target), coresMax, fixed
 	if a.cores > coresMax || fixed {
@@ -74,6 +81,13 @@ func autoCPUOf(pid uint32) (cores, fps int, on bool) {
 		return a.cores, a.fps, true
 	}
 	return 0, 0, false
+}
+
+func autoLean(pid uint32) bool {
+	autoCPUs.Lock()
+	defer autoCPUs.Unlock()
+	a := autoCPUs.m[pid]
+	return a != nil && a.lean
 }
 
 // the account whose bridge steers this Roblox: its own, or the only bridge on this computer
@@ -133,7 +147,10 @@ func sendCPUFps(pid uint32, a *autoCPU, fps int) {
 	if user == 0 || theHub == nil {
 		return
 	}
-	msg := []byte(`{"type":"cpulimit","fps":` + strconv.Itoa(fps) + `}`)
+	autoCPUs.Lock()
+	lean := a.lean && fps != 0
+	autoCPUs.Unlock()
+	msg := `{"type":"cpulimit","fps":` + strconv.Itoa(fps) + `,"lean":` + strconv.FormatBool(lean) + `}`
 	theHub.mu.Lock()
 	defer theHub.mu.Unlock()
 	for c, d := range theHub.devices {
@@ -142,13 +159,14 @@ func sendCPUFps(pid uint32, a *autoCPU, fps int) {
 		}
 		autoCPUs.Lock()
 		last, seen := a.bridgeAt[c]
-		if !seen || last != fps {
-			a.bridgeAt[c] = fps
-			autoCPUs.Unlock()
-			c.WriteText(msg)
-			continue
+		send := !seen || last != msg
+		if send {
+			a.bridgeAt[c] = msg
 		}
 		autoCPUs.Unlock()
+		if send {
+			c.WriteText([]byte(msg))
+		}
 	}
 }
 
@@ -245,6 +263,10 @@ func stepAutoCPU(pid uint32) {
 	if autoCPUs.m[pid] == a {
 		if lever {
 			a.fps = newFps
+			// as few frames as it goes and still over for a while: 3D off and lowest graphics too
+			if newFps == 5 && over >= 4 && newCores == cores {
+				a.lean = true
+			}
 		}
 		if newCores != cores {
 			a.cores = newCores

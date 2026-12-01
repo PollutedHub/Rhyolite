@@ -38,7 +38,7 @@ RhyoliteLoader finds its own updates and shows them under the **bell**; press **
 there's a newer build it downloads the one for your system (`loader/dist/`), checks its SHA-256, swaps
 itself out and restarts (the window reconnects by itself). The version is shown at the bottom.
 
-To release: set `Version` in `update.go`, run `./release.sh <version> "notes"`, commit and push.
+To release: set `Version` in `update.go`, run `./release.sh <version> "notes"`, commit, run `./pin.sh`, commit again and push.
 
 ## How it works
 

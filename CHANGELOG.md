@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 79)
+
+```diff
+[RhyoliteLoader 1.45.0 + Remote Bridge 1.23]
+- Updating could fail with "404 Not Found" just after a release (GitHub still pointed at the previous
+- version for a few minutes). Update downloads now point at the exact version that has them
++ CPU limiter (Auto): when Roblox's FPS is already as low as it goes and it's still over your limit, it
++ also turns 3D rendering off and sets the lowest graphics, the biggest CPU saving Roblox has (the CPU
++ limit line shows "3D off"). Everything goes back when you raise or remove the limit
+```
+
 ## 01.12.2026 (Rhyolite, update 78)
 
 ```diff

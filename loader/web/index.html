@@ -182,7 +182,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .lprog i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:spLoad 1.2s linear infinite}
 .lstat{font-size:12px;opacity:.7;min-height:16px}
 /* launched */
-.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-bottom:18px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-bottom:18px;align-items:start}
 .pcard{background:var(--main);border:1px solid var(--out);border-radius:14px;padding:14px}
 .pcard .hd{display:flex;align-items:center;gap:12px}
 .pcard .av{width:46px;height:46px;border-radius:50%;background:var(--bg);flex:none;object-fit:cover;border:1px solid var(--out)}
@@ -226,7 +226,7 @@ html.synth .settings{backdrop-filter:blur(8px)}html.synth .setbox{backdrop-filte
 /* settings overlay */
 #settings{cursor:pointer}
 .settings{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150;display:flex;align-items:center;justify-content:center}
-.setbox{position:relative;width:min(1080px,94vw);height:min(720px,92vh);background:var(--bg);border:1px solid var(--out);border-radius:16px;display:grid;grid-template-columns:200px 1fr;overflow:hidden}
+.setbox{position:relative;width:min(1680px,96vw);height:min(1080px,94vh);background:var(--bg);border:1px solid var(--out);border-radius:16px;display:grid;grid-template-columns:200px 1fr;overflow:hidden}
 .setnav{border-right:1px solid var(--out);display:flex;flex-direction:column;padding:10px 8px;gap:3px}
 .setnav .grow{flex:1}
 .setbrand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;padding:6px 10px 12px}

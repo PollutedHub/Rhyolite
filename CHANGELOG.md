@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 61)
+
+```diff
+[RhyoliteLoader 1.34.2]
+~ Settings window is much bigger (up to 1680 x 1080, nearly the whole app window), so Launched fits 3-4
+~ accounts per row instead of 2
+- Opening one card's limiter no longer stretches the other cards in its row
+```
+
 ## 01.12.2026 (Rhyolite, update 60)
 
 ```diff

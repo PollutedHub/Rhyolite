@@ -1,7 +1,7 @@
 {
-  "version": "1.34.1",
+  "version": "1.34.2",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "21a9acb1a83006e98cedd7cfc7fa7f4d229953decd1eed68b29d969bc1b86fe9",
-  "notes": "Synthesiser theme: peak caps line up with their bars",
+  "sha256": "5ad13be99ea3c8475ce231f566669beb5b25e5417db180021573bf641a22d68d",
+  "notes": "Bigger settings window: more accounts per row in Launched",
   "discordAppId": "1577298871292403802"
 }

@@ -239,7 +239,7 @@ local SaveManager = {} do
         for idx, toggle in pairs(self.Library.Toggles) do
             if not toggle.Type then continue end
             if not self.Parser[toggle.Type] then continue end
-            if self.Ignore[idx] then continue end
+            if self.Ignore[idx] or tostring(idx):sub(1, 6) == "Split_" then continue end
 
             table.insert(data.objects, self.Parser[toggle.Type].Save(idx, toggle))
         end
@@ -247,7 +247,7 @@ local SaveManager = {} do
         for idx, option in pairs(self.Library.Options) do
             if not option.Type then continue end
             if not self.Parser[option.Type] then continue end
-            if self.Ignore[idx] then continue end
+            if self.Ignore[idx] or tostring(idx):sub(1, 6) == "Split_" then continue end
 
             table.insert(data.objects, self.Parser[option.Type].Save(idx, option))
         end

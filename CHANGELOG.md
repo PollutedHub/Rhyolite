@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 36)
+
+```diff
+~ SplitToTabs now makes matching Rhyolite controls, not just buttons: toggles, sliders, dropdowns and text boxes
+~ that control the loaded UI's own ones and stay in sync both ways (changes in either show in the other).
++ Uses the loaded library's own element objects when it can find them (exact values, works while hidden, e.g.
++ Rayfield); otherwise reads switches from the UI, fills text boxes directly, and makes buttons for the rest
++ Split controls also show and work in RhyoliteLoader's OffLoad tab; they're never saved into configs
+```
+
 ## 01.12.2026 (Rhyolite, update 35)
 
 ```diff

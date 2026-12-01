@@ -8720,7 +8720,12 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         end
         table.clear(SplitBoxes)
     end
-    State.ClearSplit = ClearSplit
+    State.ClearSplit = function()
+        ClearSplit()
+        if State.StopSplitSync then
+            State.StopSplitSync()
+        end
+    end
 
     local function PlainText(Text)
         local Clean = tostring(Text or ""):gsub("<[^>]->", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
@@ -8764,16 +8769,18 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         return nil
     end
 
-    -- most UI libraries put each tab's contents in its own ScrollingFrame
+    -- most UI libraries put each tab's contents in its own ScrollingFrame; the outermost one is the
+    -- page (inner ones are things like a dropdown's option list)
     local function PageOf(Target, Main)
+        local Page = false
         local Node = Target.Parent
         while Node and Node ~= Main do
             if Node:IsA("ScrollingFrame") then
-                return Node
+                Page = Node
             end
             Node = Node.Parent
         end
-        return false
+        return Page
     end
     local GenericNames = {
         scrollingframe = true, page = true, container = true, holder = true, content = true, contents = true,
@@ -8841,16 +8848,181 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         end
     end
 
+    --// matching controls: the loaded library's own element objects (exact values, works hidden) \\--
+    local SplitOwned = setmetatable({}, { __mode = "k" }) -- our split elements (never "found")
+    local SplitIdx = {} -- registry entries to remove on rebuild
+    local SplitSync = nil
+
+    local function ValueField(Object)
+        for _, Field in { "CurrentValue", "CurrentOption", "Value", "State", "Toggled", "Enabled" } do
+            local Value = rawget(Object, Field)
+            if Value ~= nil then
+                return Field, Value
+            end
+        end
+        return nil
+    end
+
+    -- tables in memory whose name matches a label and that can be Set
+    local function FindObjects(Labels)
+        local Found = {}
+        if typeof(getgc) ~= "function" then
+            return Found
+        end
+        local Own = {}
+        for _, Registry in { Library.Toggles, Library.Options } do
+            for _, Element in Registry do
+                Own[Element] = true
+            end
+        end
+        local Ok, Objects = pcall(getgc, true)
+        if not Ok or typeof(Objects) ~= "table" then
+            return Found
+        end
+        for _, Object in Objects do
+            if typeof(Object) == "table" and not Own[Object] and not SplitOwned[Object] then
+                -- rawget never runs a table's metamethods, so this is safe and quick on anything
+                local Name = rawget(Object, "Name") or rawget(Object, "Title") or rawget(Object, "Text")
+                if typeof(Name) == "string" and #Name < 80 then
+                    local Key = Name:lower()
+                    if not Labels[Key] and Name:find("<", 1, true) then
+                        Key = PlainText(Name):lower()
+                    end
+                    if Labels[Key] and ValueField(Object) then
+                        local Oks, Set = pcall(function()
+                            return Object.Set or Object.SetValue
+                        end)
+                        if Oks and typeof(Set) == "function" then
+                            Found[Key] = Found[Key] or {}
+                            table.insert(Found[Key], Object)
+                        end
+                    end
+                end
+            end
+        end
+        return Found
+    end
+
+    local function StringList(List)
+        local Out = {}
+        if typeof(List) == "table" then
+            for Key, Value in List do
+                if typeof(Key) == "number" then
+                    table.insert(Out, tostring(Value))
+                elseif Value == true then
+                    table.insert(Out, tostring(Key))
+                end
+            end
+        end
+        return Out
+    end
+
+    -- what kind of control an element object is, and how to read / set it
+    local function Describe(Object)
+        local Field, Value = ValueField(Object)
+        local Set = Object.Set or Object.SetValue
+        local function Read()
+            return rawget(Object, Field)
+        end
+        local function Write(NewValue)
+            return pcall(Set, Object, NewValue)
+        end
+        local Options = rawget(Object, "Options") or rawget(Object, "Values")
+        if typeof(Options) == "table" and #StringList(Options) > 0 then
+            local Multi = rawget(Object, "MultipleOptions") == true or rawget(Object, "Multi") == true
+            return {
+                Kind = "dropdown",
+                Values = StringList(Options),
+                Multi = Multi,
+                Read = function()
+                    local Current = Read()
+                    if typeof(Current) == "table" then
+                        local List = StringList(Current)
+                        return Multi and List or List[1]
+                    end
+                    return Current ~= nil and tostring(Current) or nil
+                end,
+                Write = function(NewValue)
+                    -- some libraries take a list ({ "Option" }), others the option itself
+                    if typeof(Read()) == "table" then
+                        return Write(Multi and NewValue or { NewValue })
+                    end
+                    return Write(NewValue)
+                end,
+            }
+        elseif typeof(Value) == "boolean" then
+            return { Kind = "toggle", Read = Read, Write = Write }
+        elseif typeof(Value) == "number" then
+            local Range = rawget(Object, "Range")
+            local Min = typeof(Range) == "table" and tonumber(Range[1]) or tonumber(rawget(Object, "Min"))
+            local Max = typeof(Range) == "table" and tonumber(Range[2]) or tonumber(rawget(Object, "Max"))
+            if not Min or not Max or Max <= Min then
+                return nil
+            end
+            local Step = tonumber(rawget(Object, "Increment")) or tonumber(rawget(Object, "Rounding"))
+            local Rounding = 0
+            if Step and Step > 0 and Step < 1 then
+                Rounding = math.min(#tostring(Step):gsub("^%d*%.?", ""), 3)
+            elseif rawget(Object, "Rounding") and tonumber(rawget(Object, "Rounding")) then
+                Rounding = math.clamp(tonumber(rawget(Object, "Rounding")), 0, 3)
+            end
+            return { Kind = "slider", Min = Min, Max = Max, Rounding = Rounding, Suffix = tostring(rawget(Object, "Suffix") or ""), Read = Read, Write = Write }
+        elseif typeof(Value) == "string" then
+            return { Kind = "input", Read = Read, Write = Write }
+        end
+        return nil
+    end
+
+    --// fallbacks from the UI itself \\--
+    local function FindSwitch(Row)
+        for _, Track in Row:GetDescendants() do
+            if Track:IsA("GuiObject") and not Track:IsA("TextLabel") and not Track:IsA("TextBox") then
+                local Size = Track.AbsoluteSize
+                if Size.Y > 6 and Size.Y <= 40 and Size.X / Size.Y >= 1.4 and Size.X / Size.Y <= 3.2 then
+                    for _, Knob in Track:GetChildren() do
+                        if Knob:IsA("GuiObject") then
+                            local K = Knob.AbsoluteSize
+                            if K.Y > 2 and K.Y <= Size.Y and K.X <= Size.X * 0.7 and math.abs(K.X - K.Y) <= math.max(3, K.Y * 0.35) then
+                                return Track, Knob
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return nil
+    end
+    local function LooksLikeSlider(Row)
+        for _, Bar in Row:GetDescendants() do
+            if Bar:IsA("GuiObject") and not Bar:IsA("TextLabel") then
+                local Size = Bar.AbsoluteSize
+                if Size.Y > 1 and Size.Y <= 24 and Size.X > Size.Y * 5 then
+                    for _, Fill in Bar:GetChildren() do
+                        if Fill:IsA("GuiObject") and math.abs(Fill.AbsoluteSize.Y - Size.Y) <= 2 and Fill.AbsoluteSize.X < Size.X - 1 then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+
     local function SplitToTabs()
         local Main = State.Main
         if not Main then
             return
         end
         ClearSplit()
-        local Pages, Order, Seen = {}, {}, {}
-        local Count = 0
+        for Idx, Registry in SplitIdx do
+            Registry[Idx] = nil
+        end
+        table.clear(SplitIdx)
+
+        -- 1. everything clickable / typeable, with its label, row and page
+        local Items, Seen = {}, {}
         local function Add(Target)
-            if Count >= 200 then
+            if #Items >= 200 then
                 return
             end
             local Label, Row = LabelFor(Target, Main)
@@ -8862,16 +9034,11 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 return
             end
             Seen[Key] = true
-            local Page = PageOf(Target, Main)
-            if not Pages[Page] then
-                Pages[Page] = {}
-                table.insert(Order, Page)
-            end
-            table.insert(Pages[Page], { Target = Target, Label = Label:sub(1, 48) })
-            Count += 1
+            -- HasRow: the label came from the row around it (a toggle / slider row), not the control itself
+            table.insert(Items, { Target = Target, Row = Row or Target.Parent, HasRow = Row ~= nil, Label = Label:sub(1, 48), Page = PageOf(Target, Main) })
         end
         for _, Inst in Main:GetDescendants() do
-            if Inst:IsA("GuiButton") then
+            if Inst:IsA("GuiButton") or Inst:IsA("TextBox") then
                 Add(Inst)
             elseif
                 getconnections
@@ -8882,22 +9049,81 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Add(Inst) -- libraries that make buttons from frames
             end
         end
-        if Count == 0 then
-            Library:Notify("Couldn't find any buttons in that UI", 3)
+        if #Items == 0 then
+            Library:Notify("Couldn't find any controls in that UI", 3)
             return
         end
-        local Used = {}
+
+        -- 2. the library's own element objects for those labels
+        local Labels = {}
+        for _, Item in Items do
+            Labels[Item.Label:lower()] = true
+        end
+        local Objects = FindObjects(Labels)
+        for _, Item in Items do
+            for _, Object in Objects[Item.Label:lower()] or {} do
+                local Ok, Info = pcall(Describe, Object)
+                if Ok and Info then
+                    Item.Info = Info
+                    break
+                end
+            end
+        end
+        -- a matched dropdown covers its own option buttons
+        local DropRows = {}
+        for _, Item in Items do
+            if Item.Info and Item.Info.Kind == "dropdown" and Item.Row then
+                table.insert(DropRows, Item.Row)
+            end
+        end
+        if #DropRows > 0 then
+            local Kept = {}
+            for _, Item in Items do
+                local Inside = false
+                for _, Row in DropRows do
+                    if Item.Row ~= Row and Item.Target:IsDescendantOf(Row) then
+                        Inside = true
+                        break
+                    end
+                end
+                if not Inside then
+                    table.insert(Kept, Item)
+                end
+            end
+            Items = Kept
+        end
+
+        -- 3. build matching Rhyolite controls, one groupbox per page
+        local Pages, Order = {}, {}
+        for _, Item in Items do
+            if not Pages[Item.Page] then
+                Pages[Item.Page] = {}
+                table.insert(Order, Item.Page)
+            end
+            table.insert(Pages[Item.Page], Item)
+        end
+
+        Library.SplitCounter = (Library.SplitCounter or 0) + 1
+        local Prefix = "Split_" .. Library.SplitCounter .. "_"
+        local Synced = {} -- { Element, Read, Equal }
+        local Counts = { toggle = 0, slider = 0, dropdown = 0, input = 0, button = 0, skipped = 0 }
+        local Used, Number = {}, 0
+
+        local function Register(Element, Registry, Idx)
+            SplitOwned[Element] = true
+            SplitIdx[Idx] = Registry
+        end
+
         for Index, Page in Order do
             local Base = "Split · " .. PageName(Page, Index)
-            local Name, Number = Base, 2
+            local Name, Extra = Base, 2
             while Tab.Groupboxes[Name] or Used[Name] do
-                Name = Base .. " " .. Number
-                Number += 1
+                Name = Base .. " " .. Extra
+                Extra += 1
             end
             Used[Name] = true
             local Box = Tab:AddLeftGroupbox(Name, "mouse-pointer-click")
             table.insert(SplitBoxes, Box)
-            -- keep it in this tab even if a saved groupbox position says otherwise
             local function Pin()
                 if Box.BoxHolder and Box.BoxHolder.Parent and Box.BoxHolder.Parent ~= Tab.Sides[1] then
                     Box.BoxHolder.Parent = Tab.Sides[1]
@@ -8906,20 +9132,208 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             Pin()
             task.defer(Pin)
             task.delay(0.5, Pin)
+
             for _, Item in Pages[Page] do
-                Box:AddButton({
-                    Text = Item.Label,
-                    Func = function()
-                        if Item.Target.Parent and State.Main and Item.Target:IsDescendantOf(State.Main) then
-                            PressForeign(Item.Target)
-                        else
-                            Library:Notify("That button is gone (the UI rebuilt itself). Press SplitToTabs again.", 3)
+                Number += 1
+                local Idx = Prefix .. Number
+                local Alive = function()
+                    return Item.Target.Parent ~= nil and State.Main ~= nil and Item.Target:IsDescendantOf(State.Main)
+                end
+                local Info = Item.Info
+
+                if not Info then
+                    -- no element object: work from the UI
+                    if Item.Target:IsA("TextBox") then
+                        Info = {
+                            Kind = "input",
+                            Read = function()
+                                return Item.Target.Text
+                            end,
+                            Write = function(Text)
+                                Item.Target.Text = Text
+                                if firesignal then
+                                    pcall(firesignal, Item.Target.FocusLost, true)
+                                end
+                            end,
+                        }
+                    else
+                        local Track, Knob
+                        if Item.HasRow then
+                            Track, Knob = FindSwitch(Item.Row)
                         end
-                    end,
-                })
+                        if Track then
+                            local PressedAt = 0
+                            local function IsOn()
+                                return Knob.AbsolutePosition.X + Knob.AbsoluteSize.X / 2 > Track.AbsolutePosition.X + Track.AbsoluteSize.X / 2
+                            end
+                            Info = {
+                                Kind = "toggle",
+                                Read = function()
+                                    if os.clock() - PressedAt < 0.7 then
+                                        return nil -- still animating
+                                    end
+                                    return IsOn()
+                                end,
+                                Write = function(NewValue)
+                                    if IsOn() ~= NewValue then
+                                        PressedAt = os.clock()
+                                        PressForeign(Item.Target)
+                                    end
+                                end,
+                            }
+                        elseif Item.HasRow and LooksLikeSlider(Item.Row) then
+                            Counts.skipped += 1
+                            continue -- a slider we can't read: use the live view for it
+                        end
+                    end
+                end
+
+                local Kind = Info and Info.Kind or "button"
+                Counts[Kind] += 1
+                if Kind == "toggle" then
+                    local Element
+                    Element = Box:AddToggle(Idx, {
+                        Text = Item.Label,
+                        Default = Info.Read() == true,
+                        Callback = function(Value)
+                            if Alive() and Info.Read() ~= Value then
+                                Info.Write(Value)
+                            end
+                        end,
+                    })
+                    Element = Library.Toggles[Idx] or Element
+                    Register(Element, Library.Toggles, Idx)
+                    table.insert(Synced, { Element = Element, Read = Info.Read })
+                elseif Kind == "slider" then
+                    local Current = tonumber(Info.Read()) or Info.Min
+                    local Element = Box:AddSlider(Idx, {
+                        Text = Item.Label,
+                        Default = math.clamp(Current, Info.Min, Info.Max),
+                        Min = Info.Min,
+                        Max = Info.Max,
+                        Rounding = Info.Rounding,
+                        Suffix = Info.Suffix ~= "" and (" " .. Info.Suffix) or "",
+                        Callback = function(Value)
+                            if Alive() and tonumber(Info.Read()) ~= Value then
+                                Info.Write(Value)
+                            end
+                        end,
+                    })
+                    Element = Library.Options[Idx] or Element
+                    Register(Element, Library.Options, Idx)
+                    table.insert(Synced, { Element = Element, Read = Info.Read })
+                elseif Kind == "dropdown" then
+                    local Element = Box:AddDropdown(Idx, {
+                        Text = Item.Label,
+                        Values = Info.Values,
+                        Multi = Info.Multi,
+                        AllowNull = true,
+                        Callback = function(Value)
+                            if not Alive() then
+                                return
+                            end
+                            if Info.Multi then
+                                local List = StringList(Value)
+                                local Current = Info.Read() or {}
+                                if table.concat(List, "\0") ~= table.concat(Current, "\0") then
+                                    Info.Write(List)
+                                end
+                            elseif Value ~= nil and Info.Read() ~= Value then
+                                Info.Write(Value)
+                            end
+                        end,
+                    })
+                    Element = Library.Options[Idx] or Element
+                    Register(Element, Library.Options, Idx)
+                    table.insert(Synced, { Element = Element, Read = Info.Read, Multi = Info.Multi })
+                elseif Kind == "input" then
+                    local Element = Box:AddInput(Idx, {
+                        Text = Item.Label,
+                        Default = tostring(Info.Read() or ""),
+                        Finished = true,
+                        ClearTextOnFocus = false,
+                        Callback = function(Value)
+                            if Alive() and Info.Read() ~= Value then
+                                Info.Write(Value)
+                            end
+                        end,
+                    })
+                    Element = Library.Options[Idx] or Element
+                    Register(Element, Library.Options, Idx)
+                    table.insert(Synced, { Element = Element, Read = Info.Read })
+                else
+                    Box:AddButton({
+                        Text = Item.Label,
+                        Func = function()
+                            if Alive() then
+                                PressForeign(Item.Target)
+                            else
+                                Library:Notify("That control is gone (the UI rebuilt itself). Press SplitToTabs again.", 3)
+                            end
+                        end,
+                    })
+                end
             end
         end
-        Library:Notify(("Split into %d buttons in %d groups"):format(Count, #Order), 3)
+
+        -- keep them in step with the loaded UI (changes made there, or by its own script)
+        local Token = {}
+        SplitSync = Token
+        task.spawn(function()
+            while SplitSync == Token and State.Main and not Library.Unloaded do
+                task.wait(0.4)
+                for _, Sync in Synced do
+                    local Ok, Value = pcall(Sync.Read)
+                    if Ok and Value ~= nil then
+                        local Element = Sync.Element
+                        local Current = Element.Value
+                        local Same
+                        if Sync.Multi then
+                            local Want = {}
+                            for _, Option in Value do
+                                Want[Option] = true
+                            end
+                            Same = true
+                            for Option, On in Current or {} do
+                                if On and not Want[Option] then
+                                    Same = false
+                                end
+                            end
+                            for Option in Want do
+                                if not (Current or {})[Option] then
+                                    Same = false
+                                end
+                            end
+                            Value = Want
+                        else
+                            Same = Current == Value or (tonumber(Current) and tonumber(Current) == tonumber(Value))
+                        end
+                        if not Same then
+                            pcall(Element.SetValue, Element, Value)
+                        end
+                    end
+                end
+            end
+        end)
+
+        local Parts = {}
+        for _, Kind in { "toggle", "slider", "dropdown", "input", "button" } do
+            if Counts[Kind] > 0 then
+                table.insert(Parts, Counts[Kind] .. " " .. Kind .. (Counts[Kind] > 1 and "s" or ""))
+            end
+        end
+        local Text = "Split into " .. table.concat(Parts, ", ")
+        if Counts.skipped > 0 then
+            Text ..= (" (%d slider%s couldn't be read; use the live view for those)"):format(Counts.skipped, Counts.skipped > 1 and "s" or "")
+        end
+        Library:Notify(Text, 4)
+    end
+    State.StopSplitSync = function()
+        SplitSync = nil
+        for Idx, Registry in SplitIdx do
+            Registry[Idx] = nil
+        end
+        table.clear(SplitIdx)
     end
 
     local SplitButton = Groupbox:AddButton({
@@ -9371,7 +9785,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     PopOutButton:SetVisible(false)
                     FitButton:SetVisible(false)
                     SplitButton:SetVisible(false)
-                    ClearSplit()
+                    State.ClearSplit()
                     LoadPanel.Visible = true
                     BarBack.Visible = true
                     Host.Size = UDim2.new(1, 0, 0, 52)
@@ -9396,7 +9810,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Host.Size = UDim2.new(1, 0, 0, 52)
                 StatusLabel.Text = "The loaded UI was closed"
                 SplitButton:SetVisible(false)
-                ClearSplit()
+                State.ClearSplit()
                 task.delay(2, function()
                     if State.Main == nil and Tab.Button.Visible then
                         LeaveTab()

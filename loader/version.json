@@ -1,6 +1,6 @@
 {
-  "version": "1.15.0",
+  "version": "1.16.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "a5974a46d45a8da4aefb5e5aa55e89a1c63f539938a4e34ba573e1f8d2a8739f",
-  "notes": "Fly; the game each account is playing on Launched cards; notifications with one-press updates; a new loading screen"
+  "sha256": "788a0a4795743645966b1bfa9ba76636ea4b0f123097989a61c0c2505b0b51d9",
+  "notes": "Clear RAM on Launched cards; new launch screen"
 }

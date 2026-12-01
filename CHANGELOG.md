@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 35)
+
+```diff
++ UI Loader: SplitToTabs button in OffLoad tabs. Finds the loaded UI's buttons and adds Rhyolite buttons that press
++ them, one groupbox per page of the loaded UI ("Split · Farm"...). Works while hidden; press again to rebuild.
++ RhyoliteLoader 1.16.0: Clear RAM button on each Launched card (moves that Roblox's memory out of RAM; it keeps
++ running and takes back what it needs)
++ New launch screen: the game's art blurred behind it, a glowing ring around the icon, steps that tick off
++ (Opening Roblox, Starting up, Joining game), a progress bar and a timer
+```
+
 ## 01.12.2026 (Rhyolite, update 34)
 
 ```diff

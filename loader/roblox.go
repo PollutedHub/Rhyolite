@@ -381,6 +381,21 @@ func serveKill(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func serveTrim(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		PID uint32 `json:"pid"`
+	}
+	json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
+	before, after, err := trimProcess(body.PID)
+	w.Header().Set("Content-Type", "application/json")
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"before": before, "after": after})
+}
+
 func serveLimit(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		PID uint32 `json:"pid"`

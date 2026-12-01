@@ -8660,6 +8660,9 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         Text = "Close",
         Risky = true,
         Func = function()
+            if State.ClearSplit then
+                State.ClearSplit()
+            end
             Disconnect()
             pcall(function()
                 if State.Popout then
@@ -8697,6 +8700,233 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         end,
     })
     FitButton:SetVisible(false)
+
+    --// SplitToTabs: Rhyolite buttons for the loaded UI's own buttons, one groupbox per page \\--
+    local SplitBoxes = {}
+    local function ClearSplit()
+        for _, Box in SplitBoxes do
+            pcall(function()
+                for Name, Other in Tab.Groupboxes do
+                    if Other == Box then
+                        Tab.Groupboxes[Name] = nil
+                    end
+                end
+                if Box.BoxHolder then
+                    Box.BoxHolder:Destroy()
+                elseif Box.Holder then
+                    Box.Holder:Destroy()
+                end
+            end)
+        end
+        table.clear(SplitBoxes)
+    end
+    State.ClearSplit = ClearSplit
+
+    local function PlainText(Text)
+        local Clean = tostring(Text or ""):gsub("<[^>]->", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+        return Clean
+    end
+    local function TextOf(Inst)
+        if Inst:IsA("TextLabel") or Inst:IsA("TextButton") then
+            return PlainText(Inst.ContentText ~= "" and Inst.ContentText or Inst.Text)
+        end
+        return ""
+    end
+
+    -- a control's name: its own text, text inside it, or the title of the row it sits in
+    -- (e.g. a toggle is often a title label plus an invisible click area)
+    local function LabelFor(Target, Main)
+        local Own = TextOf(Target)
+        if #Own > 1 then
+            return Own
+        end
+        for _, Child in Target:GetDescendants() do
+            local Text = TextOf(Child)
+            if #Text > 1 and not Child:IsA("TextBox") then
+                return Text
+            end
+        end
+        local Row = Target.Parent
+        for _ = 1, 2 do
+            if not Row or Row == Main or Row:IsA("ScrollingFrame") then
+                break
+            end
+            for _, Child in Row:GetDescendants() do
+                if Child ~= Target and Child:IsA("TextLabel") then
+                    local Text = TextOf(Child)
+                    if #Text > 1 then
+                        return Text, Row
+                    end
+                end
+            end
+            Row = Row.Parent
+        end
+        return nil
+    end
+
+    -- most UI libraries put each tab's contents in its own ScrollingFrame
+    local function PageOf(Target, Main)
+        local Node = Target.Parent
+        while Node and Node ~= Main do
+            if Node:IsA("ScrollingFrame") then
+                return Node
+            end
+            Node = Node.Parent
+        end
+        return false
+    end
+    local GenericNames = {
+        scrollingframe = true, page = true, container = true, holder = true, content = true, contents = true,
+        elements = true, list = true, frame = true, tab = true, tabpage = true, section = true, main = true,
+        items = true, scroll = true, scrollframe = true, body = true,
+    }
+    local function PageName(Page, Index)
+        if not Page then
+            return "Main"
+        end
+        local Name = PlainText(Page.Name)
+        if #Name < 2 or GenericNames[Name:lower()] then
+            return "Page " .. Index
+        end
+        return Name
+    end
+
+    local function HasConnections(Signal)
+        if not getconnections then
+            return nil -- can't tell
+        end
+        local Ok, Connections = pcall(getconnections, Signal)
+        return Ok and Connections ~= nil and #Connections > 0
+    end
+
+    -- presses the original control; works even while its page / this tab is hidden
+    local function PressForeign(Target)
+        local Fired = false
+        if firesignal then
+            if Target:IsA("GuiButton") then
+                for _, Signal in { Target.MouseButton1Click, Target.Activated } do
+                    if HasConnections(Signal) ~= false then
+                        pcall(firesignal, Signal)
+                        Fired = true
+                        break
+                    end
+                end
+                if not Fired and HasConnections(Target.MouseButton1Down) then
+                    pcall(firesignal, Target.MouseButton1Down)
+                    pcall(firesignal, Target.MouseButton1Up)
+                    Fired = true
+                end
+            end
+            if not Fired and HasConnections(Target.InputBegan) then
+                local Center = Target.AbsolutePosition + Target.AbsoluteSize / 2
+                local Input = {
+                    UserInputType = Enum.UserInputType.MouseButton1,
+                    UserInputState = Enum.UserInputState.Begin,
+                    KeyCode = Enum.KeyCode.Unknown,
+                    Position = Vector3.new(Center.X, Center.Y, 0),
+                    Delta = Vector3.zero,
+                }
+                pcall(firesignal, Target.InputBegan, Input)
+                Input.UserInputState = Enum.UserInputState.End
+                pcall(firesignal, Target.InputEnded, Input)
+                Fired = true
+            end
+        end
+        if not Fired and State.OnScreen and Target.AbsoluteSize.X > 0 then
+            Library:VirtualClick(Library:ToOurSpace(Target) + Target.AbsoluteSize / 2, Target)
+            Fired = true
+        end
+        if not Fired then
+            Library:Notify("Open this OffLoad tab so that button can be pressed", 3)
+        end
+    end
+
+    local function SplitToTabs()
+        local Main = State.Main
+        if not Main then
+            return
+        end
+        ClearSplit()
+        local Pages, Order, Seen = {}, {}, {}
+        local Count = 0
+        local function Add(Target)
+            if Count >= 200 then
+                return
+            end
+            local Label, Row = LabelFor(Target, Main)
+            if not Label then
+                return
+            end
+            local Key = Row or Target
+            if Seen[Key] then
+                return
+            end
+            Seen[Key] = true
+            local Page = PageOf(Target, Main)
+            if not Pages[Page] then
+                Pages[Page] = {}
+                table.insert(Order, Page)
+            end
+            table.insert(Pages[Page], { Target = Target, Label = Label:sub(1, 48) })
+            Count += 1
+        end
+        for _, Inst in Main:GetDescendants() do
+            if Inst:IsA("GuiButton") then
+                Add(Inst)
+            elseif
+                getconnections
+                and (Inst:IsA("Frame") or Inst:IsA("ImageLabel") or Inst:IsA("TextLabel"))
+                and not Inst:FindFirstAncestorWhichIsA("GuiButton")
+                and HasConnections(Inst.InputBegan)
+            then
+                Add(Inst) -- libraries that make buttons from frames
+            end
+        end
+        if Count == 0 then
+            Library:Notify("Couldn't find any buttons in that UI", 3)
+            return
+        end
+        local Used = {}
+        for Index, Page in Order do
+            local Base = "Split · " .. PageName(Page, Index)
+            local Name, Number = Base, 2
+            while Tab.Groupboxes[Name] or Used[Name] do
+                Name = Base .. " " .. Number
+                Number += 1
+            end
+            Used[Name] = true
+            local Box = Tab:AddLeftGroupbox(Name, "mouse-pointer-click")
+            table.insert(SplitBoxes, Box)
+            -- keep it in this tab even if a saved groupbox position says otherwise
+            local function Pin()
+                if Box.BoxHolder and Box.BoxHolder.Parent and Box.BoxHolder.Parent ~= Tab.Sides[1] then
+                    Box.BoxHolder.Parent = Tab.Sides[1]
+                end
+            end
+            Pin()
+            task.defer(Pin)
+            task.delay(0.5, Pin)
+            for _, Item in Pages[Page] do
+                Box:AddButton({
+                    Text = Item.Label,
+                    Func = function()
+                        if Item.Target.Parent and State.Main and Item.Target:IsDescendantOf(State.Main) then
+                            PressForeign(Item.Target)
+                        else
+                            Library:Notify("That button is gone (the UI rebuilt itself). Press SplitToTabs again.", 3)
+                        end
+                    end,
+                })
+            end
+        end
+        Library:Notify(("Split into %d buttons in %d groups"):format(Count, #Order), 3)
+    end
+
+    local SplitButton = Groupbox:AddButton({
+        Text = "SplitToTabs",
+        Func = SplitToTabs,
+    })
+    SplitButton:SetVisible(false)
 
     Tab:Show()
 
@@ -9140,6 +9370,8 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     Scroller:Destroy()
                     PopOutButton:SetVisible(false)
                     FitButton:SetVisible(false)
+                    SplitButton:SetVisible(false)
+                    ClearSplit()
                     LoadPanel.Visible = true
                     BarBack.Visible = true
                     Host.Size = UDim2.new(1, 0, 0, 52)
@@ -9163,6 +9395,8 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 BarBack.Visible = true
                 Host.Size = UDim2.new(1, 0, 0, 52)
                 StatusLabel.Text = "The loaded UI was closed"
+                SplitButton:SetVisible(false)
+                ClearSplit()
                 task.delay(2, function()
                     if State.Main == nil and Tab.Button.Visible then
                         LeaveTab()
@@ -9173,6 +9407,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
 
         State.Refit = Refit
         FitButton:SetVisible(true)
+        SplitButton:SetVisible(true)
 
         --// Pop out: the UI floats in its own window; drag it back onto the main window to dock it \\--
         local PopoutConnections = {}

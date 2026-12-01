@@ -238,6 +238,39 @@ func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
 	return note, nil
 }
 
+func ramOf(pid uint32) uint64 {
+	h, err := syscall.OpenProcess(accessQueryLimited, false, pid)
+	if err != nil {
+		return 0
+	}
+	defer syscall.CloseHandle(h)
+	var m memoryCounters
+	m.Cb = uint32(unsafe.Sizeof(m))
+	if r, _, _ := procGetMemInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&m)), uintptr(m.Cb)); r != 0 {
+		return uint64(m.WorkingSetSize)
+	}
+	return 0
+}
+
+// Clear RAM: Windows moves the process's memory out of RAM; it stays running and takes back
+// only what it uses. Returns RAM before and after.
+func trimProcess(pid uint32) (uint64, uint64, error) {
+	if !isRoblox(pid) {
+		return 0, 0, fmt.Errorf("that isn't a Roblox process")
+	}
+	before := ramOf(pid)
+	h, err := syscall.OpenProcess(accessSetQuota|accessQueryLimited, false, pid)
+	if err != nil {
+		return before, before, fmt.Errorf("Windows didn't allow changing that process")
+	}
+	defer syscall.CloseHandle(h)
+	if r, _, e := procEmptyWorkingSet.Call(uintptr(h)); r == 0 {
+		return before, before, fmt.Errorf("couldn't clear RAM: %v", e)
+	}
+	time.Sleep(150 * time.Millisecond)
+	return before, ramOf(pid), nil
+}
+
 func killProcess(pid uint32) error {
 	if !isRoblox(pid) {
 		return fmt.Errorf("that isn't a Roblox process")

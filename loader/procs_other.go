@@ -56,6 +56,19 @@ func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
 	return "", fmt.Errorf("that isn't a Roblox process")
 }
 
+func trimProcess(pid uint32) (uint64, uint64, error) {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	for i := range fakeProcs {
+		if fakeProcs[i].PID == pid {
+			before := fakeProcs[i].RAM
+			fakeProcs[i].RAM = before / 4
+			return before, fakeProcs[i].RAM, nil
+		}
+	}
+	return 0, 0, fmt.Errorf("that isn't a Roblox process")
+}
+
 func killProcess(pid uint32) error {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()

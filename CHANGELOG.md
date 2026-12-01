@@ -1,3 +1,16 @@
+## 01.12.2026 (Rhyolite, update 39)
+
+```diff
+[fixes]
+- SplitToTabs: toggles like Auto Tap switched straight back off and didn't change the loaded UI (the row's hover
+- effect was pressed instead of the switch). Real buttons come first now, and each switch is checked: if the loaded
+- UI's toggle didn't change, the next way of pressing it is tried, and the one that works is remembered
++ SplitToTabs: sliders in the loaded UI (e.g. Taps per second) become Rhyolite sliders. Their range is found by
++ moving them to each end and back once; set by typing in their number box or pressing the bar at that spot
+- SplitToTabs: buttons with nothing connected (a title like "Tap Sim Reborn") are left out
+- SplitToTabs: tabs whose pages sit inside an extra frame weren't found, so everything ended up in one tab
+```
+
 ## 01.12.2026 (Rhyolite, update 38)
 
 ```diff

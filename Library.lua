@@ -8827,46 +8827,179 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         return Ok and Connections ~= nil and #Connections > 0
     end
 
-    -- presses the original control; works even while its page / this tab is hidden
-    local function PressForeign(Target)
-        local Fired = false
-        if firesignal then
-            if Target:IsA("GuiButton") then
-                for _, Signal in { Target.MouseButton1Click, Target.Activated } do
+    -- a pretend mouse press for libraries that listen to InputBegan / InputEnded
+    local function FakeInput(Point)
+        local Listeners = {}
+        local Input = {
+            UserInputType = Enum.UserInputType.MouseButton1,
+            UserInputState = Enum.UserInputState.Begin,
+            KeyCode = Enum.KeyCode.Unknown,
+            Position = Vector3.new(Point.X, Point.Y, 0),
+            Delta = Vector3.zero,
+        }
+        Input.Changed = {
+            Connect = function(_, Callback)
+                table.insert(Listeners, Callback)
+                return { Connected = true, Disconnect = function() end }
+            end,
+        }
+        function Input.Finish()
+            Input.UserInputState = Enum.UserInputState.End
+            for _, Callback in Listeners do
+                pcall(Callback, "UserInputState")
+            end
+        end
+        return Input
+    end
+    local function FireInput(Inst, Point)
+        local Input = FakeInput(Point)
+        pcall(firesignal, Inst.InputBegan, Input)
+        Input.Finish()
+        pcall(firesignal, Inst.InputEnded, Input)
+    end
+
+    -- every way to press a control: click signals on it and on buttons in its row first, then mouse
+    -- input on them (hover-only InputBegan handlers come last, so they aren't mistaken for the click)
+    local function ClickMethods(Target, Scope)
+        local Methods = {}
+        if not firesignal then
+            return Methods
+        end
+        Scope = Scope or Target
+        local List = Scope:GetDescendants()
+        table.insert(List, 1, Scope)
+        if Target ~= Scope then
+            table.insert(List, 1, Target)
+        end
+        local Done = {}
+        for _, Inst in List do
+            if Inst:IsA("GuiButton") and not Done[Inst] then
+                Done[Inst] = true
+                local Added = false
+                for _, Signal in { Inst.MouseButton1Click, Inst.Activated } do
                     if HasConnections(Signal) ~= false then
-                        pcall(firesignal, Signal)
-                        Fired = true
+                        table.insert(Methods, function()
+                            pcall(firesignal, Signal)
+                        end)
+                        Added = true
                         break
                     end
                 end
-                if not Fired and HasConnections(Target.MouseButton1Down) then
-                    pcall(firesignal, Target.MouseButton1Down)
-                    pcall(firesignal, Target.MouseButton1Up)
-                    Fired = true
+                if not Added and HasConnections(Inst.MouseButton1Down) then
+                    table.insert(Methods, function()
+                        local Center = Inst.AbsolutePosition + Inst.AbsoluteSize / 2
+                        pcall(firesignal, Inst.MouseButton1Down, Center.X, Center.Y)
+                        pcall(firesignal, Inst.MouseButton1Up, Center.X, Center.Y)
+                    end)
                 end
             end
-            if not Fired and HasConnections(Target.InputBegan) then
-                local Center = Target.AbsolutePosition + Target.AbsoluteSize / 2
-                local Input = {
-                    UserInputType = Enum.UserInputType.MouseButton1,
-                    UserInputState = Enum.UserInputState.Begin,
-                    KeyCode = Enum.KeyCode.Unknown,
-                    Position = Vector3.new(Center.X, Center.Y, 0),
-                    Delta = Vector3.zero,
-                }
-                pcall(firesignal, Target.InputBegan, Input)
-                Input.UserInputState = Enum.UserInputState.End
-                pcall(firesignal, Target.InputEnded, Input)
-                Fired = true
+        end
+        for _, Inst in List do
+            if Inst:IsA("GuiObject") and (HasConnections(Inst.InputBegan) or HasConnections(Inst.InputEnded)) then
+                table.insert(Methods, function()
+                    FireInput(Inst, Inst.AbsolutePosition + Inst.AbsoluteSize / 2)
+                end)
             end
         end
-        if not Fired and State.OnScreen and Target.AbsoluteSize.X > 0 then
+        return Methods
+    end
+
+    -- presses the original control; works even while its page / this tab is hidden
+    local function PressForeign(Target, Scope)
+        local Method = ClickMethods(Target, Scope)[1]
+        if Method then
+            Method()
+            return true
+        end
+        if State.OnScreen and Target.AbsoluteSize.X > 0 then
             Library:VirtualClick(Library:ToOurSpace(Target) + Target.AbsoluteSize / 2, Target)
-            Fired = true
+            return true
         end
-        if not Fired then
-            Library:Notify("Open this OffLoad tab so that button can be pressed", 3)
+        Library:Notify("Open this OffLoad tab so that button can be pressed", 3)
+        return false
+    end
+
+    -- Presses until Check() is true (trying each method in turn); remembers what worked.
+    -- Runs in the background; Busy is true while it works.
+    local function PressUntil(Target, Scope, Check, Memory)
+        Memory.Busy = os.clock()
+        task.spawn(function()
+            local Methods = ClickMethods(Target, Scope)
+            if State.OnScreen and Target.AbsoluteSize.X > 0 then
+                table.insert(Methods, function()
+                    Library:VirtualClick(Library:ToOurSpace(Target) + Target.AbsoluteSize / 2, Target)
+                end)
+            end
+            if Memory.Best and Methods[Memory.Best] then
+                table.insert(Methods, 1, table.remove(Methods, Memory.Best))
+            end
+            for Index, Method in Methods do
+                Method()
+                Memory.Busy = os.clock()
+                -- give its animation time before deciding it didn't work (so it isn't pressed twice)
+                local Worked = false
+                for _ = 1, 8 do
+                    task.wait(0.1)
+                    if Check() then
+                        Worked = true
+                        break
+                    end
+                end
+                if Worked then
+                    Memory.Best = Index
+                    Memory.Busy = nil
+                    return
+                end
+            end
+            Memory.Busy = nil
+            Library:Notify("Couldn't change that in the loaded UI. Open its OffLoad tab and try again.", 3)
+        end)
+    end
+
+    -- a slider in a row: the bar, its fill, and the number it shows
+    local function FindSlider(Scope)
+        for _, Bar in Scope:GetDescendants() do
+            if Bar:IsA("GuiObject") and not Bar:IsA("TextLabel") and not Bar:IsA("TextBox") then
+                local Size = Bar.AbsoluteSize
+                if Size.Y > 1 and Size.Y <= 24 and Size.X > Size.Y * 5 then
+                    for _, Fill in Bar:GetChildren() do
+                        if
+                            (Fill:IsA("Frame") or Fill:IsA("ImageLabel") or Fill:IsA("CanvasGroup"))
+                            and not (Bar:IsA("TextButton") and PlainText(Bar.Text) ~= "")
+                            and math.abs(Fill.AbsoluteSize.Y - Size.Y) <= 2
+                            and Fill.AbsoluteSize.X <= Size.X + 1
+                            and Fill.AbsolutePosition.X - Bar.AbsolutePosition.X <= 2
+                        then
+                            local ValueText
+                            for _, Inst in Scope:GetDescendants() do
+                                if Inst:IsA("TextBox") and Inst.Text:match("%d") then
+                                    ValueText = Inst
+                                    break
+                                end
+                            end
+                            if not ValueText then
+                                for _, Inst in Scope:GetDescendants() do
+                                    if Inst:IsA("TextLabel") and Inst.Text:match("^%s*%-?[%d%.,]+") then
+                                        ValueText = Inst
+                                        break
+                                    end
+                                end
+                            end
+                            -- without a number shown, only a part-filled bar is clearly a slider (not a button)
+                            local Ratio = Fill.AbsoluteSize.X / Size.X
+                            if ValueText or (Ratio > 0.02 and Ratio < 0.98) then
+                                return { Bar = Bar, Fill = Fill, Text = ValueText }
+                            end
+                        end
+                    end
+                end
+            end
         end
+        return nil
+    end
+    local function NumberIn(Text)
+        local Raw = tostring(Text or ""):gsub(",", ""):match("%-?%d+%.?%d*")
+        return Raw and tonumber(Raw)
     end
 
     --// matching controls: the loaded library's own element objects (exact values, works hidden) \\--
@@ -9032,6 +9165,112 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         return false
     end
 
+    local MakeSliderInfo
+    -- A slider read from the UI. Its range isn't shown, so it's measured once by moving it to each
+    -- end and putting it back. Set by pressing the bar at the right spot, or typing in its number box.
+    function MakeSliderInfo(Slider, Scope)
+        local Bar, Fill, ValueText = Slider.Bar, Slider.Fill, Slider.Text
+        local function Ratio()
+            return math.clamp(Fill.AbsoluteSize.X / math.max(Bar.AbsoluteSize.X, 1), 0, 1)
+        end
+        local function ReadRaw()
+            return ValueText and NumberIn(ValueText.Text) or nil
+        end
+        -- things on the bar that react to a press
+        local Pressables = { Bar }
+        for _, Inst in Scope:GetDescendants() do
+            if Inst ~= Bar and Inst:IsA("GuiObject") and (Inst:IsDescendantOf(Bar) or Bar:IsDescendantOf(Inst)) then
+                table.insert(Pressables, Inst)
+            end
+        end
+        local function PressAt(Fraction)
+            local Point = Vector2.new(Bar.AbsolutePosition.X + Bar.AbsoluteSize.X * Fraction, Bar.AbsolutePosition.Y + Bar.AbsoluteSize.Y / 2)
+            for _, Inst in Pressables do
+                if HasConnections(Inst.InputBegan) then
+                    FireInput(Inst, Point)
+                    return true
+                end
+                if Inst:IsA("GuiButton") and HasConnections(Inst.MouseButton1Down) then
+                    pcall(firesignal, Inst.MouseButton1Down, Point.X, Point.Y)
+                    pcall(firesignal, Inst.MouseButton1Up, Point.X, Point.Y)
+                    return true
+                end
+            end
+            return false
+        end
+        if not firesignal then
+            return nil
+        end
+
+        local Start, StartRatio = ReadRaw(), Ratio()
+        local Min, Max, Percent = nil, nil, ValueText == nil
+        if PressAt(-0.2) then
+            task.wait(0.3)
+            local Low, LowRatio = ReadRaw(), Ratio()
+            PressAt(1.2)
+            task.wait(0.3)
+            local High, HighRatio = ReadRaw(), Ratio()
+            if Percent then
+                if HighRatio - LowRatio > 0.5 then
+                    Min, Max = 0, 100
+                end
+            elseif Low and High and High > Low then
+                Min, Max = Low, High
+            end
+            -- put it back
+            if Min then
+                PressAt(Percent and StartRatio or ((Start or Min) - Min) / (Max - Min))
+                task.wait(0.2)
+            end
+        end
+        if not Min then
+            return nil
+        end
+        local Decimals = 0
+        for _, Value in { Start, Min, Max } do
+            local Fraction = tostring(Value or ""):match("%.(%d+)")
+            if Fraction then
+                Decimals = math.max(Decimals, math.min(#Fraction, 3))
+            end
+        end
+        local function Read()
+            if Percent then
+                return math.floor(Ratio() * 100 + 0.5)
+            end
+            return ReadRaw()
+        end
+        local Memory = {}
+        return {
+            Kind = "slider",
+            Min = Min,
+            Max = Max,
+            Rounding = Decimals,
+            Suffix = Percent and "%" or "",
+            Read = function()
+                if Memory.Busy and os.clock() - Memory.Busy < 1 then
+                    return nil
+                end
+                return Read()
+            end,
+            Write = function(Value)
+                Memory.Busy = os.clock()
+                -- a number box sets it exactly; otherwise press the bar at that spot
+                if ValueText and ValueText:IsA("TextBox") then
+                    ValueText.Text = tostring(Value)
+                    pcall(firesignal, ValueText.FocusLost, true)
+                    task.delay(0.3, function()
+                        local Now = Read()
+                        if Now and math.abs(Now - Value) > (Max - Min) * 0.02 then
+                            PressAt((Value - Min) / (Max - Min))
+                        end
+                    end)
+                else
+                    PressAt((Value - Min) / (Max - Min))
+                end
+            end,
+        }
+    end
+
     local function SplitToTabs()
         local Main = State.Main
         if not Main then
@@ -9061,13 +9300,20 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             -- HasRow: the label came from the row around it (a toggle / slider row), not the control itself
             table.insert(Items, { Target = Target, Row = Row or Target.Parent, HasRow = Row ~= nil, Label = Label:sub(1, 48), Page = PageOf(Target, Main) })
         end
-        for _, Inst in Main:GetDescendants() do
+        -- real buttons first, so a row's hover effect (InputBegan on the frame) isn't taken for its click
+        local Everything = Main:GetDescendants()
+        for _, Inst in Everything do
             if Inst:IsA("GuiButton") or Inst:IsA("TextBox") then
                 Add(Inst)
-            elseif
+            end
+        end
+        for _, Inst in Everything do
+            if
                 getconnections
                 and (Inst:IsA("Frame") or Inst:IsA("ImageLabel") or Inst:IsA("TextLabel"))
+                and Inst.AbsoluteSize.Y <= 90
                 and not Inst:FindFirstAncestorWhichIsA("GuiButton")
+                and not Inst:FindFirstChildWhichIsA("GuiButton", true)
                 and HasConnections(Inst.InputBegan)
             then
                 Add(Inst) -- libraries that make buttons from frames
@@ -9245,25 +9491,70 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             return #FindSwitches(Item.HasRow and Item.Row or Item.Target) == 0
         end
 
-        -- content pages: the biggest set of sibling pages (each tab's page sits next to the others)
-        local ByParent, Biggest = {}, nil
+        -- Content pages: the frame holding the most page-containing children is the page container;
+        -- each child is one tab's page (some UIs wrap each page's scroll area in another frame).
+        local Children, PageSet = {}, {}
         for _, Item in Items do
-            local Page = Item.Page
-            if Page and Page.Parent then
-                ByParent[Page.Parent] = ByParent[Page.Parent] or {}
-                if not table.find(ByParent[Page.Parent], Page) then
-                    table.insert(ByParent[Page.Parent], Page)
-                end
+            if Item.Page then
+                PageSet[Item.Page] = true
             end
         end
-        for _, Set in ByParent do
-            if #Set >= 2 and (not Biggest or #Set > #Biggest) then
-                Biggest = Set
+        for Page in PageSet do
+            local Node = Page
+            while Node and Node ~= Main and Node.Parent do
+                local Parent = Node.Parent
+                Children[Parent] = Children[Parent] or {}
+                Children[Parent][Node] = true
+                if Parent == Main then
+                    break
+                end
+                Node = Parent
+            end
+        end
+        local Container, BestCount = nil, 1
+        for Parent, Set in Children do
+            local Count = 0
+            for _ in Set do
+                Count += 1
+            end
+            if Count > BestCount or (Count == BestCount and Container and Parent:IsDescendantOf(Container)) then
+                Container, BestCount = Parent, Count
+            end
+        end
+        local UnitCache = {}
+        local function UnitOf(Item)
+            if UnitCache[Item] == nil then
+                local Unit = false
+                if Container then
+                    local Node = Item.Target
+                    while Node and Node ~= Main do
+                        if Node.Parent == Container then
+                            Unit = Node
+                            break
+                        end
+                        Node = Node.Parent
+                    end
+                end
+                UnitCache[Item] = Unit
+            end
+            return UnitCache[Item]
+        end
+        local Biggest
+        if Container then
+            Biggest = {}
+            for _, Item in Items do
+                local Unit = UnitOf(Item)
+                if Unit and not table.find(Biggest, Unit) then
+                    table.insert(Biggest, Unit)
+                end
+            end
+            if #Biggest < 2 then
+                Biggest = nil
             end
         end
         local GroupsByPage, GroupKeys = {}, {}
         for _, Item in Items do
-            local Key = Item.Page
+            local Key = UnitOf(Item) or Item.Page
             if GroupsByPage[Key] == nil then
                 GroupsByPage[Key] = {}
                 table.insert(GroupKeys, Key)
@@ -9297,22 +9588,53 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                             table.insert(Start, Page)
                         end
                     end
-                    local Map, Count = {}, 0
-                    for Position, TabItem in Group do
-                        PressForeign(TabItem.Target)
-                        task.wait(0.35)
+                    local function ShownNow()
                         local Shown, Number = nil, 0
                         for _, Page in Content do
                             if PageShown(Page) then
                                 Shown, Number = Page, Number + 1
                             end
                         end
-                        if Number == 1 and not Map[Shown] then
+                        return Number == 1 and Shown or nil
+                    end
+                    local Map, Count, Mapped = {}, 0, {}
+                    local Previous = ShownNow()
+                    for Position, TabItem in Group do
+                        PressForeign(TabItem.Target)
+                        task.wait(0.35)
+                        local Shown = ShownNow()
+                        -- only a press that switched the page tells us which page it's for
+                        if Shown and Shown ~= Previous and not Map[Shown] then
                             Map[Shown] = TabItem
+                            Mapped[TabItem] = true
                             Count += 1
                         end
-                        if Position >= 2 and Count == 0 then
+                        Previous = Shown or Previous
+                        if Position >= 3 and Count == 0 then
                             break -- not switching pages: these aren't tab buttons
+                        end
+                    end
+                    -- the page that was showing at the start didn't change when its own button was
+                    -- pressed; switch away, then find which button brings it back
+                    if Count >= 1 then
+                        for _, Page in Content do
+                            if not Map[Page] then
+                                local Away = next(Mapped)
+                                for _, TabItem in Group do
+                                    if not Mapped[TabItem] and Away then
+                                        PressForeign(Away.Target)
+                                        task.wait(0.3)
+                                        PressForeign(TabItem.Target)
+                                        task.wait(0.35)
+                                        if ShownNow() == Page then
+                                            Map[Page] = TabItem
+                                            Mapped[TabItem] = true
+                                            Count += 1
+                                            break
+                                        end
+                                    end
+                                end
+                            end
                         end
                     end
                     if Count == 0 and #Group == #Content then
@@ -9381,9 +9703,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         local Other
         for _, Item in Items do
             if not InTabBar[Item] then
-                local Entry = Item.Page and PlanOf[Item.Page]
+                local Unit = UnitOf(Item)
+                local Entry = Unit and PlanOf[Unit]
                 -- with tabs found, things outside every page are window chrome (title etc.)
-                if not Entry and not (TabBar and not Item.Page) then
+                if not Entry and not (TabBar and not Unit) then
                     Other = Other or NewTab(TabBar and "More" or (TabName .. " Split"), nil)
                     Entry = Other
                 end
@@ -9473,6 +9796,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         local Synced = {} -- { Element, Read, Multi }
         local Counts = { toggle = 0, slider = 0, dropdown = 0, input = 0, button = 0, skipped = 0 }
         local Number = 0
+        local UsedBars = {}
 
         local function Register(Element, Registry, Idx)
             SplitOwned[Element] = true
@@ -9563,7 +9887,29 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
 
                 if not Info then
                     -- no element object: work from the UI
-                    if Item.Target:IsA("TextBox") then
+                    local Scope = Item.HasRow and Item.Row or Item.Target
+                    -- a slider first (the control found may be its number box), in the row or just around it
+                    local Slider
+                    for _, Around in { Scope, Scope.Parent } do
+                        if Around and Around ~= Main and Around ~= Item.Page and Around:IsA("GuiObject") and Around.AbsoluteSize.Y <= 90 then
+                            Slider = FindSlider(Around)
+                            if Slider then
+                                Scope = Around
+                                break
+                            end
+                        end
+                    end
+                    if Slider then
+                        if UsedBars[Slider.Bar] then
+                            continue -- another control of the same slider
+                        end
+                        UsedBars[Slider.Bar] = true
+                        Info = MakeSliderInfo(Slider, Scope)
+                        if not Info then
+                            Counts.skipped += 1
+                            continue -- couldn't move it from here: use the live view for it
+                        end
+                    elseif Item.Target:IsA("TextBox") then
                         Info = {
                             Kind = "input",
                             Read = function()
@@ -9579,7 +9925,6 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     else
                         -- the switch inside the control (or its row); exactly one, so a section
                         -- full of toggles doesn't count as one
-                        local Scope = Item.HasRow and Item.Row or Item.Target
                         local Track, Knob
                         if Scope.AbsoluteSize.Y <= 90 then
                             local Switches = FindSwitches(Scope)
@@ -9588,32 +9933,34 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                             end
                         end
                         if Track then
-                            local PressedAt = 0
+                            local Memory = {}
                             local function IsOn()
                                 return Knob.AbsolutePosition.X + Knob.AbsoluteSize.X / 2 > Track.AbsolutePosition.X + Track.AbsoluteSize.X / 2
                             end
                             Info = {
                                 Kind = "toggle",
                                 Read = function()
-                                    if os.clock() - PressedAt < 0.7 then
-                                        return nil -- still animating
+                                    if Memory.Busy and os.clock() - Memory.Busy < 3 then
+                                        return nil -- still switching
                                     end
                                     return IsOn()
                                 end,
                                 Write = function(NewValue)
-                                    if IsOn() ~= NewValue then
-                                        PressedAt = os.clock()
-                                        PressForeign(Item.Target)
+                                    if IsOn() ~= NewValue and not Memory.Busy then
+                                        PressUntil(Item.Target, Scope, function()
+                                            return IsOn() == NewValue
+                                        end, Memory)
                                     end
                                 end,
                             }
-                        elseif Scope.AbsoluteSize.Y <= 90 and LooksLikeSlider(Scope) then
-                            Counts.skipped += 1
-                            continue -- a slider we can't read: use the live view for it
                         end
                     end
                 end
 
+                if not Info and getconnections and #ClickMethods(Item.Target, Item.Target) == 0 then
+                    Counts.skipped += 1
+                    continue -- nothing happens when it's pressed (a title, a label)
+                end
                 local Kind = Info and Info.Kind or "button"
                 Counts[Kind] += 1
                 if Kind == "toggle" then
@@ -9750,7 +10097,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         end
         local Text = ("Split into %d tab%s: "):format(#SplitTabs, #SplitTabs == 1 and "" or "s") .. table.concat(Parts, ", ")
         if Counts.skipped > 0 then
-            Text ..= (" (%d slider%s couldn't be read; use the live view for those)"):format(Counts.skipped, Counts.skipped > 1 and "s" or "")
+            Text ..= (" (%d left out: labels that do nothing, or sliders it couldn't move)"):format(Counts.skipped)
         end
         Library:Notify(Text, 4)
     end

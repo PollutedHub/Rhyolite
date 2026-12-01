@@ -30,6 +30,7 @@ type loadState struct {
 	begun   time.Time
 	joined  time.Time
 	doneAt  time.Time
+	leftAt  time.Time // left a server; finishes unless it joins another soon (teleports)
 }
 
 type logTail struct {
@@ -226,9 +227,10 @@ func tickLoading(starts map[uint32]int64) {
 				var place int64
 				fmt.Sscan(string(m[1]), &place)
 				coverNote("Roblox %d joining place %d", pid, place)
-				if st := loading.active; st.waitingFor(pid) && st.Step == 0 {
-					// the launch that was "Starting Roblox" is now joining: same screen carries on
-					st.PID, st.PlaceID = pid, place
+				if st := loading.active; st.waitingFor(pid) {
+					// the same launch carries on: "Starting Roblox" now joining, or a teleport /
+					// server move while it was still loading
+					st.PID, st.PlaceID, st.leftAt = pid, place, time.Time{}
 					st.to(1, "Joining the server", now)
 				} else {
 					loading.active = &loadState{PID: pid, Step: 1, Stage: "Joining the server", PlaceID: place, Since: now.UnixMilli(), StepAt: now.UnixMilli(), begun: now}
@@ -243,7 +245,10 @@ func tickLoading(starts map[uint32]int64) {
 			switch {
 			// (on a teleport the old server's disconnect is logged just after the new join)
 			case hasAny(line, leftHint) && st.Step >= 1 && now.Sub(time.UnixMilli(st.StepAt)) > 4*time.Second:
-				st.finish("Left the game")
+				if st.leftAt.IsZero() {
+					st.leftAt = now
+					coverNote("Roblox %d left a server; waiting to see if it joins another", pid)
+				}
 			case st.Step == 1 && hasAny(line, joinedHint):
 				st.to(2, "Loading the game", now)
 				st.joined = now
@@ -262,6 +267,8 @@ func tickLoading(starts map[uint32]int64) {
 			st.finish("Roblox didn't start") // the launch never opened Roblox
 		case st.PID != 0 && !alive:
 			st.finish("Closed")
+		case !st.leftAt.IsZero() && now.Sub(st.leftAt) > 12*time.Second:
+			st.finish("Left the game")
 		case st.Step == 0 && now.Sub(st.begun) > 90*time.Second:
 			st.finish("Ready") // Roblox opened but isn't joining a game (e.g. just the Roblox app)
 		case st.Step >= 1 && now.Sub(time.UnixMilli(st.Since)) > 180*time.Second:

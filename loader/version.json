@@ -1,6 +1,6 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "2f1ffbdc8737ffe8121677bf4966b362d025a94691f2e71ed2fb017f5c0d0f2c",
-  "notes": "Loading screen waits until Roblox's loading screen has finished"
+  "sha256": "079c1e448bac86dc18d24d3bef61303c16a4272aaa0d31b8793b821c038b2514",
+  "notes": "Loading screen fits Roblox exactly and stays through server moves"
 }

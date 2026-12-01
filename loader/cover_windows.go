@@ -27,6 +27,8 @@ var (
 	procGetForegroundWindow      = user32DLL.NewProc("GetForegroundWindow")
 	procSetDpiAwarenessContext   = user32DLL.NewProc("SetProcessDpiAwarenessContext")
 	procSystemParametersInfoW    = user32DLL.NewProc("SystemParametersInfoW")
+	procSetWindowRgn             = user32DLL.NewProc("SetWindowRgn")
+	procCreateRectRgn            = syscall.NewLazyDLL("gdi32.dll").NewProc("CreateRectRgn")
 )
 
 type winRect struct{ L, T, R, B int32 }
@@ -144,6 +146,8 @@ var cover struct {
 	owner     uintptr
 	free      bool     // no Roblox window yet: placed on its own
 	lastArea  [4]int32 // where Roblox's game area last was (where it'll likely open again)
+	region    [4]int32 // the part of the cover window left visible (its page area)
+	parked    bool     // moved off screen instead of hidden (re-showing a hidden browser window isn't reliable)
 	following bool
 	lastShown time.Time
 	startedAt time.Time
@@ -227,6 +231,20 @@ func placeCover() {
 		const noZOrderNoActivate = 0x0004 | 0x0010
 		procSetWindowPos.Call(h, 0, uintptr(nx), uintptr(ny), uintptr(nw), uintptr(nh), noZOrderNoActivate)
 	}
+	// only the page area is visible: the cover's own title bar and edges are cut away, so it is
+	// exactly the size of Roblox's game area and Roblox's title bar stays usable
+	want := [4]int32{left, top, left + w, top + hgt}
+	if cover.region != want {
+		rgn, _, _ := procCreateRectRgn.Call(uintptr(want[0]), uintptr(want[1]), uintptr(want[2]), uintptr(want[3]))
+		if rgn != 0 {
+			if ok, _, _ := procSetWindowRgn.Call(h, rgn, 1); ok != 0 {
+				cover.region = want
+			} else {
+				coverNote("couldn't trim the loading window's title bar")
+				cover.region = want // don't retry every frame
+			}
+		}
+	}
 }
 
 func overlayShow(pid uint32) {
@@ -266,12 +284,13 @@ func overlayShow(pid uint32) {
 		}
 		coverNote("loading window starting (%s)", filepath.Base(path))
 		cover.cmd, cover.exited, cover.hwnd, cover.shown, cover.owner = cmd, false, 0, false, 0
+		cover.region, cover.parked = [4]int32{}, false
 		cover.startedAt = time.Now()
 		go func(c *exec.Cmd) {
 			c.Wait()
 			cover.Lock()
 			if cover.cmd == c {
-				cover.exited, cover.hwnd, cover.shown = true, 0, false
+				cover.exited, cover.hwnd, cover.shown, cover.parked = true, 0, false, false
 			}
 			cover.Unlock()
 		}(cmd)
@@ -298,6 +317,9 @@ func overlayShow(pid uint32) {
 			const noMoveNoSizeNoActivate = 0x0001 | 0x0002 | 0x0010
 			procSetWindowPos.Call(cover.hwnd, 0, 0, 0, 0, 0, noMoveNoSizeNoActivate) // HWND_TOP: above Roblox now
 		}
+	}
+	if !cover.shown && cover.parked {
+		cover.parked, cover.shown = false, true // placeCover below puts it back
 	}
 	if !cover.shown {
 		if target == 0 {
@@ -336,8 +358,10 @@ func overlayHide() {
 		return
 	}
 	front, _, _ := procGetForegroundWindow.Call()
-	procShowWindow.Call(cover.hwnd, 0) // SW_HIDE
-	cover.shown = false
+	// parked off screen, still running, so it's back instantly for the next join or teleport
+	const noSizeNoZOrderNoActivate = 0x0001 | 0x0004 | 0x0010
+	procSetWindowPos.Call(cover.hwnd, 0, uintptr(^uintptr(31999)), uintptr(^uintptr(31999)), 0, 0, noSizeNoZOrderNoActivate) // -32000
+	cover.shown, cover.parked = false, true
 	if front == cover.hwnd && cover.target != 0 {
 		procSetForegroundWindow.Call(cover.target) // give the keyboard back to Roblox
 	}

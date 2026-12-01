@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 45)
+
+```diff
+[RhyoliteLoader 1.22.0]
+- The loading screen's own title bar stuck out above Roblox. It's now cut to exactly Roblox's game area, and
+- Roblox's title bar stays usable
+- When a game moved you to another server while loading, the loading screen ended ("Left the game") and didn't
+- come back for the new server. A server move or teleport now carries on the same loading screen
+~ Between joins the loading window is parked off screen instead of hidden, so it always comes back
+```
+
 ## 01.12.2026 (Rhyolite, update 44)
 
 ```diff

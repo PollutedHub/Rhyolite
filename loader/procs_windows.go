@@ -79,11 +79,27 @@ func robloxPIDs() []uint32 {
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	var out []uint32
 	for err = syscall.Process32First(snap, &entry); err == nil; err = syscall.Process32Next(snap, &entry) {
-		if strings.EqualFold(syscall.UTF16ToString(entry.ExeFile[:]), "RobloxPlayerBeta.exe") {
+		if strings.EqualFold(syscall.UTF16ToString(entry.ExeFile[:]), "RobloxPlayerBeta.exe") && !exited(entry.ProcessID, entry.Threads) {
 			out = append(out, entry.ProcessID)
 		}
 	}
 	return out
+}
+
+// A Roblox that has closed can stay in Windows' process list while any program still holds a
+// handle to it (an executor, a crash handler, our own Strict cap job): no threads, ~1 MB, 0% CPU,
+// and closing it does nothing. Those aren't running, so they aren't listed.
+func exited(pid uint32, threads uint32) bool {
+	if threads == 0 {
+		return true
+	}
+	h, err := syscall.OpenProcess(accessQueryLimited, false, pid)
+	if err != nil {
+		return false // can't tell; keep it
+	}
+	defer syscall.CloseHandle(h)
+	var code uint32
+	return syscall.GetExitCodeProcess(h, &code) == nil && code != 259 // STILL_ACTIVE
 }
 
 func isRoblox(pid uint32) bool {

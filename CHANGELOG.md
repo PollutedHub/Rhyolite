@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 81)
+
+```diff
+[RhyoliteLoader 1.46.1]
+- Windows: Robloxes that had already closed could stay listed as launched (1 MB RAM, 0% CPU) and
+- couldn't be closed. Windows keeps a closed process around while any program still holds on to it
+- (an executor, a crash handler, the Strict cap); those are no longer listed, and the app lets go of
+- its own hold on them
+```
+
 ## 01.12.2026 (Rhyolite, update 80)
 
 ```diff

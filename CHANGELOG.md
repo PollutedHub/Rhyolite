@@ -1,3 +1,11 @@
+## 01.12.2026 (Rhyolite, update 27)
+
+```diff
+[fixes]
+- After RhyoliteLoader updated itself, an open window kept the old page (new features missing until reloaded)
++ 1.8.1: the window reloads itself after an update, and the page is never cached
+```
+
 ## 01.12.2026 (Rhyolite, update 26)
 
 ```diff

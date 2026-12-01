@@ -1,6 +1,6 @@
 {
-  "version": "1.8.0",
+  "version": "1.8.1",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "555d757a41165b7cac5d283649d6bb07cedfe41c5213f8ed75ac26847155a355",
-  "notes": "Checks for updates while open, on relaunch, and from the footer"
+  "sha256": "152ab6699b890e5a818c1083841b17dbacdf1a4931ac346b10fd7b4ff0720864",
+  "notes": "Window reloads itself after an update"
 }

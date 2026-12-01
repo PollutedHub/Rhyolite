@@ -205,7 +205,8 @@ function handle(m) {
     }
     case "hint": toast(m.text); break;
     case "version":
-      if (S.version && S.version !== m.version) toast("Updated to v" + m.version);
+      // the app updated itself: this page is still the old one, so load the new one
+      if (S.version && S.version !== m.version) { sessionStorage.setItem("justUpdated", m.version); location.reload(); return; }
       S.version = m.version; $("#ver").textContent = "v" + m.version; break;
     case "update":
       if (m.state === "downloading") toast("Downloading update v" + m.version + "...");
@@ -632,6 +633,7 @@ function renderLoader() {
 }
 
 connect(); renderAll();
+{ const u = sessionStorage.getItem("justUpdated"); if (u) { sessionStorage.removeItem("justUpdated"); setTimeout(() => toast("Updated to v" + u), 400); } }
 </script>
 </body>
 </html>

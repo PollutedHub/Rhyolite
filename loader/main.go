@@ -233,7 +233,12 @@ func main() {
 	hub := NewHub()
 	page, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServer(http.FS(page)))
+	files := http.FileServer(http.FS(page))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// never keep an old copy of the page: after an update the window must get the new one
+		w.Header().Set("Cache-Control", "no-store")
+		files.ServeHTTP(w, r)
+	}))
 	mux.HandleFunc("/asset/", serveAsset)
 	mux.HandleFunc("/game", func(w http.ResponseWriter, r *http.Request) {
 		if !originOK(r, false) {

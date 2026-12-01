@@ -311,6 +311,10 @@ func launchRoblox(placeID int64, jobID, link string) error {
 	}
 
 	applyLaunchSettings() // render mode / fullscreen, written just before Roblox starts
+	if placeID == 0 {
+		placeID = parsePlaceID(link)
+	}
+	noteLaunch(placeID) // loading screen up straight away
 	if path := os.Getenv("RHYOLITELOADER_TEST_LAUNCH"); path != "" {
 		noteLaunched()
 		return os.WriteFile(path, []byte(target+"\n"), 0o644)

@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 42)
+
+```diff
+[RhyoliteLoader 1.19.0]
++ The loading screen goes up the moment you press Launch ("Starting Roblox"), before Roblox has opened, and
++ moves onto Roblox's window as soon as it appears. Also shows when Roblox is started from the website
+~ Before Roblox has a window it shows where Roblox's window was last time (or the middle of the screen)
+```
+
 ## 01.12.2026 (Rhyolite, update 41)
 
 ```diff

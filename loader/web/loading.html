@@ -55,7 +55,7 @@ body.out{animation:out .7s ease forwards}
   <div class="status" id="status">Starting Roblox...</div>
   <div class="bar"><i id="fill"></i></div>
   <div class="pct" id="pct">0%</div>
-  <div class="steps"><span id="s1">Joining</span><span id="s2">Loading</span><span id="s3">Ready</span></div>
+  <div class="steps"><span id="s0">Starting</span><span id="s1">Joining</span><span id="s2">Loading</span><span id="s3">Ready</span></div>
 </div>
 <div class="brand">RHYOLITE</div>
 <button class="skip" id="skip">Skip</button>
@@ -85,7 +85,7 @@ async function poll() {
     const j = await (await fetch("/roblox/loading", { cache: "no-store" })).json();
     if (!j.state) return;
     const st = j.state;
-    const k = st.pid + ":" + st.since;
+    const k = String(st.since); // the same launch keeps its progress as it moves from step to step
     if (k !== key) { // a new join (or teleport): start over
       key = k; shown = 0; outAt = 0; document.body.classList.remove("out");
       $("game").classList.remove("on");
@@ -106,11 +106,12 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, .2); last = now;
   let target = 0.06, label = "Starting Roblox...";
   if (state) {
-    const age = (Date.now() - state.since) / 1000;
-    if (state.step === 1) { target = 0.1 + Math.min(age / 10, 1) * 0.22; label = "Joining the server..."; }
+    const age = (Date.now() - (state.stepAt || state.since)) / 1000;
+    if (state.step === 0) { target = 0.02 + (1 - Math.exp(-age / 6)) * 0.12; label = "Starting Roblox..."; }
+    else if (state.step === 1) { target = 0.15 + Math.min(age / 10, 1) * 0.17; label = "Joining the server..."; }
     else if (state.step === 2) { target = 0.34 + (1 - Math.exp(-age / 9)) * 0.6; label = "Loading the game..."; }
     else { target = 1; label = state.stage === "Ready" ? "Ready" : state.stage; }
-    for (let i = 1; i <= 3; i++) { const s = $("s" + i); s.className = state.step > i || state.step === 3 ? "done" + (i === 3 ? " on" : "") : state.step === i ? "on" : ""; }
+    for (let i = 0; i <= 3; i++) { const s = $("s" + i); s.className = state.step > i || state.step === 3 ? "done" + (i === 3 ? " on" : "") : state.step === i ? "on" : ""; }
   }
   shown += (Math.max(target, shown) - shown) * Math.min(dt * (target === 1 ? 8 : 2.5), 1);
   $("fill").style.width = (shown * 100).toFixed(1) + "%";

@@ -26,6 +26,7 @@ var (
 	procSetWindowLongPtrW        = user32DLL.NewProc("SetWindowLongPtrW")
 	procGetForegroundWindow      = user32DLL.NewProc("GetForegroundWindow")
 	procSetDpiAwarenessContext   = user32DLL.NewProc("SetProcessDpiAwarenessContext")
+	procSystemParametersInfoW    = user32DLL.NewProc("SystemParametersInfoW")
 )
 
 type winRect struct{ L, T, R, B int32 }
@@ -141,6 +142,8 @@ var cover struct {
 	target    uintptr
 	shown     bool
 	owner     uintptr
+	free      bool     // no Roblox window yet: placed on its own
+	lastArea  [4]int32 // where Roblox's game area last was (where it'll likely open again)
 	following bool
 	lastShown time.Time
 	startedAt time.Time
@@ -160,15 +163,46 @@ func findCoverWindow() uintptr {
 	return found
 }
 
-// puts the cover's page area exactly over Roblox's game area (cover locked)
+// Where the cover goes before Roblox has a window: where Roblox's game area was last time, or a
+// 16:9 box in the middle of the main screen.
+func freeArea() (x, y, w, h int32) {
+	if a := cover.lastArea; a[2] > 0 {
+		return a[0], a[1], a[2], a[3]
+	}
+	var work winRect
+	procSystemParametersInfoW.Call(0x0030, 0, uintptr(unsafe.Pointer(&work)), 0) // SPI_GETWORKAREA
+	ww, wh := work.R-work.L, work.B-work.T
+	if ww <= 0 || wh <= 0 {
+		ww, wh = 1280, 720
+	}
+	w = ww * 3 / 4
+	h = w * 9 / 16
+	if h > wh*3/4 {
+		h = wh * 3 / 4
+		w = h * 16 / 9
+	}
+	return work.L + (ww-w)/2, work.T + (wh-h)/2, w, h
+}
+
+// puts the cover's page area exactly over Roblox's game area, or on its own until Roblox has a
+// window (cover locked)
 func placeCover() {
 	h, target := cover.hwnd, cover.target
-	if h == 0 || target == 0 || iconic(target) {
+	if h == 0 {
 		return
 	}
-	x, y, w, hgt := clientArea(target)
-	if w < 50 || hgt < 50 {
-		return
+	var x, y, w, hgt int32
+	if cover.free || target == 0 {
+		x, y, w, hgt = freeArea()
+	} else {
+		if iconic(target) {
+			return
+		}
+		x, y, w, hgt = clientArea(target)
+		if w < 50 || hgt < 50 {
+			return
+		}
+		cover.lastArea = [4]int32{x, y, w, hgt}
 	}
 	// the cover's own frame (its title bar sits above the game area, over Roblox's title bar)
 	wr := rectOf(h)
@@ -185,17 +219,25 @@ func placeCover() {
 func overlayShow(pid uint32) {
 	cover.Lock()
 	defer cover.Unlock()
-	target := robloxWindow(pid)
-	if target == 0 {
-		return // Roblox's window isn't up yet
+	var target uintptr
+	if pid != 0 {
+		target = robloxWindow(pid)
 	}
+	// Roblox is still starting (no window yet): the cover shows on its own, then moves onto
+	// Roblox's window the moment there is one
+	cover.free = target == 0
 	cover.target = target
 	if cover.cmd == nil || cover.exited {
 		path, _ := findBrowser()
 		if path == "" {
 			return
 		}
-		x, y, w, h := clientArea(target)
+		var x, y, w, h int32
+		if target != 0 {
+			x, y, w, h = clientArea(target)
+		} else {
+			x, y, w, h = freeArea()
+		}
 		dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "RhyoliteLoader", "cover")
 		cmd := exec.Command(path,
 			"--app="+PageURL+"loading.html",
@@ -229,9 +271,18 @@ func overlayShow(pid uint32) {
 	if cover.owner != target {
 		procSetWindowLongPtrW.Call(cover.hwnd, ^uintptr(7), target) // GWLP_HWNDPARENT (-8)
 		cover.owner = target
+		if target != 0 {
+			const noMoveNoSizeNoActivate = 0x0001 | 0x0002 | 0x0010
+			procSetWindowPos.Call(cover.hwnd, 0, 0, 0, 0, 0, noMoveNoSizeNoActivate) // HWND_TOP: above Roblox now
+		}
 	}
 	if !cover.shown {
-		procShowWindow.Call(cover.hwnd, 8) // SW_SHOWNA: show without taking focus
+		if target == 0 {
+			procShowWindow.Call(cover.hwnd, 5) // SW_SHOW: Roblox isn't open yet, so it can come to the front
+			procSetForegroundWindow.Call(cover.hwnd)
+		} else {
+			procShowWindow.Call(cover.hwnd, 8) // SW_SHOWNA: show without taking focus from Roblox
+		}
 		cover.shown = true
 	}
 	cover.lastShown = time.Now()

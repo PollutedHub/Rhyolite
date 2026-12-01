@@ -1,6 +1,6 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "8b9a20d1fa89348c11f12459c12ac8a1afdb14454237e4afe9aa08ab954745db",
-  "notes": "Rhyolite loading screen over Roblox's, close Roblox fully (no system tray), Options pages"
+  "sha256": "189abf4684c8c54c27b60e4396beb362bba16771130f8b7a8126b9e7eb0586af",
+  "notes": "Loading screen shows as soon as you press Launch"
 }

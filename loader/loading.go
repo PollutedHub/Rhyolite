@@ -20,10 +20,11 @@ import (
 
 type loadState struct {
 	PID     uint32 `json:"pid"`
-	Step    int    `json:"step"` // 1 joining the server, 2 loading the game, 3 ready
+	Step    int    `json:"step"` // 0 starting Roblox, 1 joining the server, 2 loading the game, 3 ready
 	Stage   string `json:"stage"`
 	PlaceID int64  `json:"placeId"`
-	Since   int64  `json:"since"`  // unix ms the join started
+	Since   int64  `json:"since"`  // unix ms this launch / join started (the page starts over when it changes)
+	StepAt  int64  `json:"stepAt"` // unix ms the current step started
 	Loaded  int64  `json:"loaded"` // unix ms it finished (0 while loading)
 	begun   time.Time
 	joined  time.Time
@@ -41,6 +42,30 @@ var loading struct {
 	tails   map[uint32]*logTail
 	active  *loadState
 	skipped bool
+	seen    map[uint32]bool // Roblox processes seen so far (a new one means Roblox is starting)
+	ticked  bool
+}
+
+// noteLaunch: the app is launching Roblox; the cover goes up straight away ("Starting Roblox")
+func noteLaunch(place int64) {
+	if !cachedLaunchSettings().Cover {
+		return
+	}
+	now := time.Now()
+	loading.Lock()
+	loading.active = &loadState{Step: 0, Stage: "Starting Roblox", PlaceID: place, Since: now.UnixMilli(), StepAt: now.UnixMilli(), begun: now}
+	loading.skipped = false
+	loading.Unlock()
+}
+
+// (loading locked) moves the current launch to a step, keeping the same launch for the page
+func (st *loadState) to(step int, stage string, now time.Time) {
+	st.Step, st.Stage, st.StepAt = step, stage, now.UnixMilli()
+}
+
+// (loading locked) is there a launch / join in progress that this pid's lines belong to
+func (st *loadState) waitingFor(pid uint32) bool {
+	return st != nil && st.Loaded == 0 && (st.PID == pid || st.PID == 0)
 }
 
 var (
@@ -123,7 +148,33 @@ func tickLoading(starts map[uint32]int64) {
 	if loading.tails == nil {
 		loading.tails = map[uint32]*logTail{}
 	}
+	if loading.seen == nil {
+		loading.seen = map[uint32]bool{}
+	}
 	now := time.Now()
+	// a Roblox that just started (from the app, the website or anywhere): "Starting Roblox"
+	for pid, started := range starts {
+		if loading.seen[pid] {
+			continue
+		}
+		loading.seen[pid] = true
+		if !loading.ticked || now.Sub(time.UnixMilli(started)) > 20*time.Second {
+			continue
+		}
+		if st := loading.active; st != nil && st.Loaded == 0 && st.PID == 0 {
+			st.PID = pid // the app's launch: this is its Roblox
+		} else if st == nil || st.Loaded != 0 {
+			loading.active = &loadState{PID: pid, Step: 0, Stage: "Starting Roblox", Since: now.UnixMilli(), StepAt: now.UnixMilli(), begun: now}
+			loading.skipped = false
+		}
+	}
+	for pid := range loading.seen {
+		if _, ok := starts[pid]; !ok {
+			delete(loading.seen, pid)
+		}
+	}
+	loading.ticked = true
+
 	for pid, started := range starts {
 		t := loading.tails[pid]
 		if t == nil {
@@ -144,8 +195,14 @@ func tickLoading(starts map[uint32]int64) {
 			if m := joinLine.FindSubmatch(line); m != nil {
 				var place int64
 				fmt.Sscan(string(m[1]), &place)
-				loading.active = &loadState{PID: pid, Step: 1, Stage: "Joining the server", PlaceID: place, Since: now.UnixMilli(), begun: now}
-				loading.skipped = false
+				if st := loading.active; st.waitingFor(pid) && st.Step == 0 {
+					// the launch that was "Starting Roblox" is now joining: same screen carries on
+					st.PID, st.PlaceID = pid, place
+					st.to(1, "Joining the server", now)
+				} else {
+					loading.active = &loadState{PID: pid, Step: 1, Stage: "Joining the server", PlaceID: place, Since: now.UnixMilli(), StepAt: now.UnixMilli(), begun: now}
+					loading.skipped = false
+				}
 				continue
 			}
 			st := loading.active
@@ -158,7 +215,8 @@ func tickLoading(starts map[uint32]int64) {
 			case hasAny(line, leftHint):
 				st.finish("Left the game")
 			case st.Step == 1 && hasAny(line, joinedHint):
-				st.Step, st.Stage, st.joined = 2, "Loading the game", now
+				st.to(2, "Loading the game", now)
+				st.joined = now
 			}
 		}
 	}
@@ -170,8 +228,12 @@ func tickLoading(starts map[uint32]int64) {
 	if st := loading.active; st != nil && st.Loaded == 0 {
 		_, alive := starts[st.PID]
 		switch {
-		case !alive:
+		case st.PID == 0 && now.Sub(st.begun) > 45*time.Second:
+			st.finish("Roblox didn't start") // the launch never opened Roblox
+		case st.PID != 0 && !alive:
 			st.finish("Closed")
+		case st.Step == 0 && now.Sub(st.begun) > 90*time.Second:
+			st.finish("Ready") // Roblox opened but isn't joining a game (e.g. just the Roblox app)
 		case st.Step == 2 && now.Sub(st.joined) > 35*time.Second:
 			st.finish("Ready") // Roblox didn't log the end of loading; it's long done by now
 		case now.Sub(st.begun) > 120*time.Second:

@@ -33,7 +33,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.7" }
+local Bridge = { Running = true, Version = "1.8" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1023,14 +1023,70 @@ local function CurrentJump(Humanoid)
     return math.sqrt(2 * workspace.Gravity * Humanoid.JumpHeight)
 end
 
+--// saved settings (executor workspace): keybinds, step sizes, chosen speed / jump \\--
+local UserInputService = cloneref(game:GetService("UserInputService"))
+local SaveFile = "RhyoliteLoader/player.json"
+local Settings = {
+    binds = { speedUp = "Equals", speedDown = "Minus", jumpUp = "RightBracket", jumpDown = "LeftBracket", noclip = "N" },
+    speedStep = 5,
+    jumpStep = 10,
+    walkspeed = nil,
+    jumppower = nil,
+}
+pcall(function()
+    if isfile and isfile(SaveFile) then
+        local Saved = HttpService:JSONDecode(readfile(SaveFile))
+        if typeof(Saved) == "table" then
+            for Key, Value in Saved do
+                if Key == "binds" and typeof(Value) == "table" then
+                    for Name, Bind in Value do
+                        Settings.binds[Name] = Bind ~= "" and Bind or nil
+                    end
+                else
+                    Settings[Key] = Value
+                end
+            end
+        end
+    end
+end)
+Mods.WalkSpeed = tonumber(Settings.walkspeed)
+Mods.JumpPower = tonumber(Settings.jumppower)
+
+local SavePending = false
+local function SaveSettings()
+    if SavePending or not writefile then
+        return
+    end
+    SavePending = true
+    task.delay(0.5, function()
+        SavePending = false
+        pcall(function()
+            if makefolder and isfolder and not isfolder("RhyoliteLoader") then
+                makefolder("RhyoliteLoader")
+            end
+            local Out = table.clone(Settings)
+            Out.binds = {}
+            for Name, Bind in Settings.binds do
+                Out.binds[Name] = Bind or ""
+            end
+            writefile(SaveFile, HttpService:JSONEncode(Out))
+        end)
+    end)
+end
+
 local function PlayerState()
     local Humanoid = MyHumanoid()
-    return {
-        type = "playerState",
-        walkspeed = Mods.WalkSpeed or (Humanoid and Round(Humanoid.WalkSpeed)) or 16,
-        jumppower = Mods.JumpPower or (Humanoid and Round(CurrentJump(Humanoid))) or 50,
-        noclip = Mods.Noclip,
+    local Values = {
+        ["p:walkspeed"] = Mods.WalkSpeed or (Humanoid and Round(Humanoid.WalkSpeed)) or 16,
+        ["p:jumppower"] = Mods.JumpPower or (Humanoid and Round(CurrentJump(Humanoid))) or 50,
+        ["p:noclip"] = Mods.Noclip,
+        ["p:speedStep"] = Settings.speedStep,
+        ["p:jumpStep"] = Settings.jumpStep,
     }
+    for _, Name in { "speedUp", "speedDown", "jumpUp", "jumpDown", "noclip" } do
+        Values["p:key_" .. Name] = { key = Settings.binds[Name] or "None" }
+    end
+    return { type = "playerState", values = Values }
 end
 
 local LastPlayerState
@@ -1102,12 +1158,28 @@ local function PlayerCommand(Data)
     local Key, Value = Data.key, Data.value
     if Key == "walkspeed" then
         Mods.WalkSpeed = math.clamp(tonumber(Value) or 16, 0, 1000)
+        Settings.walkspeed = Mods.WalkSpeed
     elseif Key == "jumppower" then
         Mods.JumpPower = math.clamp(tonumber(Value) or 50, 0, 1000)
+        Settings.jumppower = Mods.JumpPower
     elseif Key == "noclip" then
         SetNoclip(Value == true)
+    elseif Key == "speedStep" then
+        Settings.speedStep = math.clamp(tonumber(Value) or 5, 1, 100)
+    elseif Key == "jumpStep" then
+        Settings.jumpStep = math.clamp(tonumber(Value) or 10, 1, 100)
+    elseif typeof(Key) == "string" and Key:sub(1, 4) == "key_" then
+        local Bind = typeof(Value) == "table" and Value.key or Value
+        -- mouse buttons would fire on every click, so they can't be used here
+        if typeof(Bind) ~= "string" or Bind == "None" or Bind:sub(1, 2) == "MB" or not pcall(function()
+            return Enum.KeyCode[Bind]
+        end) then
+            Bind = nil
+        end
+        Settings.binds[Key:sub(5)] = Bind
     elseif Key == "reset" then
         Mods.WalkSpeed, Mods.JumpPower = nil, nil
+        Settings.walkspeed, Settings.jumppower = nil, nil
         SetNoclip(false)
         local Humanoid = MyHumanoid()
         if Humanoid and Defaults.WalkSpeed ~= nil then
@@ -1119,7 +1191,74 @@ local function PlayerCommand(Data)
     end
     ApplyMods()
     SendPlayerState(true)
+    SaveSettings()
 end
+
+--// keybinds (work in Roblox whether the app is open, minimised or closed) \\--
+local function Notify(Text)
+    for _, Entry in Libs do
+        if Entry.Kind == "lib" and Entry.Lib.Notify then
+            pcall(function()
+                Entry.Lib:Notify(Text, 1.5)
+            end)
+            return
+        end
+    end
+end
+
+local function Humanoid0()
+    local Humanoid = MyHumanoid()
+    return Humanoid
+end
+
+local function RunBind(Name)
+    local Humanoid = Humanoid0()
+    if Name == "speedUp" or Name == "speedDown" then
+        local Current = Mods.WalkSpeed or (Humanoid and Humanoid.WalkSpeed) or 16
+        local Step = (Name == "speedUp" and 1 or -1) * (tonumber(Settings.speedStep) or 5)
+        Mods.WalkSpeed = math.clamp(Round(Current + Step), 0, 1000)
+        Settings.walkspeed = Mods.WalkSpeed
+        Notify("Walk speed: " .. Mods.WalkSpeed)
+    elseif Name == "jumpUp" or Name == "jumpDown" then
+        local Current = Mods.JumpPower or (Humanoid and CurrentJump(Humanoid)) or 50
+        local Step = (Name == "jumpUp" and 1 or -1) * (tonumber(Settings.jumpStep) or 10)
+        Mods.JumpPower = math.clamp(Round(Current + Step), 0, 1000)
+        Settings.jumppower = Mods.JumpPower
+        Notify("Jump power: " .. Mods.JumpPower)
+    elseif Name == "noclip" then
+        SetNoclip(not Mods.Noclip)
+        Notify("Noclip " .. (Mods.Noclip and "on" or "off"))
+    end
+    ApplyMods()
+    SendPlayerState(true)
+    SaveSettings()
+end
+
+local Held = {}
+Bridge.InputConnection = UserInputService.InputBegan:Connect(function(Input, Processed)
+    if Processed or UserInputService:GetFocusedTextBox() or Input.UserInputType ~= Enum.UserInputType.Keyboard then
+        return
+    end
+    for Name, Bind in Settings.binds do
+        if Bind and Input.KeyCode.Name == Bind then
+            RunBind(Name)
+            -- hold the speed / jump keys to keep changing
+            if Name ~= "noclip" then
+                local Token = {}
+                Held[Input.KeyCode] = Token
+                task.delay(0.35, function()
+                    while Held[Input.KeyCode] == Token and Bridge.Running do
+                        RunBind(Name)
+                        task.wait(0.12)
+                    end
+                end)
+            end
+        end
+    end
+end)
+Bridge.InputEndedConnection = UserInputService.InputEnded:Connect(function(Input)
+    Held[Input.KeyCode] = nil
+end)
 
 -- Ctrl+click in a live view: what that part is made of, to paste when something looks wrong
 local function Describe(Inst, Depth, Lines, Indent)
@@ -1284,6 +1423,11 @@ end
 function Bridge.Stop()
     Bridge.Running = false
     pcall(SetNoclip, false)
+    for _, Name in { "InputConnection", "InputEndedConnection" } do
+        if Bridge[Name] then
+            Bridge[Name]:Disconnect()
+        end
+    end
     if Socket then
         pcall(function()
             Socket:Close()

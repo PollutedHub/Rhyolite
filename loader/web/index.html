@@ -199,7 +199,7 @@ function handle(m) {
     }
     case "inspect": showInspect(m.text); break;
     case "playerState": {
-      const vals = { "p:walkspeed": m.walkspeed, "p:jumppower": m.jumppower, "p:noclip": !!m.noclip };
+      const vals = m.values || { "p:walkspeed": m.walkspeed, "p:jumppower": m.jumppower, "p:noclip": !!m.noclip };
       for (const [k, v] of Object.entries(vals)) { S.values[k] = v; const u = S.updaters[k]; if (u) for (const f of u) f(v); }
       break;
     }
@@ -338,6 +338,7 @@ function addons(list) {
   return a;
 }
 const KEYMAP = { " ": "Space", Enter: "Return", Escape: "Escape", Tab: "Tab", Backspace: "Backspace", Delete: "Delete", Insert: "Insert", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", CapsLock: "CapsLock", Control: "LeftControl", Shift: "LeftShift", Alt: "LeftAlt", "`": "Backquote", "-": "Minus", "=": "Equals", "[": "LeftBracket", "]": "RightBracket", ";": "Semicolon", "'": "Quote", ",": "Comma", ".": "Period", "/": "Slash", "\\": "BackSlash" };
+const KEYSHOW = { Equals: "=", Minus: "-", LeftBracket: "[", RightBracket: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", BackSlash: "\\", Backquote: "`", Return: "Enter", LeftShift: "LShift", RightShift: "RShift", LeftControl: "LCtrl", RightControl: "RCtrl", LeftAlt: "LAlt", RightAlt: "RAlt", Zero: "0", One: "1", Two: "2", Three: "3", Four: "4", Five: "5", Six: "6", Seven: "7", Eight: "8", Nine: "9" };
 const NUMS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 function keyName(ev) {
   if (ev.code && ev.code.startsWith("Key")) return ev.code.slice(3);
@@ -348,7 +349,7 @@ function keyName(ev) {
 }
 function keyPicker(ad) {
   const k = el("div", "kp"); const v = () => S.values[ad.k] || {};
-  const show = x => { k.textContent = (x && x.key) || "None"; k.title = x && x.mode ? "Mode: " + x.mode + " (right-click to change)" : ""; };
+  const show = x => { k.textContent = KEYSHOW[(x && x.key) || "None"] || (x && x.key) || "None"; k.title = x && x.mode ? "Mode: " + x.mode + " (right-click to change)" : ""; };
   show(v()); watch(ad.k, show);
   k.onclick = ev => {
     ev.stopPropagation(); k.classList.add("listen"); k.textContent = "...";
@@ -585,7 +586,17 @@ function renderPlayer() {
     { k: "p:noclip", t: "toggle", variant: "switch", text: "Noclip" },
     { k: "p:reset", t: "button", text: "Reset to normal" },
   ] }));
-  R.append(groupbox({ name: "About", key: "player/about", elements: [
+  R.append(groupbox({ name: "Keybinds", key: "player/keybinds", elements: [
+    { k: "p:lk1", t: "label", text: "Walk speed up", addons: [{ k: "p:key_speedUp", t: "key", press: true }] },
+    { k: "p:lk2", t: "label", text: "Walk speed down", addons: [{ k: "p:key_speedDown", t: "key", press: true }] },
+    { k: "p:speedStep", t: "slider", text: "Walk speed step", min: 1, max: 50, rounding: 0, suffix: "" },
+    { k: "p:lk3", t: "label", text: "Jump power up", addons: [{ k: "p:key_jumpUp", t: "key", press: true }] },
+    { k: "p:lk4", t: "label", text: "Jump power down", addons: [{ k: "p:key_jumpDown", t: "key", press: true }] },
+    { k: "p:jumpStep", t: "slider", text: "Jump power step", min: 1, max: 50, rounding: 0, suffix: "" },
+    { k: "p:lk5", t: "label", text: "Noclip on / off", addons: [{ k: "p:key_noclip", t: "key", press: true }] },
+    { k: "p:info2", t: "label", wrap: true, text: "Click a key to change it (Esc clears it). Hold a speed / jump key to keep changing. The keys work in Roblox even with this app minimised or closed, and everything here saves by itself." },
+  ] }));
+  L.append(groupbox({ name: "About", key: "player/about", elements: [
     { k: "p:info", t: "label", wrap: true, text: (S.player ? "@" + S.player + " · " : "") + "These apply to your character in Roblox and stay on after you respawn. Reset puts the game's own values back." },
   ] }));
   c.append(cols); icons();

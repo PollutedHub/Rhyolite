@@ -1,3 +1,11 @@
+## 01.12.2026 (Rhyolite, update 28)
+
+```diff
++ RhyoliteLoader 1.9.0 / bridge 1.8: keybinds for walk speed up / down, jump power up / down and noclip,
++ with step sizes; set them on the Player page. They run in Roblox, so they work with the app minimised or closed.
++ Player settings (keys, steps, chosen speed / jump) save to the executor workspace and load next time.
+```
+
 ## 01.12.2026 (Rhyolite, update 27)
 
 ```diff

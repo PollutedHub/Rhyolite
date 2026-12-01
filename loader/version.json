@@ -1,6 +1,6 @@
 {
-  "version": "1.8.1",
+  "version": "1.9.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "152ab6699b890e5a818c1083841b17dbacdf1a4931ac346b10fd7b4ff0720864",
-  "notes": "Window reloads itself after an update"
+  "sha256": "3eba9fed05098c47e7f37c7a5e557cead1eb32f60fda077d9958955d3fa4c9c7",
+  "notes": "Player keybinds, saved settings"
 }

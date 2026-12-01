@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 )
 
@@ -66,7 +67,9 @@ func saveDocked() {
 }
 
 // windows left in the app when it closed unexpectedly get their title bar and taskbar button back
-func restoreDocked() {
+// After an update (keep) they stay where they are: the app's window comes back on Instances and
+// carries on placing them. If it doesn't within 20 s, they go back too.
+func restoreDocked(keep bool) {
 	data, err := os.ReadFile(dockPath())
 	if err != nil {
 		return
@@ -74,9 +77,30 @@ func restoreDocked() {
 	var saved map[uint32]*dockedWin
 	if json.Unmarshal(data, &saved) == nil {
 		for pid, d := range saved {
-			if ok, _, _ := procIsWindow.Call(d.HWND); ok != 0 && windowPID(d.HWND) == pid {
-				putBack(d)
+			if ok, _, _ := procIsWindow.Call(d.HWND); ok == 0 || windowPID(d.HWND) != pid {
+				delete(saved, pid)
 			}
+		}
+		if keep && len(saved) > 0 {
+			docked.Lock()
+			for pid, d := range saved {
+				docked.m[pid] = d
+			}
+			saveDocked()
+			docked.Unlock()
+			go func() {
+				time.Sleep(20 * time.Second)
+				dock.Lock()
+				running := dock.running
+				dock.Unlock()
+				if !running {
+					undockAll()
+				}
+			}()
+			return
+		}
+		for _, d := range saved {
+			putBack(d)
 		}
 	}
 	os.Remove(dockPath())

@@ -10,7 +10,7 @@ var dockSeen = struct {
 	pids []uint32
 }{}
 
-func restoreDocked() {}
+func restoreDocked(keep bool) {}
 
 func dockedPIDs() []uint32 {
 	dockSeen.Lock()

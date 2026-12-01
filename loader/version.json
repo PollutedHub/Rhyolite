@@ -1,7 +1,7 @@
 {
-  "version": "1.37.0",
+  "version": "1.38.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "0b07d580c9f86bf8d3ae4017ef6c75498562da22c1f1c1469f6a92f9cba0e07f",
-  "notes": "Instances: scroll, drag to resize, three to a row",
+  "sha256": "6e0b963952d5adf305eb70f8acf0c5ea3047ca92250116b287835356d3098a4b",
+  "notes": "Instances: limits button; stays docked through updates",
   "discordAppId": "1577298871292403802"
 }

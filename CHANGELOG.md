@@ -1,3 +1,16 @@
+## 01.12.2026 (Rhyolite, update 68)
+
+```diff
+[RhyoliteLoader 1.38.0]
++ Instances: a chip button on each instance's top bar opens its limits: auto clear RAM, CPU cleaner, 3D
++ off, RAM / CPU limit, style, cores and priority (the Roblox windows step aside while it's open)
+- Updating the app put the Instances windows back on the desktop on top of the app, so the app looked
+- closed until you opened the exe again. They now stay in the app through the update and the app comes
+- back on Instances
+- Roblox connecting / disconnecting or a UI loading switched you away from Instances (putting every window
+- back). The app no longer changes view by itself while you're on Instances
+```
+
 ## 01.12.2026 (Rhyolite, update 67)
 
 ```diff

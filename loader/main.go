@@ -512,7 +512,7 @@ func main() {
 	mux.HandleFunc("/roblox/no3d", guard(serveNo3D))
 	mux.HandleFunc("/audio/levels", readable(serveAudio))
 	mux.HandleFunc("/roblox/dock", guard(serveDock))
-	go restoreDocked()
+	go restoreDocked(afterUpdate)
 	go watchInstances()
 	go watchAutoCPU()
 	go watchAutoClear()

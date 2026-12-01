@@ -233,6 +233,9 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxtile .th button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rbxtile .slot{flex:1;min-height:0;border-radius:4px;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:12px;color:rgba(255,255,255,.55);position:relative}
 .rbxtile .slot .btn{height:28px;font-size:12px}
+.instpop{position:fixed;inset:0;z-index:170;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.instbox{width:min(460px,94vw);max-height:90vh;overflow:auto;background:var(--bg);border:1px solid var(--out);border-radius:14px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.instbox .ih{display:flex;align-items:center;gap:10px;margin-bottom:10px}.instbox .ih b{flex:1;font-size:15px}
 /* themes */
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
 .tcard{border:1px solid var(--out);border-radius:12px;padding:10px;cursor:pointer;background:var(--main);transition:border-color .15s}
@@ -501,11 +504,13 @@ function updateConn() {
   $("#showPill").hidden = !S.game || !S.layout || S.mode === "mirror";
   if (S.view === "loader") renderLoader();
 }
+// the app switches views by itself when Roblox connects / a UI loads, but never away from Instances
+function autoView(v) { if (S.view !== "robloxes") S.view = v; }
 function handle(m) {
   switch (m.type) {
     case "game":
       S.game = !!m.connected;
-      if (!S.game) { S.layout = null; S.libs = []; S.view = "loader"; renderAll(); }
+      if (!S.game) { S.layout = null; S.libs = []; autoView("loader"); renderAll(); }
       updateConn(); break;
     case "hello": S.player = m.player; S.bridge = m.bridge; S.userId = m.userId; updateConn(); break;
     case "libs":
@@ -513,7 +518,7 @@ function handle(m) {
       { const sel2 = S.libs.find(l => l.id === S.selected); if (sel2 && sel2.kind !== "mirror" && S.mode === "mirror") { S.mode = "layout"; S.mirror = null; renderAll(); } }
       const sel = $("#libs"); sel.innerHTML = "";
       for (const l of S.libs) { const o = el("option", null, clean(l.title)); o.value = l.id; if (l.id === S.selected) o.selected = true; sel.append(o); }
-      if (!S.libs.length) { S.layout = null; S.view = "loader"; renderAll(); }
+      if (!S.libs.length) { S.layout = null; autoView("loader"); renderAll(); }
       updateConn(); break;
     case "layout":
       const first = !S.layout || S.mode !== "layout";
@@ -521,7 +526,7 @@ function handle(m) {
       S.layout = m.layout; S.values = m.values || {};
       setShown(m.shown);
       applyTheme(m.layout.theme);
-      if (first || runKind === "busy") S.view = "ui";
+      if (first || runKind === "busy") autoView("ui");
       renderAll(); updateConn(); break;
     case "values":
       for (const [k, v] of Object.entries(m.values || {})) { S.values[k] = v; const u = S.updaters[k]; if (u) for (const f of u) f(v); }
@@ -532,7 +537,7 @@ function handle(m) {
       if (m.id !== S.selected) { updateViews(m.id); break; } // shown inside an OffLoad groupbox
       const first = S.mode !== "mirror" || !S.mirror;
       S.mode = "mirror"; S.mirror = mm;
-      if (first || runKind === "busy" || !S.layout && S.view === "loader") S.view = "ui";
+      if (first || runKind === "busy" || !S.layout && S.view === "loader") autoView("ui");
       if (first || !$(".mstage")) renderAll(); else updateViews(m.id);
       updateConn(); break;
     }
@@ -555,7 +560,7 @@ function handle(m) {
       break;
     case "run":
       setRun(m.ok ? (m.pending ? "busy" : "ok") : "err", m.text);
-      if (m.ok && !m.pending && S.view !== "editor") { S.view = "ui"; renderAll(); }
+      if (m.ok && !m.pending && S.view !== "editor") { autoView("ui"); renderAll(); }
       break;
     case "error": toast(m.text); setRun("err", m.text); break;
   }
@@ -630,6 +635,22 @@ const Robloxes = (() => {
     focus: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
     back: svg('<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>'),
     out: svg('<path d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>'),
+    limit: svg('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'),
+  };
+  // limiter, auto clear, CPU cleaner and 3D for one instance (the Roblox windows step aside while it's open)
+  const openLimiter = pid => {
+    const p = procs.find(q => q.pid === pid); if (!p) return;
+    document.querySelectorAll(".instpop").forEach(x => x.remove());
+    const back = el("div", "instpop"); const box = el("div", "instbox");
+    const hd = el("div", "ih"); hd.append(el("b", null, "Limits · " + clean(p.display || p.name || "Roblox")));
+    const x = el("button", "btn", "Done"); x.style.cssText = "height:30px;flex:none"; hd.append(x);
+    openLimit = p.pid;
+    const card = el("div", "pcard"); card.style.cssText = "border:0;padding:0;background:transparent";
+    card.append(autoClearBox(p), limiterPanel(p));
+    box.append(hd, card); back.append(box); document.body.append(back);
+    const close = () => { back.remove(); openLimit = null; report(); };
+    x.onclick = close; back.onclick = e => { if (e.target === back) close(); };
+    report();
   };
   const visibleProcs = () => procs.filter(p => !focus || p.pid === focus);
   // tile sizes you dragged, per account (kept between sessions)
@@ -648,7 +669,7 @@ const Robloxes = (() => {
   const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; report(); }); };
   const report = (force) => {
     if (S.view !== "robloxes" || !grid || !grid.isConnected) return;
-    const parked = !$("#settingsPanel").hidden || !$("#npanel").hidden || !!(menuEl && menuEl.isConnected) || document.hidden;
+    const parked = !$("#settingsPanel").hidden || !$("#npanel").hidden || !!document.querySelector(".instpop") || !!(menuEl && menuEl.isConnected) || document.hidden;
     const slots = [];
     const view = grid.getBoundingClientRect();
     for (const t of grid.querySelectorAll(".rbxtile[data-pid]")) {
@@ -723,6 +744,7 @@ const Robloxes = (() => {
     const btn = (icon, tip, fn) => { const b = el("button"); b.innerHTML = icon; b.title = tip; b.onclick = fn; th.append(b); };
     if (focus) btn(ICON.back, "Show all", () => { focus = 0; draw(); });
     else if (procs.length > 1) btn(ICON.focus, "Make this one big", () => { focus = p.pid; draw(); });
+    if (!p.headless) btn(ICON.limit, "Limiter (RAM, CPU, auto clear)", () => openLimiter(p.pid));
     btn(ICON.out, "Back to the desktop", () => { out.add(p.pid); draw(); toast("Moved back to your desktop"); });
     const slot = el("div", "slot");
     if (out.has(p.pid)) {
@@ -763,6 +785,7 @@ const Robloxes = (() => {
   return {
     render(c) {
       c.style.overflow = "hidden";
+      try { sessionStorage.setItem("instancesOpen", "1"); } catch {}
       if (root && grid) { c.append(root); layout(); return; } // re-shown as it was (nothing rebuilt)
       root = el("div", "rbxview");
       const bar = el("div", "rbxbar"); bar.append(el("b", null, "Instances"), el("span", "muted", ""), el("span", "sp"));
@@ -779,6 +802,7 @@ const Robloxes = (() => {
       refresh();
     },
     leave() {
+      try { sessionStorage.removeItem("instancesOpen"); } catch {}
       if (!timer && !beat) return;
       clearInterval(timer); clearInterval(beat); timer = beat = null;
       if (ro) ro.disconnect();
@@ -2338,6 +2362,8 @@ $("#nclear").onclick = () => { N.items = []; saveNotifs(); drawNotifs(); };
 document.addEventListener("mousedown", e => { const p = $("#npanel"); if (!p.hidden && !p.contains(e.target) && !$("#notif").contains(e.target)) p.hidden = true; });
 drawNotifs();
 
+// the Instances view comes back after the app updates / reloads (its windows stay in place)
+try { if (sessionStorage.getItem("instancesOpen")) S.view = "robloxes"; } catch {}
 connect(); renderAll();
 (async () => {
   // splash: letters, sparks and real startup steps

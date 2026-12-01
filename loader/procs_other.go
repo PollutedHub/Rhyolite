@@ -41,15 +41,21 @@ func noteLaunched() {
 func listProcesses() []Proc {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
-	return append([]Proc{}, fakeProcs...)
+	out := append([]Proc{}, fakeProcs...)
+	for i := range out {
+		out[i].CoreCount = 8
+	}
+	return out
 }
 
-func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
+func limitProcess(req LimitRequest) (string, error) {
+	pid, ramMB, cpuPct := req.PID, req.RAM, req.CPU
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	for i := range fakeProcs {
 		if fakeProcs[i].PID == pid {
 			fakeProcs[i].RAMLimit, fakeProcs[i].CPULimit = ramMB, cpuPct
+			fakeProcs[i].CPUMode, fakeProcs[i].Cores, fakeProcs[i].Priority = req.Mode, req.Cores, req.Priority
 			return "", nil
 		}
 	}

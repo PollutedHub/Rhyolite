@@ -353,20 +353,24 @@ func serveClose(w http.ResponseWriter, r *http.Request) {
 
 // --- running Roblox processes (Launched tab) ---
 type Proc struct {
-	PID      uint32  `json:"pid"`
-	Started  int64   `json:"started"` // unix ms
-	RAM      uint64  `json:"ram"`     // bytes
-	CPU      float64 `json:"cpu"`     // % of the whole PC
-	RAMLimit int     `json:"ramLimit"`
-	CPULimit int     `json:"cpuLimit"`
-	Note     string  `json:"note,omitempty"`
-	UserID   int64   `json:"userId,omitempty"`
-	Name     string  `json:"name,omitempty"`
-	Display  string  `json:"display,omitempty"`
-	PlaceID  int64   `json:"placeId,omitempty"`
-	Game     string  `json:"game,omitempty"`
-	GameIcon string  `json:"gameIcon,omitempty"`
-	Headless bool    `json:"headless,omitempty"`
+	PID       uint32  `json:"pid"`
+	Started   int64   `json:"started"` // unix ms
+	RAM       uint64  `json:"ram"`     // bytes
+	CPU       float64 `json:"cpu"`     // % of the whole PC
+	RAMLimit  int     `json:"ramLimit"`
+	CPULimit  int     `json:"cpuLimit"`
+	CPUMode   string  `json:"cpuMode,omitempty"`
+	Cores     []int   `json:"cores,omitempty"`
+	Priority  string  `json:"priority,omitempty"`
+	CoreCount int     `json:"coreCount"`
+	Note      string  `json:"note,omitempty"`
+	UserID    int64   `json:"userId,omitempty"`
+	Name      string  `json:"name,omitempty"`
+	Display   string  `json:"display,omitempty"`
+	PlaceID   int64   `json:"placeId,omitempty"`
+	Game      string  `json:"game,omitempty"`
+	GameIcon  string  `json:"gameIcon,omitempty"`
+	Headless  bool    `json:"headless,omitempty"`
 	// auto clear / CPU cleaner (Launched card)
 	AutoEvery  int    `json:"autoEvery"`
 	AutoTarget int    `json:"autoTarget"`
@@ -377,6 +381,19 @@ type Proc struct {
 type procLimit struct {
 	RAM, CPU int
 	Note     string
+	Mode     string // "smooth" (fewer cores, no stutter) or "strict" (exact hard cap)
+	Cores    []int  // cores it may use; empty = all (or chosen by a smooth limit)
+	Priority string // idle / below / normal / above / high; "" = leave as is
+}
+
+// LimitRequest: what the limiter on a Launched card sets
+type LimitRequest struct {
+	PID      uint32 `json:"pid"`
+	RAM      int    `json:"ram"` // MB, 0 = none
+	CPU      int    `json:"cpu"` // % of the whole PC, 0 = none
+	Mode     string `json:"mode"`
+	Cores    []int  `json:"cores"`
+	Priority string `json:"priority"`
 }
 
 func serveProcs(w http.ResponseWriter, r *http.Request) {
@@ -417,11 +434,7 @@ func serveTrim(w http.ResponseWriter, r *http.Request) {
 }
 
 func serveLimit(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		PID uint32 `json:"pid"`
-		RAM int    `json:"ram"` // MB, 0 = none
-		CPU int    `json:"cpu"` // %, 0 = none
-	}
+	var body LimitRequest
 	json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
 	if body.RAM != 0 && body.RAM < 256 {
 		body.RAM = 256
@@ -429,7 +442,15 @@ func serveLimit(w http.ResponseWriter, r *http.Request) {
 	if body.CPU < 0 || body.CPU > 100 {
 		body.CPU = 0
 	}
-	note, err := limitProcess(body.PID, body.RAM, body.CPU)
+	if body.Mode != "strict" {
+		body.Mode = "smooth"
+	}
+	switch body.Priority {
+	case "", "idle", "below", "normal", "above", "high":
+	default:
+		body.Priority = ""
+	}
+	note, err := limitProcess(body)
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)

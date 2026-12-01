@@ -297,6 +297,11 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 .pcard .crow{display:flex;align-items:center;gap:10px;cursor:pointer;padding-top:4px;border-top:1px solid var(--out);margin-top:2px}
 .pcard .crow .t{flex:1;font-size:12px;font-weight:600}.pcard .crow .t small{display:block;font-weight:400;opacity:.55;font-size:11px}
 .pcard .crow.on .sw{background:var(--acc)}.pcard .crow.on .sw::after{left:16px;opacity:1}
+.pcard .lim .lsub{font-size:11px;opacity:.6;margin-top:6px}
+.pcard .seg{display:flex;gap:4px;flex-wrap:wrap}
+.pcard .seg button,.pcard .cores button{height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--out);background:var(--bg);color:inherit;font:inherit;font-size:12px;cursor:pointer;opacity:.75}
+.pcard .seg button.on,.pcard .cores button.on{border-color:var(--acc);color:var(--acc);opacity:1;background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.pcard .cores{display:flex;gap:4px;flex-wrap:wrap}.pcard .cores button{min-width:30px;padding:0 6px}
 .hbadge{font-size:11px;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);align-self:flex-start;margin:-4px 0 2px}
 .iconbtn.on{color:var(--acc);border-color:var(--acc)}
 /* script editor */
@@ -1218,11 +1223,74 @@ function autoClearBox(p) {
   box.append(el("div", "ah", "Auto clear RAM"), row("Every", every, everyOut), row("Clear to", target, targetOut));
   if (p.autoNote) box.append(el("div", "an", p.autoNote));
   const cpu = el("div", "crow" + (st.cpu ? " on" : ""));
-  const ct = el("div", "t", "CPU cleaner"); ct.append(el("small", null, p.headless ? "Headless already runs it at the lowest CPU" : "Power-saving mode and a lower priority for this Roblox"));
+  const ct = el("div", "t", "CPU cleaner"); ct.append(el("small", null, p.headless ? "Headless already runs it at the lowest CPU" : "Power-saving, lower priority"));
   cpu.append(ct, el("div", "sw"));
   cpu.onclick = () => { if (p.headless) return; st.cpu = !st.cpu; cpu.classList.toggle("on", st.cpu); save(); toast(st.cpu ? "CPU cleaner on" : "CPU cleaner off"); };
   box.append(cpu);
   return box;
+}
+// The limiter (memory button): RAM limit, CPU limit (smooth / strict), cores, priority.
+// Changes apply straight away; until the app confirms them they're kept here, so the page
+// refreshing doesn't put the sliders back.
+const limDraft = {};
+function limiterPanel(p) {
+  const panel = el("div", "lim"); panel.hidden = openLimit !== p.pid;
+  const server = { ram: p.ramLimit || 0, cpu: p.cpuLimit || 0, mode: p.cpuMode || "smooth", cores: p.cores || [], priority: p.priority || "" };
+  let d = limDraft[p.pid];
+  if (d && JSON.stringify(d) === JSON.stringify(server)) { delete limDraft[p.pid]; d = null; }
+  const st = d ? { ...d, cores: [...d.cores] } : server;
+  let timer = null;
+  const apply = (msg) => {
+    limDraft[p.pid] = { ...st, cores: [...st.cores] };
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const res = await api("/roblox/limit", { pid: p.pid, ...st }).catch(() => null);
+      if (!res) return toast("Couldn't change it");
+      const j = await res.json().catch(() => ({}));
+      if (j.error || j.note) toast(j.error || j.note); else if (msg) toast(msg);
+    }, 250);
+  };
+  const lbl = (name, value) => { const l = el("label"); l.append(el("span", null, name), el("span", null, value)); return l; };
+  // RAM
+  const ramL = lbl("RAM limit", ""); const ram = el("input"); ram.type = "range"; ram.min = 0; ram.max = 8192; ram.step = 128; ram.value = st.ram;
+  const ramText = () => ramL.lastChild.textContent = st.ram ? fmtRam(st.ram * (1 << 20)) : "None";
+  ram.oninput = () => { st.ram = +ram.value; ramText(); }; ram.onchange = () => apply(st.ram ? "RAM limit set" : "RAM limit off"); ramText();
+  // CPU %
+  const cpuL = lbl("CPU limit", ""); const cpu = el("input"); cpu.type = "range"; cpu.min = 0; cpu.max = 99; cpu.step = 1; cpu.value = st.cpu;
+  const cores = p.coreCount || 8;
+  const cpuText = () => {
+    let t = st.cpu ? st.cpu + "%" : "None";
+    if (st.cpu && st.mode === "smooth" && !st.cores.length) { const n = Math.max(1, Math.ceil(st.cpu * cores / 100)); t += ` · ${n} of ${cores} cores`; }
+    cpuL.lastChild.textContent = t;
+  };
+  cpu.oninput = () => { st.cpu = +cpu.value; cpuText(); }; cpu.onchange = () => apply(st.cpu ? "CPU limit set" : "CPU limit off"); cpuText();
+  // style
+  const seg = (options, value, pick) => {
+    const w = el("div", "seg");
+    for (const [id, label, tip] of options) { const b = el("button", value === id ? "on" : "", label); if (tip) b.title = tip; b.onclick = () => { w.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); pick(id); }; w.append(b); }
+    return w;
+  };
+  const mode = seg([["smooth", "Smooth", "Gives Roblox fewer cores: no stutter"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]], st.mode, v => { st.mode = v; cpuText(); apply(v === "smooth" ? "Smooth limit" : "Strict limit"); });
+  // cores
+  const coreBox = el("div", "cores");
+  const drawCores = () => {
+    coreBox.innerHTML = "";
+    const allB = el("button", "core all" + (st.cores.length ? "" : " on"), "All"); allB.title = "Let Windows choose (or the smooth limit)";
+    allB.onclick = () => { st.cores = []; drawCores(); cpuText(); apply("All cores"); };
+    coreBox.append(allB);
+    for (let i = 0; i < cores; i++) {
+      const b = el("button", "core" + (st.cores.includes(i) ? " on" : ""), String(i)); b.title = "Core " + i;
+      b.onclick = () => { st.cores = st.cores.includes(i) ? st.cores.filter(x => x !== i) : [...st.cores, i].sort((x, y) => x - y); drawCores(); cpuText(); apply(st.cores.length ? `${st.cores.length} core${st.cores.length > 1 ? "s" : ""}` : "All cores"); };
+      coreBox.append(b);
+    }
+  };
+  drawCores();
+  // priority
+  const prio = seg([["idle", "Low"], ["below", "Below"], ["normal", "Normal"], ["above", "Above"], ["high", "High"]], st.priority || "normal", v => { st.priority = v; apply("Priority: " + v); });
+  const remove = el("button", "btn", "Remove limits");
+  remove.onclick = () => { Object.assign(st, { ram: 0, cpu: 0, mode: "smooth", cores: [], priority: "normal" }); ram.value = 0; cpu.value = 0; ramText(); cpuText(); drawCores(); apply("Limits removed"); };
+  panel.append(ramL, ram, cpuL, cpu, el("div", "lsub", "Limit style"), mode, el("div", "lsub", "Cores"), coreBox, el("div", "lsub", "Priority"), prio, remove);
+  return panel;
 }
 function procCard(p, count) {
   const c = el("div", "pcard"); const hd = el("div", "hd");
@@ -1268,19 +1336,7 @@ function procCard(p, count) {
   if (p.ramLimit) c.append(el("span", "badge", "RAM ≤ " + fmtRam(p.ramLimit * (1 << 20))));
   if (p.cpuLimit) c.append(el("span", "badge", "CPU ≤ " + p.cpuLimit + "%"));
   if (p.note) c.append(el("div", "warn", p.note));
-  const panel = el("div", "lim"); panel.hidden = openLimit !== p.pid;
-  const ram = el("input"); ram.type = "range"; ram.min = 0; ram.max = 8192; ram.step = 128; ram.value = p.ramLimit || 0;
-  const cpu = el("input"); cpu.type = "range"; cpu.min = 0; cpu.max = 95; cpu.step = 5; cpu.value = p.cpuLimit || 0;
-  const rl = el("label"); const cl = el("label");
-  const upd = () => { rl.innerHTML = `<span>RAM limit</span><span>${+ram.value ? fmtRam(+ram.value * (1 << 20)) : "None"}</span>`; cl.innerHTML = `<span>CPU limit</span><span>${+cpu.value ? cpu.value + "%" : "None"}</span>`; };
-  ram.oninput = cpu.oninput = upd; upd();
-  const row = el("div", "btns");
-  const apply = el("button", "btn", "Apply"); const clear = el("button", "btn", "Remove limits");
-  const send2 = async (r, cp) => { const res = await api("/roblox/limit", { pid: p.pid, ram: r, cpu: cp }).catch(() => null); if (!res) return toast("Couldn't change it"); const j = await res.json().catch(() => ({})); toast(j.error || j.note || (r || cp ? "Limits set" : "Limits removed")); };
-  apply.onclick = () => send2(+ram.value, +cpu.value);
-  clear.onclick = () => { ram.value = 0; cpu.value = 0; upd(); send2(0, 0); };
-  row.append(apply, clear);
-  panel.append(rl, ram, cl, cpu, el("div", "muted", "A RAM limit makes Windows keep less of Roblox in memory (it may get slower); it won't close it."), row);
+  const panel = limiterPanel(p);
   lim.onclick = () => { openLimit = openLimit === p.pid ? null : p.pid; panel.hidden = openLimit !== p.pid; };
   c.append(panel);
   return c;

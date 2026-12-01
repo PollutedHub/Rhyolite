@@ -129,7 +129,9 @@ func listProcesses() []Proc {
 		}
 		if l := limits[pid]; l != nil {
 			p.RAMLimit, p.CPULimit, p.Note = l.RAM, l.CPU, l.Note
+			p.CPUMode, p.Cores, p.Priority = l.Mode, l.Cores, l.Priority
 		}
+		p.CoreCount = runtime.NumCPU()
 		if p.Started != 0 {
 			p.UserID = userForProcess(pid, p.Started)
 			p.Name, p.Display = userName(p.UserID)
@@ -177,35 +179,97 @@ func setJobRate(job syscall.Handle, pct int) bool {
 	return r != 0
 }
 
-// ramMB 0 = no limit; cpuPct 0 (or 100) = no limit
-func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
+var (
+	procSetAffinity = kernel32DLL.NewProc("SetProcessAffinityMask")
+	procGetAffinity = kernel32DLL.NewProc("GetProcessAffinityMask")
+)
+
+var priorityClass = map[string]uintptr{"idle": 0x40, "below": 0x4000, "normal": 0x20, "above": 0x8000, "high": 0x80}
+
+// all the cores this PC lets the process use
+func systemCores(h syscall.Handle) uintptr {
+	var proc, sys uintptr
+	if r, _, _ := procGetAffinity.Call(uintptr(h), uintptr(unsafe.Pointer(&proc)), uintptr(unsafe.Pointer(&sys))); r != 0 && sys != 0 {
+		return sys
+	}
+	n := runtime.NumCPU()
+	if n >= 64 {
+		return ^uintptr(0)
+	}
+	return uintptr(1)<<uint(n) - 1
+}
+
+func coreList(mask uintptr) []int {
+	var out []int
+	for i := 0; i < 64; i++ {
+		if mask&(uintptr(1)<<uint(i)) != 0 {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// RAM: a hard cap on its working set. CPU:
+//   - smooth (default): it may use only as many cores as the % allows (the last ones, so core 0
+//     stays free for Windows); nothing is paused, so no stutter
+//   - strict: an exact hard cap (Windows pauses it when it goes over, which can stutter)
+//
+// Cores: chosen cores (override the smooth choice). Priority: as chosen.
+func limitProcess(req LimitRequest) (string, error) {
 	procLock.Lock()
 	defer procLock.Unlock()
+	pid := req.PID
 	if !isRoblox(pid) {
 		return "", fmt.Errorf("that isn't a Roblox process")
 	}
 	note := ""
 
-	// RAM: a hard cap on its working set (Windows pages the rest out instead of it growing)
-	h, err := syscall.OpenProcess(accessSetQuota|accessQueryLimited, false, pid)
+	h, err := syscall.OpenProcess(accessSetQuota|accessSetInfo|accessQueryLimited, false, pid)
 	if err != nil {
 		return "", fmt.Errorf("Windows didn't allow changing that process")
 	}
+	defer syscall.CloseHandle(h)
 	const minDisable, maxEnable, maxDisable = 0x2, 0x4, 0x8
-	if ramMB > 0 {
-		r, _, e := procSetWorkingSetEx.Call(uintptr(h), 16<<20, uintptr(ramMB)<<20, minDisable|maxEnable)
+	if req.RAM > 0 {
+		r, _, e := procSetWorkingSetEx.Call(uintptr(h), 16<<20, uintptr(req.RAM)<<20, minDisable|maxEnable)
 		if r == 0 {
-			syscall.CloseHandle(h)
 			return "", fmt.Errorf("couldn't limit memory: %v", e)
 		}
 		procEmptyWorkingSet.Call(uintptr(h)) // drop down to the cap now, not gradually
 	} else {
 		procSetWorkingSetEx.Call(uintptr(h), 204800, 1413120, minDisable|maxDisable)
 	}
-	syscall.CloseHandle(h)
 
-	// CPU: a job object with a hard CPU rate cap; if that's refused, lower its priority instead
-	if cpuPct > 0 && cpuPct < 100 {
+	// cores
+	all := systemCores(h)
+	cores := coreList(all)
+	mask := all
+	chosen := uintptr(0)
+	for _, c := range req.Cores {
+		if c >= 0 && c < 64 && all&(uintptr(1)<<uint(c)) != 0 {
+			chosen |= uintptr(1) << uint(c)
+		}
+	}
+	strict := req.Mode == "strict"
+	switch {
+	case chosen != 0:
+		mask = chosen
+	case req.CPU > 0 && req.CPU < 100 && !strict && len(cores) > 1:
+		n := (req.CPU*len(cores) + 99) / 100
+		if n < 1 {
+			n = 1
+		}
+		mask = 0
+		for _, c := range cores[len(cores)-n:] {
+			mask |= uintptr(1) << uint(c)
+		}
+	}
+	if r, _, _ := procSetAffinity.Call(uintptr(h), mask); r == 0 {
+		note = "Windows didn't allow choosing its cores"
+	}
+
+	// strict: the exact hard cap
+	if req.CPU > 0 && req.CPU < 100 && strict {
 		job, ok := jobs[pid]
 		if !ok {
 			if j, _, _ := procCreateJobObject.Call(0, 0); j != 0 {
@@ -221,20 +285,21 @@ func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
 				}
 			}
 		}
-		if ok && setJobRate(job, cpuPct) {
-			setPriority(pid, 0x20) // normal
-		} else {
-			setPriority(pid, 0x4000) // below normal
-			note = "A hard CPU cap wasn't allowed, so Roblox's priority was lowered instead"
+		if !(ok && setJobRate(job, req.CPU)) {
+			note = "A strict CPU cap wasn't allowed here; use Smooth"
 		}
-	} else {
-		if job, ok := jobs[pid]; ok {
-			setJobRate(job, 0)
-		}
-		setPriority(pid, 0x20)
+	} else if job, ok := jobs[pid]; ok {
+		setJobRate(job, 0)
 	}
 
-	limits[pid] = &procLimit{RAM: ramMB, CPU: cpuPct, Note: note}
+	if class, ok := priorityClass[req.Priority]; ok {
+		procSetPriorityClass.Call(uintptr(h), class)
+	}
+	var keep []int
+	if chosen != 0 {
+		keep = coreList(chosen)
+	}
+	limits[pid] = &procLimit{RAM: req.RAM, CPU: req.CPU, Note: note, Mode: req.Mode, Cores: keep, Priority: req.Priority}
 	return note, nil
 }
 

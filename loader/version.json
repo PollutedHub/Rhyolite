@@ -1,7 +1,7 @@
 {
-  "version": "1.31.1",
+  "version": "1.32.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "644f7bdefc73f4a2e7f05a37033d4bed2cbafb27b19dca2037327e7765d32ab2",
-  "notes": "Less text in settings",
+  "sha256": "a95a6e0ede5956070a030bd14280e082da2e48ca03c42a5f0f626d018515a793",
+  "notes": "CPU limiter: smooth (no stutter) or strict, cores, priority; sliders stay put",
   "discordAppId": "1577298871292403802"
 }

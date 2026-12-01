@@ -1,3 +1,16 @@
+## 01.12.2026 (Rhyolite, update 57)
+
+```diff
+[RhyoliteLoader 1.32.0]
+- CPU limiter: the slider jumped back (the page refresh put back the last applied value) and a 10% cap
+- stuttered (Windows' hard cap pauses Roblox whenever it goes over)
++ Limits apply as you change them (no Apply button) and stay put through refreshes; CPU slider in 1% steps
++ Limit style: Smooth (default: gives Roblox only as many cores as the % allows, nothing paused, no stutter)
++ or Strict (the exact hard cap)
++ Cores: pick which CPU cores Roblox may use (or All)
++ Priority: Low, Below, Normal, Above, High
+```
+
 ## 01.12.2026 (Rhyolite, update 56)
 
 ```diff

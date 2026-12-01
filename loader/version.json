@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "703a4e148ac8bb75af58694e8712e3935df8e000c90c6ddb25013d89405a49db",
-  "notes": "Live view: tinted shapes and icons, UIScale-aware sizes"
+  "sha256": "bf2360bec490ef54de59f178d081885f41c65d62a751a758081102d5c163f411",
+  "notes": "Live view: gradient fades, CanvasGroups, scrollbars"
 }

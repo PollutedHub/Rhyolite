@@ -218,9 +218,19 @@ local function MirrorSnapshot(Entry)
 
     -- Cum: how much UIScales above (and on) this frame scale it; text sizes, corner radii and
     -- stroke widths are in the frame's own units, so they're multiplied by Cum / Scale
-    local function Visit(Inst, Clip, Cum)
+    local function Visit(Inst, Clip, Cum, Alpha)
         if #Nodes >= MaxNodes then
             return
+        end
+        if Inst:IsA("CanvasGroup") then
+            Alpha *= 1 - Inst.GroupTransparency
+        end
+        if Alpha <= 0.01 then
+            return
+        end
+        -- see-through amount after CanvasGroup fading
+        local function Fade(Transparency)
+            return Round(1 - (1 - Transparency) * Alpha)
         end
         local OwnScale = Inst:FindFirstChildOfClass("UIScale")
         if OwnScale and OwnScale.Scale > 0 then
@@ -248,8 +258,8 @@ local function MirrorSnapshot(Entry)
         end
         if Inst.BackgroundTransparency < 1 then
             Node.bg = Hex3(Inst.BackgroundColor3)
-            if Inst.BackgroundTransparency > 0 then
-                Node.bt = Round(Inst.BackgroundTransparency)
+            if Inst.BackgroundTransparency > 0 or Alpha < 1 then
+                Node.bt = Fade(Inst.BackgroundTransparency)
             end
         end
         if Inst.Rotation ~= 0 then
@@ -261,15 +271,23 @@ local function MirrorSnapshot(Entry)
         end
         local Stroke = Inst:FindFirstChildOfClass("UIStroke")
         if Stroke and Stroke.Enabled and Stroke.Transparency < 1 and Stroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
-            Node.s = { Hex3(Stroke.Color), Round(math.max(Stroke.Thickness * Unit, 0.5)), Round(Stroke.Transparency) }
+            Node.s = { Hex3(Stroke.Color), Round(math.max(Stroke.Thickness * Unit, 0.5)), Fade(Stroke.Transparency) }
         end
         local Gradient = Inst:FindFirstChildOfClass("UIGradient")
         if Gradient and Gradient.Enabled then
-            local Stops = {}
+            local Stops, Fades = {}, {}
             for _, Key in Gradient.Color.Keypoints do
                 table.insert(Stops, { Round(Key.Time), Hex3(Key.Value) })
             end
-            Node.g = { Round(Gradient.Rotation), Stops }
+            local AnyFade = false
+            for _, Key in Gradient.Transparency.Keypoints do
+                table.insert(Fades, { Round(Key.Time), Round(Key.Value) })
+                if Key.Value > 0.01 then
+                    AnyFade = true
+                end
+            end
+            -- gradients also fade (Transparency); an overlay that fades to nothing mustn't be drawn solid
+            Node.g = { Round(Gradient.Rotation), Stops, AnyFade and Fades or nil, Round(Gradient.Offset.X), Round(Gradient.Offset.Y) }
         end
 
         if Inst:IsA("TextLabel") or Inst:IsA("TextButton") or Inst:IsA("TextBox") then
@@ -282,9 +300,12 @@ local function MirrorSnapshot(Entry)
             if Text ~= "" and Inst.TextTransparency < 1 then
                 Node.t = Text
                 Node.tc = Hex3(Inst.TextColor3)
+                if Alpha < 1 then
+                    Node.tt = Fade(Inst.TextTransparency)
+                end
                 -- TextScaled text fills its box, so size it from the box
                 Node.ts = Round(Inst.TextScaled and math.min(Rect[4] * 0.8, 100) or Inst.TextSize * Unit)
-                if Inst.TextTransparency > 0 then
+                if Inst.TextTransparency > 0 and Alpha >= 1 then
                     Node.tt = Round(Inst.TextTransparency)
                 end
                 Node.ax = Inst.TextXAlignment.Name
@@ -311,8 +332,8 @@ local function MirrorSnapshot(Entry)
             if Inst.Image ~= "" and Inst.ImageTransparency < 1 then
                 local Id2 = ImageId(Inst.Image)
                 Node.ic = Hex3(Inst.ImageColor3)
-                if Inst.ImageTransparency > 0 then
-                    Node.it = Round(Inst.ImageTransparency)
+                if Inst.ImageTransparency > 0 or Alpha < 1 then
+                    Node.it = Fade(Inst.ImageTransparency)
                 end
                 if Inst.ScaleType == Enum.ScaleType.Slice or not Id2 then
                     -- 9-slice images are almost always rounded boxes / pills (toggle tracks, cards):
@@ -354,7 +375,35 @@ local function MirrorSnapshot(Entry)
             return A[2] < B[2]
         end)
         for _, Item in Children do
-            Visit(Item[1], ChildClip, Cum)
+            Visit(Item[1], ChildClip, Cum, Alpha)
+        end
+
+        -- scrollbar (drawn by Roblox, so it isn't a frame we'd see)
+        if Inst:IsA("ScrollingFrame") and Inst.ScrollBarThickness > 0 and Inst.ScrollBarImageTransparency < 1 and Inst.ScrollingEnabled then
+            local Window = Inst.AbsoluteWindowSize
+            local Canvas = Inst.AbsoluteCanvasSize
+            if Canvas.Y > Window.Y + 1 and Window.Y > 0 then
+                local Thick = Inst.ScrollBarThickness * Unit
+                local Track = Rect[4]
+                local Thumb = math.max(Track * Window.Y / Canvas.Y, 12)
+                local Progress = math.clamp(Inst.CanvasPosition.Y / (Canvas.Y - Window.Y), 0, 1)
+                local Bar = {
+                    i = -Id,
+                    x = Round(Rect[1] + Rect[3] - Thick),
+                    y = Round(Rect[2] + (Track - Thumb) * Progress),
+                    w = Round(Thick),
+                    h = Round(Thumb),
+                    bg = Hex3(Inst.ScrollBarImageColor3),
+                    r = Round(Thick / 2),
+                }
+                if Inst.ScrollBarImageTransparency > 0 or Alpha < 1 then
+                    Bar.bt = Fade(Inst.ScrollBarImageTransparency)
+                end
+                local Shown2 = Intersect({ Bar.x, Bar.y, Bar.w, Bar.h }, Clip)
+                if Shown2 then
+                    table.insert(Nodes, Bar)
+                end
+            end
         end
     end
 
@@ -367,7 +416,7 @@ local function MirrorSnapshot(Entry)
         end
         Node0 = Node0.Parent
     end
-    Visit(Main, { 0, 0, Width, Height }, Above)
+    Visit(Main, { 0, 0, Width, Height }, Above, 1)
     Entry.Nodes = ById
     return { w = Round(Width), h = Round(Height), nodes = Nodes, title = tostring(Entry.State.Title or "UI") }
 end

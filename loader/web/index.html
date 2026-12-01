@@ -414,6 +414,12 @@ function mirrorNode(n) {
     if (n.g) { const stops = n.g[1].map(([t, c]) => `${rgba(mul(c, n.bg), n.bt)} ${t * 100}%`).join(","); d.style.background = `linear-gradient(${n.g[0] + 90}deg,${stops})`; }
     else d.style.background = rgba(n.bg, n.bt);
   }
+  if (n.g && n.g[2]) {
+    // UIGradient transparency: fades the whole frame (background, text, image)
+    const off = (n.g[3] || 0) * 100;
+    const fades = n.g[2].map(([t, a]) => `rgba(0,0,0,${(1 - a).toFixed(3)}) ${t * 100 + off}%`).join(",");
+    d.style.webkitMaskImage = d.style.maskImage = `linear-gradient(${n.g[0] + 90}deg,${fades})`;
+  }
   if (n.r) d.style.borderRadius = n.r + "px";
   if (n.s) d.style.boxShadow = `0 0 0 ${n.s[1]}px ${rgba(n.s[0], n.s[2])}`;
   if (n.ro) d.style.transform = `rotate(${n.ro}deg)`;

@@ -8682,6 +8682,22 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
     })
     PopOutButton:SetVisible(false)
 
+    -- Shrink to fit: smaller, but some UIs size their sections from their content and get cut off
+    local FitButton
+    FitButton = Groupbox:AddButton({
+        Text = "Shrink to fit: Off",
+        Func = function()
+            State.Fit = not State.Fit
+            pcall(function()
+                FitButton:SetText("Shrink to fit: " .. (State.Fit and "On" or "Off"))
+            end)
+            if State.Refit then
+                State.Refit()
+            end
+        end,
+    })
+    FitButton:SetVisible(false)
+
     Tab:Show()
 
     task.spawn(function()
@@ -8708,6 +8724,14 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             Finished = true
         end)
 
+        -- Some scripts build their window twice, or rebuild it while starting up. If the window we
+        -- picked goes away soon after, look for the new one and show that instead.
+        local Attempts = 0
+        local Dead = {}
+        local Attempt
+        function Attempt()
+        Attempts += 1
+
         --// wait for a new window to appear \\--
         local Timeout = Options.Timeout or 25
         local Started = os.clock()
@@ -8716,7 +8740,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             for Candidate in ListScreenGuis() do
                 if not Before[Candidate] and Candidate ~= Library.ScreenGui then
                     local Found = FindMainFrame(Candidate)
-                    if Found then
+                    if Found and not Dead[Found] then
                         Main, Gui = Found, Candidate
                         break
                     end
@@ -8744,11 +8768,11 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         SetProgress(0.8, "Found the UI, getting it ready...")
         local LastSize, StableFor = nil, 0
         local WaitStart = os.clock()
-        while os.clock() - WaitStart < 4 do
+        while os.clock() - WaitStart < 6 do
             local Size = Main.AbsoluteSize
-            if LastSize and (Size - LastSize).Magnitude < 1 then
+            if LastSize and (Size - LastSize).Magnitude < 1 and Main:IsDescendantOf(Gui) then
                 StableFor += 0.1
-                if StableFor >= 0.6 then
+                if StableFor >= 1 then
                     break
                 end
             else
@@ -8757,10 +8781,19 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             LastSize = Size
             task.wait(0.1)
         end
-        Main = FindMainFrame(Gui) or Main
-        if not Main.Parent then
+        local Latest = FindMainFrame(Gui)
+        if Latest and not Dead[Latest] then
+            Main = Latest
+        end
+        if not Main.Parent or not Main:IsDescendantOf(Gui) then
+            Dead[Main] = true
+            if Attempts < 4 then
+                return Attempt()
+            end
             return Fail("The UI closed before it could be shown")
         end
+        local EmbeddedAt = os.clock()
+        local Reclaims = 0
 
         --// show it in the groupbox \\--
         -- The window stays in its own ScreenGui, so its layering (ZIndex) and its layout code keep
@@ -8771,7 +8804,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         State.Name = TabName
         State.Title = Gui.Name
         State.Owner = Library
-        State.Fit = false
+        State.Fit = State.Fit == true
         table.insert(Library.LoadedUIs, State)
         State.Original = {
             Parent = Main.Parent,
@@ -9077,8 +9110,43 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
 
         table.insert(State.Connections, Main.AncestryChanged:Connect(function()
             if State.Main == Main and not Main:IsDescendantOf(Canvas) then
+                -- moved somewhere else but still there: put it back
+                if Main.Parent and Main:IsDescendantOf(game) and Reclaims < 6 then
+                    Reclaims += 1
+                    task.defer(function()
+                        if State.Main == Main and Main.Parent and not Main:IsDescendantOf(Canvas) then
+                            Main.Parent = Canvas
+                            Pin()
+                        end
+                    end)
+                    return
+                end
                 Disconnect()
                 State.Main = nil
+                -- gone soon after loading: the script probably rebuilt it; find the new one
+                if os.clock() - EmbeddedAt < 20 and Attempts < 4 and not Library.Unloaded then
+                    Dead[Main] = true
+                    pcall(function()
+                        Clip:Destroy()
+                        if Gui.Parent then
+                            Gui.DisplayOrder = State.Original.DisplayOrder
+                        end
+                    end)
+                    if State.Popout then
+                        State.Popout:Destroy()
+                        State.Popout = nil
+                    end
+                    State.Docked = true
+                    Scroller:Destroy()
+                    PopOutButton:SetVisible(false)
+                    FitButton:SetVisible(false)
+                    LoadPanel.Visible = true
+                    BarBack.Visible = true
+                    Host.Size = UDim2.new(1, 0, 0, 52)
+                    SetProgress(0.7, "The UI reloaded itself, finding it again...")
+                    task.spawn(Attempt)
+                    return
+                end
                 pcall(function()
                     Clip:Destroy()
                     if Gui.Parent then
@@ -9103,17 +9171,8 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             end
         end))
 
-        -- Shrink to fit: smaller, but some UIs size their sections from their content and get cut off
-        local FitButton = Groupbox:AddButton({
-            Text = "Shrink to fit: Off",
-            Func = function()
-                State.Fit = not State.Fit
-                pcall(function()
-                    FitButton:SetText("Shrink to fit: " .. (State.Fit and "On" or "Off"))
-                end)
-                Refit()
-            end,
-        })
+        State.Refit = Refit
+        FitButton:SetVisible(true)
 
         --// Pop out: the UI floats in its own window; drag it back onto the main window to dock it \\--
         local PopoutConnections = {}
@@ -9285,6 +9344,9 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         Refit()
         task.wait()
         Refit()
+        end -- Attempt
+
+        Attempt()
     end)
 
     return State

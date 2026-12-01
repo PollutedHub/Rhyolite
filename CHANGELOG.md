@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 23)
+
+```diff
+[fixes]
+- UI Loader: "The loaded UI was closed" on the first try with scripts that rebuild or move their window
+- while starting up; it now waits longer for the window to settle, moves it back if the script moves it,
+- and finds the new window if the old one is replaced
+- Live view: fading overlays (UIGradient transparency, CanvasGroup) were drawn solid, hiding toggles
++ Live view draws scrollbars; RhyoliteLoader 1.5.0
+```
+
 ## 01.12.2026 (Rhyolite, update 22)
 
 ```diff

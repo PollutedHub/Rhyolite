@@ -1,3 +1,19 @@
+## 01.12.2026 (Rhyolite, update 41)
+
+```diff
+[RhyoliteLoader 1.18.0]
++ Loading screen: while Roblox joins a game (or teleports), the Rhyolite loading screen covers Roblox's one:
++ the game's picture (blurred) or your own image, the game's icon, name and creator, a progress bar and Skip.
++ It follows Roblox's window, goes away when the game has loaded, and needs no executor
++ Close Roblox fully when its window is closed (no system tray): turns off Roblox's own tray setting when it can
++ find it, and while RhyoliteLoader is open, a Roblox hidden to the tray is closed a few seconds later
+~ Options is now four pages: Game settings, Account settings, Device linking, App settings
+~ Devices moved to Options > Device linking
+
+[Remote Bridge 1.12]
+~ The in-game loading screen also hides Roblox's newer loading screen
+```
+
 ## 01.12.2026 (Rhyolite, update 40)
 
 ```diff

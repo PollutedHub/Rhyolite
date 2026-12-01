@@ -24,6 +24,8 @@ type LaunchSettings struct {
 	Render     string `json:"render"`     // "auto", "d3d11", "vulkan", "opengl"
 	Fullscreen bool   `json:"fullscreen"` // start Roblox in fullscreen
 	Exclusive  bool   `json:"exclusive"`  // Alt+Enter switches to exclusive fullscreen
+	Cover      bool   `json:"cover"`      // RhyoliteLoader's loading screen over Roblox's
+	NoTray     bool   `json:"noTray"`     // closing Roblox's window ends it (no system tray)
 }
 
 var launchLock sync.Mutex
@@ -162,6 +164,25 @@ func writeFlags(path string, want map[string]string) error {
 
 var fullscreenSetting = regexp.MustCompile(`(<bool name="Fullscreen">)(true|false)(</bool>)`)
 
+// Roblox's own "minimize to tray when closed" setting, whatever Roblox calls it in the file
+var traySetting = regexp.MustCompile(`(<bool name="[^"]*[Tt]ray[^"]*">)true(</bool>)`)
+
+func writeNoTray(on bool) {
+	if !on {
+		return
+	}
+	local := os.Getenv("LOCALAPPDATA")
+	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
+		local = dir
+	}
+	path := filepath.Join(local, "Roblox", "GlobalBasicSettings_13.xml")
+	data, err := os.ReadFile(path)
+	if err != nil || !traySetting.Match(data) {
+		return
+	}
+	os.WriteFile(path, traySetting.ReplaceAll(data, []byte("${1}false${2}")), 0o644)
+}
+
 // Fullscreen in Roblox's settings file (only when asked for; otherwise Roblox keeps its own choice).
 func writeFullscreen(on bool) {
 	if !on {
@@ -203,6 +224,7 @@ func applyLaunchSettings() []string {
 		writeFlags(f, want)
 	}
 	writeFullscreen(s.Fullscreen)
+	writeNoTray(s.NoTray)
 	return installs
 }
 
@@ -217,6 +239,7 @@ func serveLaunchSettings(w http.ResponseWriter, r *http.Request) {
 		data, _ := json.Marshal(s)
 		os.WriteFile(launchPath(), data, 0o644)
 		launchLock.Unlock()
+		forgetLaunchCache()
 	}
 	installs := applyLaunchSettings()
 	w.Header().Set("Content-Type", "application/json")

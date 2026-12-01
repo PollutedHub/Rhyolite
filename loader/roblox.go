@@ -483,7 +483,7 @@ func serveData(w http.ResponseWriter, r *http.Request) {
 	dataLock.Lock()
 	defer dataLock.Unlock()
 	if r.Method == http.MethodPost {
-		data, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		data, _ := io.ReadAll(io.LimitReader(r.Body, 12<<20)) // room for a custom loading background
 		if !json.Valid(data) {
 			http.Error(w, "bad json", http.StatusBadRequest)
 			return

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rhyolite Loading</title>
+<link rel="icon" href="favicon.png">
+<style>
+:root{--acc:#7d55ff;--acc2:#a98bff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none;cursor:default}
+.bg{position:fixed;inset:-6%;background:#07060b center/cover no-repeat;filter:blur(26px) brightness(.42) saturate(1.25);transform:scale(1.04);animation:drift 26s ease-in-out infinite alternate;opacity:0;transition:opacity .8s}
+.bg.on{opacity:1}
+.bg.custom{filter:none;inset:0;transform:none;animation:none}
+@keyframes drift{to{transform:scale(1.14) translate(-1.5%,-1%)}}
+.shade{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 0,rgba(0,0,0,.35) 55%,rgba(0,0,0,.8) 100%)}
+.glow{position:fixed;left:50%;top:44%;width:900px;height:900px;margin:-450px 0 0 -450px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 26%,transparent) 0,transparent 62%);animation:pulse 5s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.75}}
+#dots i{position:fixed;bottom:-12px;border-radius:50%;background:var(--acc);opacity:0;animation:rise linear infinite}
+#dots i.w{background:#fff}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:.55}90%{opacity:.45}100%{transform:translate(var(--sway),-110vh);opacity:0}}
+.mid{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:min(560px,90vw)}
+.logo{position:relative;width:150px;height:150px;display:grid;place-items:center}
+.logo .ring{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from var(--a),var(--acc2),var(--acc) 30%,transparent 62%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));animation:spin 1.15s linear infinite}
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes spin{to{--a:360deg}}
+.logo .disc{width:122px;height:122px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#1d1a2b,#0e0d15);border:1px solid #2d2747;display:grid;place-items:center;box-shadow:0 0 50px color-mix(in srgb,var(--acc) 35%,transparent)}
+.logo img{width:84px;height:84px;object-fit:contain;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.06)}}
+.game{margin-top:26px;display:flex;align-items:center;gap:14px;max-width:100%;opacity:0;transform:translateY(8px);transition:.5s}
+.game.on{opacity:1;transform:none}
+.game img{width:56px;height:56px;border-radius:14px;flex:none;box-shadow:0 6px 24px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.08)}
+.game b{display:block;font-size:24px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game span{opacity:.6;font-size:13px}
+.game .txt{min-width:0}
+.status{margin-top:22px;font-size:15px;color:#cfc8e8;min-height:20px;text-align:center}
+.bar{margin-top:14px;width:340px;max-width:80vw;height:7px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc));box-shadow:0 0 16px var(--acc);transition:width .25s linear}
+.pct{margin-top:8px;font-size:12px;opacity:.5;font-variant-numeric:tabular-nums}
+.steps{margin-top:20px;display:flex;gap:8px}
+.steps span{font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);opacity:.45;transition:.3s}
+.steps span.on{opacity:1;border-color:var(--acc);color:var(--acc2);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.steps span.done{opacity:.8}
+.brand{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);font-size:12px;letter-spacing:.42em;opacity:.35;font-weight:600}
+.skip{position:fixed;right:20px;bottom:18px;height:30px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(20,18,30,.7);color:#cfc8e8;font:inherit;font-size:12px;cursor:pointer}
+.skip:hover{border-color:var(--acc)}
+body.out{animation:out .7s ease forwards}
+@keyframes out{to{opacity:0}}
+</style>
+</head>
+<body>
+<div class="bg" id="bg"></div><div class="shade"></div><div class="glow"></div><div id="dots"></div>
+<div class="mid">
+  <div class="logo"><div class="ring"></div><div class="disc"><img src="logo.png" alt=""></div></div>
+  <div class="game" id="game"><img id="icon" alt=""><div class="txt"><b id="name"></b><span id="creator"></span></div></div>
+  <div class="status" id="status">Starting Roblox...</div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="pct" id="pct">0%</div>
+  <div class="steps"><span id="s1">Joining</span><span id="s2">Loading</span><span id="s3">Ready</span></div>
+</div>
+<div class="brand">RHYOLITE</div>
+<button class="skip" id="skip">Skip</button>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const dots = $("dots");
+for (let i = 0; i < 30; i++) {
+  const d = document.createElement("i"); const s = 3 + Math.random() * 5;
+  if (i % 3 === 0) d.className = "w";
+  d.style.cssText = `left:${Math.random() * 100}%;width:${s}px;height:${s}px;animation-duration:${9 + Math.random() * 12}s;animation-delay:${-Math.random() * 20}s;--sway:${(Math.random() - .5) * 120}px`;
+  dots.append(d);
+}
+// colours and an optional custom background from Options
+let customBg = false;
+fetch("/data").then(r => r.json()).then(d => {
+  const o = d.options || {};
+  if (o.theme === "custom" && o.colors && o.colors.acc) document.documentElement.style.setProperty("--acc", o.colors.acc);
+  if (o.loadingBg) { const bg = $("bg"); bg.style.backgroundImage = `url("${o.loadingBg}")`; bg.classList.add("on", "custom"); customBg = true; }
+}).catch(() => {});
+
+let shown = 0, key = "", last = performance.now(), state = null, outAt = 0;
+$("skip").onclick = () => fetch("/roblox/loading/skip", { method: "POST", headers: { "X-Rhyolite": "1" } });
+
+async function poll() {
+  try {
+    const j = await (await fetch("/roblox/loading", { cache: "no-store" })).json();
+    if (!j.state) return;
+    const st = j.state;
+    const k = st.pid + ":" + st.since;
+    if (k !== key) { // a new join (or teleport): start over
+      key = k; shown = 0; outAt = 0; document.body.classList.remove("out");
+      $("game").classList.remove("on");
+    }
+    state = st;
+    const g = j.game;
+    if (g && g.name) {
+      $("name").textContent = g.name; $("creator").textContent = g.creator ? "by " + g.creator : "";
+      if (g.icon) $("icon").src = g.icon;
+      $("game").classList.add("on");
+    }
+    if (j.thumb && !customBg && $("bg").dataset.src !== j.thumb) { $("bg").dataset.src = j.thumb; $("bg").style.backgroundImage = `url("${j.thumb}")`; $("bg").classList.add("on"); }
+  } catch {}
+}
+setInterval(poll, 250); poll();
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .2); last = now;
+  let target = 0.06, label = "Starting Roblox...";
+  if (state) {
+    const age = (Date.now() - state.since) / 1000;
+    if (state.step === 1) { target = 0.1 + Math.min(age / 10, 1) * 0.22; label = "Joining the server..."; }
+    else if (state.step === 2) { target = 0.34 + (1 - Math.exp(-age / 9)) * 0.6; label = "Loading the game..."; }
+    else { target = 1; label = state.stage === "Ready" ? "Ready" : state.stage; }
+    for (let i = 1; i <= 3; i++) { const s = $("s" + i); s.className = state.step > i || state.step === 3 ? "done" + (i === 3 ? " on" : "") : state.step === i ? "on" : ""; }
+  }
+  shown += (Math.max(target, shown) - shown) * Math.min(dt * (target === 1 ? 8 : 2.5), 1);
+  $("fill").style.width = (shown * 100).toFixed(1) + "%";
+  $("pct").textContent = Math.round(shown * 100) + "%";
+  $("status").textContent = label;
+  if (state && state.step === 3 && !outAt) { outAt = now; setTimeout(() => document.body.classList.add("out"), 150); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+//go:build !windows
+
+package main
+
+// Not Windows: there's no Roblox window to cover. The log watching still runs (for tests).
+
+var coverShownFor uint32 // the Roblox the cover would be over (tests read it)
+
+func robloxStarts() map[uint32]int64 {
+	out := map[uint32]int64{}
+	for _, p := range listProcesses() {
+		out[p.PID] = p.Started
+	}
+	return out
+}
+
+func overlayShow(pid uint32)            { coverShownFor = pid }
+func overlayHide()                      { coverShownFor = 0 }
+func overlayIdle()                      {}
+func trayCheck(starts map[uint32]int64) {}
+
+func overlayKill() {}

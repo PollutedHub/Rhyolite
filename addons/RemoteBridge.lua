@@ -293,9 +293,9 @@ local function ShowLoadingScreen()
     end)
     local function HideDefault()
         pcall(function()
-            for _, Name in { "RobloxLoadingGUI", "RobloxLoadingGui" } do
-                local Default = CoreGui:FindFirstChild(Name)
-                if Default and Default:IsA("ScreenGui") and Default.Enabled then
+            -- Roblox's loading screen (its name has changed over time, so any "loading" gui of Roblox's)
+            for _, Default in CoreGui:GetChildren() do
+                if Default ~= Gui and Default:IsA("ScreenGui") and Default.Enabled and Default.Name:lower():find("loading") then
                     Default.Enabled = false
                 end
             end

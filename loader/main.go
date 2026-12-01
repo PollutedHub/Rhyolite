@@ -332,6 +332,7 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
 		go func() {
 			time.Sleep(200 * time.Millisecond)
+			overlayKill()
 			os.Exit(0)
 		}()
 	})
@@ -435,10 +436,13 @@ func main() {
 			readable(serveLan(hub))(w, r)
 		}
 	})
+	mux.HandleFunc("/roblox/loading", readable(serveLoading))
+	mux.HandleFunc("/roblox/loading/skip", guard(serveLoadingSkip))
 	go func() {
 		applyLaunchSettings() // Roblox may have updated (a new version folder) since last time
 		startLanFromSaved(hub)
 	}()
+	go watchLoading()
 	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			guard(serveData)(w, r)
@@ -456,6 +460,7 @@ func main() {
 		idle := time.Since(hub.lastSeen)
 		hub.mu.Unlock()
 		if empty && idle > 12*time.Second {
+			overlayKill()
 			os.Exit(0)
 		}
 		if !empty {

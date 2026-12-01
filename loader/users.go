@@ -28,6 +28,9 @@ var (
 var userIDPattern = regexp.MustCompile(`(?i)(?:"userId"\s*:\s*|userid[:= ]+)(\d{3,})`)
 
 func robloxLogDir() string {
+	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
+		return filepath.Join(dir, "Roblox", "logs")
+	}
 	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Roblox", "logs")
 }
 

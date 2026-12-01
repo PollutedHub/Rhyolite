@@ -279,6 +279,13 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 .setrow .t{flex:1;opacity:1}.setrow .t small{display:block;opacity:.5;font-size:11px;margin-top:2px}
 .setrow.on .sw{background:var(--acc)}.setrow.on .sw::after{left:16px;opacity:1}
 .setmain .warn{font-size:12px;color:#ffb347;margin:6px 0}
+.opages{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 16px}
+@media (max-width:820px){.opages{grid-template-columns:repeat(2,1fr)}}
+.opage{display:flex;align-items:center;gap:9px;height:42px;padding:0 12px;border:1px solid var(--out);border-radius:12px;background:var(--main);color:inherit;font:inherit;cursor:pointer;opacity:.75;text-align:left}
+.opage svg{width:17px;height:17px;flex:none}
+.opage:hover{opacity:1;border-color:color-mix(in srgb,var(--acc) 60%,var(--out))}
+.opage.on{opacity:1;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);color:var(--acc)}
+.opth{font-size:15px;margin:0 0 4px}
 .pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .pair .code{font:700 22px/1 ui-monospace,Consolas,monospace;letter-spacing:4px;padding:10px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--acc);color:var(--acc)}
 .pair code{font-size:12px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--out);word-break:break-all;flex:1;min-width:240px;user-select:text}
@@ -346,7 +353,6 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
       <button class="settab on" data-tab="games"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 12h3m-1.5-1.5v3M16 11h.01M19 13h.01"/></svg>Games</button>
       <button class="settab" data-tab="groups"><svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Groups</button>
       <button class="settab" data-tab="launched"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 7 15 10 10 13 10 7"/></svg>Launched</button>
-      <button class="settab" data-tab="devices"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="16" y="9" width="6" height="11" rx="1.5"/><path d="M19 17h.01"/></svg>Devices</button>
       <button class="settab" data-tab="options"><svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Options</button>
       <div class="grow"></div>
       <button class="settab closebtn" id="closeRoblox"><svg class="i" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>Close Roblox</button>
@@ -438,7 +444,7 @@ function handle(m) {
     case "update": onUpdate(m); break;
     case "devices":
       S.devices = m.devices || []; S.lanOn = !!m.lan;
-      if (!$("#settingsPanel").hidden && S.settingsTab === "devices") renderSettings();
+      if (!$("#settingsPanel").hidden && S.settingsTab === "options" && S.optPage === "devices") renderSettings();
       break;
     case "run":
       setRun(m.ok ? (m.pending ? "busy" : "ok") : "err", m.text);
@@ -858,7 +864,7 @@ async function openSettings() {
 }
 function renderSettings() {
   const m = $("#setMain"); m.innerHTML = "";
-  ({ games: tabGames, groups: tabGroups, launched: tabLaunched, devices: tabDevices, options: tabOptions }[S.settingsTab] || tabGames)(m);
+  ({ games: tabGames, groups: tabGroups, launched: tabLaunched, options: tabOptions }[S.settingsTab] || tabGames)(m);
   icons();
 }
 
@@ -1118,7 +1124,7 @@ function switchRow(text, sub, on, onToggle) {
   r.append(t, el("div", "sw")); r.onclick = () => { const v = !r.classList.contains("on"); r.classList.toggle("on", v); onToggle(v); }; return r;
 }
 function tabDevices(m) {
-  m.append(el("h2", "seth", "Devices"), el("p", "setsub", "Every Roblox connected to RhyoliteLoader through the bridge, and what it's running on. The highlighted one is the one this app shows and controls."));
+  m.append(el("p", "setsub", "Every Roblox connected to RhyoliteLoader through the bridge, and what it's running on. The highlighted one is the one this app shows and controls."));
   const list = S.devices || [];
   const grid = el("div", "dgrid"); m.append(grid);
   if (!list.length) grid.append(el("div", "muted", "Nothing connected. Run the bridge line in your executor (on this PC, or on a phone with Wi-Fi connections on below)."));
@@ -1164,19 +1170,19 @@ function tabDevices(m) {
   fetch("/devices/lan").then(r => r.json()).then(draw).catch(() => box.append(el("div", "warn", "Couldn't read the Wi-Fi setting")));
 }
 
-/* ---------- Launch settings (in Options) ---------- */
-function launchSettings(m) {
-  m.append(el("div", "lt", "Launch settings"));
+/* ---------- Options > Game settings ---------- */
+function gameSettings(m) {
+  m.append(el("p", "setsub", "How Roblox starts and loads. Launch settings apply the next time Roblox starts (close it first if it's open)."));
   const box = el("div"); m.append(box);
-  let st = { render: "auto", fullscreen: false, exclusive: false };
-  const save = async () => {
+  let st = { render: "auto", fullscreen: false, exclusive: false, cover: false, noTray: false };
+  const save = async (msg) => {
     const r = await api("/roblox/launch-settings", st).catch(() => null);
-    if (!r) return toast("Couldn't save launch settings");
-    toast("Saved. Applies the next time Roblox starts.");
+    if (!r) return toast("Couldn't save");
+    toast(msg || "Saved. Applies the next time Roblox starts.");
   };
   const draw = (installs) => {
     box.innerHTML = "";
-    box.append(el("div", null, "Render mode"));
+    box.append(el("div", "lt", "Launch settings"), el("div", null, "Render mode"));
     const grid = el("div", "tgrid"); grid.style.margin = "8px 0 12px";
     for (const [id, label, desc] of [
       ["auto", "Automatic", "Roblox picks (usually DirectX 11)"],
@@ -1191,24 +1197,109 @@ function launchSettings(m) {
     box.append(grid);
     box.append(switchRow("Launch in fullscreen", "Roblox opens fullscreen (the same setting as Roblox's own menu)", st.fullscreen, v => { st.fullscreen = v; save(); }));
     box.append(switchRow("Exclusive fullscreen with Alt+Enter", "Alt+Enter switches to true fullscreen instead of a borderless window", st.exclusive, v => { st.exclusive = v; save(); }));
-    box.append(el("div", "muted", "These apply the next time Roblox starts (close it first if it's open). Roblox has no DirectX 12 mode you can switch to, so it isn't listed. Metal is Mac only." + (installs && installs.length ? " Found: " + installs.join(", ") + "." : " Roblox wasn't found on this PC yet.")));
-    box.lastChild.style.marginBottom = "14px";
+    const n1 = el("div", "muted", "Roblox has no DirectX 12 mode you can switch to, so it isn't listed. Metal is Mac only." + (installs && installs.length ? " Found: " + installs.join(", ") + "." : " Roblox wasn't found on this PC yet.")); n1.style.marginBottom = "14px"; box.append(n1);
+
+    box.append(el("div", "lt", "System tray"));
+    box.append(switchRow("Close Roblox fully when its window is closed", "Stops Roblox staying in the system tray (hidden, still running) after you close it", st.noTray, v => { st.noTray = v; save(v ? "Roblox will close fully when you close its window" : "Saved"); }));
+    const n2 = el("div", "muted", "Also turns off Roblox's own \"minimize to tray\" setting when it can find it. While RhyoliteLoader is open, a Roblox that gets hidden to the tray is closed a few seconds later (a minimised window is left alone)."); n2.style.marginBottom = "14px"; box.append(n2);
+
+    box.append(el("div", "lt", "Loading screen"));
+    box.append(switchRow("Replace Roblox's loading screen", "While Roblox joins a game (or teleports), the Rhyolite loading screen covers Roblox's one. Works without an executor", st.cover, v => { st.cover = v; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
+    const o = S.data.options || {};
+    const bgRow = el("div", "pair");
+    bgRow.append(el("span", null, "Background:"));
+    const useGame = el("button", "btn", "The game's picture"); const pickBtn = el("button", "btn", o.loadingBg ? "Change image" : "My own image");
+    for (const b of [useGame, pickBtn]) b.style.cssText = "height:32px;flex:none";
+    if (!o.loadingBg) useGame.style.borderColor = "var(--acc)"; else pickBtn.style.borderColor = "var(--acc)";
+    const file = el("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
+    pickBtn.onclick = () => file.click();
+    useGame.onclick = () => { if (S.data.options) delete S.data.options.loadingBg; saveData(); toast("Using the game's picture"); renderSettings(); };
+    file.onchange = () => {
+      const f = file.files[0]; if (!f) return;
+      const img = new Image(); const url = URL.createObjectURL(f);
+      img.onload = () => {
+        // stored on this PC, made smaller so it loads instantly
+        const k = Math.min(1, 1920 / img.width, 1080 / img.height);
+        const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        S.data.options = Object.assign(S.data.options || {}, { loadingBg: c.toDataURL("image/jpeg", 0.88) });
+        saveData(); toast("Loading screen background set"); renderSettings();
+      };
+      img.onerror = () => toast("Couldn't read that image");
+      img.src = url;
+    };
+    bgRow.append(useGame, pickBtn, file);
+    if (o.loadingBg) { const prev = el("img"); prev.src = o.loadingBg; prev.style.cssText = "height:44px;border-radius:8px;border:1px solid var(--out)"; bgRow.append(prev); }
+    box.append(bgRow);
+    if (S.values["g:loading"] === undefined) S.values["g:loading"] = true;
+    box.append(switchRow("In-game loading screen (bridge)", "When the bridge runs from your executor's autoexec folder, it shows the Rhyolite loading screen inside Roblox too", S.values["g:loading"] !== false, v => {
+      S.values["g:loading"] = v;
+      if (S.game) send({ type: "gfx", key: "loading", value: v }); else toast("Connect Roblox (run the bridge) to change this");
+    }));
+    box.append(el("div", "muted", "The cover needs RhyoliteLoader open, and can't show over Roblox in exclusive (Alt+Enter) fullscreen. It goes away when Roblox has loaded the game, or press Skip."));
   };
   fetch("/roblox/launch-settings").then(r => r.json()).then(j => { st = Object.assign(st, j.settings || {}); draw(j.installs); }).catch(() => draw([]));
-
-  m.append(el("div", "lt", "Loading screen"));
-  if (S.values["g:loading"] === undefined) S.values["g:loading"] = true;
-  m.append(switchRow("Rhyolite loading screen in Roblox", "Replaces Roblox's loading screen when the bridge starts before the game has loaded", S.values["g:loading"] !== false, v => {
-    S.values["g:loading"] = v;
-    if (S.game) send({ type: "gfx", key: "loading", value: v }); else toast("Connect Roblox (run the bridge) to change this");
-  }));
-  m.append(el("div", "muted", "For it to show while joining, put the bridge line in your executor's autoexec folder so it runs as Roblox starts. When the bridge is run after the game has loaded, Roblox's own screen is already gone."));
-  m.lastChild.style.marginBottom = "14px";
 }
 
+/* ---------- Options > Account settings ---------- */
+function accountSettings(m) {
+  m.append(el("p", "setsub", "Roblox accounts in use on this PC (from the Roblox windows that are open and the bridge). RhyoliteLoader never asks for or stores Roblox passwords or logins; launching uses whatever account the Roblox app is signed into."));
+  const grid = el("div", "dgrid"); m.append(grid);
+  const seen = new Map();
+  const add = (id, name, display, where) => {
+    if (!id) return; const a = seen.get(id) || { id, name, display, where: new Set() };
+    a.name = a.name || name; a.display = a.display || display; a.where.add(where); seen.set(id, a);
+  };
+  const draw = () => {
+    grid.innerHTML = "";
+    if (!seen.size) { grid.append(el("div", "muted", "No accounts found. Open Roblox (or run the bridge) and they show up here.")); return; }
+    for (const a of seen.values()) {
+      const c = el("div", "dcard"); const hd = el("div", "hd");
+      const av = el("img"); av.src = "/roblox/avatar/" + a.id; av.style.cssText = "width:46px;height:46px;border-radius:50%;border:1px solid var(--out);background:var(--bg)"; av.onerror = () => { av.src = "logo.png"; };
+      const who = el("div", "who"); who.append(el("b", null, clean(a.display || a.name || "User " + a.id)), el("span", null, (a.name ? "@" + clean(a.name) + " · " : "") + "ID " + a.id));
+      hd.append(av, who); c.append(hd);
+      const tags = el("div", "tags"); for (const w of a.where) tags.append(el("span", "tag", w)); c.append(tags);
+      const row = el("div", "pair"); row.style.margin = "0";
+      const copy = el("button", "btn", "Copy user ID"); copy.onclick = () => navigator.clipboard.writeText(String(a.id)).then(() => toast("Copied " + a.id));
+      const prof = el("button", "btn", "Copy profile link"); prof.onclick = () => navigator.clipboard.writeText("https://www.roblox.com/users/" + a.id + "/profile").then(() => toast("Copied profile link"));
+      for (const b of [copy, prof]) b.style.cssText = "height:32px;flex:none";
+      row.append(copy, prof);
+      if (S.game && S.userId === a.id) { const pl = el("button", "btn", "Player settings"); pl.style.cssText = "height:32px;flex:none"; pl.onclick = () => { $("#settingsPanel").hidden = true; S.view = "player"; renderAll(); }; row.append(pl); }
+      c.append(row); grid.append(c);
+    }
+  };
+  if (S.game && S.userId) add(S.userId, S.player, "", "Connected through the bridge");
+  for (const d of S.devices || []) add(d.userId, d.player, d.display, deviceKind(d).name);
+  draw();
+  getProcs().then(procs => { for (const p of procs || []) add(p.userId, p.name, p.display, "Roblox open on this PC"); if (grid.isConnected) draw(); }).catch(() => {});
+}
+
+/* ---------- Options > App settings (themes, colours, controller, updates) ---------- */
+const OPT_PAGES = [
+  ["game", "Game settings", '<svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 12h3m-1.5-1.5v3M16 11h.01M19 13h.01"/></svg>'],
+  ["account", "Account settings", '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'],
+  ["devices", "Device linking", '<svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="16" y="9" width="6" height="11" rx="1.5"/></svg>'],
+  ["app", "App settings", '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'],
+];
 function tabOptions(m) {
-  m.append(el("h2", "seth", "Options"), el("p", "setsub", "How Roblox starts, themes and colours for RhyoliteLoader, and the controller."));
-  launchSettings(m);
+  S.optPage = S.optPage || localStorage.getItem("optPage") || "game";
+  m.append(el("h2", "seth", "Options"));
+  const list = el("div", "opages");
+  for (const [id, label, icon] of OPT_PAGES) {
+    const b = el("button", "opage" + (S.optPage === id ? " on" : "")); b.innerHTML = icon; b.append(label);
+    b.onclick = () => { S.optPage = id; localStorage.setItem("optPage", id); renderSettings(); };
+    list.append(b);
+  }
+  m.append(list);
+  const page = OPT_PAGES.find(p => p[0] === S.optPage) || OPT_PAGES[0];
+  m.append(el("h3", "opth", page[1]));
+  if (page[0] === "game") return gameSettings(m);
+  if (page[0] === "account") return accountSettings(m);
+  if (page[0] === "devices") return tabDevices(m);
+  appSettings(m);
+}
+function appSettings(m) {
+  m.append(el("p", "setsub", "How RhyoliteLoader looks, the controller, and updates."));
   m.append(el("div", "lt", "Theme"));
   const grid = el("div", "tgrid"); const choice = themeChoice();
   const pick = id => { S.data.options = Object.assign(S.data.options || {}, { theme: id }); saveData(); applyAppTheme(); renderSettings(); };
@@ -1250,6 +1341,11 @@ function tabOptions(m) {
   const help = el("div", "padhelp");
   help.innerHTML = "<span><b>D-Pad</b>move</span><span><b>A</b>select</span><span><b>B</b>back</span><span><b>LB</b><b>RB</b>tabs</span><span><b>LB+RB</b>cursor</span><span><b>Start</b>settings</span><span><b>R-Stick</b>scroll</span>";
   m.append(help);
+  m.append(el("div", "lt", "Updates"));
+  const up = el("div", "pair"); up.style.marginTop = "0";
+  const chk = el("button", "btn", "Check for updates"); chk.style.cssText = "height:32px;flex:none"; chk.onclick = () => $("#checkUpd").onclick(new Event("click"));
+  up.append(el("span", null, "RhyoliteLoader v" + (S.version || "?") + " · updates install by themselves (the bell shows them)"), chk);
+  m.append(up);
 }
 
 /* ---------- Player page ---------- */

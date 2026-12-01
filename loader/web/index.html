@@ -97,6 +97,56 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);background:var(--main);border:1px solid var(--out);border-radius:10px;padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
 .toast.show{opacity:1}
 
+
+/* settings overlay */
+#settings{cursor:pointer}
+.settings{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150;display:flex;align-items:center;justify-content:center}
+.setbox{position:relative;width:min(1080px,94vw);height:min(720px,92vh);background:var(--bg);border:1px solid var(--out);border-radius:16px;display:grid;grid-template-columns:200px 1fr;overflow:hidden}
+.setnav{border-right:1px solid var(--out);display:flex;flex-direction:column;padding:10px 8px;gap:3px}
+.setnav .grow{flex:1}
+.setbrand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;padding:6px 10px 12px}
+.setbrand img{width:24px;height:24px;border-radius:6px}
+.settab{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:left;opacity:.6;cursor:pointer;transition:background .15s,opacity .15s}
+.settab:hover{opacity:.9;background:color-mix(in srgb,var(--main) 50%,transparent)}
+.settab.on{opacity:1;background:var(--main)}
+.settab.closebtn{color:#ff7a7a;opacity:.85}.settab.closebtn:hover{background:rgba(255,90,90,.12);opacity:1}
+.setmain{overflow:auto;padding:18px}
+.setx{position:absolute;top:10px;right:10px;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.6;cursor:pointer}.setx:hover{opacity:1;background:var(--main)}
+.seth{font-size:18px;font-weight:700;margin:0 0 4px}
+.setsub{opacity:.55;font-size:12px;margin:0 0 14px}
+.gsearch{display:flex;gap:8px;margin-bottom:14px}
+.gsearch input{flex:1;height:36px;border-radius:10px;border:1px solid var(--out);background:var(--main);padding:0 12px;outline:0;user-select:text}
+.gsearch input:focus{border-color:var(--acc)}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.gcard{background:var(--main);border:1px solid var(--out);border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .15s,transform .05s}
+.gcard:hover{border-color:var(--acc)}.gcard:active{transform:scale(.99)}
+.gcard .thumb{width:100%;aspect-ratio:1;object-fit:cover;background:var(--bg);display:block}
+.gcard .meta{padding:8px 10px}
+.gcard .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard .st{display:flex;gap:10px;opacity:.6;font-size:11px;margin-top:3px}
+.gdet{display:flex;flex-direction:column;gap:14px}
+.gdet .top{display:flex;gap:16px;align-items:flex-start}
+.gdet .top img{width:120px;height:120px;border-radius:14px;flex:none;background:var(--main)}
+.gdet h2{margin:0 0 6px;font-size:22px}
+.gdet .by{opacity:.6;font-size:13px}
+.gdet .stats{display:flex;gap:16px;margin-top:10px;font-size:13px;opacity:.8;flex-wrap:wrap}
+.gdet .acts{display:flex;gap:10px;flex-wrap:wrap}
+.bigbtn{height:44px;padding:0 20px;border:1px solid var(--out);border-radius:12px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;justify-content:center}
+.bigbtn.ghost{background:var(--main);color:inherit}.bigbtn.grow{flex:1}
+.bigbtn:hover{filter:brightness(1.08)}.bigbtn:active{transform:scale(.99)}
+.gdet .desc{white-space:pre-wrap;opacity:.7;font-size:13px;line-height:1.5;max-height:200px;overflow:auto}
+.target{background:color-mix(in srgb,var(--main) 60%,transparent);border:1px solid var(--out);border-radius:12px;padding:12px;margin-bottom:16px}
+.target .lab{font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.5;margin-bottom:6px}
+.target .row{display:flex;gap:8px}
+.target input{flex:1;height:34px;border-radius:9px;border:1px solid var(--out);background:var(--main);padding:0 10px;outline:0;user-select:text}
+.target input:focus{border-color:var(--acc)}
+.grp{background:var(--main);border:1px solid var(--out);border-radius:12px;padding:12px;margin-bottom:10px}
+.grp .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}.grp .hd .nm{flex:1;font-weight:600}
+.grp .hd .cnt{opacity:.5;font-size:12px}
+.iconbtn{width:30px;height:30px;border:1px solid var(--out);border-radius:8px;background:transparent;color:inherit;opacity:.7;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.iconbtn:hover{opacity:1;border-color:var(--acc)}.iconbtn.danger:hover{border-color:var(--risky);color:var(--risky)}
+.note{background:color-mix(in srgb,var(--main) 50%,transparent);border:1px solid var(--out);border-radius:12px;padding:16px;line-height:1.6;font-size:13px}
+.note b{color:var(--acc)}
 /* live view */
 .mwrap{display:flex;justify-content:center;padding:4px}
 .mstage{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none;cursor:default;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;line-height:1}
@@ -121,6 +171,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
     <div class="pill" id="libPill" hidden title="Which loaded UI to show"><select id="libs"></select></div>
     <div class="pill" id="showPill" hidden title="Show or hide the UI inside Roblox"><span>In game</span><div class="row" id="showRow" style="cursor:pointer"><div class="sw"></div></div></div>
     <div class="pill" id="topLoad" title="Load another UI"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Load UI</span></div>
+    <div class="pill" id="settings" title="Settings: games, groups, launch Roblox"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
     <div class="pill" id="conn" title="Player options (walk speed, jump power, noclip)"><span class="dot" id="dot"></span><span id="connText">Waiting for Roblox</span></div>
   </div>
   <nav class="side" id="side">
@@ -129,6 +180,21 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
   </nav>
   <main class="cont" id="cont"></main>
   <div class="foot"><span>RhyoliteLoader <span id="ver"></span></span><span>·</span><a href="#" id="checkUpd" style="color:inherit">check for updates</a><span>·</span><span id="footInfo">not connected</span></div>
+</div>
+<div class="settings" id="settingsPanel" hidden>
+  <div class="setbox">
+    <nav class="setnav">
+      <div class="setbrand"><img src="logo.png" alt="">Settings</div>
+      <button class="settab on" data-tab="games"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 12h3m-1.5-1.5v3M16 11h.01M19 13h.01"/></svg>Games</button>
+      <button class="settab" data-tab="groups"><svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Groups</button>
+      <button class="settab" data-tab="accounts"><svg class="i" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Accounts</button>
+      <button class="settab" data-tab="options"><svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Options</button>
+      <div class="grow"></div>
+      <button class="settab closebtn" id="closeRoblox"><svg class="i" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>Close Roblox</button>
+    </nav>
+    <div class="setmain" id="setMain"></div>
+    <button class="setx" id="closeSettings"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -141,7 +207,7 @@ const clean = s => String(s ?? "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<")
 const check = '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
 const chevron = '<svg class="i ar" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>';
 
-const S = { mirrors: {}, ws: null, game: false, layout: null, values: {}, tab: null, libs: [], selected: null, view: "loader", updaters: {}, closed: {}, player: null, search: "", runState: null };
+const S = { mirrors: {}, settingsTab: "games", games: null, gameView: null, groups: [], target: { place: "", job: "" }, data: {}, ws: null, game: false, layout: null, values: {}, tab: null, libs: [], selected: null, view: "loader", updaters: {}, closed: {}, player: null, search: "", runState: null };
 try { S.closed = JSON.parse(localStorage.getItem("closed") || "{}"); } catch {}
 
 function toast(text) { const t = $("#toast"); t.textContent = text; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
@@ -576,6 +642,137 @@ function showInspect(text) {
 }
 function closeInspect() { const o = $(".insp"); if (o) o.remove(); }
 window.addEventListener("resize", () => updateViews());
+
+
+/* ---------- Settings panel (games, groups, accounts, options) ---------- */
+const api = (path, body) => fetch(path, { method: "POST", headers: { "X-Rhyolite": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : null });
+async function loadData() { try { S.data = await (await fetch("/data")).json(); } catch { S.data = {}; } S.groups = S.data.groups || []; S.target = S.data.target || { place: "", job: "" }; }
+function saveData() { S.data.groups = S.groups; S.data.target = S.target; api("/data", S.data).catch(() => toast("Couldn't save")); }
+
+$("#settings").onclick = () => openSettings();
+$("#closeSettings").onclick = () => { $("#settingsPanel").hidden = true; };
+$("#settingsPanel").onclick = e => { if (e.target.id === "settingsPanel") $("#settingsPanel").hidden = true; };
+$("#closeRoblox").onclick = async () => { await api("/roblox/close").catch(() => {}); toast("Closed Roblox"); };
+for (const b of document.querySelectorAll(".settab[data-tab]")) b.onclick = () => { S.settingsTab = b.dataset.tab; document.querySelectorAll(".settab").forEach(x => x.classList.toggle("on", x === b)); renderSettings(); };
+
+async function openSettings() {
+  $("#settingsPanel").hidden = false;
+  if (!S.data || !S.data.loaded) { await loadData(); S.data.loaded = true; }
+  document.querySelectorAll(".settab[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === S.settingsTab));
+  renderSettings();
+}
+function renderSettings() {
+  const m = $("#setMain"); m.innerHTML = "";
+  ({ games: tabGames, groups: tabGroups, accounts: tabAccounts, options: tabOptions }[S.settingsTab] || tabGames)(m);
+  icons();
+}
+
+const fmtNum = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : "" + (n || 0);
+const likePct = g => (g.up + g.down) > 0 ? Math.round(g.up / (g.up + g.down) * 100) + "%" : "—";
+
+function tabGames(m) {
+  if (S.gameView) return gameDetails(m, S.gameView);
+  m.append(el("h2", "seth", "Games"), el("p", "setsub", "Browse Roblox games, or paste a place ID / link. Pick one to copy its place ID or launch it."));
+  const bar = el("div", "gsearch"); const inp = el("input"); inp.placeholder = "Search games, or paste a place ID / roblox.com link"; inp.value = S.gamesQuery || "";
+  const go = el("button", "bigbtn"); go.style.height = "36px"; go.textContent = "Search";
+  bar.append(inp, go); m.append(bar);
+  const grid = el("div", "ggrid"); m.append(grid);
+  const run = async () => {
+    S.gamesQuery = inp.value;
+    grid.innerHTML = ""; grid.append(el("div", "muted", "Loading..."));
+    try {
+      const r = await (await fetch("/roblox/search?q=" + encodeURIComponent(inp.value))).json();
+      S.games = r.games || [];
+      drawGames(grid, S.games, r.error);
+    } catch { drawGames(grid, [], "Couldn't reach Roblox."); }
+  };
+  go.onclick = run; inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  if (S.games) drawGames(grid, S.games); else run();
+}
+function drawGames(grid, games, error) {
+  grid.innerHTML = "";
+  if (!games.length) { grid.append(el("div", "muted", error || "No games found.")); return; }
+  for (const g of games) {
+    const c = el("div", "gcard");
+    const img = el("img", "thumb"); img.loading = "lazy"; if (g.icon) img.src = g.icon; img.onerror = () => { img.style.visibility = "hidden"; };
+    const meta = el("div", "meta"); meta.append(el("div", "nm", clean(g.name)));
+    const st = el("div", "st"); st.append(el("span", null, "👍 " + likePct(g)), el("span", null, "👤 " + fmtNum(g.playing))); meta.append(st);
+    c.append(img, meta); c.onclick = () => openGame(g.placeId); grid.append(c);
+  }
+}
+async function openGame(placeId) {
+  S.gameView = { placeId, loading: true }; renderSettings();
+  try { S.gameView = await (await fetch("/roblox/game?place=" + placeId)).json(); }
+  catch { S.gameView = { placeId, name: "Place " + placeId, error: 1 }; }
+  renderSettings();
+}
+function gameDetails(m, g) {
+  const back = el("button", "bigbtn ghost"); back.style.height = "32px"; back.style.alignSelf = "flex-start"; back.textContent = "← Back";
+  back.onclick = () => { S.gameView = null; renderSettings(); };
+  m.append(back);
+  if (g.loading) { m.append(el("div", "muted", "Loading...")); return; }
+  const wrap = el("div", "gdet");
+  const top = el("div", "top");
+  const img = el("img"); if (g.icon) img.src = g.icon; img.onerror = () => img.style.visibility = "hidden";
+  const info = el("div"); info.append(el("h2", null, clean(g.name)));
+  if (g.creator) info.append(el("div", "by", "by " + clean(g.creator)));
+  const stats = el("div", "stats");
+  stats.append(el("span", null, "👍 " + likePct(g)), el("span", null, "👤 " + fmtNum(g.playing) + " playing"), el("span", null, "ID " + g.placeId));
+  info.append(stats);
+  top.append(img, info); wrap.append(top);
+  const acts = el("div", "acts");
+  const copy = el("button", "bigbtn grow"); copy.innerHTML = '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy place ID → Groups';
+  copy.onclick = async () => { try { await navigator.clipboard.writeText("" + g.placeId); } catch {} S.target = { place: "" + g.placeId, job: "" }; saveData(); toast("Copied " + g.placeId + " to Groups"); S.settingsTab = "groups"; S.gameView = null; document.querySelectorAll(".settab").forEach(x => x.classList.toggle("on", x.dataset.tab === "groups")); renderSettings(); };
+  const launch = el("button", "bigbtn ghost"); launch.innerHTML = '<svg class="i" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Launch';
+  launch.onclick = () => launchGame(g.placeId);
+  acts.append(copy, launch); wrap.append(acts);
+  if (g.desc) wrap.append(el("div", "desc", clean(g.desc)));
+  m.append(wrap);
+}
+async function launchGame(placeId, jobId, link) {
+  await api("/roblox/launch", { placeId: placeId || 0, jobId: jobId || "", link: link || "" }).then(r => { if (!r.ok) toast("Couldn't launch"); else toast("Launching Roblox..."); }).catch(() => toast("Couldn't launch"));
+}
+
+function tabGroups(m) {
+  m.append(el("h2", "seth", "Groups"), el("p", "setsub", "Save games you launch often. Launch opens Roblox to that place as the account you're signed into."));
+  const t = el("div", "target"); t.append(el("div", "lab", "Launch target"));
+  const row = el("div", "row");
+  const place = el("input"); place.placeholder = "Place ID or game link"; place.value = S.target.place || "";
+  const job = el("input"); job.placeholder = "Job ID / private server link (optional)"; job.value = S.target.job || ""; job.style.maxWidth = "260px";
+  place.oninput = () => { S.target.place = place.value; saveData(); };
+  job.oninput = () => { S.target.job = job.value; saveData(); };
+  row.append(place, job); t.append(row);
+  const acts = el("div", "acts"); acts.style.marginTop = "10px";
+  const launch = el("button", "bigbtn"); launch.style.height = "36px"; launch.textContent = "Launch target";
+  launch.onclick = () => { const id = parseInt((S.target.place || "").match(/\d{4,}/)); const link = /roblox/.test(S.target.place) ? S.target.place.trim() : ""; if (!id && !link) return toast("Enter a place ID or link"); launchGame(id || 0, S.target.job, link); };
+  const save = el("button", "bigbtn ghost"); save.style.height = "36px"; save.textContent = "Save to groups";
+  save.onclick = async () => { const id = parseInt((S.target.place || "").match(/\d{4,}/)); if (!id) return toast("Enter a place ID first"); let g = { placeId: id, name: "Place " + id, job: S.target.job || "" }; try { const d = await (await fetch("/roblox/game?place=" + id)).json(); if (d && d.name) { g.name = d.name; g.icon = d.icon; } } catch {} S.groups.unshift(g); saveData(); renderSettings(); };
+  acts.append(launch, save); t.append(acts); m.append(t);
+
+  if (!S.groups.length) { m.append(el("div", "muted", "No saved games yet. Find one in Games and press Copy place ID, or save the target above.")); return; }
+  for (const [i, g] of S.groups.entries()) {
+    const box = el("div", "grp"); const hd = el("div", "hd");
+    if (g.icon) { const im = el("img"); im.src = g.icon; im.style.cssText = "width:34px;height:34px;border-radius:8px;flex:none"; im.onerror = () => im.remove(); hd.append(im); }
+    hd.append(el("div", "nm", clean(g.name)), el("div", "cnt", "ID " + g.placeId));
+    const del = el("button", "iconbtn danger"); del.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+    del.onclick = () => { S.groups.splice(i, 1); saveData(); renderSettings(); };
+    hd.append(del); box.append(hd);
+    const launch = el("button", "bigbtn"); launch.style.width = "100%"; launch.innerHTML = '<svg class="i" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Launch';
+    launch.onclick = () => launchGame(g.placeId, g.job);
+    box.append(launch); m.append(box);
+  }
+}
+
+function tabAccounts(m) {
+  m.append(el("h2", "seth", "Accounts"), el("p", "setsub", "Running multiple accounts, the safe way."));
+  const note = el("div", "note");
+  note.innerHTML = "RhyoliteLoader doesn't store Roblox logins. Saving account tokens to switch between them is against Roblox's rules and risks your accounts getting banned, so it's left out on purpose.<br><br>To use more than one account safely:<br>• Use the <b>Roblox app's own account switcher</b>.<br>• Or make a separate <b>Windows user account</b> for each, sign into Roblox once in each, and switch Windows users.<br><br>Launch here opens games as whoever is currently signed into the Roblox app on this PC.";
+  m.append(note);
+}
+function tabOptions(m) {
+  m.append(el("h2", "seth", "Options"), el("p", "setsub", "More settings coming later."));
+  m.append(el("div", "note", "Nothing here yet."));
+}
 
 /* ---------- Player page ---------- */
 function renderPlayer() {

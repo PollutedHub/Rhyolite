@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 29)
+
+```diff
++ RhyoliteLoader 1.10.0: a Settings panel (gear, top right) with Games, Groups, Accounts and Options
++ Games: browse / search Roblox games (icons, players, like %), a details page with Copy place ID -> Groups and Launch
++ Groups: save games you launch often; a launch target (place ID / link + optional job ID)
++ Close Roblox button (ends all Roblox processes); Launch opens a game as the signed-in account via Roblox's own deep link
++ No account tokens are stored or used: Accounts is an explainer pointing to Roblox's switcher / separate Windows profiles
++ Saved games and target are kept in a file on your PC only (%LOCALAPPDATA%\RhyoliteLoader)
+```
+
 ## 01.12.2026 (Rhyolite, update 28)
 
 ```diff

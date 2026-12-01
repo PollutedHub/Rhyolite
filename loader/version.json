@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "3eba9fed05098c47e7f37c7a5e557cead1eb32f60fda077d9958955d3fa4c9c7",
-  "notes": "Player keybinds, saved settings"
+  "sha256": "d7bc9809c0e4c9bdad49594e7c7d7915f3e7007623164d2551adf62a05c781d2",
+  "notes": "Settings: games browser, groups, launch and close Roblox"
 }

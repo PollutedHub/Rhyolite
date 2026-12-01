@@ -320,6 +320,40 @@ func main() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	// Roblox: reading is open (same-origin page only); actions that launch / close / save require the
+	// header, which browsers can't add to a cross-site request, so a web page you visit can't fire them.
+	guard := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.Header.Get("X-Rhyolite") != "1" || !originOK(r, false) {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			h(w, r)
+		}
+	}
+	// GET reads: allow the app's own page (same-origin GETs send no Origin header in Chrome) and
+	// block a foreign Origin. These only return public Roblox data or local game shortcuts.
+	readable := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if !originOK(r, false) {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			h(w, r)
+		}
+	}
+	mux.HandleFunc("/roblox/search", readable(serveSearch))
+	mux.HandleFunc("/roblox/game", readable(serveGame))
+	mux.HandleFunc("/roblox/launch", guard(serveLaunch))
+	mux.HandleFunc("/roblox/close", guard(serveClose))
+	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			guard(serveData)(w, r)
+		} else {
+			readable(serveData)(w, r)
+		}
+	})
+
 	// Close when the window has been gone for a while (the page reconnects on reload,
 	// so a short gap is fine).
 	for {

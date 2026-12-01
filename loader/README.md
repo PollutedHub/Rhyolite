@@ -18,7 +18,7 @@ UIs you load in the executor yourself show up too, and so do UIs in **OffLoad** 
 Rhyolite / Obsidian ones with all their controls, and any other UI library as a **live view**: a copy
 drawn from its frames, where clicks, typing and scrolling go to the real UI. Dragging (sliders) in a live
 view needs its OffLoad tab open in Roblox; buttons work either way. Sprite-sheet icons aren't shown yet. If more than one is loaded, pick one at the top.
-**In game** shows / hides the UI inside Roblox. Click your name (top right) for the **Player** page: walk speed, jump power and noclip. Close the window to quit.
+**In game** shows / hides the UI inside Roblox. Click your name (top right) for the **Player** page: walk speed, jump power and noclip. The **gear** opens Settings: browse Roblox **Games**, save **Groups**, **Launch** a game as the signed-in account, and **Close Roblox**. RhyoliteLoader never stores Roblox account logins. Close the window to quit.
 
 ## Updates
 

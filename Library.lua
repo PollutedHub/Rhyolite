@@ -1811,6 +1811,15 @@ local ScreenGui = New("ScreenGui", {
 ParentUI(ScreenGui)
 Library.ScreenGui = ScreenGui
 
+-- controller cursor / highlight: above everything, including UIs shown by the UI Loader
+local TopGui = New("ScreenGui", {
+    Name = "ObsidianTop",
+    DisplayOrder = 1000,
+    ResetOnSpawn = false,
+})
+ParentUI(TopGui)
+Library.TopGui = TopGui
+
 ScreenGui.DescendantRemoving:Connect(function(Instance)
     task.defer(function()
         if Instance and Instance.Parent then
@@ -2023,7 +2032,7 @@ function Library:SetupGamepad(ToggleKey)
         Name = "GamepadHighlight",
         Visible = false,
         ZIndex = 10000,
-        Parent = ScreenGui,
+        Parent = TopGui,
     })
     New("UICorner", { CornerRadius = UDim.new(0, 6), Parent = Highlight })
     New("UIStroke", { Color = "AccentColor", Thickness = 2, Parent = Highlight })
@@ -2056,7 +2065,7 @@ function Library:SetupGamepad(ToggleKey)
     end
 
     local function Center(Inst)
-        return Inst.AbsolutePosition + Inst.AbsoluteSize / 2
+        return Library:ToOurSpace(Inst) + Inst.AbsoluteSize / 2
     end
 
     local function ScrollIntoView(Inst)
@@ -2159,7 +2168,7 @@ function Library:SetupGamepad(ToggleKey)
         Size = UDim2.fromOffset(16, 16),
         Visible = false,
         ZIndex = 10001,
-        Parent = ScreenGui,
+        Parent = TopGui,
     })
     New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Cursor })
     New("UIStroke", { Color = "AccentColor", Thickness = 2, Parent = Cursor })
@@ -2440,7 +2449,8 @@ function Library:SetupGamepad(ToggleKey)
             return
         end
         local Origin = ScreenGui.AbsolutePosition
-        Highlight.Position = UDim2.fromOffset(Selected.AbsolutePosition.X - Origin.X - 3, Selected.AbsolutePosition.Y - Origin.Y - 3)
+        local SelectedPosition = Library:ToOurSpace(Selected)
+        Highlight.Position = UDim2.fromOffset(SelectedPosition.X - Origin.X - 3, SelectedPosition.Y - Origin.Y - 3)
         Highlight.Size = UDim2.fromOffset(Selected.AbsoluteSize.X + 6, Selected.AbsoluteSize.Y + 6)
         Highlight.Visible = true
     end))
@@ -3382,6 +3392,9 @@ function Library:Unload()
 
     if ScreenGui then
         ScreenGui:Destroy()
+    end
+    if TopGui then
+        TopGui:Destroy()
     end
 
     getgenv().Library = nil
@@ -8395,15 +8408,36 @@ function Library:VirtualClick(Point: Vector2, Button: GuiButton?)
 end
 
 function Library:IsEmbeddedPoint(Point: Vector2): boolean
-    for Stage in Library.EmbeddedStages do
-        if Stage.Parent and Stage.Visible then
-            local Pos, Size = Stage.AbsolutePosition, Stage.AbsoluteSize
+    for State in Library.EmbeddedStages do
+        local Rect = State.OnScreen and State.Rect
+        if Rect then
+            local Pos, Size = Rect[1], Rect[2]
             if Point.X >= Pos.X and Point.X <= Pos.X + Size.X and Point.Y >= Pos.Y and Point.Y <= Pos.Y + Size.Y then
                 return true
             end
         end
     end
     return false
+end
+
+-- AbsolutePosition of Inst in our ScreenGui's coordinates (loaded UIs live in their own ScreenGui,
+-- which may or may not leave room for the top bar)
+function Library:ToOurSpace(Inst: GuiObject): Vector2
+    local Position = Inst.AbsolutePosition
+    local Layer = Inst:FindFirstAncestorWhichIsA("LayerCollector")
+    if not Layer or Layer == ScreenGui or not Layer:IsA("ScreenGui") then
+        return Position
+    end
+    local function Inset(Target)
+        local Ignore = Target.IgnoreGuiInset
+        pcall(function()
+            if Target.ScreenInsets == Enum.ScreenInsets.None then
+                Ignore = true
+            end
+        end)
+        return Ignore and Vector2.zero or GuiService:GetGuiInset()
+    end
+    return Position + Inset(Layer) - Inset(ScreenGui)
 end
 
 --// UI Loader: runs a loadstring and shows the UI it makes inside a groupbox on a new "OffLoad" tab \\--
@@ -8484,7 +8518,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
     Options = Options or {}
     local Window = Library.Window
     assert(Window, "Create a window before using the UI Loader")
-    assert(typeof(Source) == "string", "Expected string for Source got: " .. typeof(Source))
+    assert(typeof(Source) == "string" or typeof(Source) == "function", "Expected string or function for Source got: " .. typeof(Source))
 
     Library.OffLoadCount += 1
     local TabName = Library.OffLoadCount == 1 and "OffLoad" or ("OffLoad" .. Library.OffLoadCount)
@@ -8612,6 +8646,9 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 if State.Popout then
                     State.Popout:Destroy()
                 end
+                if State.Clip then
+                    State.Clip:Destroy()
+                end
                 if State.Main then
                     State.Main:Destroy()
                 end
@@ -8629,11 +8666,14 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
     Tab:Show()
 
     task.spawn(function()
-        if typeof(loadstring) ~= "function" then
+        local Fn, CompileError
+        if typeof(Source) == "function" then
+            Fn = Source -- a function that builds a UI (also handy for testing in Studio)
+        elseif typeof(loadstring) ~= "function" then
             return Fail("loadstring isn't available here (it needs an executor)")
+        else
+            Fn, CompileError = loadstring(Source)
         end
-
-        local Fn, CompileError = loadstring(Source)
         if not Fn then
             return Fail("Script error: " .. tostring(CompileError))
         end
@@ -8703,42 +8743,63 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             return Fail("The UI closed before it could be shown")
         end
 
-        --// move it into the groupbox \\--
+        --// show it in the groupbox \\--
+        -- The window stays in its own ScreenGui, so its layering (ZIndex) and its layout code keep
+        -- working exactly as the script expects. That ScreenGui is drawn just above ours, and the
+        -- window is clipped to the groupbox and follows it every frame.
         SetProgress(1, "Done")
         State.Main, State.Gui = Main, Gui
         State.Name = TabName
         State.Title = Gui.Name
         State.Owner = Library
+        State.Fit = false
         table.insert(Library.LoadedUIs, State)
         State.Original = {
             Parent = Main.Parent,
             AnchorPoint = Main.AnchorPoint,
             Size = Main.Size,
             Position = Main.Position,
+            GuiParent = Gui.Parent,
+            DisplayOrder = Gui.DisplayOrder,
         }
 
         local OwnScale = Main:FindFirstChildOfClass("UIScale")
         local function InnerScale()
             return OwnScale and OwnScale.Parent == Main and OwnScale.Scale > 0 and OwnScale.Scale or 1
         end
+        local function GuiScale()
+            local Scale = Gui:FindFirstChildOfClass("UIScale")
+            return Scale and Scale.Scale > 0 and Scale.Scale or 1
+        end
 
-        -- Width / Height: the window's size in its own units, before any scaling we add.
-        -- Taken from the screen once, then only from its Size property (reading AbsoluteSize
-        -- right after moving it gives stale numbers, which used to shrink it each time).
-        local Width = Main.AbsoluteSize.X / InnerScale()
-        local Height = Main.AbsoluteSize.Y / InnerScale()
+        -- Width / Height: the window's size in its own units. Taken from the screen once, then
+        -- only from its Size property.
+        local Width = Main.AbsoluteSize.X / InnerScale() / GuiScale()
+        local Height = Main.AbsoluteSize.Y / InnerScale() / GuiScale()
 
-        local Stage = New("Frame", {
-            Name = "LoadedUI",
-            AnchorPoint = Vector2.new(0.5, 0),
-            BackgroundTransparency = 1,
-            Position = UDim2.fromScale(0.5, 0),
-            Size = UDim2.fromOffset(Width, Height),
-            Parent = Host,
-        })
-        local StageScale = New("UIScale", { Scale = 1, Parent = Stage })
-        State.Stage = Stage
-        Library.EmbeddedStages[Stage] = true
+        -- same place in the UI tree as ours (CoreGui and PlayerGui don't layer with each other)
+        pcall(function()
+            if ScreenGui.Parent and Gui.Parent ~= ScreenGui.Parent then
+                Gui.Parent = ScreenGui.Parent
+            end
+        end)
+        Gui.DisplayOrder = ScreenGui.DisplayOrder + 1
+
+        local Clip = Instance.new("Frame")
+        Clip.Name = "RhyoliteViewport"
+        Clip.BackgroundTransparency = 1
+        Clip.BorderSizePixel = 0
+        Clip.ClipsDescendants = true
+        Clip.Visible = false
+        Clip.Parent = Gui
+        local Canvas = Instance.new("Frame")
+        Canvas.Name = "Content"
+        Canvas.BackgroundTransparency = 1
+        Canvas.BorderSizePixel = 0
+        Canvas.Parent = Clip
+        local CanvasScale = Instance.new("UIScale")
+        CanvasScale.Parent = Canvas
+        State.Clip = Clip
 
         local Pinned
         local function Pin()
@@ -8747,17 +8808,35 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Main.Position = Pinned
             end
         end
-
-        Main.Parent = Stage
+        Main.Parent = Canvas
         Main.Size = UDim2.fromOffset(Width, Height)
         Pin()
+
+        -- the scroll area in the groupbox (our side); the window is drawn over it
+        local Scroller = New("ScrollingFrame", {
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            CanvasSize = UDim2.fromOffset(Width, Height),
+            ElasticBehavior = Enum.ElasticBehavior.Never,
+            ScrollBarImageColor3 = "FontColor",
+            ScrollBarImageTransparency = 0.5,
+            ScrollBarThickness = 6,
+            ScrollingDirection = Enum.ScrollingDirection.XY,
+            Size = UDim2.fromScale(1, 1),
+            Parent = Host,
+        })
+        local Origin = New("Frame", { -- where the window's top-left is, scrolled
+            BackgroundTransparency = 1,
+            Size = UDim2.fromScale(1, 1),
+            Parent = Scroller,
+        })
         LoadPanel.Visible = false
         PopOutButton:SetVisible(true)
 
-        -- scale from UIScales above the stage (UI Scale setting, DPI), read straight from them
-        local function AncestorScale()
+        -- scale from UIScales above a frame (UI Scale setting, DPI)
+        local function AncestorScale(From)
             local Value = 1
-            local Node = Stage.Parent
+            local Node = From
             while Node and Node ~= game do
                 local Scale = Node:FindFirstChildOfClass("UIScale")
                 if Scale and Scale.Scale > 0 then
@@ -8771,40 +8850,133 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         local TitleHeight = 30
         local Fitting = false
         local function Refit()
-            if Fitting or not Stage.Parent or State.Main ~= Main then
+            if Fitting or State.Main ~= Main then
                 return
             end
             Fitting = true
-
-            -- the script may resize its own window (minimise, resize handle)
             local Size = Main.Size
             if Size.X.Scale == 0 and Size.Y.Scale == 0 and Size.X.Offset > 1 and Size.Y.Offset > 1 then
                 Width, Height = Size.X.Offset, Size.Y.Offset
             end
-            local Inner = InnerScale()
-            Stage.Size = UDim2.fromOffset(Width * Inner, Height * Inner)
+            local Inner, G = InnerScale(), GuiScale()
+            local W, H = Width * Inner * G, Height * Inner * G -- its size on screen at full size
+            Canvas.Size = UDim2.fromOffset(Width * Inner, Height * Inner)
 
-            local A = AncestorScale()
-            local W, H = Width * Inner * A, Height * Inner * A -- on-screen size at scale 1
-            local Fit
+            local K = 1
             if State.Docked then
+                local A = AncestorScale(Host)
                 local Column = Tab.Sides[1].AbsoluteSize.Y
-                local MaxHeight = math.max(Column - 110 * A, 140 * A)
-                local HostWidth = Host.AbsoluteSize.X > 0 and Host.AbsoluteSize.X or W
-                Fit = math.min(HostWidth / W, MaxHeight / H, 1)
-                StageScale.Scale = math.max(Fit, 0.05)
-                Host.Size = UDim2.new(1, 0, 0, Height * Inner * StageScale.Scale)
+                local MaxHeight = math.max(Column - 110 * A, 160 * A)
+                if State.Fit then
+                    local HostWidth = Host.AbsoluteSize.X > 0 and Host.AbsoluteSize.X or W
+                    K = math.min(HostWidth / W, MaxHeight / H, 1)
+                end
+                CanvasScale.Scale = K
+                Scroller.CanvasSize = UDim2.fromOffset(W * K / A, H * K / A)
+                Origin.Size = UDim2.fromOffset(W * K / A, H * K / A)
+                local Wide = W * K > Host.AbsoluteSize.X + 1
+                Host.Size = UDim2.new(1, 0, 0, (math.min(H * K, MaxHeight) + (Wide and 8 * A or 0)) / A)
             elseif State.Popout then
-                -- popped out: full size, but never bigger than the screen
+                local A = AncestorScale(State.Popout)
                 local View = ScreenGui.AbsoluteSize
-                Fit = math.min((View.X * 0.92) / W, (View.Y * 0.85 - TitleHeight) / H, 1)
-                StageScale.Scale = math.max(Fit, 0.05)
-                State.Popout.Size = UDim2.fromOffset(W * StageScale.Scale / A, H * StageScale.Scale / A + TitleHeight)
+                K = math.min((View.X * 0.92) / W, (View.Y * 0.85 - TitleHeight * A) / H, 1)
+                CanvasScale.Scale = K
+                State.Popout.Size = UDim2.fromOffset(W * K / A, H * K / A + TitleHeight)
             end
             Pin()
             Fitting = false
         end
 
+        -- top-bar inset of a ScreenGui (AbsolutePosition starts below it unless IgnoreGuiInset)
+        local function Inset(Target)
+            local Ignore = Target.IgnoreGuiInset
+            pcall(function()
+                if Target.ScreenInsets == Enum.ScreenInsets.None then
+                    Ignore = true
+                end
+            end)
+            return Ignore and Vector2.zero or GuiService:GetGuiInset()
+        end
+
+        local function ShownOnScreen(Inst)
+            local Node = Inst
+            while Node and Node ~= ScreenGui do
+                if Node:IsA("GuiObject") and not Node.Visible then
+                    return false
+                end
+                Node = Node.Parent
+            end
+            return Node == ScreenGui and ScreenGui.Enabled
+        end
+
+        local function Intersect(PosA, SizeA, PosB, SizeB)
+            local Min = Vector2.new(math.max(PosA.X, PosB.X), math.max(PosA.Y, PosB.Y))
+            local Max = Vector2.new(math.min(PosA.X + SizeA.X, PosB.X + SizeB.X), math.min(PosA.Y + SizeA.Y, PosB.Y + SizeB.Y))
+            if Max.X <= Min.X or Max.Y <= Min.Y then
+                return nil
+            end
+            return Min, Max - Min
+        end
+
+        -- every frame: put the clip box over the groupbox (or the popped-out window)
+        local LastClipPos, LastClipSize, LastCanvasPos
+        local function Follow()
+            if State.Main ~= Main or not Clip.Parent then
+                return
+            end
+            local Pos, Size, Top
+            if State.Docked then
+                if Library.Toggled and Library.ActiveTab == Tab and ShownOnScreen(Scroller) then
+                    local Bar = Scroller.ScrollBarThickness * AncestorScale(Scroller)
+                    local Visible = Scroller.AbsoluteSize
+                    local Content = Scroller.AbsoluteCanvasSize
+                    local ViewSize = Vector2.new(
+                        Visible.X - (Content.Y > Visible.Y + 1 and Bar or 0),
+                        Visible.Y - (Content.X > Visible.X + 1 and Bar or 0)
+                    )
+                    Pos, Size = Scroller.AbsolutePosition, ViewSize
+                    local Side = Tab.Sides[1]
+                    Pos, Size = Intersect(Pos, Size, Side.AbsolutePosition, Side.AbsoluteSize)
+                    if Pos and Library.MainFrame then
+                        Pos, Size = Intersect(Pos, Size, Library.MainFrame.AbsolutePosition, Library.MainFrame.AbsoluteSize)
+                    end
+                    Top = Origin.AbsolutePosition
+                end
+            elseif State.Popout and State.PopoutBody then
+                local Body = State.PopoutBody
+                Pos, Size = Body.AbsolutePosition, Body.AbsoluteSize
+                Top = Body.AbsolutePosition
+            end
+
+            if not Pos then
+                Clip.Visible = false
+                State.OnScreen = false
+                return
+            end
+            -- our coordinates -> the window's ScreenGui coordinates
+            local Shift = Inset(ScreenGui) - Inset(Gui)
+            local G = GuiScale()
+            local ClipPos = (Pos + Shift) / G
+            local ClipSize = Size / G
+            local CanvasPos = (Top - Pos) / G
+            if ClipPos ~= LastClipPos then
+                LastClipPos = ClipPos
+                Clip.Position = UDim2.fromOffset(ClipPos.X, ClipPos.Y)
+            end
+            if ClipSize ~= LastClipSize then
+                LastClipSize = ClipSize
+                Clip.Size = UDim2.fromOffset(ClipSize.X, ClipSize.Y)
+            end
+            if CanvasPos ~= LastCanvasPos then
+                LastCanvasPos = CanvasPos
+                Canvas.Position = UDim2.fromOffset(CanvasPos.X, CanvasPos.Y)
+            end
+            Clip.Visible = true
+            State.OnScreen = true
+            State.Rect = { Pos, Size } -- in our ScreenGui's coordinates (used by the controller)
+        end
+
+        table.insert(State.Connections, RunService.RenderStepped:Connect(Follow))
         table.insert(State.Connections, Main:GetPropertyChangedSignal("Position"):Connect(function()
             -- the script's own drag code would move it around inside the box
             if Pinned and Main.Position ~= Pinned then
@@ -8820,10 +8992,34 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         table.insert(State.Connections, Tab.Sides[1]:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
             task.defer(Refit)
         end))
-        -- the script hides its UI by disabling its ScreenGui
-        table.insert(State.Connections, Gui:GetPropertyChangedSignal("Enabled"):Connect(function()
-            Stage.Visible = Gui.Enabled
-        end))
+
+        -- back to how the script made it (Pop out used to do this; now used on unload)
+        local function Restore()
+            pcall(function()
+                if Main.Parent then
+                    Main.Parent = State.Original.Parent
+                    Main.AnchorPoint = State.Original.AnchorPoint
+                    Main.Size = State.Original.Size
+                    Main.Position = State.Original.Position
+                end
+                if Gui.Parent then
+                    Gui.DisplayOrder = State.Original.DisplayOrder
+                    if State.Original.GuiParent and State.Original.GuiParent.Parent then
+                        Gui.Parent = State.Original.GuiParent
+                    end
+                end
+            end)
+            pcall(function()
+                Clip:Destroy()
+            end)
+        end
+        State.Restore = Restore
+        Library:OnUnload(function()
+            if State.Main == Main then
+                Disconnect()
+                Restore()
+            end
+        end)
 
         --// controller: buttons inside the loaded UI join the D-pad / cursor navigation \\--
         local PadInstances = {}
@@ -8838,7 +9034,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     if Inst:IsA("TextBox") then
                         Inst:CaptureFocus()
                     else
-                        Library:VirtualClick(Inst.AbsolutePosition + Inst.AbsoluteSize / 2, Inst)
+                        Library:VirtualClick(Library:ToOurSpace(Inst) + Inst.AbsoluteSize / 2, Inst)
                     end
                 end,
             })
@@ -8848,24 +9044,33 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         end
         RegisterPad(Main)
         table.insert(State.Connections, Main.DescendantAdded:Connect(RegisterPad))
+        Library.EmbeddedStages[State] = true
         table.insert(State.Connections, {
             Disconnect = function()
                 for Inst in PadInstances do
                     Library.GamepadActions[Inst] = nil
                 end
                 table.clear(PadInstances)
-                Library.EmbeddedStages[Stage] = nil
+                Library.EmbeddedStages[State] = nil
+                State.OnScreen = false
             end,
         })
 
         table.insert(State.Connections, Main.AncestryChanged:Connect(function()
-            if State.Main == Main and not Main:IsDescendantOf(Stage) then
+            if State.Main == Main and not Main:IsDescendantOf(Canvas) then
                 Disconnect()
                 State.Main = nil
+                pcall(function()
+                    Clip:Destroy()
+                    if Gui.Parent then
+                        Gui.DisplayOrder = State.Original.DisplayOrder
+                    end
+                end)
                 if State.Popout then
                     State.Popout:Destroy()
                     State.Popout = nil
                 end
+                Scroller:Destroy()
                 PopOutButton:SetVisible(false)
                 LoadPanel.Visible = true
                 BarBack.Visible = true
@@ -8879,6 +9084,18 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             end
         end))
 
+        -- Shrink to fit: smaller, but some UIs size their sections from their content and get cut off
+        local FitButton = Groupbox:AddButton({
+            Text = "Shrink to fit: Off",
+            Func = function()
+                State.Fit = not State.Fit
+                pcall(function()
+                    FitButton:SetText("Shrink to fit: " .. (State.Fit and "On" or "Off"))
+                end)
+                Refit()
+            end,
+        })
+
         --// Pop out: the UI floats in its own window; drag it back onto the main window to dock it \\--
         local PopoutConnections = {}
         local function ClearPopout()
@@ -8889,6 +9106,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             if State.Popout then
                 State.Popout:Destroy()
                 State.Popout = nil
+                State.PopoutBody = nil
             end
         end
 
@@ -8907,12 +9125,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 return
             end
             State.Docked = true
-            Stage.AnchorPoint = Vector2.new(0.5, 0)
-            Stage.Position = UDim2.fromScale(0.5, 0)
-            Stage.Parent = Host
             ClearPopout()
             LoadPanel.Visible = false
             BarBack.Visible = true
+            Scroller.Visible = true
             Tab:SetVisible(true)
             Tab:Show()
             pcall(PopOutButton.SetText, PopOutButton, "Pop out")
@@ -8936,7 +9152,6 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 StartY = MainWindow.AbsolutePosition.Y
             end
 
-            -- the body is see-through: the loaded UI looks the same as it does on its own
             local Popout = New("Frame", {
                 Name = "RhyolitePopout",
                 BackgroundTransparency = 1,
@@ -8945,7 +9160,6 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 ZIndex = 5000,
                 Parent = ScreenGui,
             })
-
             local TitleBar = New("Frame", {
                 BackgroundColor3 = "MainColor",
                 Size = UDim2.new(1, 0, 0, TitleHeight - 4),
@@ -8978,7 +9192,6 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             New("UICorner", { CornerRadius = UDim.new(0, 6), Parent = DockButton })
             DockButton.MouseButton1Click:Connect(State.Dock)
             Library:SetGamepadAction(DockButton, { Activate = State.Dock })
-
             local Body = New("Frame", {
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(0, TitleHeight),
@@ -8986,13 +9199,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 ZIndex = 5001,
                 Parent = Popout,
             })
-
             State.Popout = Popout
-            Stage.AnchorPoint = Vector2.new(0, 0)
-            Stage.Position = UDim2.fromOffset(0, 0)
-            Stage.Parent = Body
+            State.PopoutBody = Body
+            Scroller.Visible = false
 
-            -- dragging: mouse / touch, and the controller cursor (via MakeDraggable)
             Library:MakeDraggable(Popout, TitleBar, true)
 
             local Hovering = false
@@ -9042,14 +9252,12 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end)
             end))
 
-            -- the tab says where it went
             LoadPanel.Visible = true
             BarBack.Visible = false
             StatusLabel.TextColor3 = Library.Scheme.FontColor
             StatusLabel.Text = "Popped out. Drag it back onto this window, or press Put back."
             Host.Size = UDim2.new(1, 0, 0, 24)
             pcall(PopOutButton.SetText, PopOutButton, "Put back")
-
             Refit()
             task.defer(Refit)
         end

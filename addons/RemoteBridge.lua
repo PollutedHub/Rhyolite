@@ -348,13 +348,13 @@ end
 -- is the loaded window actually on the Roblox screen? (needed for real mouse clicks)
 local function MirrorOnScreen(Entry)
     local State, Lib = Entry.State, Entry.Lib
+    if State.OnScreen ~= nil then
+        return State.OnScreen == true -- set by the UI Loader every frame
+    end
     if not Lib.Toggled then
         return false
     end
-    if State.Popout then
-        return true
-    end
-    return Lib.ActiveTab == State.Tab
+    return State.Popout ~= nil or Lib.ActiveTab == State.Tab
 end
 
 local function SendMouse(Point, Down, Move)
@@ -429,16 +429,31 @@ local function MirrorInput(Data)
 
     local Scale = MirrorScale(Main)
     local Point = Main.AbsolutePosition + Vector2.new(tonumber(Data.x) or 0, tonumber(Data.y) or 0) * Scale
+    -- the loaded UI's ScreenGui may not leave room for the top bar; mouse events want our space
+    if typeof(Selected.Lib) == "table" and Selected.Lib.ToOurSpace then
+        local Ok, Ours = pcall(Selected.Lib.ToOurSpace, Selected.Lib, Main)
+        if Ok then
+            Point = Ours + Vector2.new(tonumber(Data.x) or 0, tonumber(Data.y) or 0) * Scale
+        end
+    end
 
     if MirrorOnScreen(Entry) and VirtualInputManager then
         if Data.ev == "down" then
-            SendMouse(Point, true)
+            Entry.MouseDown = SendMouse(Point, true)
         elseif Data.ev == "move" then
-            SendMouse(Point, false, true)
+            if Entry.MouseDown then
+                SendMouse(Point, false, true)
+            end
         elseif Data.ev == "up" then
-            SendMouse(Point, false)
+            if Entry.MouseDown then
+                Entry.MouseDown = false
+                SendMouse(Point, false)
+                return
+            end
         end
-        return
+        if Data.ev ~= "up" then
+            return
+        end
     end
 
     -- not on screen: press the button directly

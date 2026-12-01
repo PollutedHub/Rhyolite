@@ -1,3 +1,16 @@
+## 01.12.2026 (Rhyolite, update 20)
+
+```diff
+[fixes]
+- UI Loader: loaded UIs could be invisible in their OffLoad tab (drawn under Rhyolite's backgrounds)
+- UI Loader: loaded UIs got cut off (shrinking them broke libraries that size sections from their content)
+- RhyoliteLoader live view: clicks did nothing when the UI wasn't really on screen
+~ UI Loader: the loaded window now stays in its own ScreenGui, drawn just above Rhyolite and clipped to
+~ its groupbox, at full size with scrollbars; "Shrink to fit" button to make it smaller (may cut some UIs)
++ Controller cursor and highlight live in their own top ScreenGui, above loaded UIs
++ Library:LoadExternalUI accepts a function as well as a loadstring
+```
+
 ## 01.12.2026 (Rhyolite, update 19)
 
 ```diff

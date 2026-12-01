@@ -8974,8 +8974,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
     end
 
     --// fallbacks from the UI itself \\--
-    local function FindSwitch(Row)
-        for _, Track in Row:GetDescendants() do
+    -- switch-shaped things (a track with a round knob inside) in a scope
+    local function FindSwitches(Scope)
+        local Found = {}
+        for _, Track in Scope:GetDescendants() do
             if Track:IsA("GuiObject") and not Track:IsA("TextLabel") and not Track:IsA("TextBox") then
                 local Size = Track.AbsoluteSize
                 if Size.Y > 6 and Size.Y <= 40 and Size.X / Size.Y >= 1.4 and Size.X / Size.Y <= 3.2 then
@@ -8983,14 +8985,15 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                         if Knob:IsA("GuiObject") then
                             local K = Knob.AbsoluteSize
                             if K.Y > 2 and K.Y <= Size.Y and K.X <= Size.X * 0.7 and math.abs(K.X - K.Y) <= math.max(3, K.Y * 0.35) then
-                                return Track, Knob
+                                table.insert(Found, { Track, Knob })
+                                break
                             end
                         end
                     end
                 end
             end
         end
-        return nil
+        return Found
     end
     local function LooksLikeSlider(Row)
         for _, Bar in Row:GetDescendants() do
@@ -9093,6 +9096,108 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             Items = Kept
         end
 
+        -- 2b. dropdowns the library didn't expose: a header followed by a list of simple option buttons
+        local Index = {}
+        for Position, Item in Items do
+            Index[Item] = Position
+        end
+        local function Hidden(List, Stop)
+            local Node = List
+            while Node and Node ~= Stop and Node ~= Main do
+                if Node:IsA("GuiObject") and (not Node.Visible or Node.AbsoluteSize.Y <= 2) then
+                    return true
+                end
+                Node = Node.Parent
+            end
+            return false
+        end
+        local Groups, GroupOrder = {}, {}
+        for _, Item in Items do
+            if not Item.Info and not Item.Target:IsA("TextBox") then
+                local List = (Item.HasRow and Item.Row or Item.Target).Parent
+                if List and List ~= Main and List ~= Item.Page then
+                    if not Groups[List] then
+                        Groups[List] = {}
+                        table.insert(GroupOrder, List)
+                    end
+                    table.insert(Groups[List], Item)
+                end
+            end
+        end
+        local IsOption = {}
+        for _, List in GroupOrder do
+            local Options = Groups[List]
+            if #Options >= 2 and #FindSwitches(List) == 0 then
+                -- the header: the nearest control just before the options, in the frame around the list
+                local Frame = List.Parent
+                local Header
+                for _ = 1, 3 do
+                    if not Frame or Frame == Main or Frame == Options[1].Page then
+                        break
+                    end
+                    local Best
+                    for _, Other in Items do
+                        if not IsOption[Other] and not Other.Info and Other.Target:IsDescendantOf(Frame) and not Other.Target:IsDescendantOf(List) then
+                            if Index[Other] < Index[Options[1]] and (not Best or Index[Other] > Index[Best]) then
+                                Best = Other
+                            end
+                        end
+                    end
+                    if Best then
+                        Header = Best
+                        break
+                    end
+                    Frame = Frame.Parent
+                end
+                -- header and options in the same list: the first entry names one of the others
+                if not Header and #Options >= 3 then
+                    local FirstText = (TextOf(Options[1].Target) .. " " .. Options[1].Label):lower()
+                    for Position = 2, #Options do
+                        local Label = Options[Position].Label:lower()
+                        if Label ~= FirstText and FirstText:find(Label, 1, true) then
+                            Header = table.remove(Options, 1)
+                            Frame = List
+                            break
+                        end
+                    end
+                end
+                if Header then
+                    local HeaderText = (TextOf(Header.Target) .. " " .. Header.Label):lower()
+                    local Named = false
+                    for _, Option in Options do
+                        if HeaderText:find(Option.Label:lower(), 1, true) then
+                            Named = true
+                            break
+                        end
+                    end
+                    -- a closed list, or a header that names one of the options = a dropdown
+                    if Named or Hidden(List, Frame) then
+                        for _, Option in Options do
+                            IsOption[Option] = true
+                        end
+                        Header.Dropdown = { Options = Options, List = List, Frame = Frame, Header = Header.Target }
+                    end
+                end
+            end
+        end
+        -- section headers (a "row" that holds other controls) aren't controls themselves
+        local Kept = {}
+        for _, Item in Items do
+            local Container = false
+            if Item.HasRow and not Item.Dropdown and not Item.Info then
+                for _, Other in Items do
+                    if Other ~= Item and not IsOption[Other] and Other.Target:IsDescendantOf(Item.Row) then
+                        Container = true
+                        break
+                    end
+                end
+            end
+            if not IsOption[Item] and not Container then
+                table.insert(Kept, Item)
+            end
+        end
+        Items = Kept
+
         -- 3. build matching Rhyolite controls, one groupbox per page
         local Pages, Order = {}, {}
         for _, Item in Items do
@@ -9141,6 +9246,65 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end
                 local Info = Item.Info
 
+                if not Info and Item.Dropdown then
+                    local Drop = Item.Dropdown
+                    local Values, ByName = {}, {}
+                    for _, Option in Drop.Options do
+                        if not ByName[Option.Label] then
+                            ByName[Option.Label] = Option
+                            table.insert(Values, Option.Label)
+                        end
+                    end
+                    -- sorted longest first, so "Rare" doesn't match inside "Rarest"
+                    local Longest = table.clone(Values)
+                    table.sort(Longest, function(A, B)
+                        return #A > #B
+                    end)
+                    Info = {
+                        Kind = "dropdown",
+                        Values = Values,
+                        Multi = false,
+                        Read = function()
+                            local Text = ""
+                            local Scan
+                            if Drop.List == Drop.Frame then
+                                Scan = Drop.Header:GetDescendants()
+                                table.insert(Scan, Drop.Header)
+                            else
+                                Scan = Drop.Frame:GetDescendants()
+                            end
+                            for _, Inst in Scan do
+                                if Drop.List == Drop.Frame or not Inst:IsDescendantOf(Drop.List) then
+                                    local Part = TextOf(Inst)
+                                    if Part ~= "" then
+                                        Text ..= " " .. Part:lower()
+                                    end
+                                end
+                            end
+                            for _, Value in Longest do
+                                if Text:find(Value:lower(), 1, true) then
+                                    return Value
+                                end
+                            end
+                            return Drop.Last
+                        end,
+                        Write = function(Value)
+                            local Option = ByName[Value]
+                            if Option and Option.Target.Parent then
+                                Drop.Last = Value
+                                PressForeign(Option.Target)
+                            end
+                        end,
+                    }
+                    -- "Rebirth button (Best affordable)" -> "Rebirth button"
+                    local Clean = Item.Label:gsub("%s*%(([^()]*)%)%s*$", function(Inner)
+                        return ByName[Inner] and "" or nil
+                    end)
+                    if #Clean > 1 then
+                        Item.Label = Clean
+                    end
+                end
+
                 if not Info then
                     -- no element object: work from the UI
                     if Item.Target:IsA("TextBox") then
@@ -9157,9 +9321,15 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                             end,
                         }
                     else
+                        -- the switch inside the control (or its row); exactly one, so a section
+                        -- full of toggles doesn't count as one
+                        local Scope = Item.HasRow and Item.Row or Item.Target
                         local Track, Knob
-                        if Item.HasRow then
-                            Track, Knob = FindSwitch(Item.Row)
+                        if Scope.AbsoluteSize.Y <= 90 then
+                            local Switches = FindSwitches(Scope)
+                            if #Switches == 1 then
+                                Track, Knob = Switches[1][1], Switches[1][2]
+                            end
                         end
                         if Track then
                             local PressedAt = 0
@@ -9181,7 +9351,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                                     end
                                 end,
                             }
-                        elseif Item.HasRow and LooksLikeSlider(Item.Row) then
+                        elseif Scope.AbsoluteSize.Y <= 90 and LooksLikeSlider(Scope) then
                             Counts.skipped += 1
                             continue -- a slider we can't read: use the live view for it
                         end

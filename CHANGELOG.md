@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 37)
+
+```diff
+[fixes]
+- SplitToTabs: toggles whose whole row is the button came out as buttons (the switch inside wasn't checked)
+- SplitToTabs: section headers ("Hatching", "Team"...) came out as toggles; they're skipped now
++ SplitToTabs: dropdowns the library doesn't expose are found from the layout (a header followed by a list of
++ options) and become one Rhyolite dropdown; its value is read from the header, e.g. "Rebirth button (Best affordable)"
+```
+
 ## 01.12.2026 (Rhyolite, update 36)
 
 ```diff

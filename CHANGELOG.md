@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 60)
+
+```diff
+[RhyoliteLoader 1.34.1]
+- Synthesiser theme: the white peak lines didn't sit exactly on their bars (bars and lines landed on
+- half pixels) and hung far above them
+~ Bars and peak caps are now lined up to whole pixels; caps are small rounded pills in the bar's own colour,
+~ just above it, and fade as they drop back onto it
+```
+
 ## 01.12.2026 (Rhyolite, update 59)
 
 ```diff

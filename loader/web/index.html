@@ -624,8 +624,8 @@ const Synth = (() => {
       const idle = 0.05 + 0.035 * (Math.sin(t * 1.3 + i * 0.42) + 1) + 0.02 * Math.sin(t * 2.7 - i * 0.9);
       const want = live ? Math.max(target[i], 0.015) : idle;
       level[i] += (want - level[i]) * (want > level[i] ? Math.min(1, dt * 22) : Math.min(1, dt * 7));
-      if (level[i] >= peak[i]) { peak[i] = level[i]; peakHold[i] = 0.35; }
-      else if ((peakHold[i] -= dt) <= 0) peak[i] = Math.max(level[i], peak[i] - dt * 0.55);
+      if (level[i] >= peak[i]) { peak[i] = level[i]; peakHold[i] = 0.25; }
+      else if ((peakHold[i] -= dt) <= 0) peak[i] = Math.max(level[i], peak[i] - dt * 0.9);
     }
     bass += (((level[0] + level[1] + level[2] + level[3]) / 4) - bass) * Math.min(1, dt * 10);
     ctx.clearRect(0, 0, w, h);
@@ -650,21 +650,32 @@ const Synth = (() => {
     ctx.stroke(); ctx.restore();
 
     // bars, mirrored: deep notes in the middle, high notes towards the edges
-    const count = N * 2, gap = Math.max(2, w / count * 0.28), bw = w / count - gap;
+    // whole pixels everywhere, so the caps sit exactly on their bars
+    const count = N * 2, slot = w / count, bw = Math.max(2, Math.round(slot * 0.72));
     const grad = ctx.createLinearGradient(0, base, 0, base - maxH);
     grad.addColorStop(0, "#2fe6ff"); grad.addColorStop(0.45, "#8a5bff"); grad.addColorStop(0.8, "#e04bff"); grad.addColorStop(1, "#ff5fb4");
     const glow = ctx.createLinearGradient(0, base, 0, base - maxH);
     glow.addColorStop(0, "rgba(47,230,255,.18)"); glow.addColorStop(1, "rgba(224,75,255,.10)");
-    const barX = j => { const i = j < N ? N - 1 - j : j - N; return [i, j * (bw + gap) + gap / 2]; };
+    const bars = [];
+    for (let j = 0; j < count; j++) {
+      const i = j < N ? N - 1 - j : j - N;
+      const x = Math.round(j * slot + (slot - bw) / 2);
+      bars.push([x, Math.max(3, Math.round(level[i] * maxH)), Math.round(peak[i] * maxH)]);
+    }
     ctx.fillStyle = glow; ctx.beginPath();
-    for (let j = 0; j < count; j++) { const [i, x] = barX(j); const bh = Math.max(3, level[i] * maxH); roundTop(x - bw * 0.35, base - bh - 6, bw * 1.7, bh + 6, bw); }
+    for (const [x, bh] of bars) roundTop(x - Math.round(bw * 0.3), base - bh - 5, bw + Math.round(bw * 0.6), bh + 5, bw);
     ctx.fill();
     ctx.fillStyle = grad; ctx.beginPath();
-    for (let j = 0; j < count; j++) { const [i, x] = barX(j); const bh = Math.max(3, level[i] * maxH); roundTop(x, base - bh, bw, bh, bw / 2); }
+    for (const [x, bh] of bars) roundTop(x, base - bh, bw, bh, bw / 2);
     ctx.fill();
-    // peak caps
-    ctx.fillStyle = "rgba(255,255,255,.85)";
-    for (let j = 0; j < count; j++) { const [i, x] = barX(j); const y = base - Math.max(3, peak[i] * maxH) - 5; ctx.fillRect(x, y, bw, 2); }
+    // peak caps: small rounded pills in the bar's colour, just above it, fading as they fall onto it
+    for (const [x, bh, ph] of bars) {
+      const lift = ph - bh; if (lift < 2) continue;
+      const y = base - ph - 4, a = Math.min(1, lift / 18);
+      ctx.globalAlpha = 0.35 + 0.6 * a;
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.roundRect(x, y, bw, 3, 1.5); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   };
   // minimised / hidden: stop reading the sound until it's back
   const vis = () => { if (!api.on) return; if (document.hidden) { if (es) { es.close(); es = null; } } else if (!es) connect(); };

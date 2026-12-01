@@ -1030,7 +1030,7 @@ const likePct = g => (g.up + g.down) > 0 ? Math.round(g.up / (g.up + g.down) * 1
 
 function tabGames(m) {
   if (S.gameView) return gameDetails(m, S.gameView);
-  m.append(el("h2", "seth", "Games"), el("p", "setsub", "Browse Roblox games, or paste a place ID / link. Pick one to copy its place ID or launch it."));
+  m.append(el("h2", "seth", "Games"));
   const bar = el("div", "gsearch"); const inp = el("input"); inp.placeholder = "Search games, or paste a place ID / roblox.com link"; inp.value = S.gamesQuery || "";
   const go = el("button", "bigbtn"); go.style.height = "36px"; go.textContent = "Search";
   bar.append(inp, go); m.append(bar);
@@ -1134,7 +1134,7 @@ async function launchGame(placeId, jobId, link, info) {
 $("#lCancel").onclick = () => { launchToken++; endLaunch(); };
 
 function tabGroups(m) {
-  m.append(el("h2", "seth", "Groups"), el("p", "setsub", "Save games you launch often. Launch opens Roblox to that place as the account you're signed into."));
+  m.append(el("h2", "seth", "Groups"));
   const t = el("div", "target"); t.append(el("div", "lab", "Launch target"));
   const row = el("div", "row");
   const place = el("input"); place.placeholder = "Place ID or game link"; place.value = S.target.place || "";
@@ -1173,7 +1173,7 @@ const fmtUp = ms => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Ma
 const fmtRam = b => b >= 1 << 30 ? (b / (1 << 30)).toFixed(1) + " GB" : Math.round(b / (1 << 20)) + " MB";
 let procTimer = null, openLimit = null;
 function tabLaunched(m) {
-  m.append(el("h2", "seth", "Launched"), el("p", "setsub", "Roblox windows running on this PC. The memory button limits how much RAM / CPU one can use; the power button ends it."));
+  m.append(el("h2", "seth", "Launched"));
   const grid = el("div", "lgrid"); m.append(grid);
   const draw = procs => {
     grid.innerHTML = "";
@@ -1315,10 +1315,9 @@ function switchRow(text, sub, on, onToggle) {
   r.append(t, el("div", "sw")); r.onclick = () => { const v = !r.classList.contains("on"); r.classList.toggle("on", v); onToggle(v); }; return r;
 }
 function tabDevices(m) {
-  m.append(el("p", "setsub", "Every Roblox connected to RhyoliteLoader through the bridge, and what it's running on. The highlighted one is the one this app shows and controls."));
   const list = S.devices || [];
   const grid = el("div", "dgrid"); m.append(grid);
-  if (!list.length) grid.append(el("div", "muted", "Nothing connected. Run the bridge line in your executor (on this PC, or on a phone with Wi-Fi connections on below)."));
+  if (!list.length) grid.append(el("div", "muted", "Nothing connected"));
   for (const d of list) {
     const k = deviceKind(d);
     const c = el("div", "dcard" + (d.active ? " on" : ""));
@@ -1343,7 +1342,7 @@ function tabDevices(m) {
   const box = el("div"); m.append(box);
   const draw = st => {
     box.innerHTML = "";
-    box.append(switchRow("Let devices on my Wi-Fi connect", "A phone or another computer on the same network can connect with the code below. Off by default.", st.enabled, async v => { draw(await (await api("/devices/lan", { enabled: v })).json()); }));
+    box.append(switchRow("Let devices on my Wi-Fi connect", "", st.enabled, async v => { draw(await (await api("/devices/lan", { enabled: v })).json()); }));
     if (st.error) box.append(el("div", "warn", st.error));
     if (!st.enabled) return;
     const addr = (st.addresses || [])[0];
@@ -1356,14 +1355,12 @@ function tabDevices(m) {
     cp.onclick = () => { navigator.clipboard.writeText(line).then(() => toast("Copied"), () => toast("Couldn't copy")); };
     row.append(code, cp); box.append(el("div", null, "Run this in the executor on your phone (or other computer):"), row);
     if ((st.addresses || []).length > 1) box.append(el("div", "muted", "Other addresses for this PC: " + st.addresses.slice(1).join(", ")));
-    box.append(el("div", "muted", "Windows may ask to allow RhyoliteLoader through the firewall the first time: allow it on private networks. iPhones can block local network connections from Roblox, in which case it won't connect."));
   };
   fetch("/devices/lan").then(r => r.json()).then(draw).catch(() => box.append(el("div", "warn", "Couldn't read the Wi-Fi setting")));
 }
 
 /* ---------- Options > Game settings ---------- */
 function gameSettings(m) {
-  m.append(el("p", "setsub", "How Roblox starts and loads. Launch settings apply the next time Roblox starts (close it first if it's open)."));
   const box = el("div"); m.append(box);
   let st = { render: "auto", fullscreen: false, exclusive: false, cover: false, noTray: false, headless: false };
   const save = async (msg) => {
@@ -1376,30 +1373,28 @@ function gameSettings(m) {
     box.append(el("div", "lt", "Launch settings"), el("div", null, "Render mode"));
     const grid = el("div", "tgrid"); grid.style.margin = "8px 0 12px";
     for (const [id, label, desc] of [
-      ["auto", "Automatic", "Roblox picks (usually DirectX 11)"],
-      ["d3d11", "DirectX 11", "The most compatible on Windows"],
-      ["vulkan", "Vulkan", "Can be smoother on some graphics cards; can flicker on others"],
-      ["opengl", "OpenGL", "For old graphics cards"],
+      ["auto", "Automatic", ""],
+      ["d3d11", "DirectX 11", ""],
+      ["vulkan", "Vulkan", ""],
+      ["opengl", "OpenGL", ""],
     ]) {
-      const card = el("div", "tcard" + (st.render === id ? " on" : "")); card.append(el("b", null, label), el("div", "muted", desc));
+      const card = el("div", "tcard" + (st.render === id ? " on" : "")); card.append(el("b", null, label)); if (desc) card.append(el("div", "muted", desc));
       card.onclick = () => { st.render = id; save(); draw(installs); };
       grid.append(card);
     }
     box.append(grid);
-    box.append(switchRow("Launch in fullscreen", "Roblox opens fullscreen (the same setting as Roblox's own menu)", st.fullscreen, v => { st.fullscreen = v; save(); }));
-    box.append(switchRow("Exclusive fullscreen with Alt+Enter", "Alt+Enter switches to true fullscreen instead of a borderless window", st.exclusive, v => { st.exclusive = v; save(); }));
-    const n1 = el("div", "muted", "Roblox has no DirectX 12 mode you can switch to, so it isn't listed. Metal is Mac only." + (installs && installs.length ? " Found: " + installs.join(", ") + "." : " Roblox wasn't found on this PC yet.")); n1.style.marginBottom = "14px"; box.append(n1);
+    box.append(switchRow("Launch in fullscreen", "", st.fullscreen, v => { st.fullscreen = v; save(); }));
+    box.append(switchRow("Exclusive fullscreen with Alt+Enter", "", st.exclusive, v => { st.exclusive = v; save(); }));
+    if (installs && installs.length) grid.title = "Found: " + installs.join(", ");
 
     box.append(el("div", "lt", "Headless client"));
-    box.append(switchRow("Launch Roblox headless", "Games you launch from the app run hidden: no window, nothing drawn, 5 FPS, no sound, low CPU / RAM. Bring one back from Launched (the eye button)", st.headless, v => { st.headless = v; save(v ? "Games you launch now run headless" : "Saved"); }));
-    const nh = el("div", "muted", "Roblox can't run with no window or graphics at all, so the window is hidden and the game is told to draw nothing: GPU use drops to almost none. Turning off the 3D drawing, the 5 FPS cap and muting need the bridge running in that Roblox (autoexec). It applies to a new Roblox; if Roblox is already open, the game joins that one instead."); nh.style.marginBottom = "14px"; box.append(nh);
+    box.append(switchRow("Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.headless, v => { st.headless = v; save(v ? "Games you launch now run headless" : "Saved"); }));
 
     box.append(el("div", "lt", "System tray"));
-    box.append(switchRow("Close Roblox fully when its window is closed", "Stops Roblox staying in the system tray (hidden, still running) after you close it", st.noTray, v => { st.noTray = v; save(v ? "Roblox will close fully when you close its window" : "Saved"); }));
-    const n2 = el("div", "muted", "Also turns off Roblox's own \"minimize to tray\" setting when it can find it. While RhyoliteLoader is open, a Roblox that gets hidden to the tray is closed a few seconds later (a minimised window is left alone)."); n2.style.marginBottom = "14px"; box.append(n2);
+    box.append(switchRow("Close Roblox fully when its window is closed", "No system tray", st.noTray, v => { st.noTray = v; save(v ? "Roblox will close fully when you close its window" : "Saved"); }));
 
     box.append(el("div", "lt", "Loading screen"));
-    box.append(switchRow("Replace Roblox's loading screen", "While Roblox joins a game (or teleports), the Rhyolite loading screen covers Roblox's one. Works without an executor", st.cover, v => { st.cover = v; st.coverSet = true; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
+    box.append(switchRow("Replace Roblox's loading screen", "", st.cover, v => { st.cover = v; st.coverSet = true; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
     const o = S.data.options || {};
     const bgRow = el("div", "pair");
     bgRow.append(el("span", null, "Background:"));
@@ -1427,18 +1422,16 @@ function gameSettings(m) {
     if (o.loadingBg) { const prev = el("img"); prev.src = o.loadingBg; prev.style.cssText = "height:44px;border-radius:8px;border:1px solid var(--out)"; bgRow.append(prev); }
     box.append(bgRow);
     if (S.values["g:loading"] === undefined) S.values["g:loading"] = true;
-    box.append(switchRow("In-game loading screen (bridge)", "When the bridge runs from your executor's autoexec folder, it shows the Rhyolite loading screen inside Roblox too", S.values["g:loading"] !== false, v => {
+    box.append(switchRow("In-game loading screen", "Needs the bridge in autoexec", S.values["g:loading"] !== false, v => {
       S.values["g:loading"] = v;
       if (S.game) send({ type: "gfx", key: "loading", value: v }); else toast("Connect Roblox (run the bridge) to change this");
     }));
-    box.append(el("div", "muted", "The cover needs RhyoliteLoader open, and can't show over Roblox in exclusive (Alt+Enter) fullscreen. It goes away when Roblox has loaded the game, or press Skip."));
   };
   fetch("/roblox/launch-settings").then(r => r.json()).then(j => { st = Object.assign(st, j.settings || {}); draw(j.installs); }).catch(() => draw([]));
 }
 
 /* ---------- Options > Account settings ---------- */
 function accountSettings(m) {
-  m.append(el("p", "setsub", "Roblox accounts in use on this PC (from the Roblox windows that are open and the bridge). RhyoliteLoader never asks for or stores Roblox passwords or logins; launching uses whatever account the Roblox app is signed into."));
   const grid = el("div", "dgrid"); m.append(grid);
   const seen = new Map();
   const add = (id, name, display, where) => {
@@ -1447,7 +1440,7 @@ function accountSettings(m) {
   };
   const draw = () => {
     grid.innerHTML = "";
-    if (!seen.size) { grid.append(el("div", "muted", "No accounts found. Open Roblox (or run the bridge) and they show up here.")); return; }
+    if (!seen.size) { grid.append(el("div", "muted", "No accounts found")); return; }
     for (const a of seen.values()) {
       const c = el("div", "dcard"); const hd = el("div", "hd");
       const av = el("img"); av.src = "/roblox/avatar/" + a.id; av.style.cssText = "width:46px;height:46px;border-radius:50%;border:1px solid var(--out);background:var(--bg)"; av.onerror = () => { av.src = "logo.png"; };
@@ -1487,7 +1480,6 @@ function tabOptions(m) {
   }
   m.append(list);
   const page = OPT_PAGES.find(p => p[0] === S.optPage) || OPT_PAGES[0];
-  m.append(el("h3", "opth", page[1]));
   if (page[0] === "game") return gameSettings(m);
   if (page[0] === "account") return accountSettings(m);
   if (page[0] === "devices") return tabDevices(m);
@@ -1505,26 +1497,24 @@ function discordSettings(m) {
   };
   const draw = j => {
     st = j.settings; box.innerHTML = "";
-    box.append(switchRow("Show what I'm doing on Discord", "Your Discord profile shows the Roblox game you're playing, or what you're doing in Roblox Studio", st.enabled, v => { st.enabled = v; save(); }));
+    box.append(switchRow("Show what I'm doing on Discord", "", st.enabled, v => { st.enabled = v; save(); }));
     if (!st.enabled) return;
-    const how = el("div", "muted", "Uses RhyoliteLoader's own Discord app; just keep the Discord app open on this PC."); how.style.margin = "2px 0 8px"; box.append(how);
     const status = el("div", "dstatus", j.status || "Starting..."); status.id = "dStatus"; box.append(status);
-    const tip = el("div", "muted", "Nothing on your Discord profile? In Discord: User Settings > Activity Privacy > turn on \"Share my activity\" (\"Display current activity as a status message\"). Your own profile can take a few seconds to update.");
-    tip.style.marginBottom = "10px"; box.append(tip);
-    box.append(switchRow("Roblox games", "\"Playing <game>\", by who, how long, with the game's icon", st.showGame, v => { st.showGame = v; save(); }));
-    box.append(switchRow("\"View game\" button", "A button on your profile that opens the game's page", st.showButton, v => { st.showButton = v; save(); }));
-    box.append(switchRow("Roblox Studio", "\"Editing <place>\" and what you're doing: viewing a script, editing an instance, play testing", st.showStudio, v => { st.showStudio = v; save(); }));
-    box.append(switchRow("Script names", "Show which script you're viewing (off: \"Viewing a script\")", st.showScripts, v => { st.showScripts = v; save(); }));
-    box.append(switchRow("Instance names", "Show what you've selected, e.g. \"Editing Ore (Part)\" (off: \"Editing instances\")", st.showInstances, v => { st.showInstances = v; save(); }));
-    box.append(switchRow("What I'm doing in RhyoliteLoader", "\"Using Rhyolite\", \"Browsing Games\", \"Changing Settings\", \"Editing OffLoad (UI name)\"", st.showApp, v => { st.showApp = v; save(); }));
-    box.append(switchRow("Executor", "The executor the bridge is running in, e.g. \"Using Rhyolite · Wave\"", st.showExecutor, v => { st.showExecutor = v; save(); }));
+    status.title = "Nothing on your profile? In Discord: User Settings > Activity Privacy > Share my activity";
+    box.append(switchRow("Roblox games", "", st.showGame, v => { st.showGame = v; save(); }));
+    box.append(switchRow("\"View game\" button", "", st.showButton, v => { st.showButton = v; save(); }));
+    box.append(switchRow("Roblox Studio", "", st.showStudio, v => { st.showStudio = v; save(); }));
+    box.append(switchRow("Script names", "", st.showScripts, v => { st.showScripts = v; save(); }));
+    box.append(switchRow("Instance names", "", st.showInstances, v => { st.showInstances = v; save(); }));
+    box.append(switchRow("What I'm doing in RhyoliteLoader", "", st.showApp, v => { st.showApp = v; save(); }));
+    box.append(switchRow("Executor", "", st.showExecutor, v => { st.showExecutor = v; save(); }));
     // Studio plugin
     const pr = el("div", "pair");
     const inst = el("button", "btn", j.pluginInstalled ? "Reinstall Studio plugin" : "Install Studio plugin"); inst.style.cssText = "height:32px;flex:none";
     inst.onclick = async () => { const r = await api("/studio/plugin", {}).catch(() => null); const k = r ? await r.json() : { error: "Couldn't reach the app" }; if (k.error) return toast(k.error); toast("Installed. Restart Roblox Studio (allow it to talk to 127.0.0.1 when asked)"); refresh(); };
     pr.append(inst);
     if (j.pluginInstalled) { const rm = el("button", "btn", "Remove plugin"); rm.style.cssText = "height:32px;flex:none"; rm.onclick = async () => { await api("/studio/plugin", { remove: true }).catch(() => {}); toast("Plugin removed"); refresh(); }; pr.append(rm); }
-    pr.append(el("span", "muted", j.studio || (j.pluginInstalled ? "Installed; open Studio and it connects" : "Studio needs this small plugin to tell the app what you're doing")));
+    pr.append(el("span", "muted", j.studio || (j.pluginInstalled ? "Installed" : "For Roblox Studio")));
     box.append(pr);
     m.lastChild.style.marginBottom = "14px";
   };
@@ -1534,7 +1524,6 @@ function discordSettings(m) {
   timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); fetch("/discord").then(r => r.json()).then(j => { const line = box.querySelector("#dStatus"); if (line && st && st.enabled) { line.textContent = j.status || ""; line.classList.toggle("ok", /^Connected/.test(j.status || "")); } }).catch(() => {}); }, 2000);
 }
 function appSettings(m) {
-  m.append(el("p", "setsub", "Discord, how RhyoliteLoader looks, the controller, and updates."));
   discordSettings(m);
   m.append(el("div", "lt", "Theme"));
   const grid = el("div", "tgrid"); const choice = themeChoice();
@@ -1560,11 +1549,10 @@ function appSettings(m) {
     w.append(i, label); row.append(w);
   }
   m.append(row);
-  m.append(el("div", "muted", "Changing a colour switches to the Custom theme. \"Match loaded UI\" uses the colours of the Rhyolite UI you're viewing."));
 
   m.append(el("div", "lt", "Controller"));
   const po = padOpts(); const pgrid = el("div", "tgrid");
-  for (const [id, label, desc] of [["cursor", "Cursor", "LB + RB shows a pointer you move with the left stick"], ["square", "Square", "The D-pad and left stick move a highlight box"]]) {
+  for (const [id, label, desc] of [["cursor", "Cursor", "LB + RB pointer"], ["square", "Square", "D-pad highlight"]]) {
     const card = el("div", "tcard" + (po.mode === id ? " on" : "")); card.append(el("b", null, label), el("div", "muted", desc));
     card.onclick = () => { S.data.options = Object.assign(S.data.options || {}, { pad: Object.assign({}, po, { mode: id }) }); saveData(); if (id === "square") setCursor(false); renderSettings(); };
     pgrid.append(card);

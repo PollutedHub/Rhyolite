@@ -1,7 +1,7 @@
 {
-  "version": "1.31.0",
+  "version": "1.31.1",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "2f9a9ebeffba48bb40f3166e63bde942a6231fe20fe5c737d5ed80c6a622baf4",
-  "notes": "Headless client, auto clear RAM to a target, CPU cleaner",
+  "sha256": "644f7bdefc73f4a2e7f05a37033d4bed2cbafb27b19dca2037327e7765d32ab2",
+  "notes": "Less text in settings",
   "discordAppId": "1577298871292403802"
 }

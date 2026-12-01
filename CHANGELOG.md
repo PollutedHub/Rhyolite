@@ -1,3 +1,11 @@
+## 01.12.2026 (Rhyolite, update 56)
+
+```diff
+[RhyoliteLoader 1.31.1]
+~ Settings have much less text: the long notes under sections are gone and switch descriptions are a few words
+~ (or none); the Discord privacy tip is a tooltip on its status line
+```
+
 ## 01.12.2026 (Rhyolite, update 55)
 
 ```diff

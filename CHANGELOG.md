@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 21)
+
+```diff
+[fixes]
+- UI Loader: OffLoad tabs could be blank in game. Saved groupbox positions are matched by name and every
+- OffLoad box is "Loaded UI", so an old saved position moved it into the hidden column / another tab
++ RhyoliteLoader 1.3.0: live view fills the whole window (the loaded UI's own tabs are on its left)
++ Live view updates much faster while you use it and only redraws what changed
+```
+
 ## 01.12.2026 (Rhyolite, update 20)
 
 ```diff

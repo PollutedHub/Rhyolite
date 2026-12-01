@@ -724,12 +724,16 @@ local function BuildLayout(Lib)
 end
 
 local LastMirror = 0
+local LastMirrorInput = 0 -- updates come faster for a moment after you click in a live view
+local function MirrorActive()
+    return os.clock() - LastMirrorInput < 2
+end
 local function Sync()
     if not Selected then
         return
     end
     if Selected.Kind == "mirror" then
-        if os.clock() - LastMirror < 0.2 then
+        if os.clock() - LastMirror < (MirrorActive() and 0.03 or 0.15) then
             return
         end
         LastMirror = os.clock()
@@ -882,6 +886,7 @@ local function OnMessage(Raw)
         end
         SendLibs()
     elseif Type == "mirrorInput" then
+        LastMirrorInput = os.clock()
         pcall(MirrorInput, Data)
     elseif Type == "refresh" then
         LastSignature = nil
@@ -945,9 +950,16 @@ task.spawn(function()
             end
             task.wait(2)
         else
-            Scan()
+            if os.clock() - (Bridge.LastScan or 0) > 0.5 then
+                Bridge.LastScan = os.clock()
+                Scan()
+            end
             pcall(Sync)
-            task.wait(0.25)
+            if Selected and Selected.Kind == "mirror" then
+                task.wait(MirrorActive() and 0.03 or 0.12)
+            else
+                task.wait(0.15)
+            end
         end
     end
 end)

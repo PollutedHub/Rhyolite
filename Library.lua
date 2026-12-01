@@ -8528,15 +8528,34 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
     end
 
     local Tab = Window:AddTab(TabName, Options.Icon or "app-window")
+    local Groupbox
+    -- Rhyolite remembers dragged groupbox positions by name, and every OffLoad box has the same
+    -- name, so a saved position could move this one into the hidden right column or another tab.
+    -- Keep it in this tab's (only) column.
+    local function KeepInPlace()
+        local Holder = Groupbox and Groupbox.BoxHolder
+        if Holder and Holder.Parent ~= Tab.Sides[1] then
+            Holder.Parent = Tab.Sides[1]
+            Holder.LayoutOrder = 0
+        end
+    end
     -- one full-width column, so the loaded UI gets as much room as possible
     function Tab:RefreshSides()
         Tab.Sides[1].Position = UDim2.fromScale(0, 0)
         Tab.Sides[1].Size = UDim2.fromScale(1, 1)
         Tab.Sides[2].Visible = false
+        KeepInPlace()
     end
     Tab:RefreshSides()
 
-    local Groupbox = Tab:AddLeftGroupbox(Options.Title or "Loaded UI", "app-window")
+    Groupbox = Tab:AddLeftGroupbox(Options.Title or "Loaded UI", "app-window")
+    task.defer(KeepInPlace)
+    task.delay(0.5, KeepInPlace)
+    if Groupbox.BoxHolder then
+        Groupbox.BoxHolder:GetPropertyChangedSignal("Parent"):Connect(function()
+            task.defer(KeepInPlace)
+        end)
+    end
 
     local Host = New("Frame", {
         BackgroundTransparency = 1,

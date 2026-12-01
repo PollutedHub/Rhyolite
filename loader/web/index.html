@@ -9,6 +9,7 @@
 :root{--bg:#0f0f0f;--main:#191919;--acc:#7d55ff;--out:#282828;--font:#ffffff;--r:12px;--risky:#ff5a5a}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+#topLoad{display:none}.app.full #topLoad{display:flex}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--font);font:13px/1.35 "Roboto Mono","Cascadia Mono",Consolas,ui-monospace,monospace;overflow:hidden;user-select:none}
 button,input,textarea,select{font:inherit;color:inherit}
 svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -25,6 +26,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .pill select{background:none;border:0;outline:0;max-width:160px;cursor:pointer}
 .pill select option{background:var(--main)}
 .dot{width:8px;height:8px;border-radius:50%;background:#e05050;flex:none}.dot.on{background:#3ad46a}
+.app.full{grid-template-columns:0 minmax(0,1fr)}.top{grid-column:2;grid-row:1}.cont{grid-column:2;grid-row:2}.ttl{grid-column:1;grid-row:1}.side{grid-column:1}.app.full .ttl,.app.full .side{display:none}.app.full .srch{visibility:hidden}
 .side{grid-row:2;border-right:1px solid var(--out);display:flex;flex-direction:column;padding:6px 0;gap:2px;overflow:auto}
 .tabb{display:flex;align-items:center;gap:10px;margin:0 auto;width:calc(100% - 10px);min-height:38px;padding:0 12px;border:0;border-radius:var(--r);background:transparent;text-align:left;opacity:.5;cursor:pointer;transition:width .15s,background .15s,opacity .15s}
 .tabb:hover{width:calc(100% - 4px);opacity:.8;background:color-mix(in srgb,var(--main) 50%,transparent)}
@@ -99,7 +101,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .mn{position:absolute;box-sizing:border-box}
 .mn .tx{position:absolute;inset:0;display:flex;padding:0 1px;line-height:1.1;pointer-events:none}
 .mn img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
-.medit{position:absolute;z-index:5;background:var(--main);border:1px solid var(--acc);border-radius:4px;outline:0;padding:0 4px}
+.medit{position:absolute;z-index:100000;background:var(--main);border:1px solid var(--acc);border-radius:4px;outline:0;padding:0 4px}
 .mnote{text-align:center;opacity:.45;font-size:11px;margin-top:6px}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--out);border-radius:3px}
 </style>
@@ -111,6 +113,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
     <label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="search" placeholder="Search"></label>
     <div class="pill" id="libPill" hidden title="Which loaded UI to show"><select id="libs"></select></div>
     <div class="pill" id="showPill" hidden title="Show or hide the UI inside Roblox"><span>In game</span><div class="row" id="showRow" style="cursor:pointer"><div class="sw"></div></div></div>
+    <div class="pill" id="topLoad" title="Load another UI"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Load UI</span></div>
     <div class="pill" id="conn" title="Connection to Roblox"><span class="dot" id="dot"></span><span id="connText">Waiting for Roblox</span></div>
   </div>
   <nav class="side" id="side">
@@ -203,7 +206,8 @@ function handle(m) {
 function setShown(v) { $("#showRow").classList.toggle("on", !!v); }
 $("#showRow").onclick = () => { const on = !$("#showRow").classList.contains("on"); setShown(on); send({ type: "showInGame", shown: on }); };
 $("#libs").onchange = e => send({ type: "select", id: Number(e.target.value) });
-$("#openLoader").onclick = () => { S.view = S.view === "loader" && S.layout ? "ui" : "loader"; renderAll(); };
+$("#openLoader").onclick = () => { S.view = S.view === "loader" && (S.layout || S.mirror) ? "ui" : "loader"; renderAll(); };
+$("#topLoad").onclick = () => $("#openLoader").onclick();
 $("#search").oninput = e => { S.search = e.target.value.trim().toLowerCase(); renderSide(); renderContent(); };
 
 function applyTheme(t) {
@@ -220,7 +224,7 @@ function icons() { if (lucideReady && window.lucide) try { lucide.createIcons({ 
 function iconEl(name) { const s = el("span", "ic"); if (name && lucideReady) { const i = el("i"); i.setAttribute("data-lucide", name); s.append(i); } else s.innerHTML = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>'; return s; }
 
 /* ---------- rendering ---------- */
-function renderAll() { renderSide(); renderContent(); icons(); }
+function renderAll() { $(".app").classList.toggle("full", S.mode === "mirror" && S.view === "ui" && !!S.mirror); renderSide(); renderContent(); icons(); }
 function renderSide() {
   const side = $("#side"); [...side.querySelectorAll(".tabb")].forEach(b => b.remove());
   const grow = side.querySelector(".grow");
@@ -423,12 +427,26 @@ function mirrorNode(n) {
   }
   return d;
 }
+// keyed update: only nodes that changed are rebuilt (no flicker, much less work per update)
+let mNodes = new Map();
 function fillStage(stage) {
-  const m = S.mirror; stage.innerHTML = "";
+  const m = S.mirror;
+  if (stage._for !== stage) { stage._for = stage; mNodes = new Map(); stage.innerHTML = ""; }
   stage.style.width = m.w + "px"; stage.style.height = m.h + "px";
-  const frag = document.createDocumentFragment(); for (const n of m.nodes) frag.append(mirrorNode(n)); stage.append(frag);
-  const c = $("#cont"); const availW = c.clientWidth - 24, availH = c.clientHeight - 40;
-  mScale = Math.max(0.2, Math.min(availW / m.w, availH / m.h, 1.5));
+  const seen = new Set();
+  m.nodes.forEach((n, index) => {
+    const sig = JSON.stringify(n); seen.add(n.i);
+    let entry = mNodes.get(n.i);
+    if (!entry || entry.sig !== sig) {
+      const d = mirrorNode(n);
+      if (entry) entry.el.replaceWith(d); else stage.append(d);
+      entry = { el: d, sig }; mNodes.set(n.i, entry);
+    }
+    if (entry.z !== index) { entry.z = index; entry.el.style.zIndex = index; }
+  });
+  for (const [id, entry] of mNodes) if (!seen.has(id)) { entry.el.remove(); mNodes.delete(id); }
+  const c = $("#cont"); const availW = c.clientWidth - 24, availH = c.clientHeight - 46;
+  mScale = Math.max(0.2, Math.min(availW / m.w, availH / m.h, 2));
   stage.style.transform = `scale(${mScale})`;
   stage.parentElement.style.width = m.w * mScale + "px";
   stage.parentElement.style.height = m.h * mScale + "px";
@@ -437,7 +455,7 @@ function updateMirror() { const stage = $("#mstage"); if (!stage || S.view !== "
 function renderMirror() {
   const c = $("#cont"); const wrap = el("div", "mwrap"); const holder = el("div"); holder.style.position = "relative";
   const stage = el("div", "mstage"); stage.id = "mstage"; holder.append(stage); wrap.append(holder);
-  c.append(wrap, el("div", "mnote", "Live view of a UI in an OffLoad tab. Dragging (sliders) needs that tab open in Roblox; buttons work either way."));
+  c.append(wrap, el("div", "mnote", "Live view · sliders and dragging need its OffLoad tab open in Roblox (or popped out); clicks work either way"));
   fillStage(stage);
   const at = ev => { const r = stage.getBoundingClientRect(); return { x: +((ev.clientX - r.left) / mScale).toFixed(1), y: +((ev.clientY - r.top) / mScale).toFixed(1) }; };
   const idOf = ev => { const n = ev.target.closest && ev.target.closest("[data-id]"); return n ? +n.dataset.id : null; };

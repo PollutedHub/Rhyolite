@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -29,11 +31,68 @@ var headless struct {
 	sync.Mutex
 	procs   map[uint32]*headlessProc
 	pending time.Time // a headless launch waiting for its Roblox to start
+	loaded  bool
+}
+
+// Headless Roblox are saved, so after the app updates / restarts it still knows which ones are
+// hidden (and which windows), and can show them again
+type savedHeadless struct {
+	Started int64     `json:"started"`
+	User    int64     `json:"user"`
+	Hidden  []uintptr `json:"hidden"`
+}
+
+func headlessPath() string { return filepath.Join(filepath.Dir(dataPath()), "headless.json") }
+
+// (headless locked)
+func loadHeadless() {
+	if headless.loaded {
+		return
+	}
+	headless.loaded = true
+	if headless.procs == nil {
+		headless.procs = map[uint32]*headlessProc{}
+	}
+	var saved map[uint32]savedHeadless
+	data, err := os.ReadFile(headlessPath())
+	if err != nil || json.Unmarshal(data, &saved) != nil {
+		return
+	}
+	starts := robloxStarts()
+	for pid, s := range saved {
+		// the same Roblox still running (a pid can be reused by a newer process)
+		if started, ok := starts[pid]; ok && (s.Started == 0 || absDiff(started, s.Started) < 2000) {
+			headless.procs[pid] = &headlessProc{since: time.Now().Add(-time.Minute), user: s.User, hidden: s.Hidden, told: map[*WSConn]bool{}, trimmed: time.Now()}
+			coverNote("headless: still hidden from before the restart: Roblox %d", pid)
+		}
+	}
+}
+
+func absDiff(a, b int64) int64 {
+	if a > b {
+		return a - b
+	}
+	return b - a
+}
+
+// (headless locked)
+func saveHeadless() {
+	starts := map[uint32]int64{}
+	if len(headless.procs) > 0 {
+		starts = robloxStarts()
+	}
+	out := map[uint32]savedHeadless{}
+	for pid, p := range headless.procs {
+		out[pid] = savedHeadless{Started: starts[pid], User: p.user, Hidden: p.hidden}
+	}
+	data, _ := json.Marshal(out)
+	os.WriteFile(headlessPath(), data, 0o644)
 }
 
 func isHeadless(pid uint32) bool {
 	headless.Lock()
 	defer headless.Unlock()
+	loadHeadless()
 	_, ok := headless.procs[pid]
 	return ok
 }
@@ -49,14 +108,14 @@ func noteHeadlessLaunch() {
 func headlessActive() bool {
 	headless.Lock()
 	defer headless.Unlock()
+	loadHeadless()
 	return len(headless.procs) > 0 || !headless.pending.IsZero()
 }
 
 func tickHeadless(starts map[uint32]int64) {
 	headless.Lock()
-	if headless.procs == nil {
-		headless.procs = map[uint32]*headlessProc{}
-	}
+	loadHeadless()
+	before := len(headless.procs)
 	now := time.Now()
 	// the launch's Roblox: one that started after it
 	if !headless.pending.IsZero() {
@@ -77,7 +136,11 @@ func tickHeadless(starts map[uint32]int64) {
 	for pid := range headless.procs {
 		if _, ok := starts[pid]; !ok {
 			delete(headless.procs, pid)
+			before = -1
 		}
+	}
+	if before != len(headless.procs) {
+		saveHeadless()
 	}
 	type job struct {
 		pid     uint32
@@ -94,7 +157,13 @@ func tickHeadless(starts map[uint32]int64) {
 		// keep its windows hidden (Roblox opens its main window a few seconds after starting)
 		hidden := hideWindowsOf(j.pid)
 		headless.Lock()
-		j.p.hidden = append(j.p.hidden, hidden...)
+		changed := false
+		for _, h := range hidden {
+			if !containsWin(j.p.hidden, h) {
+				j.p.hidden = append(j.p.hidden, h)
+				changed = true
+			}
+		}
 		first := !j.p.lowPower
 		j.p.lowPower = true
 		trim := now.Sub(j.p.trimmed) > 30*time.Second
@@ -103,8 +172,12 @@ func tickHeadless(starts map[uint32]int64) {
 		}
 		if j.p.user == 0 {
 			j.p.user = userForProcess(j.pid, j.started)
+			changed = changed || j.p.user != 0
 		}
 		user := j.p.user
+		if changed {
+			saveHeadless()
+		}
 		headless.Unlock()
 		if first {
 			setLowPower(j.pid, true)
@@ -116,6 +189,15 @@ func tickHeadless(starts map[uint32]int64) {
 			tellBridges(j.p, user, true)
 		}
 	}
+}
+
+func containsWin(list []uintptr, h uintptr) bool {
+	for _, x := range list {
+		if x == h {
+			return true
+		}
+	}
+	return false
 }
 
 // tells the bridge(s) running in that Roblox (same account, this PC) to stop / start rendering
@@ -158,22 +240,32 @@ func serveHeadless(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	headless.Lock()
-	if headless.procs == nil {
-		headless.procs = map[uint32]*headlessProc{}
-	}
+	loadHeadless()
 	p := headless.procs[body.PID]
 	if body.On && p == nil {
 		headless.procs[body.PID] = &headlessProc{since: time.Now(), told: map[*WSConn]bool{}}
 	}
-	if !body.On && p != nil {
+	if !body.On {
 		delete(headless.procs, body.PID)
 	}
+	saveHeadless()
 	headless.Unlock()
-	if !body.On && p != nil {
-		showWindows(p.hidden)
+	if !body.On {
+		// its saved windows, and its game window even if the app lost track of it
+		if p != nil {
+			showWindows(p.hidden)
+		}
+		showWindows(gameWindowsOf(body.PID))
 		setLowPower(body.PID, false)
-		if p.user != 0 {
-			tellBridges(p, p.user, false)
+		if p == nil {
+			p = &headlessProc{told: map[*WSConn]bool{}}
+		}
+		user := p.user
+		if user == 0 {
+			user = accountOf(body.PID)
+		}
+		if user != 0 {
+			tellBridges(p, user, false)
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)

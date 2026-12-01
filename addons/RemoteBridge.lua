@@ -399,7 +399,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.18" }
+local Bridge = { Running = true, Version = "1.19" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1603,7 +1603,21 @@ pcall(function()
         end
     end
 end)
-local GfxDefaults = { fps = 0, distance = 0, quality = 0, shadows = true, render3d = true, loading = true }
+local GfxDefaults = {
+    fps = 0,
+    distance = 0,
+    quality = 0,
+    shadows = true,
+    render3d = true,
+    loading = true,
+    particles = true,
+    effects = true,
+    textures = true,
+    plastic = false,
+    water = true,
+    clouds = true,
+    sound = true,
+}
 if typeof(Settings.gfx) ~= "table" then
     Settings.gfx = {}
 end
@@ -1807,89 +1821,379 @@ local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 
 -- headless (set by RhyoliteLoader for a Roblox it runs hidden): nothing drawn, 5 FPS, no sound.
 -- No3D: 3D rendering off for this Roblox, set from RhyoliteLoader's Launched page.
-local Headless = { On = false, No3D = false }
+-- CpuFps: an FPS cap from RhyoliteLoader's CPU limiter (Auto), which tunes it to hit the CPU %
+local Headless = { On = false, No3D = false, CpuFps = 0 }
 
--- While 3D rendering is off, Roblox shows a plain white screen: a black Rhyolite one instead (the
--- game's own UI stays on top of it)
-local NoRenderGui
+-- While 3D rendering is off, Roblox shows a plain white screen: a Rhyolite standby screen instead
+-- (the game's own UI stays on top of it). Everything moving is a tween run by the engine; the
+-- stats update once a second.
+local NoRender
 local function NoRenderScreen(On)
     if not On then
-        if NoRenderGui then
-            NoRenderGui:Destroy()
-            NoRenderGui = nil
+        if NoRender then
+            NoRender.Alive = false
+            for _, Tween in NoRender.Tweens do
+                pcall(function()
+                    Tween:Cancel()
+                end)
+            end
+            for _, Conn in NoRender.Conns do
+                Conn:Disconnect()
+            end
+            pcall(function()
+                NoRender.Gui:Destroy()
+            end)
+            NoRender = nil
         end
         return
     end
-    if NoRenderGui and NoRenderGui.Parent then
+    if NoRender and NoRender.Gui.Parent then
         return
     end
     pcall(function()
-        local Gui = Instance.new("ScreenGui")
-        Gui.Name = "RhyoliteNo3D"
-        Gui.IgnoreGuiInset = true
-        Gui.ResetOnSpawn = false
-        Gui.DisplayOrder = -1000 -- under the game's own UI
+        local TweenService = cloneref(game:GetService("TweenService"))
+        local Stats = cloneref(game:GetService("Stats"))
+        local State = { Alive = true, Tweens = {}, Conns = {} }
+        local Accent = Color3.fromRGB(139, 92, 255)
+        local Accent2 = Color3.fromRGB(196, 168, 255)
+        local Soft = Color3.fromRGB(150, 142, 178)
+        local function Make(Class, Props, Children)
+            local Inst = Instance.new(Class)
+            for Key, Value in Props do
+                Inst[Key] = Value
+            end
+            for _, Child in Children or {} do
+                Child.Parent = Inst
+            end
+            return Inst
+        end
+        local function Round(Radius)
+            return Make("UICorner", { CornerRadius = Radius or UDim.new(1, 0) })
+        end
+        local function Loop(Inst, Time, Goal, Style, Reverses, Delay)
+            local Tween = TweenService:Create(Inst, TweenInfo.new(Time, Style or Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, Reverses or false, Delay or 0), Goal)
+            Tween:Play()
+            table.insert(State.Tweens, Tween)
+        end
+        local function Fade(Inst, Time, Goal, Delay)
+            local Tween = TweenService:Create(Inst, TweenInfo.new(Time, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, Delay or 0), Goal)
+            Tween:Play()
+        end
+
+        local Gui = Make("ScreenGui", { Name = "RhyoliteNo3D", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = -1000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
         pcall(function()
             Gui.ScreenInsets = Enum.ScreenInsets.None
         end)
-        local Back = Instance.new("Frame")
-        Back.BackgroundColor3 = Color3.fromRGB(7, 6, 10)
-        Back.BorderSizePixel = 0
-        Back.Size = UDim2.fromScale(1, 1)
-        Back.Parent = Gui
-        local Glow = Instance.new("Frame")
-        Glow.AnchorPoint = Vector2.new(0.5, 0.5)
-        Glow.Position = UDim2.fromScale(0.5, 0.47)
-        Glow.Size = UDim2.fromOffset(420, 420)
-        Glow.BackgroundColor3 = Color3.fromRGB(139, 92, 255)
-        Glow.BackgroundTransparency = 0.94
-        Glow.Parent = Back
-        Instance.new("UICorner", Glow).CornerRadius = UDim.new(1, 0)
-        local Logo = Instance.new("ImageLabel")
-        Logo.AnchorPoint = Vector2.new(0.5, 0.5)
-        Logo.Position = UDim2.fromScale(0.5, 0.45)
-        Logo.Size = UDim2.fromOffset(96, 96)
-        Logo.BackgroundTransparency = 1
-        Logo.ScaleType = Enum.ScaleType.Fit
-        Logo.Parent = Back
-        pcall(function()
-            if isfile and isfile("RhyoliteLoader/logo.png") then
-                Logo.Image = (getcustomasset or getsynasset)("RhyoliteLoader/logo.png")
+        State.Gui = Gui
+
+        -- background: near-black, a deep purple floor, a vignette
+        local Back = Make("Frame", { BackgroundColor3 = Color3.fromRGB(5, 4, 9), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, Parent = Gui })
+        Make("Frame", { BackgroundColor3 = Color3.fromRGB(34, 18, 70), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back }, {
+            Make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 0.92), NumberSequenceKeypoint.new(1, 0.45) }) }),
+        })
+        -- slow aurora blobs
+        for Index, Blob in {
+            { 0.22, 0.3, 700, Accent, 0.9, 0.62, 0.42 },
+            { 0.8, 0.72, 640, Color3.fromRGB(70, 110, 255), 0.92, 0.6, 0.58 },
+            { 0.55, 0.12, 520, Color3.fromRGB(200, 80, 255), 0.94, 0.35, 0.22 },
+        } do
+            local Frame = Make("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Blob[4], BackgroundTransparency = Blob[5], BorderSizePixel = 0,
+                Position = UDim2.fromScale(Blob[1], Blob[2]), Size = UDim2.fromOffset(Blob[3], Blob[3]), Parent = Back,
+            }, {
+                Round(),
+                Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }), Rotation = 45 }),
+            })
+            Loop(Frame, 14 + Index * 5, { Position = UDim2.fromScale(Blob[6], Blob[7]), Size = UDim2.fromOffset(Blob[3] * 1.2, Blob[3] * 1.2) }, Enum.EasingStyle.Sine, true)
+        end
+        -- twinkling stars
+        local Rng = Random.new()
+        for Index = 1, 46 do
+            local Size = Rng:NextInteger(1, 3)
+            local Star = Make("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Index % 5 == 0 and Accent2 or Color3.new(1, 1, 1),
+                BackgroundTransparency = 0.85, BorderSizePixel = 0, Position = UDim2.fromScale(Rng:NextNumber(), Rng:NextNumber()),
+                Size = UDim2.fromOffset(Size, Size), Parent = Back,
+            }, { Round() })
+            Loop(Star, Rng:NextNumber(1.8, 4.5), { BackgroundTransparency = Rng:NextNumber(0.1, 0.45) }, Enum.EasingStyle.Sine, true, Rng:NextNumber(0, 3))
+        end
+        -- vignette
+        Make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back }, {
+            Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.22, 1), NumberSequenceKeypoint.new(0.78, 1), NumberSequenceKeypoint.new(1, 0.25) }) }),
+        })
+
+        -- centre: logo in a spinning comet ring
+        local Center = Make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(176, 176), Parent = Back })
+        local Halo = Make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Accent, BackgroundTransparency = 0.88, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 150), Parent = Center }, { Round() })
+        Loop(Halo, 2.6, { Size = UDim2.fromOffset(200, 200), BackgroundTransparency = 0.97 }, Enum.EasingStyle.Sine, true)
+        Make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(168, 168), Parent = Center }, {
+            Round(), Make("UIStroke", { Color = Color3.fromRGB(60, 50, 96), Thickness = 1, Transparency = 0.3 }),
+        })
+        local Ring = Make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(140, 140), Parent = Center }, { Round() })
+        local RingStroke = Make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3, Parent = Ring })
+        local RingGrad = Make("UIGradient", {
+            Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Accent2), ColorSequenceKeypoint.new(1, Accent) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.9, 0), NumberSequenceKeypoint.new(1, 0) }),
+            Parent = RingStroke,
+        })
+        Loop(RingGrad, 2.4, { Rotation = 360 })
+        local Disc = Make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(14, 12, 22), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(112, 112), Parent = Center }, {
+            Round(), Make("UIStroke", { Color = Color3.fromRGB(80, 64, 130), Thickness = 1, Transparency = 0.4 }),
+        })
+        local Logo = Make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(70, 70), ScaleType = Enum.ScaleType.Fit, ImageTransparency = 1, Parent = Disc })
+        local Letter = Make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBlack, Text = "R", TextColor3 = Accent2, TextSize = 54, TextTransparency = 1, Parent = Disc })
+        task.spawn(function()
+            local Ok = pcall(function()
+                local Path = "RhyoliteLoader/logo.png"
+                if not (isfile and isfile(Path)) then
+                    local Data = game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/web/logo.png")
+                    if makefolder and isfolder and not isfolder("RhyoliteLoader") then
+                        makefolder("RhyoliteLoader")
+                    end
+                    writefile(Path, Data)
+                end
+                Logo.Image = (getcustomasset or getsynasset)(Path)
+            end)
+            if Ok and Logo.Image ~= "" then
+                Fade(Logo, 0.8, { ImageTransparency = 0 })
+            else
+                Fade(Letter, 0.8, { TextTransparency = 0 })
             end
         end)
-        if Logo.Image == "" then
-            local Letter = Instance.new("TextLabel")
-            Letter.BackgroundTransparency = 1
-            Letter.Size = UDim2.fromScale(1, 1)
-            Letter.Font = Enum.Font.GothamBlack
-            Letter.Text = "R"
-            Letter.TextColor3 = Color3.fromRGB(196, 168, 255)
-            Letter.TextSize = 72
-            Letter.Parent = Logo
+
+        -- title
+        local Title = Make("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0.45, 108), Size = UDim2.fromOffset(500, 30),
+            Font = Enum.Font.GothamBold, Text = "3D rendering off", TextColor3 = Color3.new(1, 1, 1), TextSize = 24, TextTransparency = 1, Parent = Back,
+        })
+        local Sub = Make("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0.45, 140), Size = UDim2.fromOffset(500, 18),
+            Font = Enum.Font.GothamMedium, Text = "Saving GPU and CPU", TextColor3 = Soft, TextSize = 13, TextTransparency = 1, Parent = Back,
+        })
+        Fade(Title, 0.9, { TextTransparency = 0 }, 0.15)
+        Fade(Sub, 0.9, { TextTransparency = 0.1 }, 0.3)
+
+        -- live stats
+        local Row = Make("Frame", { AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0.45, 180), Size = UDim2.fromOffset(560, 54), Parent = Back }, {
+            Make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+        })
+        local Values = {}
+        for Index, Name in { "FPS", "Ping", "Memory", "Session" } do
+            local Pill = Make("Frame", { BackgroundColor3 = Color3.fromRGB(16, 13, 26), BackgroundTransparency = 1, Size = UDim2.fromOffset(112, 54), LayoutOrder = Index, Parent = Row }, {
+                Round(UDim.new(0, 12)), Make("UIStroke", { Color = Color3.fromRGB(64, 52, 104), Thickness = 1, Transparency = 1 }),
+            })
+            Make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, 12), Font = Enum.Font.GothamMedium, Text = Name:upper(), TextColor3 = Soft, TextSize = 10, Parent = Pill })
+            Values[Name] = Make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, Text = "-", TextColor3 = Color3.new(1, 1, 1), TextSize = 16, Parent = Pill })
+            Fade(Pill, 0.8, { BackgroundTransparency = 0.25 }, 0.35 + Index * 0.07)
+            Fade(Pill:FindFirstChildOfClass("UIStroke"), 0.8, { Transparency = 0.2 }, 0.35 + Index * 0.07)
         end
-        local Title = Instance.new("TextLabel")
-        Title.AnchorPoint = Vector2.new(0.5, 0)
-        Title.Position = UDim2.new(0.5, 0, 0.45, 64)
-        Title.Size = UDim2.fromOffset(400, 26)
-        Title.BackgroundTransparency = 1
-        Title.Font = Enum.Font.GothamBold
-        Title.Text = "3D rendering off"
-        Title.TextColor3 = Color3.new(1, 1, 1)
-        Title.TextSize = 20
-        Title.Parent = Back
-        local Sub = Instance.new("TextLabel")
-        Sub.AnchorPoint = Vector2.new(0.5, 0)
-        Sub.Position = UDim2.new(0.5, 0, 0.45, 94)
-        Sub.Size = UDim2.fromOffset(400, 18)
-        Sub.BackgroundTransparency = 1
-        Sub.Font = Enum.Font.GothamMedium
-        Sub.Text = "RHYOLITE"
-        Sub.TextColor3 = Color3.fromRGB(150, 140, 180)
-        Sub.TextSize = 12
-        Sub.Parent = Back
+
+        -- corners: brand, account, how to turn it back on
+        local Brand = Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(28, 24), Size = UDim2.fromOffset(220, 28), Parent = Back })
+        Make("Frame", { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Accent2, Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(8, 8), Parent = Brand }, { Round() })
+        Make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), Font = Enum.Font.GothamBold, Text = "R H Y O L I T E", TextColor3 = Color3.new(1, 1, 1), TextTransparency = 0.2, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = Brand })
         local Player = Players.LocalPlayer
+        if Player then
+            local Chip = Make("Frame", { AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Color3.fromRGB(16, 13, 26), BackgroundTransparency = 0.25, Position = UDim2.new(1, -24, 0, 20), Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, Parent = Back }, {
+                Round(), Make("UIStroke", { Color = Color3.fromRGB(64, 52, 104), Thickness = 1, Transparency = 0.2 }),
+                Make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 14) }),
+                Make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8) }),
+            })
+            Make("ImageLabel", { BackgroundColor3 = Color3.fromRGB(30, 26, 44), Size = UDim2.fromOffset(28, 28), Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(Player.UserId), Parent = Chip }, { Round() })
+            Make("TextLabel", { BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Font = Enum.Font.GothamMedium, Text = "@" .. Player.Name, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Parent = Chip })
+        end
+        Make("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(500, 16),
+            Font = Enum.Font.Gotham, Text = "Turn it back on in RhyoliteLoader", TextColor3 = Soft, TextTransparency = 0.45, TextSize = 12, Parent = Back,
+        })
+
+        -- stats once a second
+        local Frames = 0
+        table.insert(State.Conns, RunService.Heartbeat:Connect(function()
+            Frames += 1
+        end))
+        task.spawn(function()
+            local Last = os.clock()
+            while State.Alive do
+                task.wait(1)
+                local Now = os.clock()
+                pcall(function()
+                    Values.FPS.Text = tostring(math.floor(Frames / (Now - Last) + 0.5))
+                    Frames, Last = 0, Now
+                    local Ping = Player and Player:GetNetworkPing() or 0
+                    Values.Ping.Text = math.floor(Ping * 2000 + 0.5) .. " ms" -- round trip
+                    Values.Memory.Text = math.floor(Stats:GetTotalMemoryUsageMb() + 0.5) .. " MB"
+                    local Up = math.floor(time())
+                    Values.Session.Text = Up >= 3600 and ("%d:%02d:%02d"):format(Up // 3600, Up % 3600 // 60, Up % 60) or ("%d:%02d"):format(Up // 60, Up % 60)
+                end)
+            end
+        end)
+
         Gui.Parent = Player and Player:FindFirstChildOfClass("PlayerGui") or (gethui and gethui()) or game:GetService("CoreGui")
-        NoRenderGui = Gui
+        NoRender = State
+    end)
+end
+
+-- Particles, post effects, textures, plain materials, water, clouds and sound: what's changed is
+-- remembered, so switching an option back puts the game's own values back
+local DetailStash = {
+    particles = setmetatable({}, { __mode = "k" }),
+    textures = setmetatable({}, { __mode = "k" }),
+    plastic = setmetatable({}, { __mode = "k" }),
+}
+local DetailOn = {} -- options currently applied (false = turned off)
+local DetailConn
+local ParticleClasses = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true }
+
+local function DetailOne(Inst)
+    if DetailOn.particles == false and ParticleClasses[Inst.ClassName] then
+        if DetailStash.particles[Inst] == nil then
+            DetailStash.particles[Inst] = Inst.Enabled
+        end
+        Inst.Enabled = false
+    elseif DetailOn.textures == false and (Inst:IsA("Decal") or Inst:IsA("SurfaceAppearance")) then
+        if Inst:IsA("Decal") then
+            if DetailStash.textures[Inst] == nil then
+                DetailStash.textures[Inst] = Inst.Transparency
+            end
+            Inst.Transparency = 1
+        end
+    elseif DetailOn.plastic == true and Inst:IsA("BasePart") and not Inst:IsA("Terrain") then
+        if DetailStash.plastic[Inst] == nil then
+            DetailStash.plastic[Inst] = { Inst.Material, Inst.Reflectance }
+        end
+        Inst.Material = Enum.Material.SmoothPlastic
+        Inst.Reflectance = 0
+    end
+end
+
+local DetailScan = 0
+local function DetailRescan()
+    DetailScan += 1
+    local Scan = DetailScan
+    task.spawn(function()
+        local List = workspace:GetDescendants()
+        for Index, Inst in List do
+            if Scan ~= DetailScan then
+                return -- a newer pass started
+            end
+            pcall(DetailOne, Inst)
+            if Index % 1500 == 0 then
+                task.wait() -- big games: spread over frames so nothing freezes
+            end
+        end
+    end)
+end
+
+local function DetailRestore(Kind)
+    for Inst, Old in DetailStash[Kind] do
+        pcall(function()
+            if Kind == "particles" then
+                Inst.Enabled = Old
+            elseif Kind == "textures" then
+                Inst.Transparency = Old
+            else
+                Inst.Material, Inst.Reflectance = Old[1], Old[2]
+            end
+        end)
+    end
+    table.clear(DetailStash[Kind])
+end
+
+local EffectStash, WaterStash, CloudStash, VolumeStash = {}, nil, {}, nil
+local function ApplyDetail(G)
+    local Rescan = false
+    for _, Kind in { "particles", "textures", "plastic" } do
+        local Want = G[Kind]
+        if Kind == "plastic" then
+            Want = Want == true
+        else
+            Want = Want ~= false
+        end
+        if DetailOn[Kind] ~= Want then
+            local Was = DetailOn[Kind]
+            DetailOn[Kind] = Want
+            if (Kind == "plastic" and Want) or (Kind ~= "plastic" and not Want) then
+                Rescan = true
+            elseif Was ~= nil then
+                DetailRestore(Kind)
+            end
+        end
+    end
+    local Active = DetailOn.particles == false or DetailOn.textures == false or DetailOn.plastic == true
+    if Active and not DetailConn then
+        DetailConn = workspace.DescendantAdded:Connect(function(Inst)
+            pcall(DetailOne, Inst)
+        end)
+    elseif not Active and DetailConn then
+        DetailConn:Disconnect()
+        DetailConn = nil
+    end
+    if Rescan then
+        DetailRescan()
+    end
+    -- post effects (bloom, blur, colour correction, sun rays, depth of field)
+    pcall(function()
+        local Off = G.effects == false
+        for _, Holder in { Lighting, workspace.CurrentCamera } do
+            for _, Child in Holder:GetChildren() do
+                if Child:IsA("PostEffect") then
+                    if Off then
+                        if EffectStash[Child] == nil then
+                            EffectStash[Child] = Child.Enabled
+                        end
+                        Child.Enabled = false
+                    elseif EffectStash[Child] ~= nil then
+                        Child.Enabled = EffectStash[Child]
+                    end
+                end
+            end
+        end
+        if not Off then
+            EffectStash = {}
+        end
+    end)
+    -- water waves and reflections
+    pcall(function()
+        local Terrain = workspace.Terrain
+        if G.water == false then
+            if not WaterStash then
+                WaterStash = { Terrain.WaterWaveSize, Terrain.WaterWaveSpeed, Terrain.WaterReflectance }
+            end
+            Terrain.WaterWaveSize, Terrain.WaterWaveSpeed, Terrain.WaterReflectance = 0, 0, 0
+        elseif WaterStash then
+            Terrain.WaterWaveSize, Terrain.WaterWaveSpeed, Terrain.WaterReflectance = table.unpack(WaterStash)
+            WaterStash = nil
+        end
+    end)
+    -- clouds
+    pcall(function()
+        for _, Clouds in workspace.Terrain:GetChildren() do
+            if Clouds:IsA("Clouds") then
+                if G.clouds == false then
+                    if CloudStash[Clouds] == nil then
+                        CloudStash[Clouds] = Clouds.Enabled
+                    end
+                    Clouds.Enabled = false
+                elseif CloudStash[Clouds] ~= nil then
+                    Clouds.Enabled = CloudStash[Clouds]
+                    CloudStash[Clouds] = nil
+                end
+            end
+        end
+    end)
+    -- sound
+    pcall(function()
+        local UGS = UserSettings():GetService("UserGameSettings")
+        if G.sound == false then
+            if VolumeStash == nil then
+                VolumeStash = UGS.MasterVolume
+            end
+            UGS.MasterVolume = 0
+        elseif VolumeStash ~= nil then
+            UGS.MasterVolume = VolumeStash
+            VolumeStash = nil
+        end
     end)
 end
 
@@ -1900,6 +2204,10 @@ local function ApplyGfx()
     local G = Settings.gfx
     -- FPS cap (executor function; 0 = no cap)
     local Fps = math.floor(tonumber(G.fps) or 0)
+    local CpuFps = Headless.CpuFps or 0
+    if CpuFps > 0 and (Fps == 0 or CpuFps < Fps) then
+        Fps = CpuFps
+    end
     if GfxApplied.fps ~= Fps and (Fps > 0 or GfxApplied.fps ~= nil) then
         GfxApplied.fps = Fps
         if setfpscap then
@@ -1955,6 +2263,7 @@ local function ApplyGfx()
             ShadowOriginal = nil
         end
     end)
+    ApplyDetail(G)
     -- 3D rendering off: a blank screen that saves CPU / GPU (handy for AFK); also set for this
     -- Roblox from RhyoliteLoader's Launched page
     local Render = G.render3d ~= false and not Headless.No3D
@@ -2304,6 +2613,7 @@ local function Greet()
         place = game.PlaceId,
         bridge = Bridge.Version,
         loaded = FullyLoaded(), -- RhyoliteLoader's loading screen waits for this
+        fpscap = setfpscap ~= nil, -- RhyoliteLoader's CPU limiter can lower the FPS
     }
     for Key, Value in DeviceInfo() do
         Hello[Key] = Value
@@ -2361,6 +2671,9 @@ local function OnMessage(Raw)
         pcall(MirrorInput, Data)
     elseif Type == "headless" then
         pcall(SetHeadless, Data.on == true)
+    elseif Type == "cpulimit" then
+        Headless.CpuFps = math.max(math.floor(tonumber(Data.fps) or 0), 0)
+        pcall(ApplyGfx)
     elseif Type == "no3d" then
         Headless.No3D = Data.on == true
         GfxApplied.render3d = nil -- applies on the next settings pass

@@ -254,7 +254,7 @@ func limitProcess(req LimitRequest) (string, error) {
 	switch {
 	case chosen != 0:
 		mask = chosen
-	case req.CPU > 0 && req.CPU < 100 && !strict && len(cores) > 1:
+	case req.CPU > 0 && req.CPU < 100 && req.Mode == "smooth" && len(cores) > 1:
 		n := (req.CPU*len(cores) + 99) / 100
 		if n < 1 {
 			n = 1
@@ -294,6 +294,16 @@ func limitProcess(req LimitRequest) (string, error) {
 
 	if class, ok := priorityClass[req.Priority]; ok {
 		procSetPriorityClass.Call(uintptr(h), class)
+	}
+	// Auto: steered every second from here on (cores / FPS)
+	if req.Mode == "auto" && req.CPU > 0 && req.CPU < 100 {
+		if chosen != 0 {
+			setAutoCPU(pid, req.CPU, len(coreList(chosen)), true)
+		} else {
+			setAutoCPU(pid, req.CPU, len(cores), false)
+		}
+	} else {
+		setAutoCPU(pid, 0, 0, false)
 	}
 	var keep []int
 	if chosen != 0 {
@@ -420,3 +430,42 @@ func setCPUClean(pid uint32, on bool) {
 }
 
 func fakeUser(pid uint32) int64 { return 0 }
+
+// process CPU time so far (100 ns units)
+func processCPUTime(pid uint32) (uint64, bool) {
+	h, err := syscall.OpenProcess(accessQueryLimited, false, pid)
+	if err != nil {
+		return 0, false
+	}
+	defer syscall.CloseHandle(h)
+	var created, exited, kernel, user syscall.Filetime
+	if syscall.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return 0, false
+	}
+	var code uint32
+	if syscall.GetExitCodeProcess(h, &code) == nil && code != 259 { // STILL_ACTIVE
+		return 0, false
+	}
+	return filetime(kernel) + filetime(user), true
+}
+
+// lets Roblox use its last n cores (core 0 stays free for Windows)
+func setCoreCount(pid uint32, n int) {
+	h, err := syscall.OpenProcess(accessSetInfo|accessQueryLimited, false, pid)
+	if err != nil {
+		return
+	}
+	defer syscall.CloseHandle(h)
+	cores := coreList(systemCores(h))
+	if n < 1 {
+		n = 1
+	}
+	if n > len(cores) {
+		n = len(cores)
+	}
+	var mask uintptr
+	for _, c := range cores[len(cores)-n:] {
+		mask |= uintptr(1) << uint(c)
+	}
+	procSetAffinity.Call(uintptr(h), mask)
+}

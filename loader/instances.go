@@ -81,7 +81,7 @@ func rememberFor(pid uint32, change func(s *InstanceSettings)) {
 	loadInstances()
 	s := instances.saved[user]
 	if s == nil {
-		s = &InstanceSettings{Mode: "smooth"}
+		s = &InstanceSettings{Mode: "auto"}
 		instances.saved[user] = s
 	}
 	change(s)

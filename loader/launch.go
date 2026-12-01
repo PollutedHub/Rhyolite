@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -28,6 +29,14 @@ type LaunchSettings struct {
 	CoverSet   bool   `json:"coverSet"`   // Cover was chosen in the app (otherwise it's on)
 	NoTray     bool   `json:"noTray"`     // closing Roblox's window ends it (no system tray)
 	Headless   bool   `json:"headless"`   // launches run hidden with as little load as possible
+	// graphics set when Roblox starts (no executor needed; only flags on Roblox's allowlist)
+	Quality  int  `json:"quality"`  // 0 = Roblox's own setting, 1 (lowest) - 21 (highest)
+	Textures int  `json:"textures"` // 0 = normal, 1 lowest - 4 highest (texture quality 0-3)
+	MSAA     int  `json:"msaa"`     // 0 = automatic, 1 = off, 2 / 4 / 8
+	NoGrass  bool `json:"noGrass"`
+	GraySky  bool `json:"graySky"`
+	LowMesh  bool `json:"lowMesh"` // models drop to their lowest detail
+	FPS      int  `json:"fps"`     // Roblox's max frame rate (0 = its own setting); fewer frames = less CPU
 }
 
 var launchLock sync.Mutex
@@ -39,6 +48,17 @@ var managedFlags = []string{
 	"FFlagDebugGraphicsPreferOpenGL",
 	"FFlagDebugGraphicsDisableDirect3D11",
 	"FFlagHandleAltEnterFullscreenManually",
+	"DFIntDebugFRMQualityLevelOverride",
+	"DFFlagTextureQualityOverrideEnabled",
+	"DFIntTextureQualityOverride",
+	"FIntDebugForceMSAASamples",
+	"FIntFRMMinGrassDistance",
+	"FIntFRMMaxGrassDistance",
+	"FFlagDebugSkyGray",
+	"DFIntCSGLevelOfDetailSwitchingDistance",
+	"DFIntCSGLevelOfDetailSwitchingDistanceL12",
+	"DFIntCSGLevelOfDetailSwitchingDistanceL23",
+	"DFIntCSGLevelOfDetailSwitchingDistanceL34",
 }
 
 func launchPath() string {
@@ -75,6 +95,29 @@ func (s LaunchSettings) flags() map[string]string {
 	}
 	if s.Exclusive {
 		f["FFlagHandleAltEnterFullscreenManually"] = "False"
+	}
+	if s.Quality >= 1 && s.Quality <= 21 {
+		f["DFIntDebugFRMQualityLevelOverride"] = strconv.Itoa(s.Quality)
+	}
+	if s.Textures >= 1 && s.Textures <= 4 {
+		f["DFFlagTextureQualityOverrideEnabled"] = "True"
+		f["DFIntTextureQualityOverride"] = strconv.Itoa(s.Textures - 1)
+	}
+	switch s.MSAA {
+	case 1, 2, 4, 8:
+		f["FIntDebugForceMSAASamples"] = strconv.Itoa(s.MSAA)
+	}
+	if s.NoGrass {
+		f["FIntFRMMinGrassDistance"] = "0"
+		f["FIntFRMMaxGrassDistance"] = "0"
+	}
+	if s.GraySky {
+		f["FFlagDebugSkyGray"] = "True"
+	}
+	if s.LowMesh {
+		for _, k := range []string{"", "L12", "L23", "L34"} {
+			f["DFIntCSGLevelOfDetailSwitchingDistance"+k] = "0"
+		}
 	}
 	return f
 }
@@ -212,6 +255,54 @@ func writeFullscreen(on bool) {
 	}
 }
 
+var framerateSetting = regexp.MustCompile(`(<int name="FramerateCap">)(-?\d+)(</int>)`)
+
+func globalSettingsFiles() []string {
+	local := os.Getenv("LOCALAPPDATA")
+	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
+		local = dir
+	}
+	return []string{
+		filepath.Join(local, "Roblox", "GlobalBasicSettings_13.xml"),
+		filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr", "LocalState", "GlobalBasicSettings_13.xml"),
+	}
+}
+
+// Roblox's own max frame rate setting, read when it starts. Your own value is kept and put back
+// when this is set to "Roblox" again.
+func writeFramerate(fps int) {
+	origPath := filepath.Join(filepath.Dir(dataPath()), "framerate_orig.txt")
+	orig, origErr := os.ReadFile(origPath)
+	for _, path := range globalSettingsFiles() {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		m := framerateSetting.FindSubmatch(data)
+		if m == nil {
+			continue
+		}
+		var next []byte
+		if fps > 0 {
+			if origErr != nil {
+				os.WriteFile(origPath, m[2], 0o644)
+				orig, origErr = m[2], nil
+			}
+			next = framerateSetting.ReplaceAll(data, []byte("${1}"+strconv.Itoa(fps)+"${3}"))
+		} else if origErr == nil {
+			next = framerateSetting.ReplaceAll(data, []byte("${1}"+string(orig)+"${3}"))
+		} else {
+			continue
+		}
+		if string(next) != string(data) {
+			os.WriteFile(path, next, 0o644)
+		}
+	}
+	if fps <= 0 && origErr == nil {
+		os.Remove(origPath)
+	}
+}
+
 // applyLaunchSettings writes the saved settings into Roblox. Returns what was found.
 func applyLaunchSettings() []string {
 	launchLock.Lock()
@@ -230,6 +321,7 @@ func applyLaunchSettings() []string {
 	}
 	writeFullscreen(s.Fullscreen)
 	writeNoTray(s.NoTray)
+	writeFramerate(s.FPS)
 	return installs
 }
 

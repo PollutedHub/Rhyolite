@@ -25,4 +25,5 @@ func robloxLooksLoaded(pid uint32) (bool, bool) { return false, false }
 
 func hideWindowsOf(pid uint32) []uintptr { return nil }
 func showWindows(list []uintptr)         {}
+func gameWindowsOf(pid uint32) []uintptr { return nil }
 func setLowPower(pid uint32, on bool)    {}

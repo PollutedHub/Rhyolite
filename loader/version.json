@@ -1,7 +1,7 @@
 {
-  "version": "1.33.0",
+  "version": "1.34.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "76b26e60879ba2eab73d67927fe2bdf56aa468250cf3a4645c16686a0c81c02a",
-  "notes": "Turn off 3D rendering per Roblox with a black Rhyolite screen; settings saved per account; Launched buttons respond reliably",
+  "sha256": "21ed174448bdebfd8316100fceb70dfe3b32c664eeb3ea9cb608809cb79298b4",
+  "notes": "Synthesiser theme, Auto CPU limiter, more graphics options, new 3D-off screen, headless fix",
   "discordAppId": "1577298871292403802"
 }

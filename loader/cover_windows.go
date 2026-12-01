@@ -607,6 +607,18 @@ func hideWindowsOf(pid uint32) []uintptr {
 	return hid
 }
 
+// Roblox's game window(s), shown or hidden (to bring back one hidden before the app restarted)
+func gameWindowsOf(pid uint32) []uintptr {
+	var out []uintptr
+	eachWindow(func(h uintptr) bool {
+		if windowPID(h) == pid && windowText(procGetClassNameW, h) == "WINDOWSCLIENT" {
+			out = append(out, h)
+		}
+		return true
+	})
+	return out
+}
+
 func showWindows(list []uintptr) {
 	for _, h := range list {
 		procShowWindow.Call(h, 5) // SW_SHOW

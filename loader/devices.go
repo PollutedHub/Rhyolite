@@ -40,6 +40,7 @@ type Device struct {
 	Since    int64  `json:"since"`
 	Active   bool   `json:"active"`
 	Loaded   bool   `json:"loaded"` // the game has finished loading
+	FpsCap   bool   `json:"fpsCap"` // its executor can cap the FPS (CPU limiter's Auto mode uses it)
 	hello    []byte
 }
 
@@ -56,13 +57,14 @@ func (d *Device) fromHello(msg []byte) {
 		Keyboard bool   `json:"keyboard"`
 		Console  bool   `json:"console"`
 		Loaded   bool   `json:"loaded"`
+		FpsCap   bool   `json:"fpscap"`
 	}
 	if json.Unmarshal(msg, &h) != nil {
 		return
 	}
 	d.Player, d.Display, d.UserID, d.Place, d.Bridge = h.Player, h.Display, h.UserID, h.Place, h.Bridge
 	d.Platform, d.Executor, d.Touch, d.Keyboard, d.Console = h.Platform, h.Executor, h.Touch, h.Keyboard, h.Console
-	d.Loaded = h.Loaded
+	d.Loaded, d.FpsCap = h.Loaded, h.FpsCap
 	d.hello = msg
 }
 

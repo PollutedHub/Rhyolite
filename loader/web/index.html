@@ -213,6 +213,11 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 /* Sir Meme theme */
 #fx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;display:none}
 html.sirmeme{background:#000}html.sirmeme #fx{display:block}
+html.synth{background:radial-gradient(120% 90% at 50% 110%,#2a0f52 0%,#120828 45%,#05030c 100%) fixed}html.synth #fx{display:block}
+html.synth .settings{backdrop-filter:blur(8px)}html.synth .setbox{backdrop-filter:blur(22px) saturate(1.15);background:rgba(8,5,20,.82)}
+#fx .synthfx{position:absolute;inset:0;width:100%;height:100%}
+.tcard .swatch.synthsw{background:linear-gradient(#120828,#05030c);align-items:flex-end;gap:2px;padding:0 4px}
+.tcard .swatch.synthsw i{flex:1;border-radius:2px 2px 0 0;background:linear-gradient(0deg,#2fe6ff,#8a5bff 55%,#e04bff)}
 .app{position:relative;z-index:1}
 #fx .big{position:absolute;left:50%;top:50%;width:min(58vw,640px);transform:translate(-50%,-50%);opacity:.16}
 #fx .fl{position:absolute;bottom:-70px;opacity:0;animation:floatUp linear infinite}
@@ -298,9 +303,10 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 .pcard .crow .t{flex:1;font-size:12px;font-weight:600}.pcard .crow .t small{display:block;font-weight:400;opacity:.55;font-size:11px}
 .pcard .crow.on .sw{background:var(--acc)}.pcard .crow.on .sw::after{left:16px;opacity:1}
 .pcard .lim .lsub{font-size:11px;opacity:.6;margin-top:6px}
-.pcard .seg{display:flex;gap:4px;flex-wrap:wrap}
-.pcard .seg button,.pcard .cores button{height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--out);background:var(--bg);color:inherit;font:inherit;font-size:12px;cursor:pointer;opacity:.75}
-.pcard .seg button.on,.pcard .cores button.on{border-color:var(--acc);color:var(--acc);opacity:1;background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.optrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--out);max-width:620px}.optrow .t{flex:1;font-size:13px;font-weight:600}
+.seg button,.pcard .cores button{height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--out);background:var(--bg);color:inherit;font:inherit;font-size:12px;cursor:pointer;opacity:.75}
+.seg button.on,.pcard .cores button.on{border-color:var(--acc);color:var(--acc);opacity:1;background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
 .pcard .cores{display:flex;gap:4px;flex-wrap:wrap}.pcard .cores button{min-width:30px;padding:0 6px}
 .hbadge{font-size:11px;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);align-self:flex-start;margin:-4px 0 2px}
 .iconbtn.on{color:var(--acc);border-color:var(--acc)}
@@ -542,7 +548,8 @@ const THEMES = {
   midnight: { name: "Midnight", bg: "#0b0e14", main: "#161b26", acc: "#4f8cff", out: "#232a3a", font: "#ffffff" },
   ocean: { name: "Ocean", bg: "#061418", main: "#0d2229", acc: "#2fd0c4", out: "#173840", font: "#ffffff" },
   crimson: { name: "Crimson", bg: "#120708", main: "#22100f", acc: "#ff4757", out: "#3a1a1c", font: "#ffffff" },
-  sirmeme: { name: "SirMeme", bg: "rgba(8,3,10,.80)", main: "rgba(34,10,38,.88)", acc: "#ff2ad9", out: "#4a1a52", font: "#ffffff", fx: true },
+  sirmeme: { name: "SirMeme", bg: "rgba(8,3,10,.80)", main: "rgba(34,10,38,.88)", acc: "#ff2ad9", out: "#4a1a52", font: "#ffffff", fx: "sirmeme" },
+  synth: { name: "Synthesiser", bg: "rgba(6,4,16,.62)", main: "rgba(20,11,38,.84)", acc: "#d462ff", out: "#3b2763", font: "#ffffff", fx: "synth" },
 };
 function setVars(c) {
   const r = document.documentElement.style;
@@ -557,16 +564,20 @@ function applyAppTheme() {
   setVars(c);
   // Windows title bar: same colour as the app (otherwise Edge paints it its own light blue)
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc && c.bg) tc.content = c.bg;
-  document.documentElement.classList.toggle("sirmeme", !!c.fx);
-  buildFx(!!c.fx);
+  document.documentElement.classList.toggle("sirmeme", c.fx === "sirmeme");
+  document.documentElement.classList.toggle("synth", c.fx === "synth");
+  buildFx(c.fx || false);
 }
 // the loaded UI's colours (used when the theme is "Match loaded UI")
 function applyTheme(t) { if (!t) return; S.uiTheme = t; applyAppTheme(); }
 let fxBuilt = false;
-function buildFx(on) {
+function buildFx(kind) {
   const fx = $("#fx");
-  if (!on) { fx.innerHTML = ""; fxBuilt = false; return; }
-  if (fxBuilt) return; fxBuilt = true;
+  if (fxBuilt === kind) return;
+  if (Synth.on) Synth.stop();
+  fx.innerHTML = ""; fxBuilt = kind;
+  if (!kind) return;
+  if (kind === "synth") { Synth.start(fx); return; }
   const big = el("img", "big"); big.src = "sirmeme.png"; fx.append(big);
   for (let i = 0; i < 14; i++) {
     const f = el("img", "fl"); f.src = "sirmeme.png";
@@ -575,6 +586,101 @@ function buildFx(on) {
     fx.append(f);
   }
 }
+
+/* ---------- Synthesiser theme: spectrum bars that move with whatever is playing on this PC ---------- */
+const Synth = (() => {
+  const N = 48; // bands from the app (low to high notes)
+  let canvas, ctx, raf = 0, es = null, w = 0, h = 0, dpr = 1;
+  const target = new Float32Array(N), level = new Float32Array(N), peak = new Float32Array(N), peakHold = new Float32Array(N);
+  let lastData = 0, bass = 0, t0 = performance.now(), scroll = 0, lastFrame = 0;
+  const api = { on: false };
+  const resize = () => {
+    dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const connect = () => {
+    try { es = new EventSource("/audio/levels"); } catch { return; }
+    es.onmessage = e => {
+      const d = e.data;
+      for (let i = 0; i < N; i++) target[i] = parseInt(d.substr(i * 2, 2), 16) / 255;
+      lastData = performance.now();
+    };
+  };
+  const roundTop = (x, y, bw, bh, r) => {
+    r = Math.min(r, bw / 2, bh);
+    ctx.moveTo(x, y + bh); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.lineTo(x + bw - r, y); ctx.quadraticCurveTo(x + bw, y, x + bw, y + r); ctx.lineTo(x + bw, y + bh);
+  };
+  const frame = now => {
+    raf = requestAnimationFrame(frame);
+    if (document.hidden || now - lastFrame < 15) return; // about 60 FPS at most
+    const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+    const t = (now - t0) / 1000;
+    const live = now - lastData < 400 && target.some(v => v > 0.02);
+    // levels: rise fast, fall smoothly; gentle breathing when nothing is playing
+    for (let i = 0; i < N; i++) {
+      const idle = 0.05 + 0.035 * (Math.sin(t * 1.3 + i * 0.42) + 1) + 0.02 * Math.sin(t * 2.7 - i * 0.9);
+      const want = live ? Math.max(target[i], 0.015) : idle;
+      level[i] += (want - level[i]) * (want > level[i] ? Math.min(1, dt * 22) : Math.min(1, dt * 7));
+      if (level[i] >= peak[i]) { peak[i] = level[i]; peakHold[i] = 0.35; }
+      else if ((peakHold[i] -= dt) <= 0) peak[i] = Math.max(level[i], peak[i] - dt * 0.55);
+    }
+    bass += (((level[0] + level[1] + level[2] + level[3]) / 4) - bass) * Math.min(1, dt * 10);
+    ctx.clearRect(0, 0, w, h);
+
+    // horizon glow that pulses with the bass
+    const base = h; const maxH = h * 0.56;
+    const g0 = ctx.createRadialGradient(w / 2, base, 0, w / 2, base, Math.max(w, h) * (0.55 + bass * 0.25));
+    g0.addColorStop(0, `rgba(190,70,255,${0.20 + bass * 0.35})`); g0.addColorStop(0.5, `rgba(70,40,200,${0.08 + bass * 0.12})`); g0.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g0; ctx.fillRect(0, 0, w, h);
+
+    // synthwave floor grid, scrolling towards you
+    scroll = (scroll + dt * (0.35 + bass * 1.4)) % 1;
+    const hz = h * 0.6;
+    ctx.save(); ctx.lineWidth = 1;
+    ctx.strokeStyle = `rgba(120,200,255,${0.07 + bass * 0.12})`;
+    ctx.beginPath();
+    for (let k = 0; k < 14; k++) {
+      const z = (k + scroll) / 14; const y = hz + (h - hz) * z * z;
+      ctx.moveTo(0, y); ctx.lineTo(w, y);
+    }
+    for (let k = -12; k <= 12; k++) { ctx.moveTo(w / 2 + k * w * 0.012, hz); ctx.lineTo(w / 2 + k * w * 0.16, h); }
+    ctx.stroke(); ctx.restore();
+
+    // bars, mirrored: deep notes in the middle, high notes towards the edges
+    const count = N * 2, gap = Math.max(2, w / count * 0.28), bw = w / count - gap;
+    const grad = ctx.createLinearGradient(0, base, 0, base - maxH);
+    grad.addColorStop(0, "#2fe6ff"); grad.addColorStop(0.45, "#8a5bff"); grad.addColorStop(0.8, "#e04bff"); grad.addColorStop(1, "#ff5fb4");
+    const glow = ctx.createLinearGradient(0, base, 0, base - maxH);
+    glow.addColorStop(0, "rgba(47,230,255,.18)"); glow.addColorStop(1, "rgba(224,75,255,.10)");
+    const barX = j => { const i = j < N ? N - 1 - j : j - N; return [i, j * (bw + gap) + gap / 2]; };
+    ctx.fillStyle = glow; ctx.beginPath();
+    for (let j = 0; j < count; j++) { const [i, x] = barX(j); const bh = Math.max(3, level[i] * maxH); roundTop(x - bw * 0.35, base - bh - 6, bw * 1.7, bh + 6, bw); }
+    ctx.fill();
+    ctx.fillStyle = grad; ctx.beginPath();
+    for (let j = 0; j < count; j++) { const [i, x] = barX(j); const bh = Math.max(3, level[i] * maxH); roundTop(x, base - bh, bw, bh, bw / 2); }
+    ctx.fill();
+    // peak caps
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    for (let j = 0; j < count; j++) { const [i, x] = barX(j); const y = base - Math.max(3, peak[i] * maxH) - 5; ctx.fillRect(x, y, bw, 2); }
+  };
+  // minimised / hidden: stop reading the sound until it's back
+  const vis = () => { if (!api.on) return; if (document.hidden) { if (es) { es.close(); es = null; } } else if (!es) connect(); };
+  document.addEventListener("visibilitychange", vis);
+  api.start = fx => {
+    canvas = document.createElement("canvas"); canvas.className = "synthfx"; fx.append(canvas);
+    ctx = canvas.getContext("2d"); resize(); window.addEventListener("resize", resize);
+    connect(); api.on = true; lastFrame = 0; raf = requestAnimationFrame(frame);
+  };
+  api.stop = () => {
+    api.on = false; cancelAnimationFrame(raf); window.removeEventListener("resize", resize);
+    if (es) { es.close(); es = null; }
+    level.fill(0); peak.fill(0); target.fill(0);
+  };
+  return api;
+})();
 
 /* ---------- icons (Lucide, same names Rhyolite uses; skipped if offline) ---------- */
 let lucideReady = false;
@@ -1190,7 +1296,7 @@ function tabLaunched(m) {
     const seen = new Set();
     procs.forEach((p, index) => {
       seen.add(p.pid);
-      const { started, ram, cpu, autoNote, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
+      const { started, ram, cpu, autoNote, autoCores, autoFps, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
       let item = cards.get(p.pid);
       if (item && item.sig === sig) { item.el.updateStats(p); }
       else { const c = procCard(p, procs.length); if (item) item.el.replaceWith(c); else grid.append(c); item = { el: c, sig }; cards.set(p.pid, item); }
@@ -1206,17 +1312,23 @@ function tabLaunched(m) {
   clearInterval(procTimer); procTimer = setInterval(tick, 1500); tick();
 
   // graphics for the game the bridge is in
-  for (const [k, v] of [["g:shadows", true], ["g:render3d", true], ["g:fps", 0], ["g:quality", 0], ["g:distance", 0]]) if (S.values[k] === undefined) S.values[k] = v;
+  for (const [k, v] of [["g:shadows", true], ["g:render3d", true], ["g:fps", 0], ["g:quality", 0], ["g:distance", 0], ["g:particles", true], ["g:effects", true], ["g:textures", true], ["g:plastic", false], ["g:water", true], ["g:clouds", true], ["g:sound", true]]) if (S.values[k] === undefined) S.values[k] = v;
   const gfx = S.game
     ? groupbox({ name: "Graphics" + (S.player ? " · @" + S.player : ""), key: "set/gfx", elements: [
-        { k: "g:fps", t: "slider", text: "FPS cap (0 = no cap)", min: 0, max: 360, rounding: 0, suffix: "" },
-        { k: "g:quality", t: "slider", text: "Graphics quality (0 = automatic)", min: 0, max: 10, rounding: 0, suffix: "" },
+        { k: "g:fps", t: "slider", text: "FPS cap (0 = none)", min: 0, max: 360, rounding: 0, suffix: "" },
+        { k: "g:quality", t: "slider", text: "Graphics quality (0 = auto)", min: 0, max: 10, rounding: 0, suffix: "" },
         { k: "g:distance", t: "slider", text: "View distance (0 = normal)", min: 0, max: 3000, rounding: 0, suffix: " studs" },
         { k: "g:shadows", t: "toggle", variant: "switch", text: "Shadows" },
-        { k: "g:render3d", t: "toggle", variant: "switch", text: "3D rendering (off = blank screen, saves CPU / GPU)" },
-        { k: "g:info", t: "label", wrap: true, text: "Lower quality also lowers how far Roblox draws. View distance adds fog past that point. These save and come back next time. The FPS cap needs an executor with setfpscap." },
+        { k: "g:particles", t: "toggle", variant: "switch", text: "Particles & trails" },
+        { k: "g:effects", t: "toggle", variant: "switch", text: "Bloom, blur & colour effects" },
+        { k: "g:textures", t: "toggle", variant: "switch", text: "Decals & textures" },
+        { k: "g:plastic", t: "toggle", variant: "switch", text: "Plain materials (low detail)" },
+        { k: "g:water", t: "toggle", variant: "switch", text: "Water waves" },
+        { k: "g:clouds", t: "toggle", variant: "switch", text: "Clouds" },
+        { k: "g:sound", t: "toggle", variant: "switch", text: "Sound" },
+        { k: "g:render3d", t: "toggle", variant: "switch", text: "3D rendering" },
       ] })
-    : el("div", "note", "Run the bridge in Roblox to change its graphics (FPS cap, quality, view distance, shadows, 3D rendering).");
+    : el("div", "note", "Run the bridge in Roblox for in-game graphics. Launch-time graphics are in Options > Game settings.");
   m.append(gfx);
 }
 // Auto clear RAM (every N seconds, down to a target) and the CPU cleaner, on a Launched card
@@ -1262,7 +1374,7 @@ function autoClearBox(p) {
 const limDraft = {};
 function limiterPanel(p) {
   const panel = el("div", "lim"); panel.hidden = openLimit !== p.pid;
-  const server = { ram: p.ramLimit || 0, cpu: p.cpuLimit || 0, mode: p.cpuMode || "smooth", cores: p.cores || [], priority: p.priority || "" };
+  const server = { ram: p.ramLimit || 0, cpu: p.cpuLimit || 0, mode: p.cpuMode || "auto", cores: p.cores || [], priority: p.priority || "" };
   let d = limDraft[p.pid];
   if (d && JSON.stringify(d) === JSON.stringify(server)) { delete limDraft[p.pid]; d = null; }
   const st = d ? { ...d, cores: [...d.cores] } : server;
@@ -1288,8 +1400,10 @@ function limiterPanel(p) {
   const cpuText = () => {
     let t = st.cpu ? st.cpu + "%" : "None";
     if (st.cpu && st.mode === "smooth" && !st.cores.length) { const n = Math.max(1, Math.ceil(st.cpu * cores / 100)); t += ` · ${n} of ${cores} cores`; }
+    if (st.cpu && st.mode === "auto" && p.cpuMode === "auto" && p.autoCores) t += ` · now ${p.autoCores} cores` + (p.autoFps ? `, ${p.autoFps} FPS` : "");
     cpuL.lastChild.textContent = t;
   };
+  panel.updateAuto = q => { p.autoCores = q.autoCores; p.autoFps = q.autoFps; cpuText(); };
   cpu.oninput = () => { st.cpu = +cpu.value; cpuText(); }; cpu.onchange = () => apply(st.cpu ? "CPU limit set" : "CPU limit off"); cpuText();
   // style
   const seg = (options, value, pick) => {
@@ -1297,7 +1411,7 @@ function limiterPanel(p) {
     for (const [id, label, tip] of options) { const b = el("button", value === id ? "on" : "", label); if (tip) b.title = tip; b.onclick = () => { w.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); pick(id); }; w.append(b); }
     return w;
   };
-  const mode = seg([["smooth", "Smooth", "Gives Roblox fewer cores: no stutter"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]], st.mode, v => { st.mode = v; cpuText(); apply(v === "smooth" ? "Smooth limit" : "Strict limit"); });
+  const mode = seg([["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge) and cores. No stutter"], ["smooth", "Smooth", "Fixed number of cores"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]], st.mode, v => { st.mode = v; cpuText(); apply({ auto: "Auto limit", smooth: "Smooth limit", strict: "Strict limit" }[v]); });
   // cores
   const coreBox = el("div", "cores");
   const drawCores = () => {
@@ -1346,6 +1460,7 @@ function procCard(p, count) {
     up.querySelector(".v").textContent = fmtUp(Date.now() - q.started);
     ramS.querySelector(".v").textContent = fmtRam(q.ram); cpuS.querySelector(".v").textContent = q.cpu.toFixed(1) + "%";
     const an = c.querySelector(".auto .an"); if (an) an.textContent = q.autoNote || "";
+    const lim = c.querySelector(".lim"); if (lim && lim.updateAuto) lim.updateAuto(q);
   };
   const clr = el("button", "clrram", "Clear RAM"); clr.title = "Move this Roblox's memory out of RAM. The game keeps running and takes back only what it needs.";
   clr.onclick = async () => {
@@ -1451,7 +1566,7 @@ function tabDevices(m) {
 /* ---------- Options > Game settings ---------- */
 function gameSettings(m) {
   const box = el("div"); m.append(box);
-  let st = { render: "auto", fullscreen: false, exclusive: false, cover: false, noTray: false, headless: false };
+  let st = { render: "auto", fullscreen: false, exclusive: false, cover: false, noTray: false, headless: false, fps: 0, quality: 0, textures: 0, msaa: 0, noGrass: false, graySky: false, lowMesh: false };
   const save = async (msg) => {
     const r = await api("/roblox/launch-settings", st).catch(() => null);
     if (!r) return toast("Couldn't save");
@@ -1475,6 +1590,21 @@ function gameSettings(m) {
     box.append(switchRow("Launch in fullscreen", "", st.fullscreen, v => { st.fullscreen = v; save(); }));
     box.append(switchRow("Exclusive fullscreen with Alt+Enter", "", st.exclusive, v => { st.exclusive = v; save(); }));
     if (installs && installs.length) grid.title = "Found: " + installs.join(", ");
+
+    box.append(el("div", "lt", "Graphics"), el("div", "muted", "Set when Roblox starts, no executor needed"));
+    const segRow = (label, key, opts) => {
+      const r = el("div", "optrow"); r.append(el("div", "t", label));
+      const sg = el("div", "seg");
+      for (const [v, t] of opts) { const b = el("button", st[key] === v ? "on" : null, t); b.onclick = () => { st[key] = v; save(); draw(installs); }; sg.append(b); }
+      r.append(sg); return r;
+    };
+    box.append(segRow("FPS cap", "fps", [[0, "Roblox"], [15, "15"], [30, "30"], [60, "60"], [120, "120"], [240, "240"]]));
+    box.append(segRow("Graphics quality", "quality", [[0, "Roblox"], [1, "Lowest"], [5, "Low"], [10, "Medium"], [15, "High"], [21, "Max"]]));
+    box.append(segRow("Textures", "textures", [[0, "Normal"], [1, "Lowest"], [2, "Low"], [3, "Medium"], [4, "High"]]));
+    box.append(segRow("Anti-aliasing", "msaa", [[0, "Auto"], [1, "Off"], [2, "2x"], [4, "4x"], [8, "8x"]]));
+    box.append(switchRow("No grass", "", st.noGrass, v => { st.noGrass = v; save(); }));
+    box.append(switchRow("Low detail models", "", st.lowMesh, v => { st.lowMesh = v; save(); }));
+    box.append(switchRow("Plain grey sky", "", st.graySky, v => { st.graySky = v; save(); }));
 
     box.append(el("div", "lt", "Headless client"));
     box.append(switchRow("Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.headless, v => { st.headless = v; save(v ? "Games you launch now run headless" : "Saved"); }));
@@ -1621,6 +1751,7 @@ function appSettings(m) {
     const card = el("div", "tcard" + (choice === id ? " on" : "")); const sw = el("div", "swatch");
     for (const col of [t.bg, t.main, t.acc, t.out]) { const i = el("i"); i.style.background = id === "sirmeme" ? (col.startsWith("rgba") ? "#140616" : col) : col; sw.append(i); }
     if (id === "sirmeme") { sw.style.background = "#000 url(sirmeme.png) center/70% no-repeat"; sw.innerHTML = ""; }
+    if (id === "synth") { sw.innerHTML = ""; sw.classList.add("synthsw"); for (const v of [30, 55, 80, 62, 92, 70, 45, 70, 92, 62, 80, 55, 30]) { const i = el("i"); i.style.height = v + "%"; sw.append(i); } }
     card.append(sw, el("b", null, t.name)); card.onclick = () => pick(id); grid.append(card);
   }
   const custom = el("div", "tcard" + (choice === "custom" ? " on" : "")); const csw = el("div", "swatch");

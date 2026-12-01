@@ -498,7 +498,9 @@ func main() {
 	mux.HandleFunc("/roblox/headless", guard(serveHeadless))
 	mux.HandleFunc("/roblox/autoclear", guard(serveAutoClear))
 	mux.HandleFunc("/roblox/no3d", guard(serveNo3D))
+	mux.HandleFunc("/audio/levels", readable(serveAudio))
 	go watchInstances()
+	go watchAutoCPU()
 	go watchAutoClear()
 	mux.HandleFunc("/roblox/loading/skip", guard(serveLoadingSkip))
 	go func() {

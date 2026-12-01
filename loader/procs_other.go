@@ -7,8 +7,10 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -56,6 +58,11 @@ func limitProcess(req LimitRequest) (string, error) {
 		if fakeProcs[i].PID == pid {
 			fakeProcs[i].RAMLimit, fakeProcs[i].CPULimit = ramMB, cpuPct
 			fakeProcs[i].CPUMode, fakeProcs[i].Cores, fakeProcs[i].Priority = req.Mode, req.Cores, req.Priority
+			if req.Mode == "auto" {
+				go setAutoCPU(pid, cpuPct, 8, len(req.Cores) > 0)
+			} else {
+				go setAutoCPU(pid, 0, 0, false)
+			}
 			return "", nil
 		}
 	}
@@ -118,4 +125,33 @@ func fakeUser(pid uint32) int64 {
 		}
 	}
 	return 0
+}
+
+// pretend CPU time: a test process uses fakeCPU % of the machine, less with fewer cores / FPS
+var fakeCPUTime = map[uint32]float64{}
+var fakeCores = map[uint32]int{}
+
+func processCPUTime(pid uint32) (uint64, bool) {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	for _, p := range fakeProcs {
+		if p.PID == pid {
+			use := p.CPU
+			if _, fps, on := autoCPUOf(pid); on && fps > 0 {
+				use = use * (0.15 + 0.85*float64(fps)/60) // CPU follows the frame rate
+			}
+			if n := fakeCores[pid]; n > 0 {
+				use = math.Min(use, float64(n)*100/float64(runtime.NumCPU()))
+			}
+			fakeCPUTime[pid] += use / 100 * float64(runtime.NumCPU()) * 1e7
+			return uint64(fakeCPUTime[pid]), true
+		}
+	}
+	return 0, false
+}
+
+func setCoreCount(pid uint32, n int) {
+	fakeLock.Lock()
+	fakeCores[pid] = n
+	fakeLock.Unlock()
 }

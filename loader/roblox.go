@@ -377,13 +377,15 @@ type Proc struct {
 	CPUClean   bool   `json:"cpuClean"`
 	AutoNote   string `json:"autoNote,omitempty"`
 	No3D       bool   `json:"no3d,omitempty"`
+	AutoCores  int    `json:"autoCores,omitempty"` // CPU limiter Auto: cores / FPS cap it has now
+	AutoFps    int    `json:"autoFps,omitempty"`
 	Bridge     bool   `json:"bridge,omitempty"` // a bridge is connected in it
 }
 
 type procLimit struct {
 	RAM, CPU int
 	Note     string
-	Mode     string // "smooth" (fewer cores, no stutter) or "strict" (exact hard cap)
+	Mode     string // "auto" (steered to the %: FPS / cores), "smooth" (fixed cores) or "strict" (hard cap)
 	Cores    []int  // cores it may use; empty = all (or chosen by a smooth limit)
 	Priority string // idle / below / normal / above / high; "" = leave as is
 }
@@ -405,6 +407,7 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 		procs[i].Headless = isHeadless(procs[i].PID)
 		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
 		procs[i].No3D = isNo3D(procs[i].PID)
+		procs[i].AutoCores, procs[i].AutoFps, _ = autoCPUOf(procs[i].PID)
 		procs[i].Bridge = procs[i].UserID != 0 && hasBridge(procs[i].PID)
 	}
 	json.NewEncoder(w).Encode(map[string]any{"procs": procs})
@@ -446,8 +449,8 @@ func serveLimit(w http.ResponseWriter, r *http.Request) {
 	if body.CPU < 0 || body.CPU > 100 {
 		body.CPU = 0
 	}
-	if body.Mode != "strict" {
-		body.Mode = "smooth"
+	if body.Mode != "strict" && body.Mode != "smooth" {
+		body.Mode = "auto"
 	}
 	switch body.Priority {
 	case "", "idle", "below", "normal", "above", "high":

@@ -1,3 +1,24 @@
+## 01.12.2026 (Rhyolite, update 59)
+
+```diff
+[RhyoliteLoader 1.34.0 + Remote Bridge 1.19]
++ Synthesiser theme (Options > App settings): spectrum bars rise from the bottom of the app in time with
++ whatever is playing on your PC (any app), over a scrolling synthwave grid that pulses with the bass.
++ The sound is only turned into bar heights (nothing recorded or stored), and only while the theme is on
++ and the app is open
++ CPU limiter: new Auto style (default). It checks Roblox's real CPU use every second and steers it to
++ your %: it lowers / raises the FPS (when the bridge runs in it) and the number of cores. Nothing is ever
++ paused, so no stutter. The card shows what it's using right now
++ Options > Game settings > Graphics (no executor needed, applies when Roblox starts): FPS cap, graphics
++ quality, textures, anti-aliasing, no grass, low detail models, plain grey sky
++ In-game graphics (Launched, with the bridge): particles, bloom / blur / colour effects, decals and
++ textures, plain materials, water waves, clouds, sound. Switching one back puts the game's own back
++ New 3D rendering off screen: starry black with slow aurora, the logo in a spinning ring, live FPS / ping
++ / memory / session time, and which account it is
+- Updating the app while a Roblox was headless lost track of it, so its window couldn't be shown again.
+- Headless Roblox are now remembered through restarts, and the eye button always finds the game window
+```
+
 ## 01.12.2026 (Rhyolite, update 58)
 
 ```diff

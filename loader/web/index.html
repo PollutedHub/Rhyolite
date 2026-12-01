@@ -92,6 +92,15 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .steps{opacity:.7;font-size:12px;line-height:1.6;margin:0;padding-left:18px}
 .toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);background:var(--main);border:1px solid var(--out);border-radius:10px;padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
 .toast.show{opacity:1}
+
+/* live view */
+.mwrap{display:flex;justify-content:center;padding:4px}
+.mstage{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none;cursor:default;font-family:"Segoe UI",Arial,sans-serif}
+.mn{position:absolute;box-sizing:border-box}
+.mn .tx{position:absolute;inset:0;display:flex;padding:0 1px;line-height:1.1;pointer-events:none}
+.mn img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.medit{position:absolute;z-index:5;background:var(--main);border:1px solid var(--acc);border-radius:4px;outline:0;padding:0 4px}
+.mnote{text-align:center;opacity:.45;font-size:11px;margin-top:6px}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--out);border-radius:3px}
 </style>
 </head>
@@ -140,7 +149,7 @@ function updateConn() {
   $("#connText").textContent = S.game ? (S.player ? "@" + S.player : "Connected") : "Waiting for Roblox";
   $("#footInfo").textContent = S.game ? "connected to Roblox" : "run the bridge line in your executor";
   $("#libPill").hidden = !S.game || S.libs.length < 2;
-  $("#showPill").hidden = !S.game || !S.layout;
+  $("#showPill").hidden = !S.game || !S.layout || S.mode === "mirror";
   if (S.view === "loader") renderLoader();
 }
 function handle(m) {
@@ -157,7 +166,8 @@ function handle(m) {
       if (!S.libs.length) { S.layout = null; S.view = "loader"; renderAll(); }
       updateConn(); break;
     case "layout":
-      const first = !S.layout;
+      const first = !S.layout || S.mode !== "layout";
+      S.mode = "layout";
       S.layout = m.layout; S.values = m.values || {};
       setShown(m.shown);
       applyTheme(m.layout.theme);
@@ -167,6 +177,14 @@ function handle(m) {
       for (const [k, v] of Object.entries(m.values || {})) { S.values[k] = v; const u = S.updaters[k]; if (u) for (const f of u) f(v); }
       break;
     case "shown": setShown(m.shown); break;
+    case "mirror": {
+      const first = S.mode !== "mirror" || !S.mirror;
+      S.mode = "mirror"; S.mirror = m.mirror;
+      if (first || runKind === "busy" || !S.layout && S.view === "loader") S.view = "ui";
+      if (first || !updateMirror()) renderAll();
+      updateConn(); break;
+    }
+    case "hint": toast(m.text); break;
     case "version":
       if (S.version && S.version !== m.version) toast("Updated to v" + m.version);
       S.version = m.version; $("#ver").textContent = "v" + m.version; break;
@@ -208,6 +226,11 @@ function renderSide() {
   const grow = side.querySelector(".grow");
   $("#title").textContent = S.layout ? clean(S.layout.title) : "RhyoliteLoader";
   document.title = S.layout ? clean(S.layout.title) + " · RhyoliteLoader" : "RhyoliteLoader";
+  if (S.mode === "mirror" && S.mirror) {
+    $("#title").textContent = clean(S.mirror.title); document.title = clean(S.mirror.title) + " · RhyoliteLoader";
+    const b = el("button", "tabb" + (S.view === "ui" ? " on" : "")); b.append(iconEl("monitor"), el("span", null, "Live view"));
+    b.onclick = () => { S.view = "ui"; renderAll(); }; side.insertBefore(b, grow); return;
+  }
   if (!S.layout) return;
   const tabs = S.layout.tabs || [];
   if (!tabs.find(t => t.name === S.tab)) S.tab = tabs[0] && tabs[0].name;
@@ -220,6 +243,7 @@ function renderSide() {
 }
 function renderContent() {
   const c = $("#cont"); c.innerHTML = ""; S.updaters = {}; closeMenu();
+  if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
   if (S.search) {
@@ -372,11 +396,80 @@ function button(e) {
 function label(e) { const w = el("div", "lbl"); w.append(el("span", "t" + (e.wrap ? " wrap" : ""), clean(e.text)), addons(e.addons)); return w; }
 function divider(e) { return e.text ? el("div", "dvt", clean(e.text)) : el("div", "dv"); }
 
+
+/* ---------- live view (UIs that aren't Rhyolite, shown from their frames) ---------- */
+const rgba = (hex, t) => { const n = parseInt(hex, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${(1 - (t || 0)).toFixed(3)})`; };
+const mul = (a, b) => { const x = parseInt(a, 16), y = parseInt(b, 16); const c = s => ((x >> s & 255) * (y >> s & 255) / 255) | 0; return ((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, "0"); };
+const AX = { Left: "flex-start", Center: "center", Right: "flex-end" }, AY = { Top: "flex-start", Center: "center", Bottom: "flex-end" };
+const FIT = { Fit: "contain", Crop: "cover", Stretch: "fill", Tile: "fill", Slice: "fill" };
+let mScale = 1;
+function mirrorNode(n) {
+  const d = el("div", "mn"); d.dataset.id = n.i; if (n.box) d.dataset.box = "1";
+  d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
+  if (n.bg) {
+    if (n.g) { const stops = n.g[1].map(([t, c]) => `${rgba(mul(c, n.bg), n.bt)} ${t * 100}%`).join(","); d.style.background = `linear-gradient(${n.g[0] + 90}deg,${stops})`; }
+    else d.style.background = rgba(n.bg, n.bt);
+  }
+  if (n.r) d.style.borderRadius = n.r + "px";
+  if (n.s) d.style.boxShadow = `0 0 0 ${n.s[1]}px ${rgba(n.s[0], n.s[2])}`;
+  if (n.ro) d.style.transform = `rotate(${n.ro}deg)`;
+  if (n.c) d.style.clipPath = `inset(${n.c[1] - n.y}px ${n.x + n.w - n.c[0] - n.c[2]}px ${n.y + n.h - n.c[1] - n.c[3]}px ${n.c[0] - n.x}px)`;
+  if (n.im && !n.sp) { const i = el("img"); i.src = "/asset/" + n.im; i.style.objectFit = FIT[n.sc] || "fill"; if (n.it) i.style.opacity = 1 - n.it; i.onerror = () => i.remove(); d.append(i); }
+  const text = n.t != null ? n.t : (n.box && n.ph ? n.ph : null);
+  if (text != null && n.tc) {
+    const t = el("div", "tx", text);
+    t.style.cssText = `justify-content:${AX[n.ax] || "center"};align-items:${AY[n.ay] || "center"};font-size:${n.ts || 14}px;color:${rgba(n.tc, n.t != null ? n.tt : .5)};white-space:${n.wr ? "normal" : "pre"};text-align:${(n.ax || "Center").toLowerCase()};font-weight:${n.b ? 700 : 400}`;
+    d.append(t);
+  }
+  return d;
+}
+function fillStage(stage) {
+  const m = S.mirror; stage.innerHTML = "";
+  stage.style.width = m.w + "px"; stage.style.height = m.h + "px";
+  const frag = document.createDocumentFragment(); for (const n of m.nodes) frag.append(mirrorNode(n)); stage.append(frag);
+  const c = $("#cont"); const availW = c.clientWidth - 24, availH = c.clientHeight - 40;
+  mScale = Math.max(0.2, Math.min(availW / m.w, availH / m.h, 1.5));
+  stage.style.transform = `scale(${mScale})`;
+  stage.parentElement.style.width = m.w * mScale + "px";
+  stage.parentElement.style.height = m.h * mScale + "px";
+}
+function updateMirror() { const stage = $("#mstage"); if (!stage || S.view !== "ui") return false; if (!stage.querySelector(".medit")) fillStage(stage); return true; }
+function renderMirror() {
+  const c = $("#cont"); const wrap = el("div", "mwrap"); const holder = el("div"); holder.style.position = "relative";
+  const stage = el("div", "mstage"); stage.id = "mstage"; holder.append(stage); wrap.append(holder);
+  c.append(wrap, el("div", "mnote", "Live view of a UI in an OffLoad tab. Dragging (sliders) needs that tab open in Roblox; buttons work either way."));
+  fillStage(stage);
+  const at = ev => { const r = stage.getBoundingClientRect(); return { x: +((ev.clientX - r.left) / mScale).toFixed(1), y: +((ev.clientY - r.top) / mScale).toFixed(1) }; };
+  const idOf = ev => { const n = ev.target.closest && ev.target.closest("[data-id]"); return n ? +n.dataset.id : null; };
+  let down = null, lastMove = 0;
+  stage.onpointerdown = ev => { if (ev.target.classList.contains("medit")) return; stage.setPointerCapture(ev.pointerId); const p = at(ev); down = { ...p, id: idOf(ev), box: ev.target.closest("[data-box]") }; send({ type: "mirrorInput", ev: "down", ...p, id: down.id }); };
+  stage.onpointermove = ev => { if (!down) return; const now = Date.now(); if (now - lastMove < 30) return; lastMove = now; send({ type: "mirrorInput", ev: "move", ...at(ev), id: down.id }); };
+  stage.onpointerup = ev => {
+    if (!down) return; const p = at(ev); const click = Math.hypot(p.x - down.x, p.y - down.y) < 6;
+    send({ type: "mirrorInput", ev: "up", ...p, id: down.id, click });
+    if (click && down.box) editBox(stage, down.box);
+    down = null;
+  };
+  stage.onpointercancel = () => { down = null; };
+  stage.onwheel = ev => { ev.preventDefault(); send({ type: "mirrorInput", ev: "wheel", id: idOf(ev), dy: ev.deltaY }); };
+}
+function editBox(stage, node) {
+  const n = S.mirror.nodes.find(x => x.i === +node.dataset.id); if (!n) return;
+  const i = el("input", "medit"); i.value = n.t || ""; i.style.cssText += `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;font-size:${n.ts || 14}px`;
+  i.style.userSelect = "text"; stage.append(i); setTimeout(() => { i.focus(); i.select(); });
+  let finished = false;
+  const done = save => { if (finished) return; finished = true; if (save) send({ type: "mirrorInput", ev: "text", id: n.i, value: i.value }); i.remove(); updateMirror(); };
+  i.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); };
+  i.onblur = () => done(true);
+  i.onpointerdown = e => e.stopPropagation();
+}
+window.addEventListener("resize", () => { const stage = $("#mstage"); if (stage) fillStage(stage); });
+
 /* ---------- loader screen ---------- */
 let runText = "", runKind = "";
 function setRun(kind, text) { runKind = kind; runText = clean(text); S.runState = kind; if (S.view === "loader") renderLoader(); }
 function renderLoader() {
-  const c = $("#cont"); if (S.view !== "loader" && S.layout) return;
+  const c = $("#cont"); if (S.view !== "loader" && (S.layout || S.mirror)) return;
   const hadFocus = document.activeElement && document.activeElement.tagName === "TEXTAREA";
   c.innerHTML = "";
   const hero = el("div", "hero"); hero.innerHTML = '<img src="logo.png" alt=""><b>RhyoliteLoader</b><span>Rhyolite UIs on your desktop</span>';

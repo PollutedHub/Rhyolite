@@ -14,7 +14,10 @@ toggle, slider and dropdown linked to the game both ways.
 3. Paste a loadstring for a Rhyolite (or Obsidian) UI into **Load a UI** and press **Load**.
    It runs in Roblox through your executor and its UI appears in the window.
 
-UIs you load in the executor yourself show up too. If more than one is loaded, pick one at the top.
+UIs you load in the executor yourself show up too, and so do UIs in **OffLoad** tabs (the in-game UI Loader):
+Rhyolite / Obsidian ones with all their controls, and any other UI library as a **live view**: a copy
+drawn from its frames, where clicks, typing and scrolling go to the real UI. Dragging (sliders) in a live
+view needs its OffLoad tab open in Roblox; buttons work either way. Sprite-sheet icons aren't shown yet. If more than one is loaded, pick one at the top.
 **In game** shows / hides the UI inside Roblox. Close the window to quit.
 
 ## Updates

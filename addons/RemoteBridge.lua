@@ -64,24 +64,42 @@ local DropdownLookup = {} -- key -> { [shown text] = real value }
 local function SendLibs()
     local List = {}
     for _, Entry in Libs do
-        table.insert(List, {
-            id = Entry.Id,
-            title = tostring(Entry.Lib.WindowTitle or ("UI " .. Entry.Id)),
-        })
+        local Title
+        if Entry.Kind == "mirror" then
+            Title = tostring(Entry.State.Name or "OffLoad") .. " · " .. tostring(Entry.State.Title or "UI")
+        else
+            Title = tostring(Entry.Lib.WindowTitle or ("UI " .. Entry.Id))
+        end
+        table.insert(List, { id = Entry.Id, title = Title, kind = Entry.Kind })
     end
     Send({ type = "libs", libs = List, selected = Selected and Selected.Id or nil })
 end
 
-local function Track(Lib)
+local function Track(Key, Make)
     for _, Entry in Libs do
-        if Entry.Lib == Lib then
+        if Entry.Key == Key then
             return Entry, false
         end
     end
     NextId += 1
-    local Entry = { Lib = Lib, Id = NextId }
+    local Entry = Make()
+    Entry.Key = Key
+    Entry.Id = NextId
     table.insert(Libs, Entry)
     return Entry, true
+end
+
+local function Alive(Entry, Guis)
+    if Entry.Kind == "mirror" then
+        local State = Entry.State
+        local Main = State.Main
+        return Main ~= nil
+            and Main.Parent ~= nil
+            and not State.Owner.Unloaded
+            and table.find(State.Owner.LoadedUIs or {}, State) ~= nil
+            and not Guis[State.Gui] -- a Rhyolite / Obsidian UI is shown natively instead
+    end
+    return not Entry.Lib.Unloaded
 end
 
 local function Scan()
@@ -94,17 +112,40 @@ local function Scan()
     end
     table.insert(Candidates, Env.Library) -- Obsidian-based scripts
 
+    local Guis = {}
     for _, Lib in Candidates do
         if typeof(Lib) == "table" and Lib.Window and Lib.Tabs and not Lib.Unloaded then
-            local Entry, New = Track(Lib)
+            if typeof(Lib.ScreenGui) == "Instance" then
+                Guis[Lib.ScreenGui] = true
+            end
+            local Entry, New = Track(Lib, function()
+                return { Kind = "lib", Lib = Lib }
+            end)
             if New then
                 Changed = true
                 Selected = Entry -- newest UI is shown
             end
         end
     end
+    -- other UIs moved into an OffLoad tab: shown as a live view
+    for _, Lib in Candidates do
+        if typeof(Lib) == "table" and typeof(Lib.LoadedUIs) == "table" and not Lib.Unloaded then
+            for _, State in Lib.LoadedUIs do
+                if State.Main and not Guis[State.Gui] then
+                    local Entry, New = Track(State, function()
+                        return { Kind = "mirror", State = State, Lib = Lib, Ids = setmetatable({}, { __mode = "k" }), Nodes = {} }
+                    end)
+                    if New then
+                        Changed = true
+                        Selected = Entry
+                    end
+                end
+            end
+        end
+    end
+
     for Index = #Libs, 1, -1 do
-        if Libs[Index].Lib.Unloaded then
+        if not Alive(Libs[Index], Guis) then
             if Selected == Libs[Index] then
                 Selected = nil
             end
@@ -121,6 +162,299 @@ local function Scan()
         SendLibs()
     end
     return Changed
+end
+
+--// Live view: any UI in an OffLoad tab, drawn by the app from its frames \\--
+local GuiService = cloneref(game:GetService("GuiService"))
+local VirtualInputManager
+pcall(function()
+    VirtualInputManager = cloneref(game:GetService("VirtualInputManager"))
+end)
+
+local function Hex3(Color)
+    return Color:ToHex()
+end
+
+local function ImageId(Image)
+    if typeof(Image) ~= "string" or Image == "" then
+        return nil
+    end
+    return Image:match("rbxassetid://(%d+)") or Image:match("[?&]id=(%d+)") or Image:match("^(%d+)$")
+end
+
+local function Intersect(A, B)
+    local X1, Y1 = math.max(A[1], B[1]), math.max(A[2], B[2])
+    local X2, Y2 = math.min(A[1] + A[3], B[1] + B[3]), math.min(A[2] + A[4], B[2] + B[4])
+    if X2 <= X1 or Y2 <= Y1 then
+        return nil
+    end
+    return { X1, Y1, X2 - X1, Y2 - Y1 }
+end
+
+local function Round(N)
+    return math.floor(N * 10 + 0.5) / 10
+end
+
+-- screen pixels per "natural" pixel of the loaded window
+local function MirrorScale(Main)
+    local Natural = Main.Size.X.Offset
+    if Main.Size.X.Scale ~= 0 or Natural <= 0 then
+        return 1
+    end
+    return math.max(Main.AbsoluteSize.X / Natural, 0.01)
+end
+
+local MaxNodes = 1500
+
+local function MirrorSnapshot(Entry)
+    local Main = Entry.State.Main
+    local Origin = Main.AbsolutePosition
+    local Scale = MirrorScale(Main)
+    local Width, Height = Main.AbsoluteSize.X / Scale, Main.AbsoluteSize.Y / Scale
+    local Nodes = {}
+    local ById = {}
+    local Ids = Entry.Ids
+    Entry.NextNode = Entry.NextNode or 0
+
+    local function Visit(Inst, Clip)
+        if #Nodes >= MaxNodes then
+            return
+        end
+        local Pos, Size = Inst.AbsolutePosition, Inst.AbsoluteSize
+        local Rect = { (Pos.X - Origin.X) / Scale, (Pos.Y - Origin.Y) / Scale, Size.X / Scale, Size.Y / Scale }
+        local Shown = Intersect(Rect, Clip)
+        if not Shown then
+            return
+        end
+
+        local Id = Ids[Inst]
+        if not Id then
+            Entry.NextNode += 1
+            Id = Entry.NextNode
+            Ids[Inst] = Id
+        end
+        ById[Id] = Inst
+
+        local Node = { i = Id, x = Round(Rect[1]), y = Round(Rect[2]), w = Round(Rect[3]), h = Round(Rect[4]) }
+        if Shown[1] ~= Rect[1] or Shown[2] ~= Rect[2] or Shown[3] ~= Rect[3] or Shown[4] ~= Rect[4] then
+            Node.c = { Round(Shown[1]), Round(Shown[2]), Round(Shown[3]), Round(Shown[4]) }
+        end
+        if Inst.BackgroundTransparency < 1 then
+            Node.bg = Hex3(Inst.BackgroundColor3)
+            if Inst.BackgroundTransparency > 0 then
+                Node.bt = Round(Inst.BackgroundTransparency)
+            end
+        end
+        if Inst.Rotation ~= 0 then
+            Node.ro = Round(Inst.Rotation)
+        end
+        local Corner = Inst:FindFirstChildOfClass("UICorner")
+        if Corner then
+            Node.r = Round(Corner.CornerRadius.Scale * math.min(Rect[3], Rect[4]) + Corner.CornerRadius.Offset)
+        end
+        local Stroke = Inst:FindFirstChildOfClass("UIStroke")
+        if Stroke and Stroke.Enabled and Stroke.Transparency < 1 and Stroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+            Node.s = { Hex3(Stroke.Color), Round(Stroke.Thickness), Round(Stroke.Transparency) }
+        end
+        local Gradient = Inst:FindFirstChildOfClass("UIGradient")
+        if Gradient and Gradient.Enabled then
+            local Stops = {}
+            for _, Key in Gradient.Color.Keypoints do
+                table.insert(Stops, { Round(Key.Time), Hex3(Key.Value) })
+            end
+            Node.g = { Round(Gradient.Rotation), Stops }
+        end
+
+        if Inst:IsA("TextLabel") or Inst:IsA("TextButton") or Inst:IsA("TextBox") then
+            local Text = Inst.ContentText ~= "" and Inst.ContentText or Inst.Text
+            if Inst:IsA("TextBox") then
+                Node.box = 1
+                Node.ph = Inst.PlaceholderText
+                Text = Inst.Text
+            end
+            if Text ~= "" and Inst.TextTransparency < 1 then
+                Node.t = Text
+                Node.tc = Hex3(Inst.TextColor3)
+                -- TextScaled text fills its box, so size it from the box
+                Node.ts = Round(Inst.TextScaled and math.min(Rect[4] * 0.8, 100) or Inst.TextSize)
+                if Inst.TextTransparency > 0 then
+                    Node.tt = Round(Inst.TextTransparency)
+                end
+                Node.ax = Inst.TextXAlignment.Name
+                Node.ay = Inst.TextYAlignment.Name
+                if Inst.TextWrapped then
+                    Node.wr = 1
+                end
+                local Ok, Weight = pcall(function()
+                    return Inst.FontFace.Weight.Value
+                end)
+                if Ok and Weight >= 600 then
+                    Node.b = 1
+                end
+            elseif Inst:IsA("TextBox") and Inst.PlaceholderText ~= "" then
+                Node.tc = Hex3(Inst.PlaceholderColor3)
+                Node.ts = Round(Inst.TextSize)
+                Node.ax = Inst.TextXAlignment.Name
+                Node.ay = Inst.TextYAlignment.Name
+            end
+        elseif Inst:IsA("ImageLabel") or Inst:IsA("ImageButton") then
+            local Id2 = ImageId(Inst.Image)
+            if Id2 and Inst.ImageTransparency < 1 then
+                Node.im = Id2
+                Node.ic = Hex3(Inst.ImageColor3)
+                if Inst.ImageTransparency > 0 then
+                    Node.it = Round(Inst.ImageTransparency)
+                end
+                Node.sc = Inst.ScaleType.Name
+                if Inst.ImageRectSize.X > 0 then
+                    Node.sp = 1 -- part of a sprite sheet (the app can't cut these yet)
+                end
+            end
+        end
+        if Inst:IsA("GuiButton") then
+            Node.bn = 1
+        end
+        table.insert(Nodes, Node)
+
+        local ChildClip = Clip
+        if Inst.ClipsDescendants or Inst:IsA("ScrollingFrame") then
+            ChildClip = Intersect(Clip, Rect)
+            if not ChildClip then
+                return
+            end
+        end
+        local Children = {}
+        for Index, Child in Inst:GetChildren() do
+            if Child:IsA("GuiObject") and Child.Visible then
+                table.insert(Children, { Child, Index })
+            end
+        end
+        table.sort(Children, function(A, B)
+            if A[1].ZIndex ~= B[1].ZIndex then
+                return A[1].ZIndex < B[1].ZIndex
+            end
+            return A[2] < B[2]
+        end)
+        for _, Item in Children do
+            Visit(Item[1], ChildClip)
+        end
+    end
+
+    Visit(Main, { 0, 0, Width, Height })
+    Entry.Nodes = ById
+    return { w = Round(Width), h = Round(Height), nodes = Nodes, title = tostring(Entry.State.Title or "UI") }
+end
+
+-- is the loaded window actually on the Roblox screen? (needed for real mouse clicks)
+local function MirrorOnScreen(Entry)
+    local State, Lib = Entry.State, Entry.Lib
+    if not Lib.Toggled then
+        return false
+    end
+    if State.Popout then
+        return true
+    end
+    return Lib.ActiveTab == State.Tab
+end
+
+local function SendMouse(Point, Down, Move)
+    if not VirtualInputManager then
+        return false
+    end
+    if typeof(Selected and Selected.Lib) == "table" then
+        Selected.Lib.IgnoreMouseUntil = os.clock() + 0.5 -- don't switch the controller cursor off
+    end
+    local Inset = GuiService:GetGuiInset()
+    return pcall(function()
+        VirtualInputManager:SendMouseMoveEvent(Point.X + Inset.X, Point.Y + Inset.Y, game)
+        if not Move then
+            VirtualInputManager:SendMouseButtonEvent(Point.X + Inset.X, Point.Y + Inset.Y, 0, Down, game, 0)
+        end
+    end)
+end
+
+local function FireButton(Button)
+    if not firesignal then
+        return false
+    end
+    if getconnections then
+        for _, Signal in { Button.MouseButton1Click, Button.Activated, Button.MouseButton1Down } do
+            local Ok, Connections = pcall(getconnections, Signal)
+            if Ok and Connections and #Connections > 0 then
+                pcall(firesignal, Signal)
+                if Signal == Button.MouseButton1Down then
+                    pcall(firesignal, Button.MouseButton1Up)
+                end
+                return true
+            end
+        end
+        return false
+    end
+    pcall(firesignal, Button.MouseButton1Click)
+    return true
+end
+
+local function MirrorInput(Data)
+    local Entry = Selected
+    if not Entry or Entry.Kind ~= "mirror" then
+        return
+    end
+    local Main = Entry.State.Main
+    if not Main then
+        return
+    end
+    local Inst = Entry.Nodes[Data.id]
+
+    if Data.ev == "text" then
+        if Inst and Inst:IsA("TextBox") then
+            Inst.Text = tostring(Data.value or "")
+            if firesignal then
+                pcall(firesignal, Inst.FocusLost, true)
+            end
+        end
+        return
+    elseif Data.ev == "wheel" then
+        local Node = Inst
+        while Node and Node ~= Main.Parent do
+            if Node:IsA("ScrollingFrame") then
+                local Max = Node.AbsoluteCanvasSize.Y - Node.AbsoluteWindowSize.Y
+                local Y = math.clamp(Node.CanvasPosition.Y + (tonumber(Data.dy) or 0), 0, math.max(Max, 0))
+                Node.CanvasPosition = Vector2.new(Node.CanvasPosition.X, Y)
+                return
+            end
+            Node = Node.Parent
+        end
+        return
+    end
+
+    local Scale = MirrorScale(Main)
+    local Point = Main.AbsolutePosition + Vector2.new(tonumber(Data.x) or 0, tonumber(Data.y) or 0) * Scale
+
+    if MirrorOnScreen(Entry) and VirtualInputManager then
+        if Data.ev == "down" then
+            SendMouse(Point, true)
+        elseif Data.ev == "move" then
+            SendMouse(Point, false, true)
+        elseif Data.ev == "up" then
+            SendMouse(Point, false)
+        end
+        return
+    end
+
+    -- not on screen: press the button directly
+    if Data.ev == "up" and Data.click then
+        local Node = Inst
+        while Node and Node ~= Main.Parent do
+            if Node:IsA("GuiButton") then
+                if FireButton(Node) then
+                    return
+                end
+                break
+            end
+            Node = Node.Parent
+        end
+        Send({ type = "hint", text = "Open this UI's OffLoad tab in Roblox (or pop it out) to use this part" })
+    end
 end
 
 --// Layout \\--
@@ -374,8 +708,25 @@ local function BuildLayout(Lib)
     return Layout, Values
 end
 
+local LastMirror = 0
 local function Sync()
     if not Selected then
+        return
+    end
+    if Selected.Kind == "mirror" then
+        if os.clock() - LastMirror < 0.2 then
+            return
+        end
+        LastMirror = os.clock()
+        local Ok, Snapshot = pcall(MirrorSnapshot, Selected)
+        if not Ok then
+            return
+        end
+        local Signature = HttpService:JSONEncode(Snapshot)
+        if Signature ~= LastSignature then
+            LastSignature = Signature
+            Send({ type = "mirror", id = Selected.Id, mirror = Snapshot })
+        end
         return
     end
     local Lib = Selected.Lib
@@ -515,10 +866,12 @@ local function OnMessage(Raw)
             end
         end
         SendLibs()
+    elseif Type == "mirrorInput" then
+        pcall(MirrorInput, Data)
     elseif Type == "refresh" then
         LastSignature = nil
         SendLibs()
-    elseif Type == "showInGame" and Selected then
+    elseif Type == "showInGame" and Selected and Selected.Lib then
         pcall(function()
             Selected.Lib:Toggle(Data.shown == true)
         end)

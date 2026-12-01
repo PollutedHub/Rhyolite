@@ -8409,6 +8409,7 @@ end
 --// UI Loader: runs a loadstring and shows the UI it makes inside a groupbox on a new "OffLoad" tab \\--
 -- Handy on small screens: the other script's window is scaled down to fit inside this one.
 Library.OffLoadCount = 0
+Library.LoadedUIs = {} -- UIs embedded by the UI Loader (RhyoliteLoader mirrors these)
 
 -- every ScreenGui under the places scripts put their UI
 local function GetUIRoots()
@@ -8568,6 +8569,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
             Connection:Disconnect()
         end
         table.clear(State.Connections)
+        local Index = table.find(Library.LoadedUIs, State)
+        if Index then
+            table.remove(Library.LoadedUIs, Index)
+        end
     end
 
     local function LeaveTab()
@@ -8701,6 +8706,10 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         --// move it into the groupbox \\--
         SetProgress(1, "Done")
         State.Main, State.Gui = Main, Gui
+        State.Name = TabName
+        State.Title = Gui.Name
+        State.Owner = Library
+        table.insert(Library.LoadedUIs, State)
         State.Original = {
             Parent = Main.Parent,
             AnchorPoint = Main.AnchorPoint,

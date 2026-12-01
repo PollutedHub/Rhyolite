@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "2f184f07c2233d0407b93e07845d1c48519e813cec987e47fef7b67e7013da99",
-  "notes": "Auto update, Rhyolite logo"
+  "sha256": "3bd8acb8986be2fa7aad4c5ef0b25173ea6ee5c8e557e6378e0efa19f6534e26",
+  "notes": "Live view for offloaded UIs that aren't Rhyolite"
 }

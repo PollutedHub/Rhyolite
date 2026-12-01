@@ -1,3 +1,10 @@
+## 01.12.2026 (Rhyolite, update 19)
+
+```diff
++ RhyoliteLoader 1.2.0: UIs in OffLoad tabs show in the app; non-Rhyolite ones as a clickable live view
++ Library.LoadedUIs: UIs embedded by the UI Loader
+```
+
 ## 01.12.2026 (Rhyolite, update 18)
 
 ```diff

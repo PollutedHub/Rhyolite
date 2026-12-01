@@ -86,7 +86,7 @@ func (h *Hub) handleGame(conn *WSConn) {
 			h.hello = msg
 		case "libs":
 			h.libs = msg
-		case "layout":
+		case "layout", "mirror":
 			h.layout = msg
 			h.values = map[string]json.RawMessage{}
 		case "values":
@@ -221,6 +221,7 @@ func main() {
 	page, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.FS(page)))
+	mux.HandleFunc("/asset/", serveAsset)
 	mux.HandleFunc("/game", func(w http.ResponseWriter, r *http.Request) {
 		if !originOK(r, false) {
 			http.Error(w, "forbidden", http.StatusForbidden)

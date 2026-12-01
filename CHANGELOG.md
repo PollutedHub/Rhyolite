@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 75)
+
+```diff
+[RhyoliteLoader 1.42.3 + Remote Bridge 1.21]
+- The bridge could fail to connect with some executors (often on macOS): their WebSocket sends its own
+- Origin header, which the app took for a web page and refused. Only real web pages (http / https
+- origins) are refused now
++ When a bridge is refused, the app shows a notification saying why (instead of nothing happening)
++ The bridge also tries "localhost" if 127.0.0.1 doesn't work, and the app answers on IPv6 localhost too
++ The bridge prints why it can't reach the app in the executor console / F9 (instead of trying silently)
+```
+
 ## 01.12.2026 (Rhyolite, update 74)
 
 ```diff

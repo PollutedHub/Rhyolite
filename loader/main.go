@@ -292,6 +292,32 @@ func originOK(r *http.Request, required bool) bool {
 	return origin == "http://"+Address || origin == "http://localhost:"+Port
 }
 
+// The bridge: executors' WebSockets usually send no Origin, but some (often on macOS) send their
+// own. Web pages always send an http(s) one (or "null"), so only those are refused, unless it's
+// the app's own page.
+func bridgeOriginOK(r *http.Request) bool {
+	origin := strings.ToLower(strings.TrimSpace(r.Header.Get("Origin")))
+	if origin == "" || originOK(r, false) {
+		return true
+	}
+	if origin == "null" || strings.HasPrefix(origin, "http://") || strings.HasPrefix(origin, "https://") {
+		return false
+	}
+	return true
+}
+
+var refusedAt time.Time
+
+// tells the app a bridge couldn't connect (once a minute at most), so it's not a silent failure
+func bridgeRefused(why string) {
+	coverNote("bridge refused: %s", why)
+	if theHub == nil || time.Since(refusedAt) < time.Minute {
+		return
+	}
+	refusedAt = time.Now()
+	sendAlert("bridge", "A bridge couldn't connect", why)
+}
+
 func findBrowser() (string, []string) {
 	dataDir := filepath.Join(os.Getenv("LOCALAPPDATA"), "RhyoliteLoader", "window")
 	args := []string{
@@ -379,12 +405,14 @@ func main() {
 	}))
 	mux.HandleFunc("/asset/", serveAsset)
 	mux.HandleFunc("/game", func(w http.ResponseWriter, r *http.Request) {
-		if !originOK(r, false) {
+		if !bridgeOriginOK(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
+			bridgeRefused("it looked like a web page (Origin: " + r.Header.Get("Origin") + ")")
 			return
 		}
 		conn, err := Upgrade(w, r)
 		if err != nil {
+			bridgeRefused(err.Error())
 			return
 		}
 		hub.handleGame(conn, false, "this PC")
@@ -420,6 +448,10 @@ func main() {
 			log.Println(err)
 		}
 	}()
+	// "localhost" can mean the IPv6 address (often on macOS): answer there too
+	if l6, err := net.Listen("tcp", "[::1]:"+Port); err == nil {
+		go server.Serve(l6)
+	}
 
 	if afterUpdate {
 		// the window that was open reconnects by itself; only open one if it doesn't

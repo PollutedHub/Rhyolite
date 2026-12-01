@@ -399,7 +399,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.20" }
+local Bridge = { Running = true, Version = "1.21" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -2717,11 +2717,25 @@ local function OnMessage(Raw)
 end
 
 --// Connection \\--
+local Tries = 0
 local function TryConnect()
     local Ok, Result = pcall(Connect, URL)
+    if (not Ok or not Result) and not Env.RhyoliteLoaderURL then
+        -- some executors only reach the app as "localhost"
+        local Ok2, Result2 = pcall(Connect, "ws://localhost:47821/game")
+        if Ok2 and Result2 then
+            Ok, Result = Ok2, Result2
+        end
+    end
     if not Ok or not Result then
+        Tries += 1
+        if Tries == 1 or Tries % 30 == 0 then
+            -- shows in the executor's console / Roblox's F9 console, so it isn't a silent failure
+            warn("[Rhyolite Bridge] Can't reach RhyoliteLoader (is it open?): " .. tostring(Result))
+        end
         return false
     end
+    Tries = 0
     Socket = Result
     local MessageSignal = Socket.OnMessage or Socket.Message
     if MessageSignal then

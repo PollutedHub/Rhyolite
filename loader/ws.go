@@ -26,7 +26,7 @@ type WSConn struct {
 }
 
 func Upgrade(w http.ResponseWriter, r *http.Request) (*WSConn, error) {
-	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+	if !strings.Contains(strings.ToLower(r.Header.Get("Upgrade")), "websocket") {
 		http.Error(w, "websocket only", http.StatusBadRequest)
 		return nil, errors.New("not a websocket request")
 	}

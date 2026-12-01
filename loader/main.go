@@ -346,6 +346,10 @@ func main() {
 	mux.HandleFunc("/roblox/game", readable(serveGame))
 	mux.HandleFunc("/roblox/launch", guard(serveLaunch))
 	mux.HandleFunc("/roblox/close", guard(serveClose))
+	mux.HandleFunc("/roblox/processes", readable(serveProcs))
+	mux.HandleFunc("/roblox/kill", guard(serveKill))
+	mux.HandleFunc("/roblox/limit", guard(serveLimit))
+	mux.HandleFunc("/roblox/avatar/", readable(serveAvatar))
 	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			guard(serveData)(w, r)

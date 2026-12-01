@@ -1,6 +1,6 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "d7bc9809c0e4c9bdad49594e7c7d7915f3e7007623164d2551adf62a05c781d2",
-  "notes": "Settings: games browser, groups, launch and close Roblox"
+  "sha256": "db6457ad144d0081b141d1c6dcdb99966d5078953e6043aa17762527bfedbf58",
+  "notes": "Splash and launch screens, Launched tab, graphics options, themes"
 }

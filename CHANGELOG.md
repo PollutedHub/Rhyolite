@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 30)
+
+```diff
++ RhyoliteLoader 1.11.0: animated Rhyolite loading screen when the app opens, and a launching screen when you launch a game
++ Launched tab (replaces Accounts): every running Roblox with uptime, RAM and CPU; end one, or limit its RAM / CPU
++ Graphics for the bridge's game: FPS cap, graphics quality, view distance, shadows, 3D rendering on / off (saved)
++ Options: app themes (Match loaded UI, Rhyolite, Emerald, Midnight, Ocean, Crimson, animated SirMeme) and custom colours
++ Bridge 1.9: sends your user ID (avatar on the Launched card) and applies the graphics settings
+```
+
 ## 01.12.2026 (Rhyolite, update 29)
 
 ```diff

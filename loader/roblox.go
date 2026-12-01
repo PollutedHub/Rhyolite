@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -310,6 +311,7 @@ func launchRoblox(placeID int64, jobID, link string) error {
 	}
 
 	if path := os.Getenv("RHYOLITELOADER_TEST_LAUNCH"); path != "" {
+		noteLaunched()
 		return os.WriteFile(path, []byte(target+"\n"), 0o644)
 	}
 	if runtime.GOOS != "windows" {
@@ -335,17 +337,111 @@ func serveLaunch(w http.ResponseWriter, r *http.Request) {
 func serveClose(w http.ResponseWriter, r *http.Request) {
 	if path := os.Getenv("RHYOLITELOADER_TEST_LAUNCH"); path != "" {
 		os.WriteFile(path, []byte("CLOSE\n"), 0o644)
-		w.WriteHeader(http.StatusNoContent)
+	}
+	closeAllRoblox()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- running Roblox processes (Launched tab) ---
+type Proc struct {
+	PID      uint32  `json:"pid"`
+	Started  int64   `json:"started"` // unix ms
+	RAM      uint64  `json:"ram"`     // bytes
+	CPU      float64 `json:"cpu"`     // % of the whole PC
+	RAMLimit int     `json:"ramLimit"`
+	CPULimit int     `json:"cpuLimit"`
+	Note     string  `json:"note,omitempty"`
+}
+
+type procLimit struct {
+	RAM, CPU int
+	Note     string
+}
+
+func serveProcs(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"procs": listProcesses()})
+}
+
+func serveKill(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		PID uint32 `json:"pid"`
+	}
+	json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
+	if err := killProcess(body.PID); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if runtime.GOOS == "windows" {
-		for _, name := range []string{"RobloxPlayerBeta.exe", "RobloxPlayer.exe"} {
-			exec.Command("taskkill", "/F", "/T", "/IM", name).Run()
-		}
-	} else {
-		exec.Command("pkill", "-f", "RobloxPlayer").Run()
-	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func serveLimit(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		PID uint32 `json:"pid"`
+		RAM int    `json:"ram"` // MB, 0 = none
+		CPU int    `json:"cpu"` // %, 0 = none
+	}
+	json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
+	if body.RAM != 0 && body.RAM < 256 {
+		body.RAM = 256
+	}
+	if body.CPU < 0 || body.CPU > 100 {
+		body.CPU = 0
+	}
+	note, err := limitProcess(body.PID, body.RAM, body.CPU)
+	w.Header().Set("Content-Type", "application/json")
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"note": note})
+}
+
+// /roblox/avatar/<userId>: the player's headshot, for the Launched cards
+var avatarCache sync.Map
+
+func serveAvatar(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/roblox/avatar/")
+	if _, err := strconv.ParseUint(id, 10, 64); err != nil || len(id) > 20 {
+		http.NotFound(w, r)
+		return
+	}
+	if cached, ok := avatarCache.Load(id); ok {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(cached.([]byte))
+		return
+	}
+	var body struct {
+		Data []struct {
+			State    string `json:"state"`
+			ImageURL string `json:"imageUrl"`
+		} `json:"data"`
+	}
+	if err := robloxGet("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds="+id+"&size=150x150&format=Png&isCircular=false", &body); err != nil || len(body.Data) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	image := body.Data[0].ImageURL
+	parsed, err := neturl.Parse(image)
+	if err != nil || parsed.Scheme != "https" || !strings.HasSuffix(parsed.Hostname(), ".rbxcdn.com") {
+		http.NotFound(w, r)
+		return
+	}
+	resp, err := robloxClient.Get(image)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		http.NotFound(w, r)
+		return
+	}
+	avatarCache.Store(id, data)
+	w.Header().Set("Content-Type", "image/png")
+	w.Write(data)
 }
 
 // --- saved groups / options, on this PC only ---

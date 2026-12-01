@@ -1,0 +1,75 @@
+//go:build !windows
+
+package main
+
+// Not Windows: Roblox doesn't run here. With RHYOLITELOADER_FAKE_PROCS set, pretend processes exist
+// so the Launched tab can be tested.
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"sync"
+	"time"
+)
+
+var (
+	fakeLock  sync.Mutex
+	fakeProcs []Proc
+	fakeOn    = os.Getenv("RHYOLITELOADER_FAKE_PROCS") != ""
+)
+
+func init() {
+	if fakeOn {
+		fakeProcs = []Proc{{PID: 4242, Started: time.Now().Add(-115 * time.Second).UnixMilli(), RAM: 1800 << 20, CPU: 2.2}}
+	}
+}
+
+func hiddenCmd(name string, args ...string) *exec.Cmd { return exec.Command(name, args...) }
+
+func noteLaunched() {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	if fakeOn {
+		fakeProcs = append(fakeProcs, Proc{PID: uint32(5000 + len(fakeProcs)), Started: time.Now().UnixMilli(), RAM: 900 << 20, CPU: 12})
+	}
+}
+
+func listProcesses() []Proc {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	return append([]Proc{}, fakeProcs...)
+}
+
+func limitProcess(pid uint32, ramMB, cpuPct int) (string, error) {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	for i := range fakeProcs {
+		if fakeProcs[i].PID == pid {
+			fakeProcs[i].RAMLimit, fakeProcs[i].CPULimit = ramMB, cpuPct
+			return "", nil
+		}
+	}
+	return "", fmt.Errorf("that isn't a Roblox process")
+}
+
+func killProcess(pid uint32) error {
+	fakeLock.Lock()
+	defer fakeLock.Unlock()
+	for i, p := range fakeProcs {
+		if p.PID == pid {
+			fakeProcs = append(fakeProcs[:i], fakeProcs[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("that isn't a Roblox process")
+}
+
+func closeAllRoblox() {
+	fakeLock.Lock()
+	fakeProcs = nil
+	fakeLock.Unlock()
+	if !fakeOn {
+		exec.Command("pkill", "-f", "RobloxPlayer").Run()
+	}
+}

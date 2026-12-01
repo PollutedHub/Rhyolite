@@ -33,7 +33,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.8" }
+local Bridge = { Running = true, Version = "1.9" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1049,6 +1049,15 @@ pcall(function()
         end
     end
 end)
+local GfxDefaults = { fps = 0, distance = 0, quality = 0, shadows = true, render3d = true }
+if typeof(Settings.gfx) ~= "table" then
+    Settings.gfx = {}
+end
+for Key, Value in GfxDefaults do
+    if Settings.gfx[Key] == nil then
+        Settings.gfx[Key] = Value
+    end
+end
 Mods.WalkSpeed = tonumber(Settings.walkspeed)
 Mods.JumpPower = tonumber(Settings.jumppower)
 
@@ -1083,6 +1092,9 @@ local function PlayerState()
         ["p:speedStep"] = Settings.speedStep,
         ["p:jumpStep"] = Settings.jumpStep,
     }
+    for Key, Value in Settings.gfx do
+        Values["g:" .. Key] = Value
+    end
     for _, Name in { "speedUp", "speedDown", "jumpUp", "jumpDown", "noclip" } do
         Values["p:key_" .. Name] = { key = Settings.binds[Name] or "None" }
     end
@@ -1152,6 +1164,95 @@ local function SetNoclip(On)
         end
         table.clear(NoclipParts)
     end
+end
+
+--// graphics (Launched tab in the app) \\--
+local Lighting = cloneref(game:GetService("Lighting"))
+local GfxApplied = {}
+local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
+
+local function ApplyGfx()
+    local G = Settings.gfx
+    -- FPS cap (executor function; 0 = no cap)
+    local Fps = math.floor(tonumber(G.fps) or 0)
+    if GfxApplied.fps ~= Fps and (Fps > 0 or GfxApplied.fps ~= nil) then
+        GfxApplied.fps = Fps
+        if setfpscap then
+            pcall(setfpscap, Fps)
+        end
+    end
+    -- graphics quality, same as Roblox's own slider (0 = automatic)
+    local Quality = math.clamp(math.floor(tonumber(G.quality) or 0), 0, 10)
+    if GfxApplied.quality ~= Quality and (Quality > 0 or GfxApplied.quality ~= nil) then
+        GfxApplied.quality = Quality
+        pcall(function()
+            UserSettings():GetService("UserGameSettings").SavedQualityLevel = Quality > 0
+                    and Enum.SavedQualitySetting["QualityLevel" .. Quality]
+                or Enum.SavedQualitySetting.Automatic
+        end)
+    end
+    -- view distance: fog hides things past it (Atmosphere overrides fog, so it's set aside)
+    local Distance = tonumber(G.distance) or 0
+    pcall(function()
+        if Distance > 0 then
+            if not FogOriginal then
+                FogOriginal = { Lighting.FogStart, Lighting.FogEnd }
+                for _, Child in Lighting:GetChildren() do
+                    if Child:IsA("Atmosphere") then
+                        table.insert(AtmosphereStash, Child)
+                        Child.Parent = nil
+                    end
+                end
+            end
+            if Lighting.FogEnd ~= Distance then
+                Lighting.FogStart = Distance * 0.5
+                Lighting.FogEnd = Distance
+            end
+        elseif FogOriginal then
+            Lighting.FogStart, Lighting.FogEnd = FogOriginal[1], FogOriginal[2]
+            for _, Atmosphere in AtmosphereStash do
+                Atmosphere.Parent = Lighting
+            end
+            FogOriginal, AtmosphereStash = nil, {}
+        end
+    end)
+    -- shadows
+    pcall(function()
+        if G.shadows == false then
+            if ShadowOriginal == nil then
+                ShadowOriginal = Lighting.GlobalShadows
+            end
+            if Lighting.GlobalShadows then
+                Lighting.GlobalShadows = false
+            end
+        elseif ShadowOriginal ~= nil then
+            Lighting.GlobalShadows = ShadowOriginal
+            ShadowOriginal = nil
+        end
+    end)
+    -- 3D rendering off: a blank screen that saves CPU / GPU (handy for AFK)
+    local Render = G.render3d ~= false
+    if GfxApplied.render3d ~= Render then
+        GfxApplied.render3d = Render
+        pcall(function()
+            RunService:Set3dRenderingEnabled(Render)
+        end)
+    end
+end
+
+local function GfxCommand(Data)
+    local Key, Value = Data.key, Data.value
+    if GfxDefaults[Key] == nil then
+        return
+    end
+    if typeof(GfxDefaults[Key]) == "boolean" then
+        Settings.gfx[Key] = Value == true
+    else
+        Settings.gfx[Key] = math.max(tonumber(Value) or 0, 0)
+    end
+    ApplyGfx()
+    SendPlayerState(true)
+    SaveSettings()
 end
 
 local function PlayerCommand(Data)
@@ -1367,6 +1468,8 @@ local function OnMessage(Raw)
         SendLibs()
     elseif Type == "player" then
         pcall(PlayerCommand, Data)
+    elseif Type == "gfx" then
+        pcall(GfxCommand, Data)
     elseif Type == "inspect" then
         pcall(Inspect, Data)
     elseif Type == "mirrorInput" then
@@ -1406,6 +1509,7 @@ local function TryConnect()
     Send({
         type = "hello",
         player = Player and Player.Name or "?",
+        userId = Player and Player.UserId or 0,
         display = Player and Player.DisplayName or "?",
         place = game.PlaceId,
         bridge = Bridge.Version,
@@ -1423,6 +1527,9 @@ end
 function Bridge.Stop()
     Bridge.Running = false
     pcall(SetNoclip, false)
+    pcall(function()
+        RunService:Set3dRenderingEnabled(true)
+    end)
     for _, Name in { "InputConnection", "InputEndedConnection" } do
         if Bridge[Name] then
             Bridge[Name]:Disconnect()
@@ -1453,6 +1560,7 @@ task.spawn(function()
                 Bridge.LastScan = os.clock()
                 Scan()
                 pcall(ApplyMods)
+                pcall(ApplyGfx)
                 pcall(SendPlayerState)
             end
             pcall(Sync)

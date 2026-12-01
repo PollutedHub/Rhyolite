@@ -98,6 +98,66 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .toast.show{opacity:1}
 
 
+
+/* splash */
+#splash{position:fixed;inset:0;z-index:500;background:radial-gradient(circle at 50% 42%,#1c1028,#050307 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s,visibility .6s}
+#splash.out{opacity:0;visibility:hidden}
+.splogo{position:relative;width:128px;height:128px;animation:spIn .9s cubic-bezier(.2,.9,.3,1.25) both}
+.splogo img{width:100%;height:100%;border-radius:28px;display:block;animation:spFloat 3s ease-in-out .9s infinite;box-shadow:0 0 70px rgba(143,91,255,.35),0 0 30px rgba(63,185,80,.2)}
+.splogo::before{content:"";position:absolute;inset:-14px;border-radius:38px;border:2px solid transparent;border-top-color:#8f5bff;border-right-color:#3fb950;animation:spSpin 1.3s linear infinite}
+.splogo::after{content:"";position:absolute;inset:0;border-radius:28px;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);background-size:260% 100%;animation:spShine 2.4s ease-in-out .8s infinite;mix-blend-mode:overlay;pointer-events:none}
+.spname{font-size:24px;letter-spacing:.4em;padding-left:.4em;font-weight:700;background:linear-gradient(90deg,#9b6bff,#5fd36a,#9b6bff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:spText 3s linear infinite,spUp .7s .35s both}
+.spbar{width:180px;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.spbar i{display:block;height:100%;width:40%;border-radius:2px;background:linear-gradient(90deg,#8f5bff,#3fb950);animation:spLoad 1.15s ease-in-out infinite}
+.spsub{font-size:11px;letter-spacing:.2em;opacity:.4;text-transform:uppercase;animation:spUp .7s .5s both}
+@keyframes spIn{from{opacity:0;transform:scale(.6) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes spFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes spSpin{to{transform:rotate(360deg)}}
+@keyframes spShine{0%{background-position:130% 0}60%,100%{background-position:-30% 0}}
+@keyframes spText{to{background-position:-200% 0}}
+@keyframes spUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes spLoad{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+/* launching */
+#launching{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center}
+.lcard{width:320px;background:var(--bg);border:1px solid var(--out);border-radius:18px;padding:26px 22px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;animation:spUp .3s both}
+.licon{position:relative;width:96px;height:96px}
+.licon img{width:100%;height:100%;border-radius:20px;object-fit:cover;background:var(--main)}
+.licon::before{content:"";position:absolute;inset:-10px;border-radius:28px;border:2px solid transparent;border-top-color:var(--acc);animation:spSpin 1s linear infinite}
+.ltitle{font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.5}
+.lname{font-size:17px;font-weight:700}
+.lstat{font-size:12px;opacity:.7;min-height:16px}
+.lcard .spbar i{background:var(--acc)}
+/* launched */
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-bottom:18px}
+.pcard{background:var(--main);border:1px solid var(--out);border-radius:14px;padding:14px}
+.pcard .hd{display:flex;align-items:center;gap:12px}
+.pcard .av{width:46px;height:46px;border-radius:50%;background:var(--bg);flex:none;object-fit:cover;border:1px solid var(--out)}
+.pcard .who{flex:1;min-width:0}.pcard .who b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcard .who span{opacity:.5;font-size:12px}
+.pcard .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.pcard .stat .l{display:flex;align-items:center;gap:5px;opacity:.5;font-size:11px}.pcard .stat .l svg{width:13px;height:13px}
+.pcard .stat .v{font-size:15px;font-weight:600;margin-top:2px}
+.pcard .lim{margin-top:10px;padding-top:10px;border-top:1px solid var(--out);display:flex;flex-direction:column;gap:8px}
+.pcard .lim label{display:flex;justify-content:space-between;font-size:12px;opacity:.8}
+.pcard input[type=range]{width:100%;accent-color:var(--acc)}
+.pcard .badge{display:inline-block;margin-top:8px;font-size:11px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc);margin-right:6px}
+.pcard .warn{font-size:11px;color:#ffb347;margin-top:6px}
+/* themes */
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.tcard{border:1px solid var(--out);border-radius:12px;padding:10px;cursor:pointer;background:var(--main);transition:border-color .15s}
+.tcard:hover{border-color:var(--acc)}.tcard.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tcard .swatch{height:46px;border-radius:8px;margin-bottom:8px;display:flex;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+.tcard .swatch i{flex:1}.tcard b{font-size:13px}
+.crow{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.cpick{display:flex;align-items:center;gap:10px;background:var(--main);border:1px solid var(--out);border-radius:10px;padding:8px 10px;font-size:13px}
+.cpick input{width:34px;height:26px;border:0;padding:0;background:none;cursor:pointer}
+/* Sir Meme theme */
+#fx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;display:none}
+html.sirmeme{background:#000}html.sirmeme #fx{display:block}
+.app{position:relative;z-index:1}
+#fx .big{position:absolute;left:50%;top:50%;width:min(58vw,640px);transform:translate(-50%,-50%);opacity:.16}
+#fx .fl{position:absolute;bottom:-70px;opacity:0;animation:floatUp linear infinite}
+@keyframes floatUp{0%{transform:translate(0,0) rotate(-8deg);opacity:0}12%{opacity:.55}50%{transform:translate(22px,-55vh) rotate(8deg)}88%{opacity:.4}100%{transform:translate(-12px,-115vh) rotate(-6deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){#fx .fl,.splogo::before,.splogo::after,.splogo img,.spname{animation:none}}
 /* settings overlay */
 #settings{cursor:pointer}
 .settings{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150;display:flex;align-items:center;justify-content:center}
@@ -110,7 +170,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .settab:hover{opacity:.9;background:color-mix(in srgb,var(--main) 50%,transparent)}
 .settab.on{opacity:1;background:var(--main)}
 .settab.closebtn{color:#ff7a7a;opacity:.85}.settab.closebtn:hover{background:rgba(255,90,90,.12);opacity:1}
-.setmain{overflow:auto;padding:18px}
+.setmain{overflow:auto;padding:18px}.setmain .lt{font-weight:600;margin:6px 0 10px}
 .setx{position:absolute;top:10px;right:10px;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.6;cursor:pointer}.setx:hover{opacity:1;background:var(--main)}
 .seth{font-size:18px;font-weight:700;margin:0 0 4px}
 .setsub{opacity:.55;font-size:12px;margin:0 0 14px}
@@ -164,6 +224,9 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 </style>
 </head>
 <body>
+<div id="fx"></div>
+<div id="splash"><div class="splogo"><img src="logo.png" alt=""></div><div class="spname">RHYOLITE</div><div class="spbar"><i></i></div><div class="spsub">Loading</div></div>
+<div id="launching" hidden><div class="lcard"><div class="licon"><img id="lImg" alt=""></div><div class="ltitle">Launching</div><div class="lname" id="lName"></div><div class="spbar"><i></i></div><div class="lstat" id="lStat">Opening Roblox...</div><button class="btn" id="lCancel" style="flex:none;padding:0 18px;height:30px">Hide</button></div></div>
 <div class="app">
   <div class="ttl"><img src="logo.png" alt=""><span id="title">RhyoliteLoader</span></div>
   <div class="top">
@@ -187,7 +250,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
       <div class="setbrand"><img src="logo.png" alt="">Settings</div>
       <button class="settab on" data-tab="games"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 12h3m-1.5-1.5v3M16 11h.01M19 13h.01"/></svg>Games</button>
       <button class="settab" data-tab="groups"><svg class="i" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Groups</button>
-      <button class="settab" data-tab="accounts"><svg class="i" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Accounts</button>
+      <button class="settab" data-tab="launched"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><polygon points="10 7 15 10 10 13 10 7"/></svg>Launched</button>
       <button class="settab" data-tab="options"><svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Options</button>
       <div class="grow"></div>
       <button class="settab closebtn" id="closeRoblox"><svg class="i" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>Close Roblox</button>
@@ -234,7 +297,7 @@ function handle(m) {
       S.game = !!m.connected;
       if (!S.game) { S.layout = null; S.libs = []; S.view = "loader"; renderAll(); }
       updateConn(); break;
-    case "hello": S.player = m.player; S.bridge = m.bridge; updateConn(); break;
+    case "hello": S.player = m.player; S.bridge = m.bridge; S.userId = m.userId; updateConn(); break;
     case "libs":
       S.libs = m.libs || []; S.selected = m.selected;
       { const sel2 = S.libs.find(l => l.id === S.selected); if (sel2 && sel2.kind !== "mirror" && S.mode === "mirror") { S.mode = "layout"; S.mirror = null; renderAll(); } }
@@ -299,11 +362,43 @@ $("#conn").onclick = () => {
 };
 $("#search").oninput = e => { S.search = e.target.value.trim().toLowerCase(); renderSide(); renderContent(); };
 
-function applyTheme(t) {
-  if (!t) return;
+const THEMES = {
+  auto: { name: "Match loaded UI", bg: "#0f0f0f", main: "#191919", acc: "#7d55ff", out: "#282828", font: "#ffffff" },
+  rhyolite: { name: "Rhyolite", bg: "#0d0a12", main: "#1b1426", acc: "#8f5bff", out: "#2e2440", font: "#ffffff" },
+  emerald: { name: "Emerald", bg: "#06120a", main: "#0e2216", acc: "#3fd17a", out: "#1a3a25", font: "#ffffff" },
+  midnight: { name: "Midnight", bg: "#0b0e14", main: "#161b26", acc: "#4f8cff", out: "#232a3a", font: "#ffffff" },
+  ocean: { name: "Ocean", bg: "#061418", main: "#0d2229", acc: "#2fd0c4", out: "#173840", font: "#ffffff" },
+  crimson: { name: "Crimson", bg: "#120708", main: "#22100f", acc: "#ff4757", out: "#3a1a1c", font: "#ffffff" },
+  sirmeme: { name: "SirMeme", bg: "rgba(8,3,10,.80)", main: "rgba(34,10,38,.88)", acc: "#ff2ad9", out: "#4a1a52", font: "#ffffff", fx: true },
+};
+function setVars(c) {
   const r = document.documentElement.style;
-  r.setProperty("--bg", "#" + t.background); r.setProperty("--main", "#" + t.main); r.setProperty("--acc", "#" + t.accent);
-  r.setProperty("--out", "#" + t.outline); r.setProperty("--font", "#" + t.font);
+  r.setProperty("--bg", c.bg); r.setProperty("--main", c.main); r.setProperty("--acc", c.acc); r.setProperty("--out", c.out); r.setProperty("--font", c.font);
+}
+function themeChoice() { return (S.data && S.data.options && S.data.options.theme) || "auto"; }
+function applyAppTheme() {
+  const choice = themeChoice(); const opts = (S.data && S.data.options) || {};
+  let c = THEMES[choice] || THEMES.auto;
+  if (choice === "custom" && opts.colors) c = opts.colors;
+  else if (choice === "auto" && S.uiTheme) { const t = S.uiTheme; c = { bg: "#" + t.background, main: "#" + t.main, acc: "#" + t.accent, out: "#" + t.outline, font: "#" + t.font }; }
+  setVars(c);
+  document.documentElement.classList.toggle("sirmeme", !!c.fx);
+  buildFx(!!c.fx);
+}
+// the loaded UI's colours (used when the theme is "Match loaded UI")
+function applyTheme(t) { if (!t) return; S.uiTheme = t; applyAppTheme(); }
+let fxBuilt = false;
+function buildFx(on) {
+  const fx = $("#fx");
+  if (!on) { fx.innerHTML = ""; fxBuilt = false; return; }
+  if (fxBuilt) return; fxBuilt = true;
+  const big = el("img", "big"); big.src = "sirmeme.png"; fx.append(big);
+  for (let i = 0; i < 14; i++) {
+    const f = el("img", "fl"); f.src = "sirmeme.png";
+    const w = 34 + Math.random() * 40;
+    f.style.cssText = `left:${Math.random() * 96}%;width:${w}px;animation-duration:${10 + Math.random() * 9}s;animation-delay:${-Math.random() * 18}s`;
+    fx.append(f);
+  }
 }
 
 /* ---------- icons (Lucide, same names Rhyolite uses; skipped if offline) ---------- */
@@ -376,7 +471,9 @@ function groupbox(b) {
 }
 function watch(k, f) { (S.updaters[k] ||= []).push(f); }
 // "p:" keys belong to the Player page (walk speed etc.), everything else to the loaded UI
-const sendSet = (k, v) => k.startsWith("p:") ? send({ type: "player", key: k.slice(2), value: v }) : send({ type: "set", k, v });
+const sendSet = (k, v) => k.startsWith("p:") ? send({ type: "player", key: k.slice(2), value: v })
+  : k.startsWith("g:") ? send({ type: "gfx", key: k.slice(2), value: v })
+  : send({ type: "set", k, v });
 const set = (k, v) => { S.values[k] = v; sendSet(k, v); };
 
 function element(e) {
@@ -644,10 +741,10 @@ function closeInspect() { const o = $(".insp"); if (o) o.remove(); }
 window.addEventListener("resize", () => updateViews());
 
 
-/* ---------- Settings panel (games, groups, accounts, options) ---------- */
+/* ---------- Settings panel (games, groups, launched, options) ---------- */
 const api = (path, body) => fetch(path, { method: "POST", headers: { "X-Rhyolite": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : null });
 async function loadData() { try { S.data = await (await fetch("/data")).json(); } catch { S.data = {}; } S.groups = S.data.groups || []; S.target = S.data.target || { place: "", job: "" }; }
-function saveData() { S.data.groups = S.groups; S.data.target = S.target; api("/data", S.data).catch(() => toast("Couldn't save")); }
+function saveData() { S.data.groups = S.groups; S.data.target = S.target; const out = Object.assign({}, S.data); delete out.loaded; api("/data", out).catch(() => toast("Couldn't save")); }
 
 $("#settings").onclick = () => openSettings();
 $("#closeSettings").onclick = () => { $("#settingsPanel").hidden = true; };
@@ -663,7 +760,7 @@ async function openSettings() {
 }
 function renderSettings() {
   const m = $("#setMain"); m.innerHTML = "";
-  ({ games: tabGames, groups: tabGroups, accounts: tabAccounts, options: tabOptions }[S.settingsTab] || tabGames)(m);
+  ({ games: tabGames, groups: tabGroups, launched: tabLaunched, options: tabOptions }[S.settingsTab] || tabGames)(m);
   icons();
 }
 
@@ -724,14 +821,39 @@ function gameDetails(m, g) {
   const copy = el("button", "bigbtn grow"); copy.innerHTML = '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy place ID → Groups';
   copy.onclick = async () => { try { await navigator.clipboard.writeText("" + g.placeId); } catch {} S.target = { place: "" + g.placeId, job: "" }; saveData(); toast("Copied " + g.placeId + " to Groups"); S.settingsTab = "groups"; S.gameView = null; document.querySelectorAll(".settab").forEach(x => x.classList.toggle("on", x.dataset.tab === "groups")); renderSettings(); };
   const launch = el("button", "bigbtn ghost"); launch.innerHTML = '<svg class="i" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Launch';
-  launch.onclick = () => launchGame(g.placeId);
+  launch.onclick = () => launchGame(g.placeId, "", "", g);
   acts.append(copy, launch); wrap.append(acts);
   if (g.desc) wrap.append(el("div", "desc", clean(g.desc)));
   m.append(wrap);
 }
-async function launchGame(placeId, jobId, link) {
-  await api("/roblox/launch", { placeId: placeId || 0, jobId: jobId || "", link: link || "" }).then(r => { if (!r.ok) toast("Couldn't launch"); else toast("Launching Roblox..."); }).catch(() => toast("Couldn't launch"));
+async function getProcs() { try { return (await (await fetch("/roblox/processes")).json()).procs || []; } catch { return null; } }
+let launchToken = 0;
+async function launchGame(placeId, jobId, link, info) {
+  const token = ++launchToken;
+  info = info || {};
+  $("#lName").textContent = clean(info.name || (placeId ? "Place " + placeId : "Roblox"));
+  const img = $("#lImg"); img.src = info.icon || "logo.png"; img.onerror = () => { img.src = "logo.png"; };
+  $("#lStat").textContent = "Opening Roblox..."; $("#launching").hidden = false;
+  const before = await getProcs();
+  const r = await api("/roblox/launch", { placeId: placeId || 0, jobId: jobId || "", link: link || "" }).catch(() => null);
+  if (!r || !r.ok) { $("#lStat").textContent = "Couldn't launch Roblox."; setTimeout(() => { if (launchToken === token) $("#launching").hidden = true; }, 2500); return; }
+  const startCount = before ? before.length : 0; const started = Date.now();
+  while (launchToken === token && !$("#launching").hidden) {
+    await new Promise(res => setTimeout(res, 1000));
+    const now = await getProcs();
+    if (now && now.length > startCount) {
+      $("#lStat").textContent = "Roblox is open, joining the game...";
+      await new Promise(res => setTimeout(res, 3500));
+      if (launchToken === token) { $("#launching").hidden = true; toast("Launched " + clean(info.name || "Roblox")); if (S.settingsTab === "launched") renderSettings(); }
+      return;
+    }
+    const waited = (Date.now() - started) / 1000;
+    if (waited > 8) $("#lStat").textContent = "Waiting for Roblox to start...";
+    if (waited > 45) { $("#lStat").textContent = "Roblox didn't open. Is it installed?"; return; }
+    if (!before && waited > 6) { $("#launching").hidden = true; toast("Launching Roblox..."); return; }
+  }
 }
+$("#lCancel").onclick = () => { launchToken++; $("#launching").hidden = true; };
 
 function tabGroups(m) {
   m.append(el("h2", "seth", "Groups"), el("p", "setsub", "Save games you launch often. Launch opens Roblox to that place as the account you're signed into."));
@@ -758,20 +880,105 @@ function tabGroups(m) {
     del.onclick = () => { S.groups.splice(i, 1); saveData(); renderSettings(); };
     hd.append(del); box.append(hd);
     const launch = el("button", "bigbtn"); launch.style.width = "100%"; launch.innerHTML = '<svg class="i" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Launch';
-    launch.onclick = () => launchGame(g.placeId, g.job);
+    launch.onclick = () => launchGame(g.placeId, g.job, "", g);
     box.append(launch); m.append(box);
   }
 }
 
-function tabAccounts(m) {
-  m.append(el("h2", "seth", "Accounts"), el("p", "setsub", "Running multiple accounts, the safe way."));
-  const note = el("div", "note");
-  note.innerHTML = "RhyoliteLoader doesn't store Roblox logins. Saving account tokens to switch between them is against Roblox's rules and risks your accounts getting banned, so it's left out on purpose.<br><br>To use more than one account safely:<br>• Use the <b>Roblox app's own account switcher</b>.<br>• Or make a separate <b>Windows user account</b> for each, sign into Roblox once in each, and switch Windows users.<br><br>Launch here opens games as whoever is currently signed into the Roblox app on this PC.";
-  m.append(note);
+const ICON = {
+  clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  ram: '<svg class="i" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 7v-2M10 7V5M14 7V5M18 7V5M6 17v2M18 17v2"/></svg>',
+  cpu: '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
+  power: '<svg class="i" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10"/></svg>',
+};
+const fmtUp = ms => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+const fmtRam = b => b >= 1 << 30 ? (b / (1 << 30)).toFixed(1) + " GB" : Math.round(b / (1 << 20)) + " MB";
+let procTimer = null, openLimit = null;
+function tabLaunched(m) {
+  m.append(el("h2", "seth", "Launched"), el("p", "setsub", "Roblox windows running on this PC. The memory button limits how much RAM / CPU one can use; the power button ends it."));
+  const grid = el("div", "lgrid"); m.append(grid);
+  const draw = procs => {
+    grid.innerHTML = "";
+    if (!procs || !procs.length) { grid.append(el("div", "muted", "Roblox isn't running. Launch a game from Games or Groups.")); return; }
+    for (const p of procs) grid.append(procCard(p, procs.length));
+  };
+  const tick = async () => { if ($("#settingsPanel").hidden || S.settingsTab !== "launched") { clearInterval(procTimer); procTimer = null; return; } if (grid.querySelector("input[type=range]:active")) return; const procs = await getProcs(); if (grid.isConnected) draw(procs); };
+  clearInterval(procTimer); procTimer = setInterval(tick, 1500); tick();
+
+  // graphics for the game the bridge is in
+  const gfx = S.game
+    ? groupbox({ name: "Graphics" + (S.player ? " · @" + S.player : ""), key: "set/gfx", elements: [
+        { k: "g:fps", t: "slider", text: "FPS cap (0 = no cap)", min: 0, max: 360, rounding: 0, suffix: "" },
+        { k: "g:quality", t: "slider", text: "Graphics quality (0 = automatic)", min: 0, max: 10, rounding: 0, suffix: "" },
+        { k: "g:distance", t: "slider", text: "View distance (0 = normal)", min: 0, max: 3000, rounding: 0, suffix: " studs" },
+        { k: "g:shadows", t: "toggle", variant: "switch", text: "Shadows" },
+        { k: "g:render3d", t: "toggle", variant: "switch", text: "3D rendering (off = blank screen, saves CPU / GPU)" },
+        { k: "g:info", t: "label", wrap: true, text: "Lower quality also lowers how far Roblox draws. View distance adds fog past that point. These save and come back next time. The FPS cap needs an executor with setfpscap." },
+      ] })
+    : el("div", "note", "Run the bridge in Roblox to change its graphics (FPS cap, quality, view distance, shadows, 3D rendering).");
+  m.append(gfx);
 }
+function procCard(p, count) {
+  const c = el("div", "pcard"); const hd = el("div", "hd");
+  const mine = S.game && count === 1; // the bridge's player, when there's only one Roblox
+  const av = el("img", "av"); if (mine && S.userId) av.src = "/roblox/avatar/" + S.userId; else av.src = "logo.png"; av.onerror = () => { av.src = "logo.png"; };
+  const who = el("div", "who"); who.append(el("b", null, mine && S.player ? "@" + S.player : "Roblox"), el("span", null, "PID " + p.pid));
+  const lim = el("button", "iconbtn"); lim.title = "Limit RAM / CPU"; lim.innerHTML = ICON.ram;
+  const kill = el("button", "iconbtn danger"); kill.title = "End this Roblox"; kill.innerHTML = ICON.power;
+  kill.onclick = async () => { await api("/roblox/kill", { pid: p.pid }).catch(() => {}); toast("Ended Roblox (PID " + p.pid + ")"); };
+  hd.append(av, who, lim, kill); c.append(hd);
+  const stats = el("div", "stats");
+  const stat = (icon, label, value) => { const d = el("div", "stat"); const l = el("div", "l"); l.innerHTML = icon; l.append(label); d.append(l, el("div", "v", value)); return d; };
+  stats.append(stat(ICON.clock, "Uptime", fmtUp(Date.now() - p.started)), stat(ICON.ram, "RAM", fmtRam(p.ram)), stat(ICON.cpu, "CPU", p.cpu.toFixed(1) + "%"));
+  c.append(stats);
+  if (p.ramLimit) c.append(el("span", "badge", "RAM ≤ " + fmtRam(p.ramLimit * (1 << 20))));
+  if (p.cpuLimit) c.append(el("span", "badge", "CPU ≤ " + p.cpuLimit + "%"));
+  if (p.note) c.append(el("div", "warn", p.note));
+  const panel = el("div", "lim"); panel.hidden = openLimit !== p.pid;
+  const ram = el("input"); ram.type = "range"; ram.min = 0; ram.max = 8192; ram.step = 128; ram.value = p.ramLimit || 0;
+  const cpu = el("input"); cpu.type = "range"; cpu.min = 0; cpu.max = 95; cpu.step = 5; cpu.value = p.cpuLimit || 0;
+  const rl = el("label"); const cl = el("label");
+  const upd = () => { rl.innerHTML = `<span>RAM limit</span><span>${+ram.value ? fmtRam(+ram.value * (1 << 20)) : "None"}</span>`; cl.innerHTML = `<span>CPU limit</span><span>${+cpu.value ? cpu.value + "%" : "None"}</span>`; };
+  ram.oninput = cpu.oninput = upd; upd();
+  const row = el("div", "btns");
+  const apply = el("button", "btn", "Apply"); const clear = el("button", "btn", "Remove limits");
+  const send2 = async (r, cp) => { const res = await api("/roblox/limit", { pid: p.pid, ram: r, cpu: cp }).catch(() => null); if (!res) return toast("Couldn't change it"); const j = await res.json().catch(() => ({})); toast(j.error || j.note || (r || cp ? "Limits set" : "Limits removed")); };
+  apply.onclick = () => send2(+ram.value, +cpu.value);
+  clear.onclick = () => { ram.value = 0; cpu.value = 0; upd(); send2(0, 0); };
+  row.append(apply, clear);
+  panel.append(rl, ram, cl, cpu, el("div", "muted", "A RAM limit makes Windows keep less of Roblox in memory (it may get slower); it won't close it."), row);
+  lim.onclick = () => { openLimit = openLimit === p.pid ? null : p.pid; panel.hidden = openLimit !== p.pid; };
+  c.append(panel);
+  return c;
+}
+
 function tabOptions(m) {
-  m.append(el("h2", "seth", "Options"), el("p", "setsub", "More settings coming later."));
-  m.append(el("div", "note", "Nothing here yet."));
+  m.append(el("h2", "seth", "Options"), el("p", "setsub", "Themes and colours for RhyoliteLoader."));
+  m.append(el("div", "lt", "Theme"));
+  const grid = el("div", "tgrid"); const choice = themeChoice();
+  const pick = id => { S.data.options = Object.assign(S.data.options || {}, { theme: id }); saveData(); applyAppTheme(); renderSettings(); };
+  for (const [id, t] of Object.entries(THEMES)) {
+    const card = el("div", "tcard" + (choice === id ? " on" : "")); const sw = el("div", "swatch");
+    for (const col of [t.bg, t.main, t.acc, t.out]) { const i = el("i"); i.style.background = id === "sirmeme" ? (col.startsWith("rgba") ? "#140616" : col) : col; sw.append(i); }
+    if (id === "sirmeme") { sw.style.background = "#000 url(sirmeme.png) center/70% no-repeat"; sw.innerHTML = ""; }
+    card.append(sw, el("b", null, t.name)); card.onclick = () => pick(id); grid.append(card);
+  }
+  const custom = el("div", "tcard" + (choice === "custom" ? " on" : "")); const csw = el("div", "swatch");
+  const cc = (S.data.options && S.data.options.colors) || { bg: "#0f0f0f", main: "#191919", acc: "#7d55ff", out: "#282828", font: "#ffffff" };
+  for (const col of [cc.bg, cc.main, cc.acc, cc.out]) { const i = el("i"); i.style.background = col; csw.append(i); }
+  custom.append(csw, el("b", null, "Custom")); custom.onclick = () => pick("custom"); grid.append(custom);
+  m.append(grid);
+
+  m.append(el("div", "lt", "Custom colours"));
+  const row = el("div", "crow");
+  for (const [key, label] of [["bg", "Background"], ["main", "Boxes"], ["acc", "Accent"], ["out", "Outline"], ["font", "Text"]]) {
+    const w = el("label", "cpick"); const i = el("input"); i.type = "color"; i.value = /^#/.test(cc[key]) ? cc[key] : "#000000";
+    i.oninput = () => { const colors = Object.assign({}, cc, (S.data.options || {}).colors || {}); colors[key] = i.value; S.data.options = Object.assign(S.data.options || {}, { theme: "custom", colors }); applyAppTheme(); clearTimeout(i._t); i._t = setTimeout(saveData, 250); };
+    i.onchange = () => renderSettings();
+    w.append(i, label); row.append(w);
+  }
+  m.append(row);
+  m.append(el("div", "muted", "Changing a colour switches to the Custom theme. \"Match loaded UI\" uses the colours of the Rhyolite UI you're viewing."));
 }
 
 /* ---------- Player page ---------- */
@@ -841,6 +1048,12 @@ function renderLoader() {
 }
 
 connect(); renderAll();
+(async () => {
+  const started = Date.now();
+  await loadData(); S.data.loaded = true; applyAppTheme();
+  await new Promise(res => setTimeout(res, Math.max(0, 1600 - (Date.now() - started))));
+  $("#splash").classList.add("out"); setTimeout(() => $("#splash").remove(), 700);
+})();
 { const u = sessionStorage.getItem("justUpdated"); if (u) { sessionStorage.removeItem("justUpdated"); setTimeout(() => toast("Updated to v" + u), 400); } }
 </script>
 </body>

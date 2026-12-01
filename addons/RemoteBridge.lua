@@ -1981,6 +1981,7 @@ local function Greet()
         display = Player and Player.DisplayName or "?",
         place = game.PlaceId,
         bridge = Bridge.Version,
+        loaded = game:IsLoaded(), -- RhyoliteLoader's loading screen waits for this
     }
     for Key, Value in DeviceInfo() do
         Hello[Key] = Value
@@ -1993,6 +1994,14 @@ local function Greet()
         Entry.Signature = nil
     end
     SendLibs()
+end
+
+-- tells the app when the game has finished loading (its loading screen goes away then)
+if not game:IsLoaded() then
+    task.spawn(function()
+        game.Loaded:Wait()
+        Send({ type = "loaded", place = game.PlaceId })
+    end)
 end
 
 local function OnMessage(Raw)

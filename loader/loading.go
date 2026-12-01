@@ -74,7 +74,6 @@ func (st *loadState) waitingFor(pid uint32) bool {
 var (
 	joinLine   = regexp.MustCompile(`! Joining game '[^']*' place (\d+)`)
 	joinedHint = [][]byte{[]byte("serverId:"), []byte("Connection accepted"), []byte("UDMUX Address")}
-	loadedHint = [][]byte{[]byte("game_join_loadtime"), []byte("GameJoinLoadTime")}
 	leftHint   = [][]byte{[]byte("Time to disconnect replication data"), []byte("leaveUGCGame")}
 )
 
@@ -242,9 +241,8 @@ func tickLoading(starts map[uint32]int64) {
 				continue
 			}
 			switch {
-			case hasAny(line, loadedHint):
-				st.finish("Ready")
-			case hasAny(line, leftHint):
+			// (on a teleport the old server's disconnect is logged just after the new join)
+			case hasAny(line, leftHint) && st.Step >= 1 && now.Sub(time.UnixMilli(st.StepAt)) > 4*time.Second:
 				st.finish("Left the game")
 			case st.Step == 1 && hasAny(line, joinedHint):
 				st.to(2, "Loading the game", now)
@@ -266,12 +264,86 @@ func tickLoading(starts map[uint32]int64) {
 			st.finish("Closed")
 		case st.Step == 0 && now.Sub(st.begun) > 90*time.Second:
 			st.finish("Ready") // Roblox opened but isn't joining a game (e.g. just the Roblox app)
-		case st.Step == 2 && now.Sub(st.joined) > 35*time.Second:
-			st.finish("Ready") // Roblox didn't log the end of loading; it's long done by now
-		case now.Sub(st.begun) > 120*time.Second:
-			st.finish("Ready")
+		case st.Step >= 1 && now.Sub(time.UnixMilli(st.Since)) > 180*time.Second:
+			st.finish("Ready") // never saw it finish; don't cover Roblox forever
 		}
 	}
+}
+
+// Roblox doesn't log when its own loading screen goes away, so after joining:
+//   - the bridge (when it runs from autoexec) says when the game has loaded, or
+//   - Roblox's window is looked at (behind the cover): its loading screen is a blurred picture,
+//     and once the game shows, its top strip has sharp edges (Roblox's menu buttons, the game's UI).
+//
+// The cover stays until one of them says the game is showing.
+var loadCheck struct {
+	at      time.Time
+	inGame  int // looks-loaded results in a row
+	noImage int // captures that came back blank (capturing doesn't work for this window)
+}
+
+var bridgeLoaded = struct {
+	sync.Mutex
+	at map[int64]time.Time // place id -> when a bridge said that game finished loading
+}{at: map[int64]time.Time{}}
+
+func noteBridgeLoaded(place int64) {
+	bridgeLoaded.Lock()
+	bridgeLoaded.at[place] = time.Now()
+	bridgeLoaded.Unlock()
+}
+
+func checkLoaded() {
+	loading.Lock()
+	st := loading.active
+	if st == nil || st.Loaded != 0 || st.Step < 1 {
+		loadCheck.inGame = 0
+		loading.Unlock()
+		return
+	}
+	pid, place, stepAt := st.PID, st.PlaceID, time.UnixMilli(st.StepAt)
+	since := time.UnixMilli(st.Since)
+	loading.Unlock()
+
+	bridgeLoaded.Lock()
+	said, ok := bridgeLoaded.at[place]
+	bridgeLoaded.Unlock()
+	if ok && said.After(since) {
+		finishActive(pid, "Ready", "the bridge says the game has loaded")
+		return
+	}
+	// look twice a second, from a moment after joining
+	if time.Since(stepAt) < 3*time.Second || time.Since(loadCheck.at) < 450*time.Millisecond {
+		return
+	}
+	loadCheck.at = time.Now()
+	loaded, known := robloxLooksLoaded(pid)
+	if !known {
+		loadCheck.noImage++
+		if loadCheck.noImage == 6 {
+			coverNote("can't see Roblox's window (it may be minimised or capturing isn't allowed); waiting for the bridge or 3 minutes")
+		}
+		return
+	}
+	loadCheck.noImage = 0
+	if !loaded {
+		loadCheck.inGame = 0
+		return
+	}
+	loadCheck.inGame++
+	if loadCheck.inGame >= 2 {
+		finishActive(pid, "Ready", "Roblox's loading screen has gone")
+	}
+}
+
+func finishActive(pid uint32, stage, why string) {
+	loading.Lock()
+	if st := loading.active; st != nil && st.PID == pid && st.Loaded == 0 {
+		coverNote("finished: %s", why)
+		st.finish(stage)
+	}
+	loading.Unlock()
+	loadCheck.inGame = 0
 }
 
 // should the cover be up, and over which Roblox
@@ -308,6 +380,7 @@ func watchLoading() {
 			continue
 		}
 		tickLoading(starts)
+		checkLoaded()
 		if pid, on := coverTarget(); on {
 			overlayShow(pid)
 		} else {

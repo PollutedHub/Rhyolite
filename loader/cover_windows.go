@@ -426,3 +426,82 @@ func overlayKill() {
 	}
 	cover.cmd = nil
 }
+
+// --- is Roblox's loading screen still up? ---
+
+var (
+	gdi32DLL                   = syscall.NewLazyDLL("gdi32.dll")
+	procCreateCompatibleDC     = gdi32DLL.NewProc("CreateCompatibleDC")
+	procCreateCompatibleBitmap = gdi32DLL.NewProc("CreateCompatibleBitmap")
+	procSelectObject           = gdi32DLL.NewProc("SelectObject")
+	procDeleteObject           = gdi32DLL.NewProc("DeleteObject")
+	procDeleteDC               = gdi32DLL.NewProc("DeleteDC")
+	procGetDIBits              = gdi32DLL.NewProc("GetDIBits")
+	procGetDC                  = user32DLL.NewProc("GetDC")
+	procReleaseDC              = user32DLL.NewProc("ReleaseDC")
+	procPrintWindow            = user32DLL.NewProc("PrintWindow")
+)
+
+type bitmapInfoHeader struct {
+	Size          uint32
+	Width, Height int32
+	Planes        uint16
+	BitCount      uint16
+	Compression   uint32
+	SizeImage     uint32
+	XPels, YPels  int32
+	ClrUsed       uint32
+	ClrImportant  uint32
+	Colors        [4]byte
+}
+
+// a picture of the window's game area, even while the cover is over it (BGRA, top row first)
+func captureClient(h uintptr) ([]byte, int, int, bool) {
+	var r winRect
+	procGetClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
+	w, hgt := int(r.R-r.L), int(r.B-r.T)
+	if w < 100 || hgt < 100 {
+		return nil, 0, 0, false
+	}
+	hdc, _, _ := procGetDC.Call(h)
+	if hdc == 0 {
+		return nil, 0, 0, false
+	}
+	defer procReleaseDC.Call(h, hdc)
+	mem, _, _ := procCreateCompatibleDC.Call(hdc)
+	if mem == 0 {
+		return nil, 0, 0, false
+	}
+	defer procDeleteDC.Call(mem)
+	bmp, _, _ := procCreateCompatibleBitmap.Call(hdc, uintptr(w), uintptr(hgt))
+	if bmp == 0 {
+		return nil, 0, 0, false
+	}
+	defer procDeleteObject.Call(bmp)
+	old, _, _ := procSelectObject.Call(mem, bmp)
+	done, _, _ := procPrintWindow.Call(h, mem, 1|2) // PW_CLIENTONLY | PW_RENDERFULLCONTENT
+	procSelectObject.Call(mem, old)
+	if done == 0 {
+		return nil, 0, 0, false
+	}
+	bi := bitmapInfoHeader{Size: 40, Width: int32(w), Height: -int32(hgt), Planes: 1, BitCount: 32}
+	pix := make([]byte, w*hgt*4)
+	lines, _, _ := procGetDIBits.Call(mem, bmp, 0, uintptr(hgt), uintptr(unsafe.Pointer(&pix[0])), uintptr(unsafe.Pointer(&bi)), 0)
+	if lines == 0 {
+		return nil, 0, 0, false
+	}
+	return pix, w, hgt, true
+}
+
+// loaded: the game is showing (not Roblox's loading screen). known: the window could be looked at.
+func robloxLooksLoaded(pid uint32) (loaded, known bool) {
+	h := robloxWindow(pid)
+	if h == 0 || iconic(h) {
+		return false, false
+	}
+	pix, w, hgt, ok := captureClient(h)
+	if !ok {
+		return false, false
+	}
+	return looksLoaded(pix, w, hgt)
+}

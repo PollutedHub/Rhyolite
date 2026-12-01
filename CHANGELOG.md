@@ -1,3 +1,17 @@
+## 01.12.2026 (Rhyolite, update 44)
+
+```diff
+[RhyoliteLoader 1.21.0]
+- The loading screen ended as soon as Roblox started joining (the log line it waited for is written at the start
+- of joining, not the end), so Roblox's own loading screen showed after it
++ Now it waits until Roblox's loading screen has gone: it looks at Roblox's window behind it and lifts once the
++ game shows (Roblox's menu buttons appear at the top), or when the bridge says the game has loaded.
++ If neither can tell, it gives up after 3 minutes
+
+[Remote Bridge 1.12]
++ Tells RhyoliteLoader when the game has finished loading
+```
+
 ## 01.12.2026 (Rhyolite, update 43)
 
 ```diff

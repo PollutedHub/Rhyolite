@@ -110,6 +110,12 @@ func (h *Hub) handleGame(conn *WSConn, remote bool, addr string) {
 			dev.fromHello(msg)
 			h.broadcastDevices()
 		}
+		if head.Type == "loaded" {
+			dev.Loaded = true
+		}
+		if head.Type == "loaded" || (head.Type == "hello" && dev.Loaded) {
+			noteBridgeLoaded(dev.Place)
+		}
 		if h.game != conn {
 			h.mu.Unlock()
 			continue // not the one shown: only its device details are kept

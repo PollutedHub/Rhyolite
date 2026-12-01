@@ -20,3 +20,5 @@ func overlayIdle()                      {}
 func trayCheck(starts map[uint32]int64) {}
 
 func overlayKill() {}
+
+func robloxLooksLoaded(pid uint32) (bool, bool) { return false, false }

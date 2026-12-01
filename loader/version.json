@@ -1,7 +1,7 @@
 {
-  "version": "1.29.0",
+  "version": "1.30.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "849603e467c5b949f85784c7fe2e9932d77cb5096e66d49e5d1051f044c77146",
-  "notes": "Loading screen stays smooth until the game has really loaded",
+  "sha256": "2f4ace8b6b4c2c068cd4a72a262431b65f679105344e0a6fe9f88105369127da",
+  "notes": "Loading screen covers Roblox's title bar (no more two title bars)",
   "discordAppId": "1577298871292403802"
 }

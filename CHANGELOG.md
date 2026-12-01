@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 54)
+
+```diff
+[RhyoliteLoader 1.30.0]
+- The loading screen's title bar showed under Roblox's (two title bars). In a window it now covers all of
+- Roblox's window, its title bar lying exactly over Roblox's; in fullscreen its title bar is cut off
+~ Closing the loading screen with its X counts as Skip
+```
+
 ## 01.12.2026 (Rhyolite, update 53)
 
 ```diff

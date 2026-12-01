@@ -84,7 +84,9 @@ $("skip").onclick = () => fetch("/roblox/loading/skip", { method: "POST", header
 
 async function poll() {
   try {
-    const j = await (await fetch("/roblox/loading", { cache: "no-store" })).json();
+    // its own height in screen pixels: the app uses it to cut off this window's title bar in fullscreen
+    const ph = Math.round(innerHeight * devicePixelRatio);
+    const j = await (await fetch("/roblox/loading?ph=" + ph, { cache: "no-store" })).json();
     if (!j.state) return;
     const st = j.state;
     const k = String(st.since); // the same launch keeps its progress as it moves from step to step

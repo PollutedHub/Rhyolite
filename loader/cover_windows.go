@@ -28,6 +28,9 @@ var (
 	procSetDpiAwarenessContext   = user32DLL.NewProc("SetProcessDpiAwarenessContext")
 	procSystemParametersInfoW    = user32DLL.NewProc("SystemParametersInfoW")
 	procSetWindowRgn             = user32DLL.NewProc("SetWindowRgn")
+	procGetWindowLongPtrW        = user32DLL.NewProc("GetWindowLongPtrW")
+	procGetDpiForWindow          = user32DLL.NewProc("GetDpiForWindow")
+	procDwmGetWindowAttribute    = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
 	procCreateRectRgn            = syscall.NewLazyDLL("gdi32.dll").NewProc("CreateRectRgn")
 )
 
@@ -208,43 +211,94 @@ func placeCover() {
 	if h == 0 {
 		return
 	}
-	var x, y, w, hgt int32
+	// What to cover, in screen pixels (visible edges, without Windows' invisible resize borders):
+	//   - Roblox in a window: all of it, title bar included; the loading window's own title bar
+	//     lies exactly over Roblox's
+	//   - Roblox fullscreen (no title bar): its whole screen, with the loading window's title bar
+	//     cut off (it sits above the screen)
+	//   - no Roblox window yet: where Roblox was last time, title bar showing
+	var want winRect
+	cutTitle := false
 	if cover.free || target == 0 {
-		x, y, w, hgt = freeArea()
+		x, y, w, hgt := freeArea()
+		want = winRect{x, y, x + w, y + hgt}
 	} else {
 		if iconic(target) {
 			return
 		}
-		x, y, w, hgt = clientArea(target)
-		if w < 50 || hgt < 50 {
+		if hasTitleBar(target) {
+			want = visibleRect(target)
+		} else {
+			x, y, w, hgt := clientArea(target)
+			want = winRect{x, y, x + w, y + hgt}
+			cutTitle = true
+		}
+		if want.R-want.L < 50 || want.B-want.T < 50 {
 			return
 		}
-		cover.lastArea = [4]int32{x, y, w, hgt}
+		cover.lastArea = [4]int32{want.L, want.T, want.R - want.L, want.B - want.T}
 	}
-	// the cover's own frame (its title bar sits above the game area, over Roblox's title bar)
-	wr := rectOf(h)
-	cx, cy, cw, ch := clientArea(h)
-	left, top := cx-wr.L, cy-wr.T
-	extraW, extraH := (wr.R-wr.L)-cw, (wr.B-wr.T)-ch
-	nx, ny, nw, nh := x-left, y-top, w+extraW, hgt+extraH
+	wr, vr := rectOf(h), visibleRect(h)
+	bl, bt, br, bb := vr.L-wr.L, vr.T-wr.T, wr.R-vr.R, wr.B-vr.B // invisible borders
+	title := int32(0)
+	if cutTitle {
+		title = coverTitleHeight(h, vr)
+		want.T -= title
+	}
+	nx, ny := want.L-bl, want.T-bt
+	nw, nh := (want.R-want.L)+bl+br, (want.B-want.T)+bt+bb
 	if wr.L != nx || wr.T != ny || wr.R-wr.L != nw || wr.B-wr.T != nh {
 		const noZOrderNoActivate = 0x0004 | 0x0010
 		procSetWindowPos.Call(h, 0, uintptr(nx), uintptr(ny), uintptr(nw), uintptr(nh), noZOrderNoActivate)
 	}
-	// only the page area is visible: the cover's own title bar and edges are cut away, so it is
-	// exactly the size of Roblox's game area and Roblox's title bar stays usable
-	want := [4]int32{left, top, left + w, top + hgt}
-	if cover.region != want {
-		rgn, _, _ := procCreateRectRgn.Call(uintptr(want[0]), uintptr(want[1]), uintptr(want[2]), uintptr(want[3]))
-		if rgn != 0 {
-			if ok, _, _ := procSetWindowRgn.Call(h, rgn, 1); ok != 0 {
-				cover.region = want
-			} else {
-				coverNote("couldn't trim the loading window's title bar")
-				cover.region = want // don't retry every frame
+	// fullscreen: only the page is visible (title bar cut); otherwise nothing is cut
+	region := [4]int32{}
+	if cutTitle {
+		region = [4]int32{bl, bt + title, bl + (want.R - want.L), bt + (want.B - want.T)}
+	}
+	if cover.region != region {
+		cover.region = region
+		if region == ([4]int32{}) {
+			procSetWindowRgn.Call(h, 0, 1)
+		} else if rgn, _, _ := procCreateRectRgn.Call(uintptr(region[0]), uintptr(region[1]), uintptr(region[2]), uintptr(region[3])); rgn != 0 {
+			if ok, _, _ := procSetWindowRgn.Call(h, rgn, 1); ok == 0 {
+				coverNote("couldn't cut the loading window's title bar")
 			}
 		}
 	}
+}
+
+// the window's visible edges (Windows 10/11 windows have invisible resize borders around them)
+func visibleRect(h uintptr) winRect {
+	var r winRect
+	if procDwmGetWindowAttribute.Find() == nil {
+		if res, _, _ := procDwmGetWindowAttribute.Call(h, 9, uintptr(unsafe.Pointer(&r)), unsafe.Sizeof(r)); res == 0 { // DWMWA_EXTENDED_FRAME_BOUNDS
+			return r
+		}
+	}
+	return rectOf(h)
+}
+
+func hasTitleBar(h uintptr) bool {
+	style, _, _ := procGetWindowLongPtrW.Call(h, ^uintptr(15)) // GWL_STYLE (-16)
+	return style&0x00C00000 == 0x00C00000                      // WS_CAPTION
+}
+
+// The loading window's title bar height: its height minus the page's (the page reports its own
+// size in pixels); before it has, the usual height for this display's scaling.
+func coverTitleHeight(h uintptr, vr winRect) int32 {
+	if page := coverPageHeight(); page > 0 {
+		if t := (vr.B - vr.T) - page; t >= 0 && t < 120 {
+			return t
+		}
+	}
+	dpi := uint32(96)
+	if procGetDpiForWindow.Find() == nil {
+		if d, _, _ := procGetDpiForWindow.Call(h); d > 0 {
+			dpi = uint32(d)
+		}
+	}
+	return int32(32 * dpi / 96)
 }
 
 func overlayShow(pid uint32) {
@@ -290,6 +344,12 @@ func overlayShow(pid uint32) {
 			c.Wait()
 			cover.Lock()
 			if cover.cmd == c {
+				if cover.shown {
+					// closed with its X while showing: same as Skip (don't bring it straight back)
+					loading.Lock()
+					loading.skipped = true
+					loading.Unlock()
+				}
 				cover.exited, cover.hwnd, cover.shown, cover.parked = true, 0, false, false
 			}
 			cover.Unlock()

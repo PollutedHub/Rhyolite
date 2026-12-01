@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -473,7 +474,24 @@ func gameThumb(place int64) string {
 	return ""
 }
 
+// the loading page's own size in screen pixels (it reports it with each poll)
+var coverPage struct {
+	sync.Mutex
+	h int32
+}
+
+func coverPageHeight() int32 {
+	coverPage.Lock()
+	defer coverPage.Unlock()
+	return coverPage.h
+}
+
 func serveLoading(w http.ResponseWriter, r *http.Request) {
+	if v, err := strconv.Atoi(r.URL.Query().Get("ph")); err == nil && v > 0 && v < 20000 {
+		coverPage.Lock()
+		coverPage.h = int32(v)
+		coverPage.Unlock()
+	}
 	loading.Lock()
 	var st loadState
 	has := loading.active != nil

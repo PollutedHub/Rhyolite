@@ -33,7 +33,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.9" }
+local Bridge = { Running = true, Version = "1.10" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1028,6 +1028,7 @@ local UserInputService = cloneref(game:GetService("UserInputService"))
 local SaveFile = "RhyoliteLoader/player.json"
 local Settings = {
     binds = { speedUp = "Equals", speedDown = "Minus", jumpUp = "RightBracket", jumpDown = "LeftBracket", noclip = "N" },
+    padBinds = {}, -- controller: "ButtonL1+DPadUp" (hold the first, press the second) or a single button
     speedStep = 5,
     jumpStep = 10,
     walkspeed = nil,
@@ -1038,9 +1039,9 @@ pcall(function()
         local Saved = HttpService:JSONDecode(readfile(SaveFile))
         if typeof(Saved) == "table" then
             for Key, Value in Saved do
-                if Key == "binds" and typeof(Value) == "table" then
+                if (Key == "binds" or Key == "padBinds") and typeof(Value) == "table" then
                     for Name, Bind in Value do
-                        Settings.binds[Name] = Bind ~= "" and Bind or nil
+                        Settings[Key][Name] = Bind ~= "" and Bind or nil
                     end
                 else
                     Settings[Key] = Value
@@ -1074,9 +1075,12 @@ local function SaveSettings()
                 makefolder("RhyoliteLoader")
             end
             local Out = table.clone(Settings)
-            Out.binds = {}
+            Out.binds, Out.padBinds = {}, {}
             for Name, Bind in Settings.binds do
                 Out.binds[Name] = Bind or ""
+            end
+            for Name, Bind in Settings.padBinds do
+                Out.padBinds[Name] = Bind or ""
             end
             writefile(SaveFile, HttpService:JSONEncode(Out))
         end)
@@ -1097,6 +1101,7 @@ local function PlayerState()
     end
     for _, Name in { "speedUp", "speedDown", "jumpUp", "jumpDown", "noclip" } do
         Values["p:key_" .. Name] = { key = Settings.binds[Name] or "None" }
+        Values["p:pad_" .. Name] = { key = Settings.padBinds[Name] or "None" }
     end
     return { type = "playerState", values = Values }
 end
@@ -1278,6 +1283,23 @@ local function PlayerCommand(Data)
             Bind = nil
         end
         Settings.binds[Key:sub(5)] = Bind
+    elseif typeof(Key) == "string" and Key:sub(1, 4) == "pad_" then
+        local Bind = typeof(Value) == "table" and Value.key or Value
+        -- one or two controller buttons, e.g. "ButtonL1+DPadUp"
+        local Valid = typeof(Bind) == "string" and Bind ~= "None"
+        if Valid then
+            local Parts = string.split(Bind, "+")
+            Valid = #Parts <= 2
+            for _, Part in Parts do
+                local Ok, Code = pcall(function()
+                    return Enum.KeyCode[Part]
+                end)
+                if not Ok or not Code or not (Part:sub(1, 6) == "Button" or Part:sub(1, 4) == "DPad") then
+                    Valid = false
+                end
+            end
+        end
+        Settings.padBinds[Key:sub(5)] = Valid and Bind or nil
     elseif Key == "reset" then
         Mods.WalkSpeed, Mods.JumpPower = nil, nil
         Settings.walkspeed, Settings.jumppower = nil, nil
@@ -1336,23 +1358,51 @@ local function RunBind(Name)
 end
 
 local Held = {}
+local function FireBind(Name, KeyCode)
+    RunBind(Name)
+    -- hold the speed / jump keys to keep changing
+    if Name ~= "noclip" then
+        local Token = {}
+        Held[KeyCode] = Token
+        task.delay(0.35, function()
+            while Held[KeyCode] == Token and Bridge.Running do
+                RunBind(Name)
+                task.wait(0.12)
+            end
+        end)
+    end
+end
+
 Bridge.InputConnection = UserInputService.InputBegan:Connect(function(Input, Processed)
-    if Processed or UserInputService:GetFocusedTextBox() or Input.UserInputType ~= Enum.UserInputType.Keyboard then
+    if UserInputService:GetFocusedTextBox() then
         return
     end
-    for Name, Bind in Settings.binds do
-        if Bind and Input.KeyCode.Name == Bind then
-            RunBind(Name)
-            -- hold the speed / jump keys to keep changing
-            if Name ~= "noclip" then
-                local Token = {}
-                Held[Input.KeyCode] = Token
-                task.delay(0.35, function()
-                    while Held[Input.KeyCode] == Token and Bridge.Running do
-                        RunBind(Name)
-                        task.wait(0.12)
+    local Type = Input.UserInputType
+    if Type == Enum.UserInputType.Keyboard then
+        if Processed then
+            return
+        end
+        for Name, Bind in Settings.binds do
+            if Bind and Input.KeyCode.Name == Bind then
+                FireBind(Name, Input.KeyCode)
+            end
+        end
+    elseif Type.Name:sub(1, 7) == "Gamepad" then
+        for Name, Bind in Settings.padBinds do
+            if Bind then
+                local Modifier, Button = Bind:match("^(.-)%+(.+)$")
+                Button = Button or Bind
+                if Input.KeyCode.Name == Button then
+                    local Ok, Down = true, true
+                    if Modifier then
+                        Ok, Down = pcall(function()
+                            return UserInputService:IsGamepadButtonDown(Type, Enum.KeyCode[Modifier])
+                        end)
                     end
-                end)
+                    if Ok and Down then
+                        FireBind(Name, Input.KeyCode)
+                    end
+                end
             end
         end
     end

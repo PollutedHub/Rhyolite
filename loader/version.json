@@ -1,6 +1,6 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "0e444487226a87f08165b5e1fb751c19ffb4d9df294de93c1094d36c7c493ec2",
-  "notes": "One window at a time; updates found straight away"
+  "sha256": "c92988a676d9e86c850c70ff906e9cc9a5ffb46dbac3559324534726bc1bf4cf",
+  "notes": "Controller support in the app; controller binds for walk speed, jump power, noclip"
 }

@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 33)
+
+```diff
++ RhyoliteLoader 1.14.0: controller support in the app. D-pad moves a highlight box, A selects, B goes back,
++ LB / RB switch tabs, Start opens Settings, right stick scrolls; Cursor mode: LB + RB shows a pointer for the left stick.
++ Options -> Controller: Cursor / Square mode and cursor speed. Works in live views too.
++ Controller binds for walk speed up / down, jump power up / down and noclip (one button, or a combo like LB + D-Pad Up)
++ Bridge 1.10: runs the controller binds in Roblox and saves them with the keyboard binds
+```
+
 ## 01.12.2026 (Rhyolite, update 32)
 
 ```diff

@@ -99,6 +99,12 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 
 
 
+/* controller */
+#padCur{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(255,255,255,.9);border:2px solid var(--acc);box-shadow:0 0 10px rgba(0,0,0,.6);z-index:1000;pointer-events:none;display:none}
+#padCur.down{transform:scale(.8)}
+#padHL{position:fixed;z-index:999;pointer-events:none;border:2px solid var(--acc);border-radius:9px;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent);display:none;transition:left .08s,top .08s,width .08s,height .08s}
+.padhelp{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;opacity:.7;margin-top:10px}
+.padhelp b{display:inline-block;min-width:22px;padding:1px 6px;border-radius:5px;background:var(--main);border:1px solid var(--out);text-align:center;margin-right:4px}
 /* splash */
 #splash{position:fixed;inset:0;z-index:500;background:radial-gradient(circle at 50% 42%,#1c1028,#050307 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s,visibility .6s}
 #splash.out{opacity:0;visibility:hidden}
@@ -260,6 +266,7 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="padHL"></div><div id="padCur"></div>
 
 <script>
 "use strict";
@@ -496,6 +503,7 @@ function addons(list) {
   const a = el("div", "addons");
   for (const ad of list || []) {
     if (ad.t === "key") a.append(keyPicker(ad));
+    else if (ad.t === "pad") a.append(padPicker(ad));
     else if (ad.t === "color") a.append(colorPicker(ad));
   }
   return a;
@@ -613,7 +621,7 @@ function loadImage(id) {
   return imgWait.get(id);
 }
 function mirrorNode(n) {
-  const d = el("div", "mn"); d.dataset.id = n.i; if (n.box) d.dataset.box = "1";
+  const d = el("div", "mn"); d.dataset.id = n.i; if (n.box) d.dataset.box = "1"; if (n.bn || n.box) d.dataset.bn = "1";
   d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
   if (n.bg) {
     if (n.g) { const stops = n.g[1].map(([t, c]) => `${rgba(mul(c, n.bg), n.bt)} ${t * 100}%`).join(","); d.style.background = `linear-gradient(${n.g[0] + 90}deg,${stops})`; }
@@ -983,6 +991,22 @@ function tabOptions(m) {
   }
   m.append(row);
   m.append(el("div", "muted", "Changing a colour switches to the Custom theme. \"Match loaded UI\" uses the colours of the Rhyolite UI you're viewing."));
+
+  m.append(el("div", "lt", "Controller"));
+  const po = padOpts(); const pgrid = el("div", "tgrid");
+  for (const [id, label, desc] of [["cursor", "Cursor", "LB + RB shows a pointer you move with the left stick"], ["square", "Square", "The D-pad and left stick move a highlight box"]]) {
+    const card = el("div", "tcard" + (po.mode === id ? " on" : "")); card.append(el("b", null, label), el("div", "muted", desc));
+    card.onclick = () => { S.data.options = Object.assign(S.data.options || {}, { pad: Object.assign({}, po, { mode: id }) }); saveData(); if (id === "square") setCursor(false); renderSettings(); };
+    pgrid.append(card);
+  }
+  m.append(pgrid);
+  const sp = el("label", "cpick"); sp.style.maxWidth = "360px"; const r = el("input"); r.type = "range"; r.min = 0.5; r.max = 2; r.step = 0.1; r.value = po.speed; r.style.flex = "1"; r.style.width = "auto"; r.style.accentColor = "var(--acc)";
+  r.oninput = () => { S.data.options = Object.assign(S.data.options || {}, { pad: Object.assign({}, padOpts(), { speed: +r.value }) }); clearTimeout(r._t); r._t = setTimeout(saveData, 300); };
+  sp.append("Cursor speed", r); m.append(sp);
+  m.append(el("div", "muted", PAD.name ? "Connected: " + PAD.name : "No controller found. Plug one in and press a button."));
+  const help = el("div", "padhelp");
+  help.innerHTML = "<span><b>D-Pad</b>move</span><span><b>A</b>select</span><span><b>B</b>back</span><span><b>LB</b><b>RB</b>tabs</span><span><b>LB+RB</b>cursor</span><span><b>Start</b>settings</span><span><b>R-Stick</b>scroll</span>";
+  m.append(help);
 }
 
 /* ---------- Player page ---------- */
@@ -1003,6 +1027,14 @@ function renderPlayer() {
     { k: "p:jumpStep", t: "slider", text: "Jump power step", min: 1, max: 50, rounding: 0, suffix: "" },
     { k: "p:lk5", t: "label", text: "Noclip on / off", addons: [{ k: "p:key_noclip", t: "key", press: true }] },
     { k: "p:info2", t: "label", wrap: true, text: "Click a key to change it (Esc clears it). Hold a speed / jump key to keep changing. The keys work in Roblox even with this app minimised or closed, and everything here saves by itself." },
+  ] }));
+  L.append(groupbox({ name: "Controller binds", key: "player/pad", elements: [
+    { k: "p:pl1", t: "label", text: "Walk speed up", addons: [{ k: "p:pad_speedUp", t: "pad" }] },
+    { k: "p:pl2", t: "label", text: "Walk speed down", addons: [{ k: "p:pad_speedDown", t: "pad" }] },
+    { k: "p:pl3", t: "label", text: "Jump power up", addons: [{ k: "p:pad_jumpUp", t: "pad" }] },
+    { k: "p:pl4", t: "label", text: "Jump power down", addons: [{ k: "p:pad_jumpDown", t: "pad" }] },
+    { k: "p:pl5", t: "label", text: "Noclip on / off", addons: [{ k: "p:pad_noclip", t: "pad" }] },
+    { k: "p:pinfo", t: "label", wrap: true, text: "Click a bind, then press a controller button. For a combo, hold one button and press another (e.g. hold LB, press D-Pad Up) so it doesn't clash with the game. Esc clears it. These work in Roblox like the keyboard keys." },
   ] }));
   L.append(groupbox({ name: "About", key: "player/about", elements: [
     { k: "p:info", t: "label", wrap: true, text: (S.player ? "@" + S.player + " · " : "") + "These apply to your character in Roblox and stay on after you respawn. Reset puts the game's own values back." },
@@ -1050,6 +1082,205 @@ function renderLoader() {
   card.append(body); c.append(card);
   if (hadFocus) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; }
 }
+
+
+/* ---------- Controller (Gamepad API): cursor and square navigation, bind picker ---------- */
+const PADKEYS = ["ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonL1", "ButtonR1", "ButtonL2", "ButtonR2", "ButtonSelect", "ButtonStart", "ButtonL3", "ButtonR3", "DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
+const PADSHOW = { ButtonA: "A", ButtonB: "B", ButtonX: "X", ButtonY: "Y", ButtonL1: "LB", ButtonR1: "RB", ButtonL2: "LT", ButtonR2: "RT", ButtonSelect: "Back", ButtonStart: "Start", ButtonL3: "LS", ButtonR3: "RS", DPadUp: "D-Up", DPadDown: "D-Down", DPadLeft: "D-Left", DPadRight: "D-Right" };
+const padShow = name => !name || name === "None" ? "None" : name.split("+").map(p => PADSHOW[p] || p).join(" + ");
+const PAD = { prev: [], cursor: false, x: innerWidth / 2, y: innerHeight / 2, sel: null, hl: false, aDown: false, aTarget: null, aStart: null, combo: false, swallow: new Set(), dirs: {}, lastWheel: 0, last: 0, pending: null, ignore: new Set(), name: "" };
+function padOpts() { const o = (S.data && S.data.options && S.data.options.pad) || {}; return { mode: o.mode || "cursor", speed: o.speed || 1 }; }
+
+// synthetic pointer events can't take pointer capture; ignore that instead of failing
+{ const orig = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = function (id) { try { return orig.call(this, id); } catch {} }; }
+
+function fire(target, type, x, y, buttons) {
+  const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, buttons, pointerId: 1, pointerType: "mouse", isPrimary: true, view: window };
+  target.dispatchEvent(type.startsWith("pointer") ? new PointerEvent(type, init) : new MouseEvent(type, init));
+}
+const centre = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+function activate(e) {
+  if (!e || !e.isConnected) return;
+  if (e.matches("input, textarea, select")) { if (e.type === "color" || e.tagName === "SELECT") e.click(); e.focus(); return; }
+  if (e.matches(".bar")) { e.focus(); return; }
+  const c = centre(e);
+  fire(e, "pointerdown", c.x, c.y, 1); fire(e, "mousedown", c.x, c.y, 1);
+  fire(e, "pointerup", c.x, c.y, 0); fire(e, "mouseup", c.x, c.y, 0); fire(e, "click", c.x, c.y, 0);
+}
+const NAVSEL = 'button:not([disabled]), .tabb, .row, .bar, .dd .box, .gcard, .tcard, .settab, input:not([type=hidden]), textarea, .kp, .pill, .gb header, .menu > div > div, .mstage [data-bn], a[href]';
+function navRoot() {
+  if ($(".menu")) return $(".menu");
+  if ($(".insp")) return $(".insp");
+  if (!$("#launching").hidden) return $("#launching");
+  if (!$("#settingsPanel").hidden) return $("#settingsPanel");
+  return $(".app");
+}
+function candidates() {
+  return [...navRoot().querySelectorAll(NAVSEL)].filter(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && e.offsetParent !== null; });
+}
+function showHL() {
+  const h = $("#padHL"); const e = PAD.sel;
+  if (!PAD.hl || !e || !e.isConnected || e.offsetParent === null) { h.style.display = "none"; return; }
+  const r = e.getBoundingClientRect();
+  h.style.cssText = `display:block;left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px`;
+}
+function padMove(dx, dy) {
+  const list = candidates(); if (!list.length) return;
+  PAD.hl = true;
+  const cur = PAD.sel && list.includes(PAD.sel) ? PAD.sel : null;
+  if (!cur) { list.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); }); PAD.sel = list[0]; }
+  else {
+    const c = centre(cur); let best = null, bestScore = Infinity;
+    for (const e of list) {
+      if (e === cur) continue;
+      const p = centre(e); const vx = p.x - c.x, vy = p.y - c.y;
+      const along = vx * dx + vy * dy; if (along <= 2) continue;
+      const score = along + Math.abs(vx * dy - vy * dx) * 2.5;
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    if (best) PAD.sel = best;
+  }
+  PAD.sel.scrollIntoView({ block: "nearest", inline: "nearest" });
+  showHL();
+}
+// D-pad left / right on a slider changes it instead of moving away
+function padAdjust(dir) {
+  const e = PAD.sel; if (!e) return false;
+  if (e.matches(".bar")) { e.dispatchEvent(new KeyboardEvent("keydown", { key: dir > 0 ? "ArrowRight" : "ArrowLeft", bubbles: true })); return true; }
+  if (e.matches("input[type=range]")) { e.value = +e.value + (+e.step || 1) * dir; e.dispatchEvent(new Event("input", { bubbles: true })); return true; }
+  return false;
+}
+function cycleTab(d) {
+  const tabs = !$("#settingsPanel").hidden ? [...document.querySelectorAll(".settab[data-tab]")] : [...document.querySelectorAll(".tabb")];
+  if (!tabs.length) return;
+  let i = tabs.findIndex(t => t.classList.contains("on")); i = (i + d + tabs.length) % tabs.length;
+  activate(tabs[i]); PAD.sel = null; showHL();
+}
+function padBack() {
+  if ($(".menu")) return closeMenu();
+  if ($(".insp")) return closeInspect();
+  if (!$("#launching").hidden) return $("#lCancel").click();
+  if (!$("#settingsPanel").hidden) { if (S.gameView && S.settingsTab === "games") { S.gameView = null; renderSettings(); } else $("#settingsPanel").hidden = true; PAD.sel = null; showHL(); return; }
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+}
+function scrollParent(e) {
+  for (let n = e; n && n !== document.body; n = n.parentElement) { const st = getComputedStyle(n); if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight + 1) return n; }
+  return !$("#settingsPanel").hidden ? $("#setMain") : $("#cont");
+}
+function setCursor(on) {
+  PAD.cursor = on; $("#padCur").style.display = on ? "block" : "none";
+  if (on) { PAD.hl = false; showHL(); }
+  if (!on && PAD.aDown && PAD.aTarget) { fire(PAD.aTarget, "pointerup", PAD.x, PAD.y, 0); fire(PAD.aTarget, "mouseup", PAD.x, PAD.y, 0); PAD.aDown = false; }
+}
+// a real mouse takes over from the controller
+window.addEventListener("mousemove", e => { if (e.isTrusted && (PAD.cursor || PAD.hl)) { setCursor(false); PAD.hl = false; showHL(); } });
+
+// picking a controller bind: hold one button and press another for a combo
+function padPicker(ad) {
+  const k = el("div", "kp"); const v = () => S.values[ad.k] || {};
+  const show = x => { k.textContent = padShow(x && x.key); }; show(v()); watch(ad.k, show);
+  k.onclick = ev => {
+    ev.stopPropagation(); if (S.padCapture) return;
+    k.classList.add("listen"); k.textContent = "Press a button...";
+    PAD.ignore = new Set(PAD.prev.map((d, i) => d ? i : -1).filter(i => i >= 0)); PAD.pending = null;
+    const kd = e2 => { if (e2.key === "Escape") { e2.preventDefault(); finish("None"); } };
+    const finish = name => {
+      window.removeEventListener("keydown", kd, true); S.padCapture = null; k.classList.remove("listen");
+      PAD.prev.forEach((d, i) => { if (d) PAD.swallow.add(i); }); // don't act on the buttons used for the bind
+      if (name) { const x = { key: name }; show(x); set(ad.k, x); } else show(v());
+    };
+    window.addEventListener("keydown", kd, true);
+    S.padCapture = finish;
+  };
+  return k;
+}
+
+function padLoop(t) {
+  requestAnimationFrame(padLoop);
+  const dt = Math.min(0.05, (t - (PAD.last || t)) / 1000); PAD.last = t;
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const gp = pads.find(p => p.mapping === "standard") || pads[0];
+  if (!gp) { PAD.name = ""; return; }
+  PAD.name = gp.id;
+  const now = PADKEYS.map((_, i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)));
+  const prev = PAD.prev.length === now.length ? PAD.prev : now.map(() => false);
+  PAD.prev = now;
+  const pressed = i => now[i] && !prev[i];
+  const released = i => !now[i] && prev[i];
+  // only while this window is in front, so playing Roblox with the controller doesn't click things here
+  if (!document.hasFocus()) return;
+
+  if (S.padCapture) {
+    for (const i of [...PAD.ignore]) if (!now[i]) PAD.ignore.delete(i);
+    for (let i = 0; i < now.length; i++) {
+      if (!pressed(i) || PAD.ignore.has(i)) continue;
+      const held = now.findIndex((d, j) => d && j !== i && prev[j] && !PAD.ignore.has(j));
+      if (held >= 0) { PAD.pending = null; return S.padCapture(PADKEYS[held] + "+" + PADKEYS[i]); }
+      PAD.pending = i;
+    }
+    if (PAD.pending != null && released(PAD.pending)) { const i = PAD.pending; PAD.pending = null; S.padCapture(PADKEYS[i]); }
+    return;
+  }
+  for (const i of [...PAD.swallow]) if (!now[i] && !prev[i]) PAD.swallow.delete(i);
+  const act = i => !PAD.swallow.has(i);
+  const opts = padOpts();
+
+  // LB + RB together: cursor on / off (cursor mode); LB / RB alone: previous / next tab
+  if (now[4] && now[5] && (pressed(4) || pressed(5))) { PAD.combo = true; if (opts.mode === "cursor") setCursor(!PAD.cursor); }
+  if (released(4) && !PAD.combo && act(4)) cycleTab(-1);
+  if (released(5) && !PAD.combo && act(5)) cycleTab(1);
+  if (!now[4] && !now[5]) PAD.combo = false;
+  if (pressed(9) && act(9)) { if ($("#settingsPanel").hidden) openSettings(); else $("#settingsPanel").hidden = true; PAD.sel = null; showHL(); }
+  if (pressed(1) && act(1)) padBack();
+
+  const ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.15 ? 0 : v; };
+  // cursor: left stick moves it, A clicks / drags
+  if (PAD.cursor) {
+    const lx = ax(0), ly = ax(1);
+    if (lx || ly) {
+      const mag = Math.min(1, Math.hypot(lx, ly)); const sp = 1100 * opts.speed * mag * mag * dt / (mag || 1);
+      PAD.x = Math.max(0, Math.min(innerWidth - 1, PAD.x + lx * sp)); PAD.y = Math.max(0, Math.min(innerHeight - 1, PAD.y + ly * sp));
+      const c = $("#padCur"); c.style.left = PAD.x + "px"; c.style.top = PAD.y + "px";
+      if (PAD.aDown && PAD.aTarget) { fire(PAD.aTarget, "pointermove", PAD.x, PAD.y, 1); fire(PAD.aTarget, "mousemove", PAD.x, PAD.y, 1); }
+    }
+    if (pressed(0) && act(0)) {
+      const target = document.elementFromPoint(PAD.x, PAD.y);
+      if (target) { PAD.aDown = true; PAD.aTarget = target; PAD.aStart = { x: PAD.x, y: PAD.y }; $("#padCur").classList.add("down"); fire(target, "pointerdown", PAD.x, PAD.y, 1); fire(target, "mousedown", PAD.x, PAD.y, 1); }
+    }
+    if (released(0) && PAD.aDown) {
+      const target = PAD.aTarget; PAD.aDown = false; $("#padCur").classList.remove("down");
+      fire(target, "pointerup", PAD.x, PAD.y, 0); fire(target, "mouseup", PAD.x, PAD.y, 0);
+      if (Math.hypot(PAD.x - PAD.aStart.x, PAD.y - PAD.aStart.y) < 6) {
+        const under = document.elementFromPoint(PAD.x, PAD.y) || target; fire(under, "click", PAD.x, PAD.y, 0);
+        if (under.matches && under.matches("input, textarea")) under.focus();
+      }
+    }
+  } else if (pressed(0) && act(0) && PAD.hl) activate(PAD.sel);
+
+  // D-pad (and the left stick in square mode) moves the highlight; held = repeat
+  const stickSquare = !PAD.cursor && opts.mode === "square";
+  const dirs = [[12, 0, -1, ax(1) < -0.6], [13, 0, 1, ax(1) > 0.6], [14, -1, 0, ax(0) < -0.6], [15, 1, 0, ax(0) > 0.6]];
+  for (const [i, dx, dy, stick] of dirs) {
+    const down = now[i] || (stickSquare && stick);
+    const st = PAD.dirs[i] || (PAD.dirs[i] = { at: 0, rep: 0, was: false });
+    if (down && !st.was) { st.at = t; st.rep = t; step(dx, dy); }
+    else if (down && t - st.at > 350 && t - st.rep > 110) { st.rep = t; step(dx, dy); }
+    st.was = down;
+  }
+  function step(dx, dy) { if (PAD.cursor) setCursor(false); if (dx && PAD.hl && padAdjust(dx)) return; padMove(dx, dy); }
+
+  // right stick scrolls (inside a live view it scrolls the Roblox UI)
+  const ry = ax(3);
+  if (ry) {
+    const at = PAD.cursor ? document.elementFromPoint(PAD.x, PAD.y) : (PAD.hl && PAD.sel) || navRoot();
+    const stage = at && at.closest && at.closest(".mstage");
+    if (stage) { if (t - PAD.lastWheel > 90) { PAD.lastWheel = t; at.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: ry * 120 })); } }
+    else { const sc = scrollParent(at); if (sc) sc.scrollBy(0, ry * 900 * dt); }
+  }
+  if (PAD.hl) showHL();
+}
+requestAnimationFrame(padLoop);
+window.addEventListener("gamepadconnected", e => toast("Controller connected"));
 
 connect(); renderAll();
 (async () => {

@@ -25,7 +25,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.44.0"
+var Version = "1.44.1"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -160,7 +160,11 @@ func download(m *Manifest, to string, report func(int)) error {
 		defer os.Remove(file)
 	}
 	client := &http.Client{Timeout: 3 * time.Minute}
-	resp, err := client.Get(fmt.Sprintf("%s?t=%d", d.URL, time.Now().Unix()))
+	url := d.URL
+	if sha := latestCommit(); sha != "" && strings.Contains(url, "/refs/heads/main/") {
+		url = strings.Replace(url, "refs/heads/main", sha, 1) // the newest files, never a cached older copy
+	}
+	resp, err := client.Get(fmt.Sprintf("%s?t=%d", url, time.Now().Unix()))
 	if err != nil {
 		return err
 	}

@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 78)
+
+```diff
+[RhyoliteLoader 1.44.1]
+- Updating could fail with "downloaded file didn't match (checksum)" right after a release: GitHub still
+- served the previous build for a few minutes. Updates now download files named after their contents
+- (always the new one) from the newest commit, so this can't happen
+```
+
 ## 01.12.2026 (Rhyolite, update 77)
 
 ```diff

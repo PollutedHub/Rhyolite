@@ -1,13 +1,13 @@
 {
-  "version": "1.44.0",
-  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "b5bd4ac91c5f3740a3d57ee861370c4c980c6b7244f3f40a5cc90cc79bb7e9af",
-  "notes": "macOS: its own app window",
+  "version": "1.44.1",
+  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-8f6eccd17403-RhyoliteLoader.exe",
+  "sha256": "8f6eccd17403bd90b6fde0b9d6dd96e388f8f53381376db8be21a74e263f6a34",
+  "notes": "Updates never get a stale download",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "522ad8c9a1b6567cfd007cb7d5cc22e441f37e5567d9784a9a9bde8e89863436", "kind": "zip" },
-    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-Intel.zip", "sha256": "54cd5f8a73d13b92fda94624112bb2dfb3d9d532af88a29cb85598821a001a54", "kind": "zip" },
-    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-x64.tar.gz", "sha256": "8b80d269d1d77c0291f98d9d17e46e8a088217dccb636ee87cfb44d87311812c", "kind": "tar.gz" },
-    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "be3dd086caae932c54471e9266b6b8708842b1a01e51420d2930c11e987405e2", "kind": "tar.gz" }
+    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-36617aeace59-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "36617aeace59f492efe271810f9858caa00c8cf24a398e0445232695643b101c", "kind": "zip" },
+    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-27e130c72da1-RhyoliteLoader-macOS-Intel.zip", "sha256": "27e130c72da1272771499f7b32de827f8727652af64daf030aa180eb549c53cf", "kind": "zip" },
+    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-141ac65b076c-RhyoliteLoader-Linux-x64.tar.gz", "sha256": "141ac65b076cd1e4c5e7b4f0a1fd54dacaedb0e085b024ddbe88030bbece4620", "kind": "tar.gz" },
+    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-06badd7c94aa-RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "06badd7c94aad571bf4cdea3b0e86fbabcfc542f0edfc27c3ec79cf093fb9603", "kind": "tar.gz" }
   }
 }

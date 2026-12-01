@@ -57,20 +57,35 @@ mac arm64 AppleSilicon
 mac amd64 Intel
 
 sum() { sha256sum "dist/$1" | cut -d' ' -f1; }
+# The updater downloads copies named after their contents (GitHub caches files for a few minutes, so a
+# fixed name can still give the previous version right after a release; a new name never can). Git
+# stores identical files once, so the copies cost nothing. The fixed names are for download links.
+rm -f dist/u-*
+pin() { # file -> its pinned copy's name
+  H=$(sum "$1" | cut -c1-12)
+  N="u-$H-$1"
+  cp "dist/$1" "dist/$N"
+  echo "$N"
+}
+EXE=$(pin RhyoliteLoader.exe)
+MA=$(pin RhyoliteLoader-macOS-AppleSilicon.zip)
+MI=$(pin RhyoliteLoader-macOS-Intel.zip)
+LX=$(pin RhyoliteLoader-Linux-x64.tar.gz)
+LA=$(pin RhyoliteLoader-Linux-ARM64.tar.gz)
 # RhyoliteLoader's Discord application ID (Rich Presence), if there is one
 DISCORD=$(cat discord-app-id.txt 2>/dev/null | tr -dc '0-9')
 cat > version.json <<JSON
 {
   "version": "$VERSION",
-  "url": "$RAW/RhyoliteLoader.exe",
+  "url": "$RAW/$EXE",
   "sha256": "$SHA",
   "notes": "$NOTES",
   "discordAppId": "$DISCORD",
   "downloads": {
-    "darwin-arm64": { "url": "$RAW/RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "$(sum RhyoliteLoader-macOS-AppleSilicon.zip)", "kind": "zip" },
-    "darwin-amd64": { "url": "$RAW/RhyoliteLoader-macOS-Intel.zip", "sha256": "$(sum RhyoliteLoader-macOS-Intel.zip)", "kind": "zip" },
-    "linux-amd64": { "url": "$RAW/RhyoliteLoader-Linux-x64.tar.gz", "sha256": "$(sum RhyoliteLoader-Linux-x64.tar.gz)", "kind": "tar.gz" },
-    "linux-arm64": { "url": "$RAW/RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "$(sum RhyoliteLoader-Linux-ARM64.tar.gz)", "kind": "tar.gz" }
+    "darwin-arm64": { "url": "$RAW/$MA", "sha256": "$(sum $MA)", "kind": "zip" },
+    "darwin-amd64": { "url": "$RAW/$MI", "sha256": "$(sum $MI)", "kind": "zip" },
+    "linux-amd64": { "url": "$RAW/$LX", "sha256": "$(sum $LX)", "kind": "tar.gz" },
+    "linux-arm64": { "url": "$RAW/$LA", "sha256": "$(sum $LA)", "kind": "tar.gz" }
   }
 }
 JSON

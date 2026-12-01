@@ -4,5 +4,9 @@
 set -e
 cd "$(dirname "$0")"
 SHA=$(git rev-parse HEAD)
+# every download must be in that commit, or installs get a 404
+for f in $(grep -o 'dist/u-[^"]*' version.json); do
+  git cat-file -e "$SHA:loader/$f" 2>/dev/null || { echo "Not committed: loader/$f (check .gitignore)"; exit 1; }
+done
 sed -i "s#/refs/heads/main/loader/dist/u-#/$SHA/loader/dist/u-#g; s#/[0-9a-f]\{40\}/loader/dist/u-#/$SHA/loader/dist/u-#g" version.json
 echo "Pinned downloads to $SHA"

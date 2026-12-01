@@ -22,6 +22,7 @@ const (
 	wsCaption      = 0x00C00000
 	wsThickFrame   = 0x00040000
 	wsMaximize     = 0x01000000
+	wsPopup        = 0x80000000
 	wsExToolWindow = 0x00000080
 	wsExAppWindow  = 0x00040000
 	gwlStyle       = ^uintptr(15) // -16
@@ -143,7 +144,9 @@ func dockWindow(pid uint32, h uintptr) *dockedWin {
 	procGetWindowRect.Call(h, uintptr(unsafe.Pointer(&d.Rect)))
 	// no title bar / border, and no taskbar button while it's in the app
 	procShowWindow.Call(h, 0)
-	procSetWindowLongPtrW.Call(h, gwlStyle, (style &^ (wsCaption | wsThickFrame | wsMaximize)))
+	// a borderless "popup" window (like Roblox's own fullscreen): Windows doesn't hold it to a
+	// minimum size, so it can shrink to fit its tile
+	procSetWindowLongPtrW.Call(h, gwlStyle, (style&^(wsCaption|wsThickFrame|wsMaximize))|wsPopup)
 	procSetWindowLongPtrW.Call(h, gwlExStyle, (ex|wsExToolWindow)&^wsExAppWindow)
 	procShowWindow.Call(h, 4) // SW_SHOWNOACTIVATE
 	procSetWindowPos.Call(h, 0, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoZOrder|swpNoActivate|swpFrame)
@@ -282,8 +285,11 @@ func dockTick(l dockLayout) {
 	// when the app is clicked it comes to the front: put the Roblox windows back on top of it
 	if !parked && len(hwnds) > 0 {
 		if fg, _, _ := procGetForegroundWindow.Call(); fg == app && !aboveApp(app, hwnds) {
+			// another program can't simply raise a window over the one in front, but making it
+			// "always on top" and then not, leaves it at the front, above the app
 			for h := range hwnds {
-				procSetWindowPos.Call(h, 0, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+				procSetWindowPos.Call(h, ^uintptr(0), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_TOPMOST (-1)
+				procSetWindowPos.Call(h, ^uintptr(1), 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate) // HWND_NOTOPMOST (-2)
 			}
 		}
 	}

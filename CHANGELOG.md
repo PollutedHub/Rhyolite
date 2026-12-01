@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 63)
+
+```diff
+[RhyoliteLoader 1.35.1]
+- Robloxes: the Roblox windows were lined up with their tiles but stayed behind the app (Windows doesn't
+- let another program simply raise a window over the one in front), and Roblox wouldn't shrink below its
+- minimum window size, so they were bigger than their tiles
+~ They're now raised above the app whenever it's in front, and made borderless like Roblox's own
+~ fullscreen, which has no minimum size, so each fits its tile
+```
+
 ## 01.12.2026 (Rhyolite, update 62)
 
 ```diff

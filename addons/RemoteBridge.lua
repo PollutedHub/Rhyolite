@@ -389,8 +389,12 @@ local Connect = (WebSocket and WebSocket.connect)
     or (Websocket and Websocket.connect)
     or (syn and syn.websocket and syn.websocket.connect)
 
-if not Connect then
-    warn("[Rhyolite Bridge] This executor has no WebSocket support, so it can't talk to RhyoliteLoader.")
+-- Plain web requests: used when the executor has no WebSocket, or its WebSocket can't reach the app
+-- (some macOS executors)
+local HttpRequest = (syn and syn.request) or (http and http.request) or http_request or request
+    or (fluxus and fluxus.request)
+if not Connect and not HttpRequest then
+    warn("[Rhyolite Bridge] This executor has no WebSocket or request support, so it can't talk to RhyoliteLoader.")
     return
 end
 
@@ -399,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.21" }
+local Bridge = { Running = true, Version = "1.22" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -2717,8 +2721,118 @@ local function OnMessage(Raw)
 end
 
 --// Connection \\--
+-- a connection over web requests that works like a WebSocket (Send / Close / OnMessage / OnClose)
+local HttpBase = URL:gsub("^ws", "http"):gsub("/game$", "")
+local function HttpSocket()
+    local Ok, Res = pcall(HttpRequest, {
+        Url = HttpBase .. "/bridge/open",
+        Method = "POST",
+        Headers = { ["Content-Type"] = "application/json" },
+        Body = "{}",
+    })
+    if not Ok or type(Res) ~= "table" or Res.StatusCode ~= 200 then
+        return nil, Ok and (type(Res) == "table" and ("HTTP " .. tostring(Res.StatusCode)) or tostring(Res)) or tostring(Res)
+    end
+    local Decoded, Info = pcall(HttpService.JSONDecode, HttpService, Res.Body)
+    if not Decoded or type(Info) ~= "table" or not Info.id then
+        return nil, "bad reply"
+    end
+    local Id = Info.id
+    local Sock = { Open = true, Queue = {}, Handlers = {}, CloseHandlers = {} }
+    local function Shut()
+        if Sock.Open then
+            Sock.Open = false
+            for _, F in Sock.CloseHandlers do
+                task.spawn(F)
+            end
+        end
+    end
+    function Sock:Send(Text)
+        if not Sock.Open then
+            error("closed")
+        end
+        table.insert(Sock.Queue, Text)
+    end
+    function Sock:Close()
+        Shut()
+    end
+    Sock.OnMessage = {
+        Connect = function(_, F)
+            table.insert(Sock.Handlers, F)
+        end,
+    }
+    Sock.OnClose = {
+        Connect = function(_, F)
+            table.insert(Sock.CloseHandlers, F)
+        end,
+    }
+    -- our messages, in batches
+    task.spawn(function()
+        while Sock.Open and Bridge.Running do
+            if #Sock.Queue > 0 then
+                local Batch = Sock.Queue
+                Sock.Queue = {}
+                local SentOk, Sent = pcall(HttpRequest, {
+                    Url = HttpBase .. "/bridge/send?id=" .. Id,
+                    Method = "POST",
+                    Headers = { ["Content-Type"] = "application/json" },
+                    Body = "[" .. table.concat(Batch, ",") .. "]",
+                })
+                if not SentOk or type(Sent) ~= "table" or (Sent.StatusCode ~= 204 and Sent.StatusCode ~= 200) then
+                    break
+                end
+            end
+            task.wait(0.05)
+        end
+        Shut()
+    end)
+    -- the app's messages (it holds each request until it has some)
+    task.spawn(function()
+        while Sock.Open and Bridge.Running do
+            local PollOk, Got = pcall(HttpRequest, {
+                Url = HttpBase .. "/bridge/poll?id=" .. Id,
+                Method = "POST",
+                Body = "",
+            })
+            if not PollOk or type(Got) ~= "table" or Got.StatusCode ~= 200 then
+                break
+            end
+            for Line in string.gmatch(Got.Body or "", "[^\n]+") do
+                for _, F in Sock.Handlers do
+                    task.spawn(F, Line)
+                end
+            end
+        end
+        Shut()
+    end)
+    return Sock
+end
+
 local Tries = 0
+local QuickDrops = 0 -- WebSocket connected but dropped at once (it can't really reach the app)
+local UseHttp = not Connect
 local function TryConnect()
+    if UseHttp then
+        local Sock, Why = HttpSocket()
+        if not Sock then
+            Tries += 1
+            if Tries == 1 or Tries % 30 == 0 then
+                warn("[Rhyolite Bridge] Can't reach RhyoliteLoader (is it open?): " .. tostring(Why))
+            end
+            return false
+        end
+        Tries = 0
+        Socket = Sock
+        Sock.OnMessage:Connect(OnMessage)
+        Sock.OnClose:Connect(function()
+            if Socket == Sock then
+                Socket = nil
+            end
+        end)
+        print("[Rhyolite Bridge] Connected to RhyoliteLoader with web requests")
+        Greet()
+        return true
+    end
     local Ok, Result = pcall(Connect, URL)
     if (not Ok or not Result) and not Env.RhyoliteLoaderURL then
         -- some executors only reach the app as "localhost"
@@ -2733,21 +2847,46 @@ local function TryConnect()
             -- shows in the executor's console / Roblox's F9 console, so it isn't a silent failure
             warn("[Rhyolite Bridge] Can't reach RhyoliteLoader (is it open?): " .. tostring(Result))
         end
+        if Tries >= 2 and HttpRequest then
+            UseHttp = true -- the WebSocket can't get through: use web requests
+            warn("[Rhyolite Bridge] WebSocket can't reach RhyoliteLoader, using web requests instead")
+        end
         return false
     end
     Tries = 0
+    local OpenedAt = os.clock()
     Socket = Result
     local MessageSignal = Socket.OnMessage or Socket.Message
     if MessageSignal then
         MessageSignal:Connect(OnMessage)
     end
     local CloseSignal = Socket.OnClose or Socket.Closed
-    if CloseSignal then
-        CloseSignal:Connect(function()
+    local Mine = Socket
+    local function Dropped()
+        if Socket == Mine then
             Socket = nil
-        end)
+        end
+        -- dropped straight away: this executor's WebSocket can't really talk to the app
+        if os.clock() - OpenedAt < 3 then
+            QuickDrops += 1
+            if QuickDrops >= 2 and HttpRequest and not UseHttp then
+                UseHttp = true
+                warn("[Rhyolite Bridge] WebSocket keeps dropping, using web requests instead")
+            end
+        else
+            QuickDrops = 0
+        end
+    end
+    if CloseSignal then
+        CloseSignal:Connect(Dropped)
     end
     Greet()
+    -- some executors hand back a WebSocket that never opens: sending fails at once
+    task.delay(2.5, function()
+        if Socket ~= Mine and Socket == nil and os.clock() - OpenedAt < 3.5 then
+            Dropped()
+        end
+    end)
     return true
 end
 

@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 76)
+
+```diff
+[RhyoliteLoader 1.43.0 + Remote Bridge 1.22]
++ The bridge can connect with plain web requests (the executor's request function) instead of a
++ WebSocket. It switches by itself when the WebSocket can't reach RhyoliteLoader or keeps dropping (some
++ macOS executors), or when the executor has no WebSocket at all. Everything works the same over it
+- macOS: the bridge kept "Connecting WebSocket" without ever connecting
+```
+
 ## 01.12.2026 (Rhyolite, update 75)
 
 ```diff

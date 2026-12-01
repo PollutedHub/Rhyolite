@@ -23,6 +23,8 @@ type WSConn struct {
 	reader *bufio.Reader
 	write  sync.Mutex
 	closed bool
+	// a bridge connected with plain web requests instead (httpbridge.go)
+	virtual *httpPipe
 }
 
 func Upgrade(w http.ResponseWriter, r *http.Request) (*WSConn, error) {
@@ -87,10 +89,17 @@ func (c *WSConn) writeFrame(opcode byte, payload []byte) error {
 }
 
 func (c *WSConn) WriteText(msg []byte) error {
+	if c.virtual != nil {
+		return c.virtual.push(msg)
+	}
 	return c.writeFrame(0x1, msg)
 }
 
 func (c *WSConn) Close() {
+	if c.virtual != nil {
+		c.virtual.close()
+		return
+	}
 	c.write.Lock()
 	if !c.closed {
 		c.closed = true
@@ -102,6 +111,9 @@ func (c *WSConn) Close() {
 
 // ReadMessage returns the next text / binary message, answering pings on the way.
 func (c *WSConn) ReadMessage() ([]byte, error) {
+	if c.virtual != nil {
+		return c.virtual.next()
+	}
 	var message []byte
 	for {
 		head := make([]byte, 2)

@@ -241,7 +241,11 @@ const Editor = (() => {
     openB.onclick = () => fileIn.click();
     fileIn.onchange = async () => { const f = fileIn.files[0]; if (!f) return; const id = Math.max(...st.files.map(x => x.id)) + 1; st.files.push({ id, name: f.name.replace(/\.(lua|luau|txt)$/i, ""), code: await f.text() }); st.active = id; store.save(st); render(c); };
     const saveB = el("button", "edbtn", "Save"); saveB.title = "Download this script as a .lua file";
-    saveB.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([file().code], { type: "text/plain" })); a.download = file().name + ".lua"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    saveB.onclick = () => {
+      // the Mac app's own window: its Save panel (WebKit there has no downloads)
+      const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.rhyolite;
+      if (mac) { mac.postMessage(JSON.stringify({ action: "save", name: file().name + ".lua", text: file().code })); return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([file().code], { type: "text/plain" })); a.download = file().name + ".lua"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
     const dev = el("select", "edsel"); dev.title = "Which linked device runs the script";
     const run = el("button", "edrun"); run.innerHTML = '<svg class="i" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/></svg>Execute'; run.title = "Run on the picked device (Ctrl+Enter)";
     run.onclick = execute;

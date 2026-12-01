@@ -347,6 +347,9 @@ func findBrowser() (string, []string) {
 // the process (nil if it fell back to the default browser, where it opens as a tab).
 func openWindow() *exec.Cmd {
 	if runtime.GOOS != "windows" {
+		if cmd := macNativeWindow(); cmd != nil {
+			return cmd
+		}
 		if cmd := unixAppWindow(); cmd != nil {
 			return cmd
 		}
@@ -368,6 +371,10 @@ func openWindow() *exec.Cmd {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--window" {
+		runNativeWindow(PageURL) // macOS: the app's own window (a second copy of the program)
+		return
+	}
 	afterUpdate := len(os.Args) > 1 && os.Args[1] == "--after-update"
 
 	listener, err := net.Listen("tcp", Address)

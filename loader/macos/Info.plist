@@ -14,5 +14,10 @@
 	<!-- the app's window is a browser window; this part runs in the background (no extra Dock icon) -->
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
+	<!-- the window shows RhyoliteLoader's page from this Mac (http://127.0.0.1) -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key><true/>
+	</dict>
 </dict>
 </plist>

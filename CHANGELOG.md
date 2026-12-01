@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 77)
+
+```diff
+[RhyoliteLoader 1.44.0]
++ macOS: RhyoliteLoader opens in its own app window (WebKit, Safari's engine) with its own Dock icon and
++ menu bar (Quit, Hide, Copy / Paste, Minimise, Zoom, Reload, Close). No browser or Safari tab needed;
++ the window remembers its size and place. Closing it quits RhyoliteLoader, as on Windows. If the window
++ can't open, it falls back to a browser as before
++ Links that open a new window go to your default browser; picking an image (loading screen background) or
++ a script file uses the Mac's Open panel, and the script editor's Save uses the Mac's Save panel
+```
+
 ## 01.12.2026 (Rhyolite, update 76)
 
 ```diff

@@ -85,14 +85,46 @@ func globalSettingsFiles() []string {
 	}
 }
 
-// the Roblox apps installed on a Mac
+// The Roblox player apps on a Mac (where ClientSettings goes): Roblox.app in Applications, the
+// RobloxPlayer.app Roblox keeps in ~/Library/Roblox, and player apps nested inside Roblox.app
 func macRobloxApps() []string {
 	var out []string
-	for _, p := range []string{"/Applications/Roblox.app", filepath.Join(homeDir(), "Applications", "Roblox.app")} {
-		if dirExists(p) {
-			out = append(out, p)
+	seen := map[string]bool{}
+	add := func(app string) {
+		if !seen[app] && dirExists(filepath.Join(app, "Contents", "MacOS")) {
+			seen[app] = true
+			out = append(out, app)
 		}
 	}
+	var look func(dir string, depth int)
+	look = func(dir string, depth int) {
+		entries, err := os.ReadDir(dir)
+		if err != nil || depth > 4 {
+			return
+		}
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			p := filepath.Join(dir, e.Name())
+			if filepath.Ext(e.Name()) == ".app" {
+				name := e.Name()
+				if name == "Roblox.app" || name == "RobloxPlayer.app" {
+					add(p)
+				}
+				look(filepath.Join(p, "Contents", "MacOS"), depth+1) // nested player apps
+				continue
+			}
+			look(p, depth+1)
+		}
+	}
+	for _, p := range []string{"/Applications/Roblox.app", filepath.Join(homeDir(), "Applications", "Roblox.app")} {
+		if dirExists(p) {
+			add(p)
+			look(filepath.Join(p, "Contents", "MacOS"), 1)
+		}
+	}
+	look(filepath.Join(homeDir(), "Library", "Roblox"), 0)
 	return out
 }
 

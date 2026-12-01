@@ -1,13 +1,13 @@
 {
-  "version": "1.42.0",
+  "version": "1.42.1",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "f5b5ee3ae545cb54605fde40453d2a924cbe4f0ae8a58797bfdae698cf4bdf48",
-  "notes": "macOS and Linux support",
+  "sha256": "943cf014b2404f9e31afcb9477f051c013a06f42f0b23892f9d9c2dd9791b89a",
+  "notes": "macOS: Roblox is found wherever it runs from",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "08a9d22f9d87f15c181a2a6f90b8689e233d67eccc091938c1a687e4ed0aa79b", "kind": "zip" },
-    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-Intel.zip", "sha256": "ff236f2f4d34460d9ea00830b334c170ecc330ee7e3e6b6d34f6a30d49316122", "kind": "zip" },
-    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-x64.tar.gz", "sha256": "83d06961ec17e6f02ca2d0d40a4e44f66463b71a6f32ab120cf670eaede4cd56", "kind": "tar.gz" },
-    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "e611f475c8c9ca57efcca8e4676936abdda999a6ccfdc2e76b5ac1557666e742", "kind": "tar.gz" }
+    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4a5e955ddf2d830148dbca836f906211adf60b47bb9ead819687c7ecad61fba0", "kind": "zip" },
+    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-Intel.zip", "sha256": "00da56ef3f5bcd6e7ce47128a943763e3151b7f2233ad408043846961d85f652", "kind": "zip" },
+    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-x64.tar.gz", "sha256": "89411c4542ff7f4e3900ebc6af0c76edc743dc68b6314aebd3229e6ceaf6444e", "kind": "tar.gz" },
+    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "12a8dafd15f26c597daf1be14e2b86b48d8a28f88e211a965d0b23a7fdbfd4e9", "kind": "tar.gz" }
   }
 }

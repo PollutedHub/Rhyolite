@@ -40,7 +40,7 @@ func robloxProcs() []rawProc {
 			continue
 		}
 		comm := strings.Join(f[4:], " ")
-		if filepath.Base(comm) != "RobloxPlayer" {
+		if !isMacRoblox(comm) {
 			continue
 		}
 		pid, _ := strconv.ParseUint(f[0], 10, 32)
@@ -58,3 +58,26 @@ func robloxProcs() []rawProc {
 func coresSupported() bool { return false }
 
 func setCores(pid uint32, cores []int) {} // macOS doesn't let apps pin cores
+
+// The game on a Mac runs as RobloxPlayer (RobloxPlayer.app, which Roblox keeps in
+// ~/Library/Roblox/UnzippedBundle or inside Roblox.app) or inside the Roblox app itself. Its
+// helpers (menu bar item, installer, crash reporter) and Studio aren't games.
+func isMacRoblox(path string) bool {
+	base := filepath.Base(path)
+	switch base {
+	case "RobloxPlayer", "Roblox":
+	default:
+		return false
+	}
+	// (ps gives the full path; just a name is fine too)
+	if base == "Roblox" && strings.Contains(path, "/") && !strings.Contains(path, ".app/Contents/MacOS/") {
+		return false
+	}
+	lower := strings.ToLower(path)
+	for _, skip := range []string{"menubar", "installer", "crash", "studio", "updater"} {
+		if strings.Contains(strings.ToLower(base), skip) || strings.Contains(lower, skip+".app") {
+			return false
+		}
+	}
+	return true
+}

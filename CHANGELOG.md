@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 73)
+
+```diff
+[RhyoliteLoader 1.42.1]
+- macOS: Roblox wasn't found (Launched stayed empty, launching seemed to do nothing). It only looked for
+- RobloxPlayer in one place; Roblox now keeps its player in ~/Library/Roblox (RobloxPlayer.app) or runs
+- games inside the Roblox app itself. Both are found now (its menu bar helper, installer and Studio aren't
+- counted), and graphics settings go into every Roblox player app on the Mac
+```
+
 ## 01.12.2026 (Rhyolite, update 72)
 
 ```diff

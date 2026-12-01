@@ -402,7 +402,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.12" }
+local Bridge = { Running = true, Version = "1.13" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1375,6 +1375,84 @@ local function Run(Source)
     Send({ type = "run", ok = false, text = Failed and ("Script error: " .. Failed) or "No Rhyolite / Obsidian UI showed up" })
 end
 
+--// Script editor in the app: check and execute Luau \\--
+-- "check": compiles only and returns Roblox's own error (with its line). "exec": runs the code; its
+-- print / warn output and errors are sent back to the editor (tagged with the editor's run id).
+local function CompileForEditor(Source)
+    if typeof(loadstring) ~= "function" then
+        return nil, "loadstring isn't available in this executor"
+    end
+    local Ok, Fn, Err = pcall(loadstring, Source, "=Editor")
+    if not Ok then
+        return nil, tostring(Fn)
+    end
+    return Fn, Err and tostring(Err) or nil
+end
+
+local function LineOf(Message)
+    return tonumber(tostring(Message):match(":(%d+):"))
+end
+
+local function CheckForEditor(Data)
+    local Fn, Err = CompileForEditor(tostring(Data.source or ""))
+    Send({ type = "check", tag = Data.tag, ok = Fn ~= nil, error = Err, line = Err and LineOf(Err) or nil })
+end
+
+local function ExecForEditor(Data)
+    local Tag = Data.tag
+    local Fn, Err = CompileForEditor(tostring(Data.source or ""))
+    if not Fn then
+        return Send({ type = "exec", tag = Tag, ok = false, error = Err, line = LineOf(Err) })
+    end
+    -- print / warn also go to the editor's output (and still to Roblox's console)
+    local Sent, Window = 0, os.clock()
+    local function Out(Kind, ...)
+        local Parts = table.pack(...)
+        for Index = 1, Parts.n do
+            Parts[Index] = tostring(Parts[Index])
+        end
+        if os.clock() - Window > 1 then
+            Window, Sent = os.clock(), 0
+        end
+        Sent += 1
+        if Sent <= 120 then -- a print in a fast loop can't flood the app
+            Send({ type = "output", tag = Tag, kind = Kind, text = table.concat(Parts, " ", 1, Parts.n) })
+        end
+    end
+    local Captured = false
+    if typeof(setfenv) == "function" and typeof(getfenv) == "function" then
+        Captured = pcall(function()
+            local Base = getfenv(Fn)
+            local Env = setmetatable({
+                print = function(...)
+                    Out("print", ...)
+                    return print(...)
+                end,
+                warn = function(...)
+                    Out("warn", ...)
+                    return warn(...)
+                end,
+            }, {
+                __index = Base,
+                __newindex = function(_, Key, Value)
+                    Base[Key] = Value
+                end,
+            })
+            setfenv(Fn, Env)
+        end)
+    end
+    Send({ type = "exec", tag = Tag, ok = true, started = true, captured = Captured })
+    local Started = os.clock()
+    task.spawn(function()
+        local Ok, RunError = pcall(Fn)
+        if Ok then
+            Send({ type = "exec", tag = Tag, ok = true, done = true, ms = math.floor((os.clock() - Started) * 1000) })
+        else
+            Send({ type = "exec", tag = Tag, ok = false, done = true, error = tostring(RunError), line = LineOf(RunError) })
+        end
+    end)
+end
+
 --// Player page in the app: walk speed, jump power, noclip \\--
 local RunService = cloneref(game:GetService("RunService"))
 local Mods = { WalkSpeed = nil, JumpPower = nil, Noclip = false, Fly = false }
@@ -2034,6 +2112,10 @@ local function OnMessage(Raw)
     elseif Type == "mirrorInput" then
         LastMirrorInput = os.clock()
         pcall(MirrorInput, Data)
+    elseif Type == "exec" then
+        task.spawn(ExecForEditor, Data)
+    elseif Type == "check" then
+        task.spawn(CheckForEditor, Data)
     elseif Type == "activate" then
         Greet()
     elseif Type == "refresh" then

@@ -286,6 +286,52 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 .opage:hover{opacity:1;border-color:color-mix(in srgb,var(--acc) 60%,var(--out))}
 .opage.on{opacity:1;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);color:var(--acc)}
 .opth{font-size:15px;margin:0 0 4px}
+/* script editor */
+.ed{height:100%;min-height:420px;display:flex;flex-direction:column;border:1px solid var(--out);border-radius:var(--r);overflow:hidden;background:#1e1e1e;color:#d4d4d4}
+.edbar{display:flex;align-items:center;gap:6px;padding:6px;background:#181818;border-bottom:1px solid #2b2b2b}
+.edtabs{display:flex;gap:2px;overflow:auto;min-width:0}
+.edtab{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;background:transparent;color:#9d9d9d;border:1px solid transparent;cursor:pointer;white-space:nowrap;font:inherit;font-size:12px}
+.edtab.on{background:#1e1e1e;color:#fff;border-color:#2b2b2b;box-shadow:inset 0 -2px 0 var(--acc)}
+.edtab:hover{color:#fff}.edadd{font-size:16px;padding:0 9px}
+.edx{background:none;border:0;color:inherit;opacity:.6;cursor:pointer;font-size:14px;padding:0 2px}.edx:hover{opacity:1}
+.edren{height:22px;width:120px;background:#252526;border:1px solid var(--acc);color:#fff;border-radius:4px;padding:0 5px;font:inherit;font-size:12px;outline:0;user-select:text}
+.edbtn{height:28px;padding:0 11px;border-radius:7px;border:1px solid #333;background:#252526;color:#ccc;font:inherit;font-size:12px;cursor:pointer}
+.edbtn:hover{border-color:var(--acc);color:#fff}.edbtn.small{height:22px;font-size:11px}
+.edsel{height:28px;max-width:260px;border-radius:7px;border:1px solid #333;background:#252526;color:#ccc;font:inherit;font-size:12px;padding:0 6px;outline:0}
+.edrun{display:flex;align-items:center;gap:6px;height:28px;padding:0 14px;border-radius:7px;border:0;background:var(--acc);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.edrun svg{width:12px;height:12px}.edrun:hover{filter:brightness(1.1)}.edrun:disabled{opacity:.4;cursor:default}.edrun.busy{animation:edpulse .5s}
+@keyframes edpulse{50%{transform:scale(.95)}}
+.edscroll{flex:1;overflow:auto;position:relative;min-height:0}
+.edrow{display:flex;min-height:100%;min-width:max-content}
+.edgut{position:sticky;left:0;z-index:2;background:#1e1e1e;color:#6e7681;font:13px/20px Consolas,"Cascadia Code",monospace;text-align:right;padding:8px 12px 8px 10px;min-width:48px;user-select:none;border-right:1px solid #262626}
+.edgut .bad{color:#f14c4c}
+.edlayer{position:relative;flex:1;min-width:400px}
+.edhl,.edta{margin:0;padding:8px 40px 8px 10px;font:13px/20px Consolas,"Cascadia Code",monospace;tab-size:4;-moz-tab-size:4;white-space:pre;letter-spacing:0;border:0}
+.edhl{position:relative;pointer-events:none;color:#d4d4d4;min-height:100%}
+.edta{position:absolute;inset:0;width:100%;height:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:#aeafad;overflow:hidden;user-select:text;-webkit-text-fill-color:transparent}
+.edta::selection{background:#264f78;-webkit-text-fill-color:transparent}
+.edcur{position:absolute;left:0;right:0;height:20px;background:rgba(255,255,255,.04);border-top:1px solid #282828;border-bottom:1px solid #282828;pointer-events:none}
+.c-kw{color:#569cd6}.c-ctl{color:#c586c0}.c-con{color:#569cd6}.c-str{color:#ce9178}.c-num{color:#b5cea8}.c-com{color:#6a9955;font-style:italic}
+.c-fn{color:#dcdcaa}.c-glob{color:#4ec9b0}.c-prop{color:#9cdcfe}.c-var{color:#9cdcfe}.c-op{color:#d4d4d4}.c-glob.c-fn{color:#dcdcaa}
+.sq-err{text-decoration:underline wavy #f14c4c;text-decoration-skip-ink:none;text-underline-offset:3px}
+.sq-warn{text-decoration:underline wavy #cca700;text-decoration-skip-ink:none;text-underline-offset:3px}
+.edpop{position:absolute;z-index:5;min-width:220px;max-width:340px;background:#252526;border:1px solid #454545;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.5);padding:3px;font:12px Consolas,monospace}
+.edopt{display:flex;align-items:center;gap:8px;padding:3px 8px;border-radius:4px;cursor:pointer;color:#ccc}
+.edopt.on{background:#04395e;color:#fff}
+.edopt .k{width:16px;height:16px;border-radius:3px;display:grid;place-items:center;font-size:10px;font-weight:700;background:#333;color:#9cdcfe}
+.edopt .k-keyword{color:#c586c0}.edopt .k-method,.edopt .k-function{color:#dcdcaa}.edopt .k-global,.edopt .k-service{color:#4ec9b0}
+.edpanel{height:170px;display:flex;flex-direction:column;border-top:1px solid #2b2b2b;background:#181818}
+.edptabs{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid #262626}
+.edptab{background:none;border:0;color:#8b8b8b;font:inherit;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;cursor:pointer;border-bottom:1px solid transparent}
+.edptab.on{color:#e7e7e7;border-bottom-color:var(--acc)}.edptab.has{color:#f14c4c}.edptab.has.on{color:#f48771}
+.edplist{flex:1;overflow:auto;font:12px/18px Consolas,monospace;padding:4px 0}
+.edempty{color:#6e7681;padding:6px 14px;font-style:italic}
+.edprob{display:flex;gap:8px;padding:2px 14px;cursor:pointer}.edprob:hover{background:#2a2d2e}
+.edprob .ic{color:#f14c4c;width:12px}.edprob.warn .ic{color:#cca700}.edprob .msg{flex:1}.edprob .src{color:#6e7681}
+.edout{display:flex;gap:10px;padding:1px 14px;white-space:pre-wrap;word-break:break-word}.edout .t{color:#6e7681;flex:none}
+.edout.warn .m{color:#cca700}.edout.error .m{color:#f48771;cursor:pointer}.edout.info .m{color:#8b8b8b}.edout.ok .m{color:#89d185}
+.edstatus{display:flex;gap:16px;height:22px;align-items:center;padding:0 10px;background:var(--acc);color:#fff;font-size:11px}
+.edstatus .bad{font-weight:700}
 .dstatus{font-size:12px;padding:8px 12px;border-radius:10px;border:1px solid var(--out);background:var(--main);margin:0 0 8px;max-width:620px;color:#ffb347}
 .dstatus.ok{color:#3ad46a}
 .pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
@@ -336,6 +382,7 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
     <label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="search" placeholder="Search"></label>
     <div class="pill" id="libPill" hidden title="Which loaded UI to show"><select id="libs"></select></div>
     <div class="pill" id="notif" title="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="nbadge" id="nbadge" hidden></span></div>
+    <div class="pill" id="editorBtn" title="Script editor: write Luau and execute it on a linked device"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
     <div class="pill" id="showPill" hidden title="Show or hide the UI inside Roblox"><span>In game</span><div class="row" id="showRow" style="cursor:pointer"><div class="sw"></div></div></div>
     <div class="pill" id="topLoad" title="Load another UI"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Load UI</span></div>
     <div class="pill" id="settings" title="Settings: games, groups, launch Roblox"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
@@ -367,6 +414,7 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 <div class="toast" id="toast"></div>
 <div id="padHL"></div><div id="padCur"></div>
 
+<script src="editor.js"></script>
 <script>
 "use strict";
 const BRIDGE = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua"))()';
@@ -444,13 +492,14 @@ function handle(m) {
       if (S.version && S.version !== m.version) { sessionStorage.setItem("justUpdated", m.version); sessionStorage.setItem("justUpdatedNotes", (N.update && N.update.notes) || ""); location.reload(); return; }
       S.version = m.version; $("#ver").textContent = "v" + m.version; break;
     case "update": onUpdate(m); break;
+    case "exec": case "check": case "output": Editor.onMessage(m); break;
     case "devices":
-      S.devices = m.devices || []; S.lanOn = !!m.lan;
+      S.devices = m.devices || []; S.lanOn = !!m.lan; Editor.devicesChanged();
       if (!$("#settingsPanel").hidden && S.settingsTab === "options" && S.optPage === "devices") renderSettings();
       break;
     case "run":
       setRun(m.ok ? (m.pending ? "busy" : "ok") : "err", m.text);
-      if (m.ok && !m.pending) { S.view = "ui"; renderAll(); }
+      if (m.ok && !m.pending && S.view !== "editor") { S.view = "ui"; renderAll(); }
       break;
     case "error": toast(m.text); setRun("err", m.text); break;
   }
@@ -460,6 +509,7 @@ $("#showRow").onclick = () => { const on = !$("#showRow").classList.contains("on
 $("#libs").onchange = e => send({ type: "select", id: Number(e.target.value) });
 $("#openLoader").onclick = () => { S.view = S.view === "loader" && (S.layout || S.mirror) ? "ui" : "loader"; renderAll(); };
 $("#topLoad").onclick = () => $("#openLoader").onclick();
+$("#editorBtn").onclick = () => { S.view = S.view === "editor" ? (S.layout || S.mirror ? "ui" : "loader") : "editor"; renderAll(); };
 $("#checkUpd").onclick = e => { e.preventDefault(); toast("Checking for updates..."); fetch("/check-update", { method: "POST", headers: { "X-Rhyolite": "1" } }).catch(() => toast("Couldn't check")); };
 $("#conn").onclick = () => {
   if (!S.game) return toast("Roblox isn't connected yet");
@@ -522,6 +572,7 @@ function appActivity() {
     return ["Changing Settings", ""];
   }
   if (S.view === "player") return ["Changing player settings", ""];
+  if (S.view === "editor") return ["Writing a script", Editor.activity()];
   if (S.view === "loader" || !(S.layout || S.mirror)) return ["Using Rhyolite", ""];
   if (S.mode === "mirror" && S.mirror) return ["Using Rhyolite", clean(S.mirror.title || "")];
   const tab = S.tab || "";
@@ -543,7 +594,7 @@ function reportActivity(force) {
 }
 setInterval(() => reportActivity(false), 1500);
 function renderAll() { $(".app").classList.toggle("full", S.mode === "mirror" && S.view === "ui" && !!S.mirror);
-  $("#conn").classList.toggle("on", S.view === "player"); renderSide(); renderContent(); icons(); }
+  $("#conn").classList.toggle("on", S.view === "player"); $("#editorBtn").classList.toggle("on", S.view === "editor"); renderSide(); renderContent(); icons(); }
 function renderSide() {
   const side = $("#side"); [...side.querySelectorAll(".tabb")].forEach(b => b.remove());
   const grow = side.querySelector(".grow");
@@ -571,6 +622,8 @@ function renderSide() {
 function renderContent() {
   const c = $("#cont"); c.innerHTML = ""; S.updaters = {}; closeMenu(); views = new Set();
   if (S.view === "player") return renderPlayer();
+  if (S.view === "editor") return Editor.render(c);
+  Editor.closed();
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
@@ -1343,16 +1396,7 @@ function discordSettings(m) {
     st = j.settings; box.innerHTML = "";
     box.append(switchRow("Show what I'm doing on Discord", "Your Discord profile shows the Roblox game you're playing, or what you're doing in Roblox Studio", st.enabled, v => { st.enabled = v; save(); }));
     if (!st.enabled) return;
-    const idRow = el("div", "pair"); idRow.style.marginTop = "0";
-    const inp = el("input"); inp.placeholder = j.hasDefault ? "Optional: your own Discord Application ID" : "Discord Application ID (numbers)"; inp.value = st.appId || "";
-    inp.style.cssText = "flex:1;min-width:220px;height:34px;border-radius:9px;border:1px solid var(--out);background:var(--main);color:inherit;padding:0 10px;outline:0;user-select:text";
-    const sv = el("button", "btn", "Save"); sv.style.cssText = "height:34px;flex:none";
-    sv.onclick = () => { st.appId = inp.value.trim(); if (st.appId && !/^\d{15,22}$/.test(st.appId)) return toast("That isn't an Application ID (it's a long number)"); save(); toast(st.appId ? "Saved" : "Using RhyoliteLoader's Discord app"); };
-    inp.onkeydown = e => { if (e.key === "Enter") sv.click(); };
-    idRow.append(inp, sv); box.append(idRow);
-    const how = el("div", "note");
-    how.innerHTML = j.hasDefault ? "Works straight away with RhyoliteLoader's own Discord app; just keep the Discord app open on this PC. Only paste an Application ID above if you want your own app's name to show instead." : "<b>Getting an Application ID</b> (once, free): open <b>discord.com/developers/applications</b>, press <b>New Application</b>, and name it what Discord should say you're playing (e.g. <b>Roblox</b>). Copy the <b>Application ID</b> from its General Information page and paste it above. Keep the Discord app open on this PC.";
-    how.style.margin = "4px 0 10px"; box.append(how);
+    const how = el("div", "muted", "Uses RhyoliteLoader's own Discord app; just keep the Discord app open on this PC."); how.style.margin = "2px 0 8px"; box.append(how);
     const status = el("div", "dstatus", j.status || "Starting..."); status.id = "dStatus"; box.append(status);
     const tip = el("div", "muted", "Nothing on your Discord profile? In Discord: User Settings > Activity Privacy > turn on \"Share my activity\" (\"Display current activity as a status message\"). Your own profile can take a few seconds to update.");
     tip.style.marginBottom = "10px"; box.append(tip);

@@ -76,11 +76,8 @@ func defaultDiscordID() string {
 	return defaultDiscord.id
 }
 
-// the Application ID in use: yours if you set one, otherwise RhyoliteLoader's
+// the Application ID in use: RhyoliteLoader's own Discord app
 func (s DiscordSettings) appID() string {
-	if appIDPattern.MatchString(s.AppID) {
-		return s.AppID
-	}
 	return defaultDiscordID()
 }
 
@@ -645,7 +642,7 @@ func watchDiscord() {
 				discord.Unlock()
 			}
 			if s.Enabled {
-				setDiscordStatus("Waiting for RhyoliteLoader's Discord app (or paste your own Application ID)")
+				setDiscordStatus("Waiting for RhyoliteLoader's Discord app")
 			} else {
 				setDiscordStatus("Off")
 			}

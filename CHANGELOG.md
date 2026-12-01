@@ -1,3 +1,22 @@
+## 01.12.2026 (Rhyolite, update 49)
+
+```diff
+[RhyoliteLoader 1.26.0]
++ Script editor (the notepad icon next to the bell): write Luau and press Execute (Ctrl+Enter / F5) to run it on
++ the linked device you pick (this PC, a phone, another computer)
++ VS Code style: colours, line numbers, current line, auto-indent, "end" added after then / do / function,
++ end / else line up by themselves, bracket and quote pairs, Ctrl+/ comments, Tab / Shift+Tab indent,
++ suggestions (Roblox globals, services in GetService, methods after ":", math. / string. / task. ...)
++ Problems: a quick check while typing (missing end / then / do / brackets, != && || !, = in an if), then Roblox's
++ own Luau compiler on the device for the exact error; red squiggles, the line number goes red, click to jump
++ Output: print / warn from the script, the time it took, and errors while running (with the line)
++ Several scripts in tabs (double-click to rename), Open / Save .lua files; everything saves by itself
+- Removed the optional Discord Application ID box (RhyoliteLoader's own Discord app is always used)
+
+[Remote Bridge 1.13]
++ Checks and runs code from the script editor, and sends its print / warn output back
+```
+
 ## 01.12.2026 (Rhyolite, update 48)
 
 ```diff

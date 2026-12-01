@@ -1,7 +1,7 @@
 {
-  "version": "1.25.0",
+  "version": "1.26.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "f133d2f145ac9c95de137e8f6472c3097c63461612f6baceb88a2dc6d0c70891",
-  "notes": "Fixes Discord Rich Presence not showing on Windows",
+  "sha256": "7143f12b25f4724e0aff1fceda12700049318bcbe90176b06109fd10bdff988b",
+  "notes": "Script editor: write Luau and execute it on a linked device",
   "discordAppId": "1577298871292403802"
 }

@@ -116,6 +116,18 @@ func (h *Hub) handleGame(conn *WSConn, remote bool, addr string) {
 		if head.Type == "loaded" || (head.Type == "hello" && dev.Loaded) {
 			noteBridgeLoaded(dev.Place)
 		}
+		if head.Type == "exec" || head.Type == "check" || head.Type == "output" {
+			// script editor replies: from any device, marked with which one
+			var m map[string]any
+			if json.Unmarshal(msg, &m) == nil {
+				m["device"] = dev.ID
+				if b, err := json.Marshal(m); err == nil {
+					h.broadcast(b)
+				}
+			}
+			h.mu.Unlock()
+			continue
+		}
 		if h.game != conn {
 			h.mu.Unlock()
 			continue // not the one shown: only its device details are kept
@@ -188,10 +200,36 @@ func (h *Hub) handleUI(conn *WSConn) {
 			break
 		}
 		var head struct {
-			Type string `json:"type"`
-			ID   int    `json:"id"`
+			Type   string `json:"type"`
+			ID     int    `json:"id"`
+			Device int    `json:"device"`
+			Source string `json:"source"`
+			Tag    string `json:"tag"`
 		}
 		json.Unmarshal(msg, &head)
+		if head.Type == "execute" || head.Type == "check" {
+			// script editor: to the device picked in the editor (or the one shown)
+			h.mu.Lock()
+			var target *WSConn
+			for c, d := range h.devices {
+				if d.ID == head.Device || (head.Device == 0 && c == h.game) {
+					target = c
+				}
+			}
+			h.mu.Unlock()
+			if target == nil {
+				b, _ := json.Marshal(map[string]any{"type": "exec", "tag": head.Tag, "ok": false, "error": "That device isn't connected any more", "device": head.Device, "check": head.Type == "check"})
+				conn.WriteText(b)
+				continue
+			}
+			kind := "exec"
+			if head.Type == "check" {
+				kind = "check"
+			}
+			b, _ := json.Marshal(map[string]any{"type": kind, "source": head.Source, "tag": head.Tag})
+			target.WriteText(b)
+			continue
+		}
 		if head.Type == "useDevice" {
 			h.mu.Lock()
 			for c, d := range h.devices {

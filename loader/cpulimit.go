@@ -76,24 +76,60 @@ func autoCPUOf(pid uint32) (cores, fps int, on bool) {
 	return 0, 0, false
 }
 
-// can the CPU limiter cap this Roblox's FPS (a bridge with setfpscap in it)
-func fpsLever(pid uint32) bool {
-	user := accountOf(pid)
-	if user == 0 || theHub == nil {
-		return false
+// the account whose bridge steers this Roblox: its own, or the only bridge on this computer
+// (a Mac's Roblox app and its player both count as Roblox, so which one the bridge is in isn't
+// always known)
+func leverUser(pid uint32) int64 {
+	if user := accountOf(pid); user != 0 {
+		return user
+	}
+	if theHub == nil {
+		return 0
 	}
 	theHub.mu.Lock()
 	defer theHub.mu.Unlock()
+	var only int64
 	for _, d := range theHub.devices {
-		if d.UserID == user && !d.Remote && d.FpsCap {
-			return true
+		if d.Remote || d.UserID == 0 {
+			continue
 		}
+		if only != 0 && only != d.UserID {
+			return 0
+		}
+		only = d.UserID
 	}
-	return false
+	return only
 }
 
+// why the FPS can't be steered: "" (it can), "bridge" (no bridge in it), "fpscap" (its executor
+// can't cap FPS)
+func leverState(pid uint32) string {
+	user := leverUser(pid)
+	if user == 0 || theHub == nil {
+		return "bridge"
+	}
+	theHub.mu.Lock()
+	defer theHub.mu.Unlock()
+	found := false
+	for _, d := range theHub.devices {
+		if d.UserID == user && !d.Remote {
+			found = true
+			if d.FpsCap {
+				return ""
+			}
+		}
+	}
+	if found {
+		return "fpscap"
+	}
+	return "bridge"
+}
+
+// can the CPU limiter cap this Roblox's FPS (a bridge with setfpscap in it)
+func fpsLever(pid uint32) bool { return leverState(pid) == "" }
+
 func sendCPUFps(pid uint32, a *autoCPU, fps int) {
-	user := accountOf(pid)
+	user := leverUser(pid)
 	if user == 0 || theHub == nil {
 		return
 	}

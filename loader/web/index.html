@@ -1582,7 +1582,7 @@ function tabLaunched(m) {
     const seen = new Set();
     procs.forEach((p, index) => {
       seen.add(p.pid);
-      const { started, ram, cpu, autoNote, autoCores, autoFps, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
+      const { started, ram, cpu, autoNote, autoCores, autoFps, autoWhy, fps, focused, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
       let item = cards.get(p.pid);
       if (item && item.sig === sig) { item.el.updateStats(p); }
       else { const c = procCard(p, procs.length); if (item) item.el.replaceWith(c); else grid.append(c); item = { el: c, sig }; cards.set(p.pid, item); }
@@ -1666,6 +1666,7 @@ function limiterPanel(p) {
   let d = limDraft[p.pid];
   if (d && JSON.stringify(d) === JSON.stringify(server)) { delete limDraft[p.pid]; d = null; }
   const st = d ? { ...d, cores: [...d.cores] } : server;
+  if (!F().cores && st.mode !== "auto") st.mode = "auto"; // (Smooth / Strict aren't possible here)
   let timer = null;
   const apply = (msg) => {
     limDraft[p.pid] = { ...st, cores: [...st.cores] };
@@ -1687,11 +1688,17 @@ function limiterPanel(p) {
   const cores = p.coreCount || 8;
   const cpuText = () => {
     let t = st.cpu ? st.cpu + "%" : "None";
-    if (st.cpu && st.mode === "smooth" && !st.cores.length) { const n = Math.max(1, Math.ceil(st.cpu * cores / 100)); t += ` · ${n} of ${cores} cores`; }
-    if (st.cpu && st.mode === "auto" && p.cpuMode === "auto" && p.autoCores) t += ` · now ${p.autoCores} cores` + (p.autoFps ? `, ${p.autoFps} FPS` : "");
+    if (st.cpu && st.mode === "smooth" && !st.cores.length && F().cores) { const n = Math.max(1, Math.ceil(st.cpu * cores / 100)); t += ` · ${n} of ${cores} cores`; }
+    if (st.cpu && st.mode === "auto" && p.cpuMode === "auto") {
+      const now = [F().cores && p.autoCores ? p.autoCores + " cores" : "", p.autoFps ? p.autoFps + " FPS" : ""].filter(Boolean).join(", ");
+      if (now) t += " · now " + now;
+      // why it can't steer the FPS (the only way on a Mac)
+      if (p.autoWhy === "bridge") t += F().cores ? " · FPS needs the bridge" : " · needs the bridge in this Roblox";
+      if (p.autoWhy === "fpscap") t += " · your executor can't cap FPS";
+    }
     cpuL.lastChild.textContent = t;
   };
-  panel.updateAuto = q => { p.autoCores = q.autoCores; p.autoFps = q.autoFps; cpuText(); };
+  panel.updateAuto = q => { p.autoCores = q.autoCores; p.autoFps = q.autoFps; p.autoWhy = q.autoWhy; cpuText(); };
   cpu.oninput = () => { st.cpu = +cpu.value; cpuText(); }; cpu.onchange = () => apply(st.cpu ? "CPU limit set" : "CPU limit off"); cpuText();
   // style
   const seg = (options, value, pick) => {

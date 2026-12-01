@@ -331,9 +331,19 @@ func matchByBridge(procs []Proc) {
 		procs[i].UserID = user
 		setPidUser(procs[i].PID, user)
 	}
-	if len(missing) == 1 && len(free) == 1 {
-		assign(missing[0], free[0].user)
-		return
+	if len(free) == 1 {
+		// one bridge, several Roblox without an account (a Mac's Roblox app + its player): the game
+		// is the one using the most memory
+		best := missing[0]
+		for _, i := range missing {
+			if procs[i].RAM > procs[best].RAM {
+				best = i
+			}
+		}
+		if len(missing) == 1 || procs[best].PlaceID == 0 || procs[best].PlaceID == free[0].place {
+			assign(best, free[0].user)
+			return
+		}
 	}
 	for _, i := range missing {
 		var hit []int64

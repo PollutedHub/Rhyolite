@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 74)
+
+```diff
+[RhyoliteLoader 1.42.2]
+- macOS: the CPU limiter (Auto) did nothing with the bridge connected. A Mac's Roblox app and its player
+- both count as Roblox, so the bridge couldn't be matched to the game and the FPS was never lowered. With
+- one bridge on the computer it's now used for the game (the Roblox using the most memory)
+- The CPU limit line showed cores on a Mac ("0 cores"); cores only show where they can be chosen
++ CPU limit says why Auto can't work when it can't: "needs the bridge in this Roblox" or "your executor
++ can't cap FPS"
+```
+
 ## 01.12.2026 (Rhyolite, update 73)
 
 ```diff

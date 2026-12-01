@@ -392,7 +392,8 @@ type Proc struct {
 	FPS        int    `json:"fps,omitempty"`       // live, from the bridge in it
 	AutoCores  int    `json:"autoCores,omitempty"` // CPU limiter Auto: cores / FPS cap it has now
 	AutoFps    int    `json:"autoFps,omitempty"`
-	Bridge     bool   `json:"bridge,omitempty"` // a bridge is connected in it
+	AutoWhy    string `json:"autoWhy,omitempty"` // Auto can't steer the FPS: "bridge" / "fpscap"
+	Bridge     bool   `json:"bridge,omitempty"`  // a bridge is connected in it
 }
 
 type procLimit struct {
@@ -447,7 +448,11 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
 		procs[i].No3D = isNo3D(procs[i].PID)
 		procs[i].HasWindow = hasGameWindow(procs[i].PID)
-		procs[i].AutoCores, procs[i].AutoFps, _ = autoCPUOf(procs[i].PID)
+		var autoOn bool
+		procs[i].AutoCores, procs[i].AutoFps, autoOn = autoCPUOf(procs[i].PID)
+		if autoOn {
+			procs[i].AutoWhy = leverState(procs[i].PID)
+		}
 		procs[i].Bridge = procs[i].UserID != 0 && hasBridge(procs[i].PID)
 	}
 	json.NewEncoder(w).Encode(map[string]any{"procs": procs})

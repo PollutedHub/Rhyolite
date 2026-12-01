@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 24)
+
+```diff
++ RhyoliteLoader 1.6.0: the app's OffLoad tabs show the loaded UI inside their groupbox (live, clickable),
++ like in game; the separate live view is still there
++ Images Roblox won't hand out (toggle tracks, knobs, pills) are drawn as coloured rounded shapes
++ Ctrl+click a part of a live view to see what it's made of (with a Copy button)
++ Bridge 1.6: shows its version in the app's footer
+```
+
 ## 01.12.2026 (Rhyolite, update 23)
 
 ```diff

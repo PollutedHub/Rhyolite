@@ -38,12 +38,13 @@ type Hub struct {
 	libs     []byte
 	layout   []byte
 	update   []byte
+	mirrors  map[string][]byte // live views by id
 	values   map[string]json.RawMessage
 	lastSeen time.Time
 }
 
 func NewHub() *Hub {
-	return &Hub{uis: map[*WSConn]bool{}, values: map[string]json.RawMessage{}, lastSeen: time.Now()}
+	return &Hub{uis: map[*WSConn]bool{}, values: map[string]json.RawMessage{}, mirrors: map[string][]byte{}, lastSeen: time.Now()}
 }
 
 func (h *Hub) broadcast(msg []byte) {
@@ -65,6 +66,7 @@ func (h *Hub) handleGame(conn *WSConn) {
 	h.game = conn
 	h.hello, h.libs, h.layout = nil, nil, nil
 	h.values = map[string]json.RawMessage{}
+	h.mirrors = map[string][]byte{}
 	h.broadcast(status(true))
 	h.mu.Unlock()
 
@@ -75,6 +77,7 @@ func (h *Hub) handleGame(conn *WSConn) {
 		}
 		var head struct {
 			Type   string                     `json:"type"`
+			ID     json.RawMessage            `json:"id"`
 			Values map[string]json.RawMessage `json:"values"`
 		}
 		if json.Unmarshal(msg, &head) != nil {
@@ -86,9 +89,11 @@ func (h *Hub) handleGame(conn *WSConn) {
 			h.hello = msg
 		case "libs":
 			h.libs = msg
-		case "layout", "mirror":
+		case "layout":
 			h.layout = msg
 			h.values = map[string]json.RawMessage{}
+		case "mirror":
+			h.mirrors[string(head.ID)] = msg
 		case "values":
 			for k, v := range head.Values {
 				h.values[k] = v
@@ -121,6 +126,9 @@ func (h *Hub) handleUI(conn *WSConn) {
 	if len(h.values) > 0 {
 		b, _ := json.Marshal(map[string]any{"type": "values", "values": h.values})
 		conn.WriteText(b)
+	}
+	for _, m := range h.mirrors {
+		conn.WriteText(m)
 	}
 	h.mu.Unlock()
 

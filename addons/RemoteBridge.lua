@@ -33,7 +33,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true }
+local Bridge = { Running = true, Version = "1.6" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -437,8 +437,10 @@ local function SendMouse(Point, Down, Move)
     if not VirtualInputManager then
         return false
     end
-    if typeof(Selected and Selected.Lib) == "table" then
-        Selected.Lib.IgnoreMouseUntil = os.clock() + 0.5 -- don't switch the controller cursor off
+    for _, Entry in Libs do
+        if Entry.Kind == "lib" then
+            Entry.Lib.IgnoreMouseUntil = os.clock() + 0.5 -- don't switch the controller cursor off
+        end
     end
     local Inset = GuiService:GetGuiInset()
     return pcall(function()
@@ -501,6 +503,13 @@ end
 
 local function MirrorInput(Data)
     local Entry = Selected
+    if Data.e then
+        for _, Other in Libs do
+            if Other.Id == Data.e then
+                Entry = Other
+            end
+        end
+    end
     if not Entry or Entry.Kind ~= "mirror" then
         return
     end
@@ -535,8 +544,8 @@ local function MirrorInput(Data)
     local Scale = MirrorScale(Main)
     local Point = Main.AbsolutePosition + Vector2.new(tonumber(Data.x) or 0, tonumber(Data.y) or 0) * Scale
     -- the loaded UI's ScreenGui may not leave room for the top bar; mouse events want our space
-    if typeof(Selected.Lib) == "table" and Selected.Lib.ToOurSpace then
-        local Ok, Ours = pcall(Selected.Lib.ToOurSpace, Selected.Lib, Main)
+    if typeof(Entry.Lib) == "table" and Entry.Lib.ToOurSpace then
+        local Ok, Ours = pcall(Entry.Lib.ToOurSpace, Entry.Lib, Main)
         if Ok then
             Point = Ours + Vector2.new(tonumber(Data.x) or 0, tonumber(Data.y) or 0) * Scale
         end
@@ -768,6 +777,14 @@ local function BuildLayout(Lib)
         return Out
     end
 
+    -- groupbox -> live view entry id (UI Loader)
+    local Embeds = {}
+    for _, Entry in Libs do
+        if Entry.Kind == "mirror" and Entry.Lib == Lib and Entry.State.Groupbox and Entry.State.Docked ~= false then
+            Embeds[Entry.State.Groupbox] = Entry.Id
+        end
+    end
+
     local Tabs = {}
     for Name, Tab in Lib.Tabs do
         local Button = Tab.Button
@@ -782,6 +799,7 @@ local function BuildLayout(Lib)
                         side = (Left and Holder:IsDescendantOf(Left)) and 1 or 2,
                         y = Position(Holder).Y,
                         elements = BoxElements(Groupbox, Groupbox.Container),
+                        embed = Embeds[Groupbox],
                     })
                 end
             end
@@ -834,30 +852,40 @@ local function BuildLayout(Lib)
     return Layout, Values
 end
 
-local LastMirror = 0
 local LastMirrorInput = 0 -- updates come faster for a moment after you click in a live view
 local function MirrorActive()
     return os.clock() - LastMirrorInput < 2
 end
+
+local function SyncMirror(Entry)
+    if os.clock() - (Entry.LastSent or 0) < (MirrorActive() and 0.03 or 0.15) then
+        return
+    end
+    Entry.LastSent = os.clock()
+    local Ok, Snapshot = pcall(MirrorSnapshot, Entry)
+    if not Ok or not Snapshot then
+        return
+    end
+    local Signature = HttpService:JSONEncode(Snapshot)
+    if Signature ~= Entry.Signature then
+        Entry.Signature = Signature
+        Send({ type = "mirror", id = Entry.Id, mirror = Snapshot })
+    end
+end
+
 local function Sync()
     if not Selected then
         return
     end
     if Selected.Kind == "mirror" then
-        if os.clock() - LastMirror < (MirrorActive() and 0.03 or 0.15) then
-            return
-        end
-        LastMirror = os.clock()
-        local Ok, Snapshot = pcall(MirrorSnapshot, Selected)
-        if not Ok then
-            return
-        end
-        local Signature = HttpService:JSONEncode(Snapshot)
-        if Signature ~= LastSignature then
-            LastSignature = Signature
-            Send({ type = "mirror", id = Selected.Id, mirror = Snapshot })
-        end
+        SyncMirror(Selected)
         return
+    end
+    -- UIs in the selected Rhyolite UI's OffLoad tabs are shown inside its groupboxes in the app too
+    for _, Entry in Libs do
+        if Entry.Kind == "mirror" and Entry.Lib == Selected.Lib then
+            SyncMirror(Entry)
+        end
     end
     local Lib = Selected.Lib
     local Ok, Layout, Values = pcall(BuildLayout, Lib)
@@ -976,6 +1004,90 @@ local function Run(Source)
     Send({ type = "run", ok = false, text = Failed and ("Script error: " .. Failed) or "No Rhyolite / Obsidian UI showed up" })
 end
 
+-- Ctrl+click in a live view: what that part is made of, to paste when something looks wrong
+local function Describe(Inst, Depth, Lines, Indent)
+    if #Lines > 220 then
+        return
+    end
+    local Parts = { Indent .. Inst.ClassName .. ' "' .. Inst.Name .. '"' }
+    local function Add(Name, Value)
+        table.insert(Parts, Name .. "=" .. tostring(Value))
+    end
+    pcall(function()
+        if Inst:IsA("GuiObject") then
+            Add("Visible", Inst.Visible)
+            Add("AbsSize", math.floor(Inst.AbsoluteSize.X) .. "x" .. math.floor(Inst.AbsoluteSize.Y))
+            Add("Bg", Inst.BackgroundColor3:ToHex() .. "@" .. Round(Inst.BackgroundTransparency))
+            Add("Z", Inst.ZIndex)
+            if Inst.ClipsDescendants then
+                Add("Clips", true)
+            end
+        end
+        if Inst:IsA("ImageLabel") or Inst:IsA("ImageButton") then
+            Add("Image", Inst.Image)
+            Add("Tint", Inst.ImageColor3:ToHex() .. "@" .. Round(Inst.ImageTransparency))
+            Add("Scale", Inst.ScaleType.Name)
+            if Inst.ImageRectSize.X > 0 then
+                Add("Rect", tostring(Inst.ImageRectOffset) .. "+" .. tostring(Inst.ImageRectSize))
+            end
+        end
+        if Inst:IsA("TextLabel") or Inst:IsA("TextButton") or Inst:IsA("TextBox") then
+            Add("Text", string.format("%q", Inst.Text:sub(1, 40)))
+            Add("TextSize", Inst.TextSize)
+        end
+        if Inst:IsA("ScrollingFrame") then
+            Add("Bar", Inst.ScrollBarThickness .. "@" .. Round(Inst.ScrollBarImageTransparency) .. " " .. Inst.ScrollBarImageColor3:ToHex())
+            Add("Canvas", tostring(Inst.AbsoluteCanvasSize))
+            Add("Window", tostring(Inst.AbsoluteWindowSize))
+        end
+        if Inst:IsA("CanvasGroup") then
+            Add("Group", Inst.GroupColor3:ToHex() .. "@" .. Round(Inst.GroupTransparency))
+        end
+        if Inst:IsA("UIStroke") then
+            Add("Stroke", Inst.Color:ToHex() .. "@" .. Round(Inst.Transparency) .. " " .. Inst.Thickness .. " " .. Inst.ApplyStrokeMode.Name)
+        end
+        if Inst:IsA("UIGradient") then
+            local C, T = {}, {}
+            for _, K in Inst.Color.Keypoints do
+                table.insert(C, Round(K.Time) .. ":" .. K.Value:ToHex())
+            end
+            for _, K in Inst.Transparency.Keypoints do
+                table.insert(T, Round(K.Time) .. ":" .. Round(K.Value))
+            end
+            Add("Colors", table.concat(C, ","))
+            Add("Fade", table.concat(T, ","))
+            Add("Rot", Inst.Rotation)
+            Add("Offset", tostring(Inst.Offset))
+        end
+        if Inst:IsA("UIScale") then
+            Add("Scale", Inst.Scale)
+        end
+    end)
+    table.insert(Lines, table.concat(Parts, " "))
+    if Depth > 0 then
+        for _, Child in Inst:GetChildren() do
+            Describe(Child, Depth - 1, Lines, Indent .. "  ")
+        end
+    end
+end
+
+local function Inspect(Data)
+    local Entry
+    for _, Other in Libs do
+        if Other.Id == Data.e then
+            Entry = Other
+        end
+    end
+    local Inst = Entry and Entry.Nodes and Entry.Nodes[Data.id]
+    if not Inst then
+        return Send({ type = "inspect", text = "Couldn't find that part (it may have changed). Try again." })
+    end
+    local Start = Inst.Parent and Inst.Parent ~= Entry.State.Main.Parent and Inst.Parent or Inst
+    local Lines = { "Rhyolite bridge " .. Bridge.Version .. " · " .. tostring(Entry.State.Title) .. " · clicked: " .. Inst:GetFullName() }
+    Describe(Start, 3, Lines, "")
+    Send({ type = "inspect", text = table.concat(Lines, "\n") })
+end
+
 local function OnMessage(Raw)
     local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Raw)
     if not Ok or typeof(Data) ~= "table" then
@@ -994,13 +1106,19 @@ local function OnMessage(Raw)
                 Selected = Entry
                 LastSignature = nil
             end
+            Entry.Signature = nil
         end
         SendLibs()
+    elseif Type == "inspect" then
+        pcall(Inspect, Data)
     elseif Type == "mirrorInput" then
         LastMirrorInput = os.clock()
         pcall(MirrorInput, Data)
     elseif Type == "refresh" then
         LastSignature = nil
+        for _, Entry in Libs do
+            Entry.Signature = nil
+        end
         SendLibs()
     elseif Type == "showInGame" and Selected and Selected.Lib then
         pcall(function()
@@ -1032,8 +1150,12 @@ local function TryConnect()
         player = Player and Player.Name or "?",
         display = Player and Player.DisplayName or "?",
         place = game.PlaceId,
+        bridge = Bridge.Version,
     })
     LastSignature = nil
+    for _, Entry in Libs do
+        Entry.Signature = nil
+    end
     SendLibs()
     return true
 end

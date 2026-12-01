@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "bf2360bec490ef54de59f178d081885f41c65d62a751a758081102d5c163f411",
-  "notes": "Live view: gradient fades, CanvasGroups, scrollbars"
+  "sha256": "f53705a97506fe39cff1962c766f0c6a97db5271de7e4f7cf5dd8aa99b2e95ae",
+  "notes": "Live view inside OffLoad tabs, image fallbacks, inspector"
 }

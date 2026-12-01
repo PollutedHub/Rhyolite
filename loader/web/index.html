@@ -40,6 +40,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start}
 .col{display:flex;flex-direction:column;gap:6px;min-width:0}
 @media (max-width:640px){.cols{grid-template-columns:1fr}}
+.cols.one{grid-template-columns:1fr}.cols.one .col:empty{display:none}
 .gb{background:var(--bg);border:1px solid var(--out);border-radius:var(--r);overflow:hidden}
 .gb header{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;font-size:15px;border-bottom:1px solid var(--out);cursor:pointer}
 .gb header .ar{margin-left:auto;transition:transform .15s}
@@ -103,6 +104,11 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .mn img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
 .medit{position:absolute;z-index:100000;background:var(--main);border:1px solid var(--acc);border-radius:4px;outline:0;padding:0 4px}
 .mnote{text-align:center;opacity:.45;font-size:11px;margin-top:6px}
+.insp{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:flex;align-items:center;justify-content:center}
+.inspbox{width:min(900px,92vw);max-height:84vh;background:var(--bg);border:1px solid var(--out);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.insphead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--out)}.insphead b{flex:1}
+.inspbox pre{margin:0;padding:10px 12px;overflow:auto;font-size:11px;line-height:1.45;user-select:text;white-space:pre}
+.gb .mwrap{padding:0}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--out);border-radius:3px}
 </style>
 </head>
@@ -134,7 +140,7 @@ const clean = s => String(s ?? "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<")
 const check = '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
 const chevron = '<svg class="i ar" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>';
 
-const S = { ws: null, game: false, layout: null, values: {}, tab: null, libs: [], selected: null, view: "loader", updaters: {}, closed: {}, player: null, search: "", runState: null };
+const S = { mirrors: {}, ws: null, game: false, layout: null, values: {}, tab: null, libs: [], selected: null, view: "loader", updaters: {}, closed: {}, player: null, search: "", runState: null };
 try { S.closed = JSON.parse(localStorage.getItem("closed") || "{}"); } catch {}
 
 function toast(text) { const t = $("#toast"); t.textContent = text; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
@@ -150,7 +156,7 @@ function connect() {
 function updateConn() {
   $("#dot").classList.toggle("on", S.game);
   $("#connText").textContent = S.game ? (S.player ? "@" + S.player : "Connected") : "Waiting for Roblox";
-  $("#footInfo").textContent = S.game ? "connected to Roblox" : "run the bridge line in your executor";
+  $("#footInfo").textContent = S.game ? "connected to Roblox" + (S.bridge ? " · bridge " + S.bridge : " · old bridge, run it again") : "run the bridge line in your executor";
   $("#libPill").hidden = !S.game || S.libs.length < 2;
   $("#showPill").hidden = !S.game || !S.layout || S.mode === "mirror";
   if (S.view === "loader") renderLoader();
@@ -161,9 +167,10 @@ function handle(m) {
       S.game = !!m.connected;
       if (!S.game) { S.layout = null; S.libs = []; S.view = "loader"; renderAll(); }
       updateConn(); break;
-    case "hello": S.player = m.player; updateConn(); break;
+    case "hello": S.player = m.player; S.bridge = m.bridge; updateConn(); break;
     case "libs":
       S.libs = m.libs || []; S.selected = m.selected;
+      { const sel2 = S.libs.find(l => l.id === S.selected); if (sel2 && sel2.kind !== "mirror" && S.mode === "mirror") { S.mode = "layout"; S.mirror = null; renderAll(); } }
       const sel = $("#libs"); sel.innerHTML = "";
       for (const l of S.libs) { const o = el("option", null, clean(l.title)); o.value = l.id; if (l.id === S.selected) o.selected = true; sel.append(o); }
       if (!S.libs.length) { S.layout = null; S.view = "loader"; renderAll(); }
@@ -181,12 +188,15 @@ function handle(m) {
       break;
     case "shown": setShown(m.shown); break;
     case "mirror": {
+      S.mirrors[m.id] = m.mirror;
+      if (m.id !== S.selected) { updateViews(m.id); break; } // shown inside an OffLoad groupbox
       const first = S.mode !== "mirror" || !S.mirror;
       S.mode = "mirror"; S.mirror = m.mirror;
       if (first || runKind === "busy" || !S.layout && S.view === "loader") S.view = "ui";
-      if (first || !updateMirror()) renderAll();
+      if (first || !$(".mstage")) renderAll(); else updateViews(m.id);
       updateConn(); break;
     }
+    case "inspect": showInspect(m.text); break;
     case "hint": toast(m.text); break;
     case "version":
       if (S.version && S.version !== m.version) toast("Updated to v" + m.version);
@@ -246,7 +256,7 @@ function renderSide() {
   }
 }
 function renderContent() {
-  const c = $("#cont"); c.innerHTML = ""; S.updaters = {}; closeMenu();
+  const c = $("#cont"); c.innerHTML = ""; S.updaters = {}; closeMenu(); views = new Set();
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
@@ -261,6 +271,7 @@ function renderContent() {
     boxes = t.boxes.map(b => ({ ...b, key: t.name + "/" + b.name }));
   }
   const cols = el("div", "cols"), L = el("div", "col"), R = el("div", "col"); cols.append(L, R);
+  if (!S.search && boxes.some(b => b.embed != null)) cols.classList.add("one"); // OffLoad tabs are one wide column, like in game
   boxes.forEach((b, i) => (S.search ? (i % 2 ? R : L) : (b.side === 2 ? R : L)).append(groupbox(b)));
   c.append(cols); icons();
 }
@@ -269,8 +280,13 @@ function groupbox(b) {
   const h = el("header"); h.append(el("span", null, clean(b.name))); h.insertAdjacentHTML("beforeend", chevron);
   h.onclick = () => { g.classList.toggle("closed"); S.closed[b.key] = g.classList.contains("closed"); localStorage.setItem("closed", JSON.stringify(S.closed)); };
   const body = el("div", "body");
+  if (b.embed != null) {
+    // a UI loaded into this OffLoad tab: shown here like in game
+    const v = MirrorView(b.embed, "width"); body.append(v.wrap);
+    if (!S.mirrors[b.embed]) v.wrap.append(el("div", "muted", "Loading live view..."));
+  }
   for (const e of b.elements) { const n = element(e); if (n) body.append(n); }
-  if (!b.elements.length) body.append(el("div", "muted", "Empty"));
+  if (!b.elements.length && b.embed == null) body.append(el("div", "muted", "Empty"));
   g.append(h, body); return g;
 }
 function watch(k, f) { (S.updaters[k] ||= []).push(f); }
@@ -406,7 +422,11 @@ const rgba = (hex, t) => { const n = parseInt(hex, 16); return `rgba(${n >> 16 &
 const mul = (a, b) => { const x = parseInt(a, 16), y = parseInt(b, 16); const c = s => ((x >> s & 255) * (y >> s & 255) / 255) | 0; return ((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, "0"); };
 const AX = { Left: "flex-start", Center: "center", Right: "flex-end" }, AY = { Top: "flex-start", Center: "center", Bottom: "flex-end" };
 const FIT = { Fit: "contain", Crop: "cover", Stretch: "fill", Tile: "fill", Slice: "fill" };
-let mScale = 1;
+const imgState = new Map(), imgWait = new Map();
+function loadImage(id) {
+  if (!imgWait.has(id)) imgWait.set(id, new Promise(res => { const i = new Image(); i.onload = () => { imgState.set(id, "ok"); res(true); }; i.onerror = () => { imgState.set(id, "bad"); res(false); }; i.src = "/asset/" + id; }));
+  return imgWait.get(id);
+}
 function mirrorNode(n) {
   const d = el("div", "mn"); d.dataset.id = n.i; if (n.box) d.dataset.box = "1";
   d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
@@ -431,12 +451,22 @@ function mirrorNode(n) {
     else { const k = el("div"); k.style.cssText = `position:absolute;inset:0;background:${fill};border-radius:${n.sr || 0}px`; d.append(k); }
   } else if (n.im && !n.sp) {
     const tint = n.ic && n.ic !== "ffffff";
-    if (tint) {
-      // tinted icon: the image as a mask filled with ImageColor3 (same as Roblox does for white icons)
-      const k = el("div"); const fit = { Fit: "contain", Crop: "cover" }[n.sc] || "100% 100%";
-      k.style.cssText = `position:absolute;inset:0;background:${rgba(n.ic, n.it)};-webkit-mask:url(/asset/${n.im}) center/${fit} no-repeat;mask:url(/asset/${n.im}) center/${fit} no-repeat`;
-      d.append(k);
-    } else { const i = el("img"); i.src = "/asset/" + n.im; i.style.objectFit = FIT[n.sc] || "fill"; if (n.it) i.style.opacity = 1 - n.it; i.onerror = () => i.remove(); d.append(i); }
+    const k = el("div"); k.style.cssText = "position:absolute;inset:0";
+    // if Roblox won't give us the picture, draw a rounded shape in its colour instead: toggle
+    // tracks, knobs and pills are often images
+    const shape = () => { k.style.cssText = `position:absolute;inset:0;background:${rgba(n.ic || "ffffff", n.it)};border-radius:${Math.min(n.w, n.h) / 2}px`; k.innerHTML = ""; };
+    const state = imgState.get(n.im);
+    const draw = () => {
+      if (tint) {
+        // tinted icon: the image as a mask filled with ImageColor3 (same as Roblox does for white icons)
+        const fit = { Fit: "contain", Crop: "cover" }[n.sc] || "100% 100%";
+        k.style.cssText = `position:absolute;inset:0;background:${rgba(n.ic, n.it)};-webkit-mask:url(/asset/${n.im}) center/${fit} no-repeat;mask:url(/asset/${n.im}) center/${fit} no-repeat`;
+      } else { const i = el("img"); i.src = "/asset/" + n.im; i.style.objectFit = FIT[n.sc] || "fill"; if (n.it) i.style.opacity = 1 - n.it; k.append(i); }
+    };
+    if (state === "ok") draw();
+    else if (state === "bad") shape();
+    else { loadImage(n.im).then(ok => ok ? draw() : shape()); }
+    d.append(k);
   }
   const text = n.t != null ? n.t : (n.box && n.ph ? n.ph : null);
   if (text != null && n.tc) {
@@ -446,61 +476,84 @@ function mirrorNode(n) {
   }
   return d;
 }
-// keyed update: only nodes that changed are rebuilt (no flicker, much less work per update)
-let mNodes = new Map();
-function fillStage(stage) {
-  const m = S.mirror;
-  if (stage._for !== stage) { stage._for = stage; mNodes = new Map(); stage.innerHTML = ""; }
-  stage.style.width = m.w + "px"; stage.style.height = m.h + "px";
-  const seen = new Set();
-  m.nodes.forEach((n, index) => {
-    const sig = JSON.stringify(n); seen.add(n.i);
-    let entry = mNodes.get(n.i);
-    if (!entry || entry.sig !== sig) {
-      const d = mirrorNode(n);
-      if (entry) entry.el.replaceWith(d); else stage.append(d);
-      entry = { el: d, sig }; mNodes.set(n.i, entry);
-    }
-    if (entry.z !== index) { entry.z = index; entry.el.style.zIndex = index; }
-  });
-  for (const [id, entry] of mNodes) if (!seen.has(id)) { entry.el.remove(); mNodes.delete(id); }
-  const c = $("#cont"); const availW = c.clientWidth - 24, availH = c.clientHeight - 46;
-  mScale = Math.max(0.2, Math.min(availW / m.w, availH / m.h, 2));
-  stage.style.transform = `scale(${mScale})`;
-  stage.parentElement.style.width = m.w * mScale + "px";
-  stage.parentElement.style.height = m.h * mScale + "px";
-}
-function updateMirror() { const stage = $("#mstage"); if (!stage || S.view !== "ui") return false; if (!stage.querySelector(".medit")) fillStage(stage); return true; }
-function renderMirror() {
-  const c = $("#cont"); const wrap = el("div", "mwrap"); const holder = el("div"); holder.style.position = "relative";
-  const stage = el("div", "mstage"); stage.id = "mstage"; holder.append(stage); wrap.append(holder);
-  c.append(wrap, el("div", "mnote", "Live view · sliders and dragging need its OffLoad tab open in Roblox (or popped out); clicks work either way"));
-  fillStage(stage);
-  const at = ev => { const r = stage.getBoundingClientRect(); return { x: +((ev.clientX - r.left) / mScale).toFixed(1), y: +((ev.clientY - r.top) / mScale).toFixed(1) }; };
+// A live view: draws one loaded UI from its snapshots and sends clicks back.
+// mode "fill": the whole content area (the live view page); "width": as wide as its box (inside the OffLoad groupbox)
+let views = new Set();
+function MirrorView(entry, mode) {
+  const wrap = el("div", "mwrap"), holder = el("div"), stage = el("div", "mstage");
+  holder.style.position = "relative"; holder.append(stage); wrap.append(holder);
+  const v = { entry, mode, wrap, stage, nodes: new Map(), scale: 1 };
+  v.update = () => {
+    const m = S.mirrors[entry]; if (!m || !wrap.isConnected || stage.querySelector(".medit")) return;
+    stage.style.width = m.w + "px"; stage.style.height = m.h + "px";
+    const seen = new Set();
+    // keyed: only parts that changed are rebuilt (no flicker, much less work per update)
+    m.nodes.forEach((n, index) => {
+      const sig = JSON.stringify(n); seen.add(n.i);
+      let item = v.nodes.get(n.i);
+      if (!item || item.sig !== sig) {
+        const d = mirrorNode(n);
+        if (item) item.el.replaceWith(d); else stage.append(d);
+        item = { el: d, sig }; v.nodes.set(n.i, item);
+      }
+      if (item.z !== index) { item.z = index; item.el.style.zIndex = index; }
+    });
+    for (const [id, item] of v.nodes) if (!seen.has(id)) { item.el.remove(); v.nodes.delete(id); }
+    if (mode === "fill") { const c = $("#cont"); v.scale = Math.max(0.2, Math.min((c.clientWidth - 24) / m.w, (c.clientHeight - 46) / m.h, 2)); }
+    else v.scale = Math.max(0.2, Math.min((wrap.clientWidth || m.w) / m.w, 1.5));
+    stage.style.transform = `scale(${v.scale})`;
+    holder.style.width = m.w * v.scale + "px"; holder.style.height = m.h * v.scale + "px";
+  };
+  const at = ev => { const r = stage.getBoundingClientRect(); return { x: +((ev.clientX - r.left) / v.scale).toFixed(1), y: +((ev.clientY - r.top) / v.scale).toFixed(1) }; };
   const idOf = ev => { const n = ev.target.closest && ev.target.closest("[data-id]"); return n ? +n.dataset.id : null; };
+  const input = o => send({ type: "mirrorInput", e: entry, ...o });
   let down = null, lastMove = 0;
-  stage.onpointerdown = ev => { if (ev.target.classList.contains("medit")) return; stage.setPointerCapture(ev.pointerId); const p = at(ev); down = { ...p, id: idOf(ev), box: ev.target.closest("[data-box]") }; send({ type: "mirrorInput", ev: "down", ...p, id: down.id }); };
-  stage.onpointermove = ev => { if (!down) return; const now = Date.now(); if (now - lastMove < 30) return; lastMove = now; send({ type: "mirrorInput", ev: "move", ...at(ev), id: down.id }); };
+  stage.onpointerdown = ev => {
+    if (ev.target.classList.contains("medit")) return;
+    if (ev.ctrlKey) { ev.preventDefault(); send({ type: "inspect", e: entry, id: idOf(ev) }); toast("Inspecting..."); return; }
+    stage.setPointerCapture(ev.pointerId); const p = at(ev); down = { ...p, id: idOf(ev), box: ev.target.closest("[data-box]") }; input({ ev: "down", ...p, id: down.id });
+  };
+  stage.onpointermove = ev => { if (!down) return; const now = Date.now(); if (now - lastMove < 30) return; lastMove = now; input({ ev: "move", ...at(ev), id: down.id }); };
   stage.onpointerup = ev => {
     if (!down) return; const p = at(ev); const click = Math.hypot(p.x - down.x, p.y - down.y) < 6;
-    send({ type: "mirrorInput", ev: "up", ...p, id: down.id, click });
-    if (click && down.box) editBox(stage, down.box);
+    input({ ev: "up", ...p, id: down.id, click });
+    if (click && down.box) editBox(v, down.box);
     down = null;
   };
   stage.onpointercancel = () => { down = null; };
-  stage.onwheel = ev => { ev.preventDefault(); send({ type: "mirrorInput", ev: "wheel", id: idOf(ev), dy: ev.deltaY }); };
+  stage.onwheel = ev => { ev.preventDefault(); input({ ev: "wheel", id: idOf(ev), dy: ev.deltaY }); };
+  views.add(v);
+  requestAnimationFrame(v.update);
+  return v;
 }
-function editBox(stage, node) {
-  const n = S.mirror.nodes.find(x => x.i === +node.dataset.id); if (!n) return;
+function updateViews(entry) { for (const v of views) { if (!v.wrap.isConnected) views.delete(v); else if (entry == null || v.entry === entry) v.update(); } }
+function renderMirror() {
+  const c = $("#cont"); const v = MirrorView(S.selected, "fill");
+  c.append(v.wrap, el("div", "mnote", "Live view · Ctrl+click a part to inspect it · sliders and dragging need its OffLoad tab open in Roblox (or popped out)"));
+}
+function editBox(v, node) {
+  const m = S.mirrors[v.entry]; const n = m && m.nodes.find(x => x.i === +node.dataset.id); if (!n) return;
   const i = el("input", "medit"); i.value = n.t || ""; i.style.cssText += `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;font-size:${n.ts || 14}px`;
-  i.style.userSelect = "text"; stage.append(i); setTimeout(() => { i.focus(); i.select(); });
+  i.style.userSelect = "text"; v.stage.append(i); setTimeout(() => { i.focus(); i.select(); });
   let finished = false;
-  const done = save => { if (finished) return; finished = true; if (save) send({ type: "mirrorInput", ev: "text", id: n.i, value: i.value }); i.remove(); updateMirror(); };
+  const done = save => { if (finished) return; finished = true; if (save) send({ type: "mirrorInput", e: v.entry, ev: "text", id: n.i, value: i.value }); i.remove(); v.update(); };
   i.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); };
   i.onblur = () => done(true);
   i.onpointerdown = e => e.stopPropagation();
 }
-window.addEventListener("resize", () => { const stage = $("#mstage"); if (stage) fillStage(stage); });
+function showInspect(text) {
+  closeInspect();
+  const o = el("div", "insp"); const box = el("div", "inspbox");
+  const head = el("div", "insphead"); head.append(el("b", null, "What this part is made of"));
+  const copy = el("button", "btn", "Copy"); copy.style.flex = "none"; copy.onclick = async () => { try { await navigator.clipboard.writeText(text); } catch {} toast("Copied, paste it to Claude"); };
+  const close = el("button", "btn", "Close"); close.style.flex = "none"; close.onclick = closeInspect;
+  head.append(copy, close);
+  const pre = el("pre", null, text); box.append(head, pre); o.append(box);
+  o.onclick = e => { if (e.target === o) closeInspect(); };
+  document.body.append(o);
+}
+function closeInspect() { const o = $(".insp"); if (o) o.remove(); }
+window.addEventListener("resize", () => updateViews());
 
 /* ---------- loader screen ---------- */
 let runText = "", runKind = "";

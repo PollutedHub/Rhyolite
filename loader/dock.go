@@ -35,6 +35,14 @@ type dockLayout struct {
 	VW     float64    `json:"vw"`     // page width (to turn page pixels into screen pixels)
 	VH     float64    `json:"vh"`
 	Slots  []dockSlot `json:"slots"`
+	Holes  []dockRect `json:"holes"` // the app's popups: the Roblox windows are cut there so they show
+}
+
+type dockRect struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
 }
 
 var dock = struct {

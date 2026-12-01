@@ -205,7 +205,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxview{display:flex;flex-direction:column;gap:8px;height:100%}
 .rbxbar{display:flex;align-items:center;gap:10px;padding:2px 4px}.rbxbar b{font-size:15px}.rbxbar .muted{font-size:12px}
 .rbxbar .sp{flex:1}.rbxbar button{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--out);background:var(--main);color:inherit;font:inherit;font-size:12px;cursor:pointer}
-.rbxbar button:hover{border-color:var(--acc)}
+.rbxbar button:hover{border-color:var(--acc)}.rbxbar button.keep.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--main))}
 .rbxgrid{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;overflow-y:auto;overflow-x:hidden;padding-right:4px}
 .rbxgrid::-webkit-scrollbar{width:10px}.rbxgrid::-webkit-scrollbar-track{background:transparent}
 .rbxgrid::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc) 45%,transparent);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
@@ -233,7 +233,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxtile .th button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rbxtile .slot{flex:1;min-height:0;border-radius:4px;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:12px;color:rgba(255,255,255,.55);position:relative}
 .rbxtile .slot .btn{height:28px;font-size:12px}
-.instpop{position:fixed;inset:0;z-index:170;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.instpop{position:fixed;inset:0;z-index:170;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}
 .instbox{width:min(460px,94vw);max-height:90vh;overflow:auto;background:var(--bg);border:1px solid var(--out);border-radius:14px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
 .instbox .ih{display:flex;align-items:center;gap:10px;margin-bottom:10px}.instbox .ih b{flex:1;font-size:15px}
 /* themes */
@@ -627,7 +627,7 @@ function buildFx(kind) {
 /* ---------- Robloxes: every Roblox window as a tile in the app (the app places the real windows) ---------- */
 const Robloxes = (() => {
   const HEAD = 34, GAP = 10;
-  let procs = [], timer = null, beat = null, lastSent = "", grid = null, root = null, ro = null;
+  let procs = [], timer = null, beat = null, lastSent = "", grid = null, root = null, ro = null, away = false;
   const out = new Set();  // sent back to the desktop
   let focus = 0;          // one shown big (0 = all)
   const svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
@@ -653,6 +653,7 @@ const Robloxes = (() => {
     report();
   };
   const visibleProcs = () => procs.filter(p => !focus || p.pid === focus);
+  const keepDocked = () => { try { return localStorage.getItem("keepDocked") === "1"; } catch { return false; } };
   // tile sizes you dragged, per account (kept between sessions)
   const PAD = 6; // the tile's edge around the Roblox window: grab it to resize
   let sizes = {}; try { sizes = JSON.parse(localStorage.getItem("instanceSizes") || "{}"); } catch {}
@@ -669,7 +670,12 @@ const Robloxes = (() => {
   const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; report(); }); };
   const report = (force) => {
     if (S.view !== "robloxes" || !grid || !grid.isConnected) return;
-    const parked = !$("#settingsPanel").hidden || !$("#npanel").hidden || !!document.querySelector(".instpop") || !!(menuEl && menuEl.isConnected) || document.hidden;
+    const parked = !$("#settingsPanel").hidden || document.hidden;
+    // the app's popups over the tiles: the Roblox windows get a hole there instead of stepping aside
+    const holes = [];
+    for (const e of [document.querySelector(".instbox"), $("#npanel").hidden ? null : $("#npanel"), menuEl && menuEl.isConnected ? menuEl : null]) {
+      if (!e) continue; const r = e.getBoundingClientRect(); if (r.width && r.height) holes.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    }
     const slots = [];
     const view = grid.getBoundingClientRect();
     for (const t of grid.querySelectorAll(".rbxtile[data-pid]")) {
@@ -685,7 +691,7 @@ const Robloxes = (() => {
     }
     // windows not shown right now (another one is big) stay in the app, out of sight
     if (focus) for (const p of procs) if (p.pid !== focus && !out.has(p.pid) && !p.headless) slots.push({ pid: p.pid, hide: true });
-    const body = { on: true, parked, vw: window.innerWidth, vh: window.innerHeight, slots };
+    const body = { on: true, parked, vw: window.innerWidth, vh: window.innerHeight, slots, holes };
     const key = JSON.stringify(body);
     if (!force && key === lastSent) return;
     lastSent = key;
@@ -782,34 +788,56 @@ const Robloxes = (() => {
     else if (grid) for (const t of grid.querySelectorAll(".rbxtile[data-pid]")) { const q = list.find(p => p.pid === +t.dataset.pid); if (q && t.update) t.update(q); }
     const cnt = root && root.querySelector(".rbxbar .muted"); if (cnt) cnt.textContent = list.length === 1 ? "1 open" : list.length + " open";
   };
+  // Keep Docked: on another tab they stay in the app, out of sight, until you come back
+  const awayReport = () => {
+    if (S.view === "robloxes") return;
+    const slots = procs.filter(p => !out.has(p.pid) && !p.headless).map(p => ({ pid: p.pid, hide: true }));
+    api("/roblox/dock", { on: true, parked: true, vw: window.innerWidth, vh: window.innerHeight, slots }).catch(() => {});
+  };
+  const goAway = async () => {
+    away = true;
+    try { sessionStorage.setItem("instancesAway", "1"); } catch {}
+    clearInterval(timer); clearInterval(beat);
+    if (!procs.length) { const l = await getProcs(); procs = (l || []).filter(p => p.hasWindow || p.headless); }
+    awayReport();
+    timer = setInterval(async () => { if (S.view === "robloxes") return; const l = await getProcs(); if (l) procs = l.filter(p => p.hasWindow || p.headless); }, 3000);
+    beat = setInterval(awayReport, 1000);
+  };
   return {
     render(c) {
+      try { sessionStorage.removeItem("instancesAway"); sessionStorage.setItem("instancesOpen", "1"); } catch {}
+      away = false;
+      clearInterval(timer); clearInterval(beat);
+      timer = setInterval(refresh, 1000);
+      beat = setInterval(() => report(true), 1000); // keeps them in the app (stops if the app closes)
+      if (!ro) ro = new ResizeObserver(() => layout());
       c.style.overflow = "hidden";
-      try { sessionStorage.setItem("instancesOpen", "1"); } catch {}
-      if (root && grid) { c.append(root); layout(); return; } // re-shown as it was (nothing rebuilt)
+      if (root && grid) { c.append(root); ro.observe(c); lastSent = ""; layout(); refresh(); return; } // re-shown as it was (nothing rebuilt)
       root = el("div", "rbxview");
       const bar = el("div", "rbxbar"); bar.append(el("b", null, "Instances"), el("span", "muted", ""), el("span", "sp"));
       const all = el("button", null, "Back to the desktop"); all.title = "Put every Roblox window back"; all.onclick = () => { for (const p of procs) out.add(p.pid); draw(); };
+      const keep = el("button", "keep" + (keepDocked() ? " on" : ""), "Keep Docked");
+      keep.title = "Leave them in the app (out of sight) when you go to another tab, instead of back to the desktop";
+      keep.onclick = () => { const on = !keepDocked(); try { localStorage.setItem("keepDocked", on ? "1" : ""); } catch {} keep.classList.toggle("on", on); toast(on ? "They stay in the app when you switch tabs" : "They go back to the desktop when you switch tabs"); };
       const reset = el("button", null, "Reset sizes"); reset.title = "Back to three to a row"; reset.onclick = () => { sizes = {}; saveSizes(); layout(); };
-      bar.append(reset, all);
+      bar.append(keep, reset, all);
       grid = el("div", "rbxgrid"); grid.addEventListener("scroll", soon, { passive: true }); root.append(bar, grid); c.append(root);
       c.style.overflow = "hidden";
       draw();
-      if (!timer) timer = setInterval(refresh, 1000);
-      if (!beat) beat = setInterval(() => report(true), 1000); // keeps them in the app (stops if the app closes)
-      if (!ro) { ro = new ResizeObserver(() => layout()); }
       ro.observe(c);
       refresh();
     },
     leave() {
+      if (away || (!timer && !beat)) return;
       try { sessionStorage.removeItem("instancesOpen"); } catch {}
-      if (!timer && !beat) return;
-      clearInterval(timer); clearInterval(beat); timer = beat = null;
       if (ro) ro.disconnect();
       const c = $("#cont"); if (c) c.style.overflow = "";
-      grid = null; root = null; lastSent = "";
+      if (keepDocked()) { goAway(); return; }
+      clearInterval(timer); clearInterval(beat); timer = beat = null;
+      grid = null; root = null; lastSent = ""; procs = [];
       api("/roblox/dock", { on: false, slots: [] }).catch(() => {});
     },
+    resumeAway() { if (keepDocked()) goAway(); },
     tick() { report(); },
   };
 })();
@@ -2363,7 +2391,7 @@ document.addEventListener("mousedown", e => { const p = $("#npanel"); if (!p.hid
 drawNotifs();
 
 // the Instances view comes back after the app updates / reloads (its windows stay in place)
-try { if (sessionStorage.getItem("instancesOpen")) S.view = "robloxes"; } catch {}
+try { if (sessionStorage.getItem("instancesOpen")) S.view = "robloxes"; else if (sessionStorage.getItem("instancesAway")) setTimeout(() => Robloxes.resumeAway(), 500); } catch {}
 connect(); renderAll();
 (async () => {
   // splash: letters, sparks and real startup steps

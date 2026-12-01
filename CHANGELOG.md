@@ -1,3 +1,14 @@
+## 01.12.2026 (Rhyolite, update 69)
+
+```diff
+[RhyoliteLoader 1.39.0]
++ Instances: Keep Docked (next to Reset sizes). When on, going to another tab or an OffLoad leaves the
++ Roblox windows in the app, out of sight, and they're back in their tiles when you return (also after
++ the app reloads / updates). When off, they go back to the desktop as before
+- Opening an instance's limits (or notifications / a menu) hid every instance. They now stay where they
+- are, and only the part under the popup is cut out so the popup shows on top
+```
+
 ## 01.12.2026 (Rhyolite, update 68)
 
 ```diff

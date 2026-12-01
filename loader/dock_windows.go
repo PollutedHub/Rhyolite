@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 )
 
 var (
+	procCombineRgn       = gdi32DLL.NewProc("CombineRgn")
 	procEnumChildWindows = user32DLL.NewProc("EnumChildWindows")
 	procGetWindow        = user32DLL.NewProc("GetWindow")
 	procIsWindow         = user32DLL.NewProc("IsWindow")
@@ -43,7 +45,7 @@ type dockedWin struct {
 	Rect   winRect `json:"rect"`
 	WasMax bool    `json:"wasMax"`
 	last   winRect
-	clip   winRect // region set on it (zero = none)
+	region string // region set on it ("" = none)
 }
 
 var docked = struct {
@@ -293,19 +295,42 @@ func dockTick(l dockLayout) {
 			d.last = r
 			procSetWindowPos.Call(d.HWND, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), swpNoZOrder|swpNoActivate|swpNoOwnerZ)
 		}
-		// partly scrolled out of view: cut it to the visible part
-		var clip winRect
-		if s.Clip && !parked && !s.Hide {
-			clip = winRect{
-				L: int32(math.Round(s.CX * scale)), T: int32(math.Round(s.CY * scale)),
-				R: int32(math.Round((s.CX + s.CW) * scale)), B: int32(math.Round((s.CY + s.CH) * scale)),
+		// the part that shows: cut to the scroll area, and around the app's popups
+		var keepR winRect
+		var holes []winRect
+		if !parked && !s.Hide {
+			keepR = winRect{0, 0, r.R - r.L, r.B - r.T}
+			if s.Clip {
+				keepR = winRect{
+					L: int32(math.Round(s.CX * scale)), T: int32(math.Round(s.CY * scale)),
+					R: int32(math.Round((s.CX + s.CW) * scale)), B: int32(math.Round((s.CY + s.CH) * scale)),
+				}
+			}
+			for _, hl := range l.Holes {
+				hr := winRect{
+					L: area.L + int32(math.Round(hl.X*scale)) - r.L, T: area.T + int32(math.Round(hl.Y*scale)) - r.T,
+					R: area.L + int32(math.Round((hl.X+hl.W)*scale)) - r.L, B: area.T + int32(math.Round((hl.Y+hl.H)*scale)) - r.T,
+				}
+				if hr.R > keepR.L && hr.L < keepR.R && hr.B > keepR.T && hr.T < keepR.B {
+					holes = append(holes, hr)
+				}
 			}
 		}
-		if clip != d.clip {
-			d.clip = clip
-			if clip == (winRect{}) {
+		sig := ""
+		if s.Clip || len(holes) > 0 {
+			sig = fmt.Sprint(keepR, holes)
+		}
+		if sig != d.region {
+			d.region = sig
+			if sig == "" {
 				procSetWindowRgn.Call(d.HWND, 0, 1)
-			} else if rgn, _, _ := procCreateRectRgn.Call(uintptr(clip.L), uintptr(clip.T), uintptr(clip.R), uintptr(clip.B)); rgn != 0 {
+			} else if rgn, _, _ := procCreateRectRgn.Call(uintptr(keepR.L), uintptr(keepR.T), uintptr(keepR.R), uintptr(keepR.B)); rgn != 0 {
+				for _, hr := range holes {
+					if cut, _, _ := procCreateRectRgn.Call(uintptr(hr.L), uintptr(hr.T), uintptr(hr.R), uintptr(hr.B)); cut != 0 {
+						procCombineRgn.Call(rgn, rgn, cut, 4) // RGN_DIFF
+						procDeleteObject.Call(cut)
+					}
+				}
 				procSetWindowRgn.Call(d.HWND, rgn, 1) // Windows owns the region from here
 			}
 		}

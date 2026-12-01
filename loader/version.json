@@ -1,6 +1,6 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "6728916008d0b227f31295b916a1842e00e9a91144bbe37190271d42cf81b59b",
-  "notes": "Player page: walk speed, jump power, noclip"
+  "sha256": "555d757a41165b7cac5d283649d6bb07cedfe41c5213f8ed75ac26847155a355",
+  "notes": "Checks for updates while open, on relaunch, and from the footer"
 }

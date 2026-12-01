@@ -16,11 +16,12 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.7.0"
+var Version = "1.8.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -137,14 +138,29 @@ func cleanupOldExe() {
 	}
 }
 
-// checkForUpdate runs in the background. Returns once there's nothing to do; on a successful
-// update it starts the new exe and exits this one.
-func checkForUpdate(hub *Hub, release func()) {
+var updating sync.Mutex
+
+// checkForUpdate: on a successful update it starts the new exe and exits this one.
+// manual: say so when there's nothing new (the footer's "check for updates").
+func checkForUpdate(hub *Hub, release func(), manual bool) {
 	if os.Getenv("RHYOLITELOADER_NO_UPDATE") != "" {
 		return
 	}
+	if !updating.TryLock() {
+		return // already checking
+	}
+	defer updating.Unlock()
 	m, err := fetchManifest()
-	if err != nil || !newer(m.Version, Version) {
+	if err != nil {
+		if manual {
+			hub.setUpdate(updateMessage("failed", nil, "couldn't reach GitHub: "+err.Error()))
+		}
+		return
+	}
+	if !newer(m.Version, Version) {
+		if manual {
+			hub.setUpdate(updateMessage("current", m, ""))
+		}
 		return
 	}
 	exe, err := os.Executable()

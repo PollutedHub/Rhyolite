@@ -219,7 +219,12 @@ func main() {
 		}
 	}
 	if err != nil {
-		// already running: just show its window
+		// already running: ask it to look for an update too, then show its window
+		req, _ := http.NewRequest(http.MethodPost, PageURL+"check-update", nil)
+		req.Header.Set("X-Rhyolite", "1")
+		if resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req); err == nil {
+			resp.Body.Close()
+		}
 		openWindow()
 		return
 	}
@@ -286,9 +291,28 @@ func main() {
 		openWindow()
 	}
 
-	go checkForUpdate(hub, func() {
+	release := func() {
 		server.Close()
 		listener.Close()
+	}
+	checkNow := func(manual bool) { go checkForUpdate(hub, release, manual) }
+	checkNow(false)
+	// keep checking while it's open, not only at start
+	go func() {
+		for {
+			time.Sleep(10 * time.Minute)
+			checkNow(false)
+		}
+	}()
+	// "check for updates" from the window, or from opening the exe again while it's running.
+	// Browsers can't add the custom header to a cross-site request, so web pages can't trigger it.
+	mux.HandleFunc("/check-update", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("X-Rhyolite") != "1" || !originOK(r, false) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		checkNow(true)
+		w.WriteHeader(http.StatusNoContent)
 	})
 
 	// Close when the window has been gone for a while (the page reconnects on reload,

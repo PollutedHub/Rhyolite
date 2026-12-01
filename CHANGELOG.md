@@ -1,3 +1,12 @@
+## 01.12.2026 (Rhyolite, update 26)
+
+```diff
+[fixes]
+- RhyoliteLoader only checked for updates when it started, so a copy left running never updated
++ RhyoliteLoader 1.8.0 checks every 10 minutes, when you open the exe again, and from
++ "check for updates" in the footer
+```
+
 ## 01.12.2026 (Rhyolite, update 25)
 
 ```diff

@@ -22,7 +22,7 @@ view needs its OffLoad tab open in Roblox; buttons work either way. Sprite-sheet
 
 ## Updates
 
-RhyoliteLoader updates itself. Each time it opens it checks `loader/version.json` on GitHub; if
+RhyoliteLoader updates itself. When it opens, every 10 minutes while open, when you open the exe again, and from "check for updates" in the footer, it checks `loader/version.json` on GitHub; if
 there's a newer build it downloads `loader/dist/RhyoliteLoader.exe`, checks its SHA-256, swaps
 itself out and restarts (the window reconnects by itself). The version is shown at the bottom.
 

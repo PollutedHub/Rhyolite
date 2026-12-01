@@ -128,7 +128,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
     <button class="loadbtn" id="openLoader"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Load UI</button>
   </nav>
   <main class="cont" id="cont"></main>
-  <div class="foot"><span>RhyoliteLoader <span id="ver"></span></span><span>·</span><span id="footInfo">not connected</span></div>
+  <div class="foot"><span>RhyoliteLoader <span id="ver"></span></span><span>·</span><a href="#" id="checkUpd" style="color:inherit">check for updates</a><span>·</span><span id="footInfo">not connected</span></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -211,6 +211,7 @@ function handle(m) {
       if (m.state === "downloading") toast("Downloading update v" + m.version + "...");
       else if (m.state === "restarting") toast("Updating to v" + m.version + ", one moment...");
       else if (m.state === "failed") toast("Update failed: " + (m.text || "unknown error"));
+      else if (m.state === "current") toast("You're on the latest version (v" + (m.current || S.version) + ")");
       break;
     case "run":
       setRun(m.ok ? (m.pending ? "busy" : "ok") : "err", m.text);
@@ -224,6 +225,7 @@ $("#showRow").onclick = () => { const on = !$("#showRow").classList.contains("on
 $("#libs").onchange = e => send({ type: "select", id: Number(e.target.value) });
 $("#openLoader").onclick = () => { S.view = S.view === "loader" && (S.layout || S.mirror) ? "ui" : "loader"; renderAll(); };
 $("#topLoad").onclick = () => $("#openLoader").onclick();
+$("#checkUpd").onclick = e => { e.preventDefault(); toast("Checking for updates..."); fetch("/check-update", { method: "POST", headers: { "X-Rhyolite": "1" } }).catch(() => toast("Couldn't check")); };
 $("#conn").onclick = () => {
   if (!S.game) return toast("Roblox isn't connected yet");
   S.view = S.view === "player" ? (S.layout || S.mirror ? "ui" : "loader") : "player"; renderAll();

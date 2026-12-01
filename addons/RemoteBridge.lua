@@ -40,13 +40,14 @@ local function ShowLoadingScreen()
     end
     Env.RhyoliteLoadingShown = true
 
-    local RunService = cloneref(game:GetService("RunService"))
     local TweenService = cloneref(game:GetService("TweenService"))
     local ContentProvider = cloneref(game:GetService("ContentProvider"))
     local CoreGui = cloneref(game:GetService("CoreGui"))
 
-    local Accent = Color3.fromRGB(125, 85, 255)
-    local Dark = Color3.fromRGB(10, 10, 12)
+    local Accent = Color3.fromRGB(139, 92, 255)
+    local Accent2 = Color3.fromRGB(196, 168, 255)
+    local Card = Color3.fromRGB(16, 14, 24)
+    local Soft = Color3.fromRGB(176, 170, 200)
     local function Make(Class, Props, Children)
         local Inst = Instance.new(Class)
         for Key, Value in Props do
@@ -57,17 +58,19 @@ local function ShowLoadingScreen()
         end
         return Inst
     end
-    local function Corner(Radius)
+    local function Round(Radius)
         return Make("UICorner", { CornerRadius = Radius or UDim.new(1, 0) })
     end
+    -- animations run in the engine (tweens), not in a script every frame
+    local Forever = {}
+    local function Loop(Inst, Time, Goal, Style, Reverses, Delay)
+        local Tween = TweenService:Create(Inst, TweenInfo.new(Time, Style or Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, Reverses or false, Delay or 0), Goal)
+        Tween:Play()
+        table.insert(Forever, Tween)
+        return Tween
+    end
 
-    local Gui = Make("ScreenGui", {
-        Name = "RhyoliteLoading",
-        IgnoreGuiInset = true,
-        ResetOnSpawn = false,
-        DisplayOrder = 2147483000,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-    })
+    local Gui = Make("ScreenGui", { Name = "RhyoliteLoading", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 2147483000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
     pcall(function()
         Gui.ScreenInsets = Enum.ScreenInsets.None
     end)
@@ -81,92 +84,153 @@ local function ShowLoadingScreen()
         end)
     end
 
-    local Back = Make("Frame", { BackgroundColor3 = Dark, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Gui })
-    -- slow-moving glow behind everything
-    local Glow = Make("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = Accent,
-        BackgroundTransparency = 0.82,
-        BorderSizePixel = 0,
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromScale(1.6, 1.6),
-        Parent = Back,
-    }, {
-        Make("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.45, 0.35),
-                NumberSequenceKeypoint.new(0.55, 0.35),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-        }),
+    -- background: the game's art, tiny and stretched (so it's soft, like a blur), slowly drifting
+    local Back = Make("Frame", { BackgroundColor3 = Color3.fromRGB(8, 7, 12), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, Parent = Gui })
+    local Art = Make("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(1.25, 1.25), ScaleType = Enum.ScaleType.Crop, ImageTransparency = 1, Parent = Back,
     })
-    local GlowGradient = Glow:FindFirstChildOfClass("UIGradient")
+    Make("UIAspectRatioConstraint", { AspectRatio = 1, AspectType = Enum.AspectType.ScaleWithParentSize, DominantAxis = Enum.DominantAxis.Width, Parent = Art })
+    Loop(Art, 22, { Size = UDim2.fromScale(1.4, 1.4), Rotation = 4 }, Enum.EasingStyle.Sine, true)
+    -- darken, more at the edges
+    Make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back })
+    Make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back }, {
+        Make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.65, 1), NumberSequenceKeypoint.new(1, 0.1) }) }),
+    })
+    Make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Back }, {
+        Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.25, 1), NumberSequenceKeypoint.new(0.75, 1), NumberSequenceKeypoint.new(1, 0.3) }) }),
+    })
 
-    -- little dots drifting up
-    local Dots = {}
-    for Index = 1, 26 do
-        local Size = math.random(3, 7)
-        local Dot = Make("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundColor3 = Index % 3 == 0 and Color3.new(1, 1, 1) or Accent,
-            BackgroundTransparency = 0.55,
-            BorderSizePixel = 0,
-            Size = UDim2.fromOffset(Size, Size),
-            Parent = Back,
-        }, { Corner() })
-        table.insert(Dots, { Frame = Dot, X = math.random(), Y = math.random(), Speed = 0.03 + math.random() * 0.06, Sway = math.random() * 6.28 })
+    -- soft glow behind the card, breathing
+    for Index, Size in { 760, 520, 330 } do
+        local Glow = Make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Accent, BackgroundTransparency = 0.93 - Index * 0.015,
+            Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromOffset(Size, Size), Parent = Back,
+        }, { Round() })
+        Loop(Glow, 3.2 + Index * 0.6, { Size = UDim2.fromOffset(Size * 1.12, Size * 1.12), BackgroundTransparency = 0.96 - Index * 0.01 }, Enum.EasingStyle.Sine, true)
     end
 
-    local Center = Make("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundTransparency = 1,
-        Position = UDim2.fromScale(0.5, 0.46),
-        Size = UDim2.fromOffset(420, 330),
-        Parent = Back,
+    -- particles drifting up
+    for Index = 1, 22 do
+        local Size = math.random(2, 6)
+        local X = math.random()
+        local Dot = Make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Index % 4 == 0 and Color3.new(1, 1, 1) or Accent2,
+            BackgroundTransparency = 0.35 + math.random() * 0.4, BorderSizePixel = 0,
+            Position = UDim2.fromScale(X, 1.05), Size = UDim2.fromOffset(Size, Size), Parent = Back,
+        }, { Round() })
+        Loop(Dot, 9 + math.random() * 10, { Position = UDim2.fromScale(X + (math.random() - 0.5) * 0.12, -0.05), BackgroundTransparency = 1 }, Enum.EasingStyle.Linear, false, math.random() * 8)
+    end
+
+    -- the card
+    local Panel = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Card, BackgroundTransparency = 0.12,
+        Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(470, 330), Parent = Back,
+    }, { Round(UDim.new(0, 22)) })
+    Make("UIScale", { Scale = 0.94, Parent = Panel })
+    local Edge = Make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.15, Parent = Panel })
+    local EdgeGlow = Make("UIGradient", {
+        Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Accent), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40, 34, 60)), ColorSequenceKeypoint.new(1, Accent2) }),
+        Parent = Edge,
     })
-    -- spinning ring around the logo
+    Loop(EdgeGlow, 6, { Rotation = 360 })
+    TweenService:Create(Panel.UIScale, TweenInfo.new(0.6, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+    -- light from above on the card
+    Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.5), Parent = Panel }, {
+        Round(UDim.new(0, 22)),
+        Make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.94, 1) }),
+    })
+
+    -- game icon in a spinning ring
     local Ring = Make("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0.5, 0, 0, 0),
-        Size = UDim2.fromOffset(150, 150),
-        Parent = Center,
-    }, { Corner() })
-    local RingStroke = Make("UIStroke", { Color = Accent, Thickness = 3, Parent = Ring })
-    local RingGradient = Make("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(0.5, 0.25),
-            NumberSequenceKeypoint.new(0.75, 1),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
+        AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 30),
+        Size = UDim2.fromOffset(122, 122), Parent = Panel,
+    }, { Round(UDim.new(0, 34)) })
+    local RingStroke = Make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3, Parent = Ring })
+    local RingSpin = Make("UIGradient", {
+        Color = ColorSequence.new(Accent2, Accent),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.2), NumberSequenceKeypoint.new(0.7, 1), NumberSequenceKeypoint.new(1, 1) }),
         Parent = RingStroke,
     })
-    local Badge = Make("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = Color3.fromRGB(22, 20, 30),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(118, 118),
-        Parent = Ring,
-    }, { Corner(), Make("UIStroke", { Color = Color3.fromRGB(50, 42, 80), Thickness = 1 }) })
-    local Logo = Make("ImageLabel", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundTransparency = 1,
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(84, 84),
-        ScaleType = Enum.ScaleType.Fit,
-        Parent = Badge,
+    Loop(RingSpin, 1.4, { Rotation = 360 })
+    local Icon = Make("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(30, 26, 44), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(104, 104), ScaleType = Enum.ScaleType.Crop, Parent = Ring,
+    }, { Round(UDim.new(0, 28)) })
+    local Letter = Make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBlack, Text = "R", TextColor3 = Accent2, TextSize = 52, Parent = Icon })
+
+    local Title = Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 166),
+        Size = UDim2.new(1, -48, 0, 32), Font = Enum.Font.GothamBold, Text = "Joining game", TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 26, TextTruncate = Enum.TextTruncate.AtEnd, Parent = Panel,
     })
-    local Letter = Make("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.fromScale(1, 1),
-        Font = Enum.Font.GothamBlack,
-        Text = "R",
-        TextColor3 = Accent,
-        TextSize = 58,
-        Parent = Badge,
+    local Creator = Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 198),
+        Size = UDim2.new(1, -48, 0, 18), Font = Enum.Font.GothamMedium, Text = "", TextColor3 = Soft, TextSize = 14, Parent = Panel,
     })
+
+    -- progress bar with a shine moving along it
+    local Track = Make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(36, 32, 52), BorderSizePixel = 0,
+        Position = UDim2.new(0.5, 0, 0, 238), Size = UDim2.new(1, -64, 0, 8), Parent = Panel,
+    }, { Round() })
+    local Fill = Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(0.03, 1), Parent = Track }, {
+        Round(),
+        Make("UIGradient", { Color = ColorSequence.new(Accent, Accent2) }),
+    })
+    local Shine = Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = Fill }, { Round() })
+    local ShineGradient = Make("UIGradient", {
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(1, 1) }),
+        Offset = Vector2.new(-1, 0), Parent = Shine,
+    })
+    Loop(ShineGradient, 1.6, { Offset = Vector2.new(1, 0) })
+    local Status = Make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.new(0, 32, 0, 254), Size = UDim2.new(1, -110, 0, 18), Font = Enum.Font.GothamMedium,
+        Text = "Connecting to the server", TextColor3 = Soft, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = Panel,
+    })
+    local Percent = Make("TextLabel", {
+        AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, Position = UDim2.new(1, -32, 0, 254), Size = UDim2.fromOffset(70, 18),
+        Font = Enum.Font.GothamBold, Text = "0%", TextColor3 = Color3.new(1, 1, 1), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, Parent = Panel,
+    })
+
+    -- steps
+    local Steps = {}
+    local StepRow = Make("Frame", { AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 0, 290), Size = UDim2.fromOffset(400, 20), Parent = Panel }, {
+        Make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 18), VerticalAlignment = Enum.VerticalAlignment.Center }),
+    })
+    for Index, Name in { "Joining", "Loading", "Character", "Ready" } do
+        local Step = Make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(84, 20), LayoutOrder = Index, Parent = StepRow })
+        local Dot = Make("Frame", { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromRGB(60, 54, 82), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(8, 8), Parent = Step }, { Round() })
+        local Label = Make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -14, 1, 0), Font = Enum.Font.GothamMedium, Text = Name, TextColor3 = Color3.fromRGB(110, 104, 134), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, Parent = Step })
+        Steps[Index] = { Dot = Dot, Label = Label }
+    end
+    local StepShown = 0
+    local function SetStep(Number)
+        if Number == StepShown then
+            return
+        end
+        StepShown = Number
+        for Index, Step in Steps do
+            local On = Index <= Number
+            TweenService:Create(Step.Dot, TweenInfo.new(0.3), { BackgroundColor3 = On and Accent2 or Color3.fromRGB(60, 54, 82), Size = UDim2.fromOffset(Index == Number and 10 or 8, Index == Number and 10 or 8) }):Play()
+            TweenService:Create(Step.Label, TweenInfo.new(0.3), { TextColor3 = Index == Number and Color3.new(1, 1, 1) or (On and Soft or Color3.fromRGB(110, 104, 134)) }):Play()
+        end
+    end
+
+    -- corner brand and skip
+    local Brand = Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(28, 24), Size = UDim2.fromOffset(200, 30), Parent = Back })
+    local Logo = Make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), ScaleType = Enum.ScaleType.Fit, Parent = Brand })
+    Make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -40, 1, 0), Font = Enum.Font.GothamBold, Text = "R H Y O L I T E", TextColor3 = Color3.new(1, 1, 1), TextTransparency = 0.25, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Parent = Brand })
+    local Skip = Make("TextButton", {
+        AnchorPoint = Vector2.new(1, 1), AutoButtonColor = false, BackgroundColor3 = Card, BackgroundTransparency = 0.2,
+        Position = UDim2.new(1, -26, 1, -24), Size = UDim2.fromOffset(84, 32), Font = Enum.Font.GothamMedium, Text = "Skip",
+        TextColor3 = Soft, TextSize = 13, Parent = Back,
+    }, { Round(), Make("UIStroke", { Color = Color3.fromRGB(70, 62, 100), Thickness = 1 }) })
+    local Tip = Make("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.new(0.6, 0, 0, 18),
+        Font = Enum.Font.Gotham, Text = "", TextColor3 = Soft, TextTransparency = 0.3, TextSize = 13, Parent = Back,
+    })
+
     -- the Rhyolite logo, downloaded once into the executor's folder
     task.spawn(function()
         pcall(function()
@@ -178,122 +242,39 @@ local function ShowLoadingScreen()
                 end
                 writefile(Path, Data)
             end
-            local Asset = (getcustomasset or getsynasset)(Path)
-            Logo.Image = Asset
-            Letter.Visible = false
+            Logo.Image = (getcustomasset or getsynasset)(Path)
         end)
     end)
-
-    local GameIcon = Make("ImageLabel", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        BackgroundColor3 = Color3.fromRGB(22, 20, 30),
-        ImageTransparency = 1,
-        Position = UDim2.new(0.5, -110, 0, 176),
-        Size = UDim2.fromOffset(44, 44),
-        Visible = false,
-        Parent = Center,
-    }, { Corner(UDim.new(0, 10)) })
-    local Title = Make("TextLabel", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0.5, 0, 0, 172),
-        Size = UDim2.new(1, 0, 0, 30),
-        Font = Enum.Font.GothamBold,
-        Text = "Joining game",
-        TextColor3 = Color3.new(1, 1, 1),
-        TextSize = 24,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        Parent = Center,
-    })
-    local Status = Make("TextLabel", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0.5, 0, 0, 206),
-        Size = UDim2.new(1, 0, 0, 20),
-        Font = Enum.Font.Gotham,
-        Text = "Connecting to the server...",
-        TextColor3 = Color3.fromRGB(170, 165, 190),
-        TextSize = 15,
-        Parent = Center,
-    })
-    local Track = Make("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        BackgroundColor3 = Color3.fromRGB(32, 30, 42),
-        BorderSizePixel = 0,
-        Position = UDim2.new(0.5, 0, 0, 244),
-        Size = UDim2.fromOffset(300, 6),
-        Parent = Center,
-    }, { Corner() })
-    local Fill = Make("Frame", { BackgroundColor3 = Accent, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), Parent = Track }, {
-        Corner(),
-        Make("UIGradient", {
-            Color = ColorSequence.new(Color3.fromRGB(170, 140, 255), Accent),
-        }),
-    })
-    local Percent = Make("TextLabel", {
-        AnchorPoint = Vector2.new(0.5, 0),
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0.5, 0, 0, 256),
-        Size = UDim2.fromOffset(300, 18),
-        Font = Enum.Font.GothamMedium,
-        Text = "0%",
-        TextColor3 = Color3.fromRGB(120, 115, 140),
-        TextSize = 13,
-        Parent = Center,
-    })
-    Make("TextLabel", {
-        AnchorPoint = Vector2.new(0.5, 1),
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0.5, 0, 1, -22),
-        Size = UDim2.fromOffset(300, 18),
-        Font = Enum.Font.GothamMedium,
-        Text = "RHYOLITE",
-        TextColor3 = Color3.fromRGB(90, 85, 110),
-        TextSize = 13,
-        Parent = Back,
-    })
-    local Skip = Make("TextButton", {
-        AnchorPoint = Vector2.new(1, 1),
-        AutoButtonColor = false,
-        BackgroundColor3 = Color3.fromRGB(28, 26, 38),
-        Position = UDim2.new(1, -20, 1, -18),
-        Size = UDim2.fromOffset(70, 28),
-        Font = Enum.Font.GothamMedium,
-        Text = "Skip",
-        TextColor3 = Color3.fromRGB(170, 165, 190),
-        TextSize = 13,
-        Parent = Back,
-    }, { Corner(UDim.new(0, 8)) })
-
-    -- the game's name and icon (public info, fetched once the place is known)
+    -- the game's icon, art, name and creator (public info)
     task.spawn(function()
         while game.PlaceId == 0 or game.GameId == 0 do
             task.wait(0.1)
         end
         pcall(function()
-            GameIcon.Image = ("rbxthumb://type=GameIcon&id=%d&w=150&h=150"):format(game.GameId)
+            Icon.Image = ("rbxthumb://type=GameIcon&id=%d&w=512&h=512"):format(game.GameId)
+            Letter.Visible = false
+            Art.Image = ("rbxthumb://type=GameIcon&id=%d&w=50&h=50"):format(game.GameId)
+            TweenService:Create(Art, TweenInfo.new(1.2), { ImageTransparency = 0.25 }):Play()
         end)
         pcall(function()
             local Info = cloneref(game:GetService("MarketplaceService")):GetProductInfo(game.PlaceId)
             if Info and Info.Name and Gui.Parent then
                 Title.Text = Info.Name
-                -- icon left of the name
-                local Width = math.min(Title.TextBounds.X, 340)
-                Title.Position = UDim2.new(0.5, 27, 0, 172)
-                GameIcon.Position = UDim2.new(0.5, -Width / 2 - 5, 0, 166)
-                GameIcon.Visible = true
-                TweenService:Create(GameIcon, TweenInfo.new(0.4), { ImageTransparency = 0 }):Play()
+                if Info.Creator and Info.Creator.Name then
+                    Creator.Text = "by " .. Info.Creator.Name
+                end
             end
         end)
     end)
+    local Tips = { "Rhyolite UIs can be loaded into OffLoad tabs to keep your screen tidy", "RhyoliteLoader can show your game on a second monitor", "Press Skip to see the game while it finishes loading", "Your settings in RhyoliteLoader save by themselves" }
 
-    -- Roblox's own loading screen stays hidden while this one shows
+    -- Roblox's own loading screen stays hidden while this one shows (its name has changed over time,
+    -- so any "loading" gui of Roblox's)
     pcall(function()
         cloneref(game:GetService("ReplicatedFirst")):RemoveDefaultLoadingScreen()
     end)
     local function HideDefault()
         pcall(function()
-            -- Roblox's loading screen (its name has changed over time, so any "loading" gui of Roblox's)
             for _, Default in CoreGui:GetChildren() do
                 if Default ~= Gui and Default:IsA("ScreenGui") and Default.Enabled and Default.Name:lower():find("loading") then
                     Default.Enabled = false
@@ -302,86 +283,101 @@ local function ShowLoadingScreen()
         end)
     end
 
-    local Shown, Done, Started = 0, false, os.clock()
-    local MaxQueue = 1
-    local LoadedAt
-    local Connection
+    local Done, Started = false, os.clock()
+    task.spawn(function()
+        local Index = math.random(#Tips)
+        while not Done do
+            Tip.Text = Tips[Index]
+            Index = Index % #Tips + 1
+            task.wait(5)
+        end
+    end)
     local function Finish()
         if Done then
             return
         end
         Done = true
-        Connection:Disconnect()
-        Fill.Size = UDim2.fromScale(1, 1)
-        Percent.Text = "100%"
-        local Info = TweenInfo.new(0.55, Enum.EasingStyle.Quad)
-        for _, Inst in Gui:GetDescendants() do
-            local Goal = {}
-            if Inst:IsA("GuiObject") then
-                Goal.BackgroundTransparency = 1
-            end
-            if Inst:IsA("TextLabel") or Inst:IsA("TextButton") then
-                Goal.TextTransparency = 1
-            elseif Inst:IsA("ImageLabel") then
-                Goal.ImageTransparency = 1
-            elseif Inst:IsA("UIStroke") then
-                Goal.Transparency = 1
-            end
-            if next(Goal) then
-                TweenService:Create(Inst, Info, Goal):Play()
-            end
+        for _, Tween in Forever do
+            Tween:Cancel()
         end
-        task.delay(0.6, function()
-            Gui:Destroy()
+        TweenService:Create(Fill, TweenInfo.new(0.25), { Size = UDim2.fromScale(1, 1) }):Play()
+        Percent.Text = "100%"
+        Status.Text = "Ready"
+        SetStep(4)
+        local Info = TweenInfo.new(0.6, Enum.EasingStyle.Quad)
+        TweenService:Create(Panel.UIScale, Info, { Scale = 1.06 }):Play()
+        task.delay(0.25, function()
+            for _, Inst in Gui:GetDescendants() do
+                local Goal = {}
+                if Inst:IsA("GuiObject") then
+                    Goal.BackgroundTransparency = 1
+                end
+                if Inst:IsA("TextLabel") or Inst:IsA("TextButton") then
+                    Goal.TextTransparency = 1
+                elseif Inst:IsA("ImageLabel") then
+                    Goal.ImageTransparency = 1
+                elseif Inst:IsA("UIStroke") then
+                    Goal.Transparency = 1
+                end
+                if next(Goal) then
+                    TweenService:Create(Inst, Info, Goal):Play()
+                end
+            end
+            task.delay(0.7, function()
+                Gui:Destroy()
+            end)
         end)
     end
     Skip.MouseButton1Click:Connect(Finish)
 
-    Connection = RunService.RenderStepped:Connect(function(Delta)
-        HideDefault()
-        local Now = os.clock()
-        RingGradient.Rotation = (RingGradient.Rotation + Delta * 260) % 360
-        GlowGradient.Rotation = (Now * 12) % 360
-        for _, Dot in Dots do
-            Dot.Y -= Dot.Speed * Delta
-            if Dot.Y < -0.05 then
-                Dot.Y, Dot.X = 1.05, math.random()
+    -- progress, 10 times a second: joining (0-25%), the game's assets (25-90%), character (90-100%)
+    task.spawn(function()
+        local Shown, MaxQueue, LoadedAt = 0.03, 1, nil
+        local LastHide = 0
+        while not Done do
+            local Now = os.clock()
+            if Now - LastHide > 0.25 then
+                LastHide = Now
+                HideDefault()
             end
-            Dot.Frame.Position = UDim2.new(Dot.X, math.sin(Now + Dot.Sway) * 12, Dot.Y, 0)
-        end
-
-        -- progress: joining (0-25%), downloading the game's assets (25-90%), character (90-100%)
-        local Queue = 0
-        pcall(function()
-            Queue = ContentProvider.RequestQueueSize
-        end)
-        MaxQueue = math.max(MaxQueue, Queue)
-        local Target
-        local Player = Players.LocalPlayer
-        if not game:IsLoaded() then
-            Target = 0.08 + math.min((Now - Started) / 20, 1) * 0.17
-            if Queue > 0 then
-                Target = math.max(Target, 0.25 + (1 - Queue / MaxQueue) * 0.6)
-                Status.Text = ("Loading the game (%d left)"):format(Queue)
+            local Queue = 0
+            pcall(function()
+                Queue = ContentProvider.RequestQueueSize
+            end)
+            MaxQueue = math.max(MaxQueue, Queue)
+            local Target
+            local Player = Players.LocalPlayer
+            if not game:IsLoaded() then
+                Target = 0.06 + math.min((Now - Started) / 20, 1) * 0.19
+                if Queue > 0 then
+                    Target = math.max(Target, 0.25 + (1 - Queue / MaxQueue) * 0.6)
+                    Status.Text = ("Loading the game · %d left"):format(Queue)
+                    SetStep(2)
+                else
+                    Status.Text = "Connecting to the server"
+                    SetStep(1)
+                end
+            elseif not (Player and Player.Character) then
+                Target = 0.9
+                Status.Text = "Loading your character"
+                SetStep(3)
             else
-                Status.Text = "Joining the server..."
+                LoadedAt = LoadedAt or Now
+                Target = Queue > 0 and math.max(0.9, 0.25 + (1 - Queue / MaxQueue) * 0.75) or 1
+                Status.Text = Queue > 0 and ("Almost there · %d left"):format(Queue) or "Ready"
+                SetStep(Queue > 0 and 3 or 4)
+                if Queue == 0 or Now - LoadedAt > 6 then
+                    Target = 1
+                end
             end
-        elseif not (Player and Player.Character) then
-            Target = 0.9
-            Status.Text = "Loading your character..."
-        else
-            LoadedAt = LoadedAt or Now
-            Target = Queue > 0 and math.max(0.9, 0.25 + (1 - Queue / MaxQueue) * 0.75) or 1
-            Status.Text = Queue > 0 and ("Almost there (%d left)"):format(Queue) or "Ready"
-            if Queue == 0 or Now - LoadedAt > 6 then
-                Target = 1
+            Shown += (math.max(Target, Shown) - Shown) * 0.35
+            TweenService:Create(Fill, TweenInfo.new(0.12, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(math.max(Shown, 0.03), 1) }):Play()
+            Percent.Text = ("%d%%"):format(math.floor(Shown * 100 + 0.5))
+            if (Target >= 1 and Shown > 0.97 and LoadedAt and Now - LoadedAt > 0.5) or Now - Started > 90 then
+                Finish()
+                break
             end
-        end
-        Shown += (math.max(Target, Shown) - Shown) * math.min(Delta * 4, 1)
-        Fill.Size = UDim2.fromScale(Shown, 1)
-        Percent.Text = ("%d%%"):format(math.floor(Shown * 100 + 0.5))
-        if (Target >= 1 and Shown > 0.985 and LoadedAt and Now - LoadedAt > 0.6) or Now - Started > 90 then
-            Finish()
+            task.wait(0.1)
         end
     end)
 end
@@ -402,7 +398,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.14" }
+local Bridge = { Running = true, Version = "1.15" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -573,12 +569,17 @@ local function MirrorScale(Main)
     return math.max(Main.AbsoluteSize.X / Natural, 0.01)
 end
 
-local MaxNodes = 1500
+local MaxNodes = 3000 -- parts that draw something (invisible layout frames don't count)
+
+-- what a live view shows: the box holding the window and its pieces (title bar, side bar...) when
+-- the Library has one, else the window
+local function MirrorRoot(State)
+    return (State.Pieces and #State.Pieces > 0 and State.Canvas and State.Canvas.Parent and State.Canvas) or State.Main
+end
 
 local function MirrorSnapshot(Entry)
-    -- the box the window and its pieces (title bar, side bar...) are in, when the Library has one
     local State = Entry.State
-    local Main = (State.Pieces and #State.Pieces > 0 and State.Canvas and State.Canvas.Parent and State.Canvas) or State.Main
+    local Main = MirrorRoot(State)
     local Origin = Main.AbsolutePosition
     local Scale = MirrorScale(Main)
     local Width, Height = Main.AbsoluteSize.X / Scale, Main.AbsoluteSize.Y / Scale
@@ -605,7 +606,7 @@ local function MirrorSnapshot(Entry)
         end
         -- one pass over the children: its modifiers and its child frames (much cheaper than a
         -- FindFirstChildOfClass for each kind)
-        local OwnScale, Corner, Stroke, Gradient
+        local OwnScale, Corner, Stroke, Gradient, Padding
         local Kids = Inst:GetChildren()
         local Children = {}
         for Index, Child in Kids do
@@ -621,6 +622,8 @@ local function MirrorSnapshot(Entry)
                 Stroke = Stroke or Child
             elseif Child:IsA("UIGradient") then
                 Gradient = Gradient or Child
+            elseif Child:IsA("UIPadding") then
+                Padding = Padding or Child
             end
         end
         if OwnScale and OwnScale.Scale > 0 then
@@ -697,6 +700,17 @@ local function MirrorSnapshot(Entry)
                 end
                 Node.ax = Inst.TextXAlignment.Name
                 Node.ay = Inst.TextYAlignment.Name
+                if Padding then
+                    -- the text sits inside its padding (often room for an icon on the left)
+                    local function Pad(U, Along)
+                        return Round(U.Scale * Along + U.Offset * Unit)
+                    end
+                    local L, T = Pad(Padding.PaddingLeft, Rect[3]), Pad(Padding.PaddingTop, Rect[4])
+                    local R, B = Pad(Padding.PaddingRight, Rect[3]), Pad(Padding.PaddingBottom, Rect[4])
+                    if L ~= 0 or T ~= 0 or R ~= 0 or B ~= 0 then
+                        Node.pd = { L, T, R, B }
+                    end
+                end
                 if Inst.TextWrapped then
                     Node.wr = 1
                 end
@@ -740,7 +754,11 @@ local function MirrorSnapshot(Entry)
         if Inst:IsA("GuiButton") then
             Node.bn = 1
         end
-        table.insert(Nodes, Node)
+        -- only parts that draw something (or can be clicked) are sent; see-through layout frames
+        -- just pass their children on
+        if Node.bg or Node.t or Node.tc or Node.im or Node.sh or Node.s or Node.bn or Node.box then
+            table.insert(Nodes, Node)
+        end
 
         local ChildClip = Clip
         if Inst.ClipsDescendants or Inst:IsA("ScrollingFrame") then
@@ -894,7 +912,7 @@ local function MirrorInput(Data)
     if not Entry or Entry.Kind ~= "mirror" then
         return
     end
-    local Main = Entry.State.Main
+    local Main = MirrorRoot(Entry.State) -- the same corner the live view measures from
     if not Main then
         return
     end

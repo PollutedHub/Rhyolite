@@ -1,3 +1,18 @@
+## 01.12.2026 (Rhyolite, update 52)
+
+```diff
+[Remote Bridge 1.15 + RhyoliteLoader 1.28.0]
++ New in-game loading screen: the game's art softly blurred behind, a glass card with the game's icon in a
++ spinning ring, its name and creator, a shining progress bar, steps (Joining, Loading, Character, Ready),
++ floating particles, tips and Skip. Animations run in the engine (tweens), progress 10 times a second,
++ so it doesn't slow loading down
+- Live views: big UIs were cut off (only the first 1500 parts were sent, see-through layout frames included).
+- Now only parts that draw something are sent, up to 3000
+- Live views: circles over tab names: icons Roblox won't give a picture for were drawn as solid circles, and
+- text ignored its padding. Icons are now left out (toggle tracks / knobs still drawn) and text sits in its padding
+- Live views: clicks in UIs made of separate pieces (title bar / side bar) landed in the wrong place
+```
+
 ## 01.12.2026 (Rhyolite, update 51)
 
 ```diff

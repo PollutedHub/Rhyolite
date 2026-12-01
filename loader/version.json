@@ -1,7 +1,7 @@
 {
-  "version": "1.27.0",
+  "version": "1.28.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "42349c88ac3f705cc07535b8b4097aa870b061c3cf535532d47b57c1e212e34c",
-  "notes": "Live views are much faster and react to clicks straight away (run the new bridge too)",
+  "sha256": "3d11fa83658a8e600b17991b9bd3f241b9a8080ad54eb6ed1fded26560a78a50",
+  "notes": "New in-game loading screen; live views not cut off, no stray circles (run the new bridge)",
   "discordAppId": "1577298871292403802"
 }

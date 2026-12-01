@@ -804,7 +804,20 @@ function loadImage(id) {
   if (!imgWait.has(id)) imgWait.set(id, new Promise(res => { const i = new Image(); i.onload = () => { imgState.set(id, "ok"); res(true); }; i.onerror = () => { imgState.set(id, "bad"); res(false); }; i.src = "/asset/" + id; }));
   return imgWait.get(id);
 }
-function mirrorNode(n) {
+// a toggle track (a short, fully rounded pill about twice as wide as tall) or a knob sitting in one
+function trackLike(o, ownImage) {
+  const round = o.sh ? (o.sr || 0) >= o.h * 0.4 : ownImage || (o.r || 0) >= o.h * 0.4;
+  return o.h <= 40 && o.w >= o.h * 1.4 && o.w <= o.h * 3.2 && round;
+}
+function pillish(n, m) {
+  if (trackLike(n, true)) return true;
+  if (!m || Math.abs(n.w - n.h) > 4 || n.w > 40) return false;
+  for (const o of m.nodes.values()) {
+    if (o !== n && trackLike(o, false) && o.h <= n.h * 2.2 && o.x <= n.x + 1 && o.y <= n.y + 1 && o.x + o.w >= n.x + n.w - 1 && o.y + o.h >= n.y + n.h - 1) return true;
+  }
+  return false;
+}
+function mirrorNode(n, m) {
   const d = el("div", "mn"); d.dataset.id = n.i; if (n.box) d.dataset.box = "1"; if (n.bn || n.box) d.dataset.bn = "1";
   d.style.cssText = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
   if (n.bg) {
@@ -829,9 +842,14 @@ function mirrorNode(n) {
   } else if (n.im && !n.sp) {
     const tint = n.ic && n.ic !== "ffffff";
     const k = el("div"); k.style.cssText = "position:absolute;inset:0";
-    // if Roblox won't give us the picture, draw a rounded shape in its colour instead: toggle
-    // tracks, knobs and pills are often images
-    const shape = () => { k.style.cssText = `position:absolute;inset:0;background:${rgba(n.ic || "ffffff", n.it)};border-radius:${Math.min(n.w, n.h) / 2}px`; k.innerHTML = ""; };
+    // If Roblox won't give us the picture: toggle tracks and knobs are often images, so a pill (or a
+    // knob inside a pill) is drawn as a rounded shape in its colour; anything else (icons) is left out
+    // rather than drawn as a blob
+    const shape = () => {
+      k.innerHTML = "";
+      if (!pillish(n, m)) { k.style.cssText = "display:none"; return; }
+      k.style.cssText = `position:absolute;inset:0;background:${rgba(n.ic || "ffffff", n.it)};border-radius:${Math.min(n.w, n.h) / 2}px`;
+    };
     const state = imgState.get(n.im);
     const draw = () => {
       if (tint) {
@@ -848,7 +866,8 @@ function mirrorNode(n) {
   const text = n.t != null ? n.t : (n.box && n.ph ? n.ph : null);
   if (text != null && n.tc) {
     const t = el("div", "tx", text);
-    t.style.cssText = `justify-content:${AX[n.ax] || "center"};align-items:${AY[n.ay] || "center"};font-size:${n.ts || 14}px;color:${rgba(n.tc, n.t != null ? n.tt : .5)};white-space:${n.wr ? "normal" : "pre"};${n.tr ? "overflow:hidden;text-overflow:ellipsis;display:block;line-height:" + n.h + "px;" : ""}text-align:${(n.ax || "Center").toLowerCase()};font-weight:${n.b ? 700 : 400}`;
+    const pad = n.pd ? `padding:${n.pd[1]}px ${n.pd[2]}px ${n.pd[3]}px ${n.pd[0]}px;box-sizing:border-box;` : "";
+    t.style.cssText = pad + `justify-content:${AX[n.ax] || "center"};align-items:${AY[n.ay] || "center"};font-size:${n.ts || 14}px;color:${rgba(n.tc, n.t != null ? n.tt : .5)};white-space:${n.wr ? "normal" : "pre"};${n.tr ? "overflow:hidden;text-overflow:ellipsis;display:block;line-height:" + n.h + "px;" : ""}text-align:${(n.ax || "Center").toLowerCase()};font-weight:${n.b ? 700 : 400}`;
     d.append(t);
   }
   return d;
@@ -871,7 +890,7 @@ function MirrorView(entry, mode) {
     for (const id of ids) {
       const n = m.nodes.get(id); let item = v.nodes.get(id);
       if (!n) { if (item) { item.el.remove(); v.nodes.delete(id); } continue; }
-      const d = mirrorNode(n);
+      const d = mirrorNode(n, m);
       if (item) item.el.replaceWith(d); else stage.append(d);
       item = { el: d, z: -1 }; v.nodes.set(id, item);
     }

@@ -1,0 +1,189 @@
+package main
+
+// Auto update: on start, compare Version with loader/version.json on GitHub. If GitHub has a
+// newer build, download it, check its SHA-256, swap it in for this exe and restart. The open
+// window reconnects to the new process by itself.
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Version of this build. Bump it (and loader/version.json) for every release.
+var Version = "1.1.0"
+
+const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
+
+type Manifest struct {
+	Version string `json:"version"`
+	URL     string `json:"url"`
+	SHA256  string `json:"sha256"`
+	Notes   string `json:"notes"`
+}
+
+// newer reports whether version a is higher than b ("1.2.0" > "1.1.9").
+func newer(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) || i < len(pb); i++ {
+		var x, y int
+		if i < len(pa) {
+			x, _ = strconv.Atoi(pa[i])
+		}
+		if i < len(pb) {
+			y, _ = strconv.Atoi(pb[i])
+		}
+		if x != y {
+			return x > y
+		}
+	}
+	return false
+}
+
+func fetchManifest() (*Manifest, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	source := ManifestURL
+	local := false
+	// testing only: a manifest served from this computer
+	if test := os.Getenv("RHYOLITELOADER_TEST_MANIFEST"); strings.HasPrefix(test, "http://127.0.0.1:") {
+		source, local = test, true
+	}
+	// the query string skips GitHub's raw cache
+	resp, err := client.Get(fmt.Sprintf("%s?t=%d", source, time.Now().Unix()))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("manifest: %s", resp.Status)
+	}
+	var m Manifest
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&m); err != nil {
+		return nil, err
+	}
+	if m.Version == "" || m.URL == "" || len(m.SHA256) != 64 {
+		return nil, errors.New("manifest incomplete")
+	}
+	if !local && !strings.HasPrefix(m.URL, "https://raw.githubusercontent.com/PollutedHub/Rhyolite/") {
+		return nil, errors.New("manifest points somewhere unexpected")
+	}
+	return &m, nil
+}
+
+func download(m *Manifest, to string) error {
+	client := &http.Client{Timeout: 3 * time.Minute}
+	resp, err := client.Get(fmt.Sprintf("%s?t=%d", m.URL, time.Now().Unix()))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("download: %s", resp.Status)
+	}
+	file, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	hash := sha256.New()
+	_, err = io.Copy(io.MultiWriter(file, hash), io.LimitReader(resp.Body, 100<<20))
+	file.Close()
+	if err != nil {
+		os.Remove(to)
+		return err
+	}
+	if !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), m.SHA256) {
+		os.Remove(to)
+		return errors.New("downloaded file didn't match (checksum)")
+	}
+	os.Chmod(to, 0o755) // needed off Windows; harmless on it
+	return nil
+}
+
+func updateMessage(state string, m *Manifest, text string) []byte {
+	msg := map[string]any{"type": "update", "state": state, "current": Version, "text": text}
+	if m != nil {
+		msg["version"] = m.Version
+		msg["notes"] = m.Notes
+	}
+	b, _ := json.Marshal(msg)
+	return b
+}
+
+func (h *Hub) setUpdate(msg []byte) {
+	h.mu.Lock()
+	h.update = msg
+	h.broadcast(msg)
+	h.mu.Unlock()
+}
+
+// removes the exe left over from the last update
+func cleanupOldExe() {
+	if exe, err := os.Executable(); err == nil {
+		for i := 0; i < 10; i++ {
+			if err := os.Remove(exe + ".old"); err == nil || os.IsNotExist(err) {
+				return
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+}
+
+// checkForUpdate runs in the background. Returns once there's nothing to do; on a successful
+// update it starts the new exe and exits this one.
+func checkForUpdate(hub *Hub, release func()) {
+	if os.Getenv("RHYOLITELOADER_NO_UPDATE") != "" {
+		return
+	}
+	m, err := fetchManifest()
+	if err != nil || !newer(m.Version, Version) {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	hub.setUpdate(updateMessage("downloading", m, ""))
+
+	fresh := exe + ".new"
+	if err := download(m, fresh); err != nil {
+		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		return
+	}
+	// Windows can't overwrite a running exe, but it can rename it.
+	old := exe + ".old"
+	os.Remove(old)
+	if err := os.Rename(exe, old); err != nil {
+		os.Remove(fresh)
+		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		return
+	}
+	if err := os.Rename(fresh, exe); err != nil {
+		os.Rename(old, exe)
+		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		return
+	}
+
+	// the new process waits for the port, so start it first, then step aside
+	cmd := exec.Command(exe, "--after-update")
+	if err := cmd.Start(); err != nil {
+		// couldn't start the new one: put the old one back and carry on
+		os.Rename(exe, fresh)
+		os.Rename(old, exe)
+		os.Remove(fresh)
+		hub.setUpdate(updateMessage("failed", m, err.Error()))
+		return
+	}
+	hub.setUpdate(updateMessage("restarting", m, ""))
+	time.Sleep(300 * time.Millisecond)
+	release()
+	os.Exit(0)
+}

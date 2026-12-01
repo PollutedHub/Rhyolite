@@ -5,7 +5,7 @@ toggle, slider and dropdown linked to the game both ways.
 
 ## Use it
 
-1. Open **RhyoliteLoader.exe**. Its window opens (it uses Edge / Chrome in app mode, so no install).
+1. Download [RhyoliteLoader.exe](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe) and open it. Its window opens (it uses Edge / Chrome in app mode, so no install).
 2. In your executor, run the bridge once (or put it in your autoexec folder):
    ```lua
    loadstring(game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua"))()
@@ -16,6 +16,14 @@ toggle, slider and dropdown linked to the game both ways.
 
 UIs you load in the executor yourself show up too. If more than one is loaded, pick one at the top.
 **In game** shows / hides the UI inside Roblox. Close the window to quit.
+
+## Updates
+
+RhyoliteLoader updates itself. Each time it opens it checks `loader/version.json` on GitHub; if
+there's a newer build it downloads `loader/dist/RhyoliteLoader.exe`, checks its SHA-256, swaps
+itself out and restarts (the window reconnects by itself). The version is shown at the bottom.
+
+To release: set `Version` in `update.go`, run `./release.sh <version> "notes"`, commit and push.
 
 ## How it works
 

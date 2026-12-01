@@ -37,6 +37,7 @@ type Hub struct {
 	hello    []byte
 	libs     []byte
 	layout   []byte
+	update   []byte
 	values   map[string]json.RawMessage
 	lastSeen time.Time
 }
@@ -110,7 +111,9 @@ func (h *Hub) handleUI(conn *WSConn) {
 	h.mu.Lock()
 	h.uis[conn] = true
 	conn.WriteText(status(h.game != nil))
-	for _, m := range [][]byte{h.hello, h.libs, h.layout} {
+	version, _ := json.Marshal(map[string]any{"type": "version", "version": Version})
+	conn.WriteText(version)
+	for _, m := range [][]byte{h.hello, h.libs, h.layout, h.update} {
 		if m != nil {
 			conn.WriteText(m)
 		}
@@ -197,12 +200,22 @@ func openWindow() *exec.Cmd {
 }
 
 func main() {
+	afterUpdate := len(os.Args) > 1 && os.Args[1] == "--after-update"
+
 	listener, err := net.Listen("tcp", Address)
+	if err != nil && afterUpdate {
+		// the old version is still closing; wait for the port
+		for i := 0; i < 60 && err != nil; i++ {
+			time.Sleep(250 * time.Millisecond)
+			listener, err = net.Listen("tcp", Address)
+		}
+	}
 	if err != nil {
 		// already running: just show its window
 		openWindow()
 		return
 	}
+	go cleanupOldExe()
 
 	hub := NewHub()
 	page, _ := fs.Sub(webFiles, "web")
@@ -249,7 +262,25 @@ func main() {
 		}
 	}()
 
-	openWindow()
+	if afterUpdate {
+		// the window that was open reconnects by itself; only open one if it doesn't
+		go func() {
+			time.Sleep(6 * time.Second)
+			hub.mu.Lock()
+			none := len(hub.uis) == 0
+			hub.mu.Unlock()
+			if none {
+				openWindow()
+			}
+		}()
+	} else {
+		openWindow()
+	}
+
+	go checkForUpdate(hub, func() {
+		server.Close()
+		listener.Close()
+	})
 
 	// Close when the window has been gone for a while (the page reconnects on reload,
 	// so a short gap is fine).

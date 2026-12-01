@@ -109,7 +109,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
     <button class="loadbtn" id="openLoader"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Load UI</button>
   </nav>
   <main class="cont" id="cont"></main>
-  <div class="foot"><span>RhyoliteLoader</span><span>·</span><span id="footInfo">not connected</span></div>
+  <div class="foot"><span>RhyoliteLoader <span id="ver"></span></span><span>·</span><span id="footInfo">not connected</span></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -167,6 +167,14 @@ function handle(m) {
       for (const [k, v] of Object.entries(m.values || {})) { S.values[k] = v; const u = S.updaters[k]; if (u) for (const f of u) f(v); }
       break;
     case "shown": setShown(m.shown); break;
+    case "version":
+      if (S.version && S.version !== m.version) toast("Updated to v" + m.version);
+      S.version = m.version; $("#ver").textContent = "v" + m.version; break;
+    case "update":
+      if (m.state === "downloading") toast("Downloading update v" + m.version + "...");
+      else if (m.state === "restarting") toast("Updating to v" + m.version + ", one moment...");
+      else if (m.state === "failed") toast("Update failed: " + (m.text || "unknown error"));
+      break;
     case "run":
       setRun(m.ok ? (m.pending ? "busy" : "ok") : "err", m.text);
       if (m.ok && !m.pending) { S.view = "ui"; renderAll(); }

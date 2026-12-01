@@ -1,3 +1,10 @@
+## 01.12.2026 (Rhyolite, update 18)
+
+```diff
++ RhyoliteLoader 1.1.0 updates itself from GitHub (loader/version.json + loader/dist/RhyoliteLoader.exe)
++ Version shown in the loader's footer; "Updating..." notice while it swaps
+```
+
 ## 01.12.2026 (Rhyolite, update 17)
 
 ```diff

@@ -1,7 +1,7 @@
 {
-  "version": "1.26.0",
+  "version": "1.26.1",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "7143f12b25f4724e0aff1fceda12700049318bcbe90176b06109fd10bdff988b",
-  "notes": "Script editor: write Luau and execute it on a linked device",
+  "sha256": "afdf770de9290733eaccd52ca48a480c3ecf03aed7a31716cba47873b2f7d65d",
+  "notes": "Title bar matches the app's colours",
   "discordAppId": "1577298871292403802"
 }

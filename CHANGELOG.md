@@ -1,3 +1,10 @@
+## 01.12.2026 (Rhyolite, update 50)
+
+```diff
+[RhyoliteLoader 1.26.1]
+- The Windows title bar was Edge's light blue. It's now the app's own background colour, and changes with the theme
+```
+
 ## 01.12.2026 (Rhyolite, update 49)
 
 ```diff

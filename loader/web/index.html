@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="color-scheme" content="dark">
 <title>RhyoliteLoader</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
@@ -537,6 +539,8 @@ function applyAppTheme() {
   if (choice === "custom" && opts.colors) c = opts.colors;
   else if (choice === "auto" && S.uiTheme) { const t = S.uiTheme; c = { bg: "#" + t.background, main: "#" + t.main, acc: "#" + t.accent, out: "#" + t.outline, font: "#" + t.font }; }
   setVars(c);
+  // Windows title bar: same colour as the app (otherwise Edge paints it its own light blue)
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc && c.bg) tc.content = c.bg;
   document.documentElement.classList.toggle("sirmeme", !!c.fx);
   buildFx(!!c.fx);
 }

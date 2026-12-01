@@ -399,7 +399,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.17" }
+local Bridge = { Running = true, Version = "1.18" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1805,8 +1805,93 @@ local Lighting = cloneref(game:GetService("Lighting"))
 local GfxApplied = {}
 local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 
--- headless (set by RhyoliteLoader for a Roblox it runs hidden): nothing drawn, 5 FPS, no sound
-local Headless = { On = false }
+-- headless (set by RhyoliteLoader for a Roblox it runs hidden): nothing drawn, 5 FPS, no sound.
+-- No3D: 3D rendering off for this Roblox, set from RhyoliteLoader's Launched page.
+local Headless = { On = false, No3D = false }
+
+-- While 3D rendering is off, Roblox shows a plain white screen: a black Rhyolite one instead (the
+-- game's own UI stays on top of it)
+local NoRenderGui
+local function NoRenderScreen(On)
+    if not On then
+        if NoRenderGui then
+            NoRenderGui:Destroy()
+            NoRenderGui = nil
+        end
+        return
+    end
+    if NoRenderGui and NoRenderGui.Parent then
+        return
+    end
+    pcall(function()
+        local Gui = Instance.new("ScreenGui")
+        Gui.Name = "RhyoliteNo3D"
+        Gui.IgnoreGuiInset = true
+        Gui.ResetOnSpawn = false
+        Gui.DisplayOrder = -1000 -- under the game's own UI
+        pcall(function()
+            Gui.ScreenInsets = Enum.ScreenInsets.None
+        end)
+        local Back = Instance.new("Frame")
+        Back.BackgroundColor3 = Color3.fromRGB(7, 6, 10)
+        Back.BorderSizePixel = 0
+        Back.Size = UDim2.fromScale(1, 1)
+        Back.Parent = Gui
+        local Glow = Instance.new("Frame")
+        Glow.AnchorPoint = Vector2.new(0.5, 0.5)
+        Glow.Position = UDim2.fromScale(0.5, 0.47)
+        Glow.Size = UDim2.fromOffset(420, 420)
+        Glow.BackgroundColor3 = Color3.fromRGB(139, 92, 255)
+        Glow.BackgroundTransparency = 0.94
+        Glow.Parent = Back
+        Instance.new("UICorner", Glow).CornerRadius = UDim.new(1, 0)
+        local Logo = Instance.new("ImageLabel")
+        Logo.AnchorPoint = Vector2.new(0.5, 0.5)
+        Logo.Position = UDim2.fromScale(0.5, 0.45)
+        Logo.Size = UDim2.fromOffset(96, 96)
+        Logo.BackgroundTransparency = 1
+        Logo.ScaleType = Enum.ScaleType.Fit
+        Logo.Parent = Back
+        pcall(function()
+            if isfile and isfile("RhyoliteLoader/logo.png") then
+                Logo.Image = (getcustomasset or getsynasset)("RhyoliteLoader/logo.png")
+            end
+        end)
+        if Logo.Image == "" then
+            local Letter = Instance.new("TextLabel")
+            Letter.BackgroundTransparency = 1
+            Letter.Size = UDim2.fromScale(1, 1)
+            Letter.Font = Enum.Font.GothamBlack
+            Letter.Text = "R"
+            Letter.TextColor3 = Color3.fromRGB(196, 168, 255)
+            Letter.TextSize = 72
+            Letter.Parent = Logo
+        end
+        local Title = Instance.new("TextLabel")
+        Title.AnchorPoint = Vector2.new(0.5, 0)
+        Title.Position = UDim2.new(0.5, 0, 0.45, 64)
+        Title.Size = UDim2.fromOffset(400, 26)
+        Title.BackgroundTransparency = 1
+        Title.Font = Enum.Font.GothamBold
+        Title.Text = "3D rendering off"
+        Title.TextColor3 = Color3.new(1, 1, 1)
+        Title.TextSize = 20
+        Title.Parent = Back
+        local Sub = Instance.new("TextLabel")
+        Sub.AnchorPoint = Vector2.new(0.5, 0)
+        Sub.Position = UDim2.new(0.5, 0, 0.45, 94)
+        Sub.Size = UDim2.fromOffset(400, 18)
+        Sub.BackgroundTransparency = 1
+        Sub.Font = Enum.Font.GothamMedium
+        Sub.Text = "RHYOLITE"
+        Sub.TextColor3 = Color3.fromRGB(150, 140, 180)
+        Sub.TextSize = 12
+        Sub.Parent = Back
+        local Player = Players.LocalPlayer
+        Gui.Parent = Player and Player:FindFirstChildOfClass("PlayerGui") or (gethui and gethui()) or game:GetService("CoreGui")
+        NoRenderGui = Gui
+    end)
+end
 
 local function ApplyGfx()
     if Headless.On then
@@ -1870,13 +1955,15 @@ local function ApplyGfx()
             ShadowOriginal = nil
         end
     end)
-    -- 3D rendering off: a blank screen that saves CPU / GPU (handy for AFK)
-    local Render = G.render3d ~= false
+    -- 3D rendering off: a blank screen that saves CPU / GPU (handy for AFK); also set for this
+    -- Roblox from RhyoliteLoader's Launched page
+    local Render = G.render3d ~= false and not Headless.No3D
     if GfxApplied.render3d ~= Render then
         GfxApplied.render3d = Render
         pcall(function()
             RunService:Set3dRenderingEnabled(Render)
         end)
+        NoRenderScreen(not Render)
     end
 end
 
@@ -1890,6 +1977,7 @@ local function SetHeadless(On)
         pcall(function()
             RunService:Set3dRenderingEnabled(false)
         end)
+        NoRenderScreen(true)
         if setfpscap then
             pcall(setfpscap, 5)
         end
@@ -2273,6 +2361,10 @@ local function OnMessage(Raw)
         pcall(MirrorInput, Data)
     elseif Type == "headless" then
         pcall(SetHeadless, Data.on == true)
+    elseif Type == "no3d" then
+        Headless.No3D = Data.on == true
+        GfxApplied.render3d = nil -- applies on the next settings pass
+        pcall(ApplyGfx)
     elseif Type == "exec" then
         task.spawn(ExecForEditor, Data)
     elseif Type == "check" then

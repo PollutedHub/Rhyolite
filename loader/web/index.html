@@ -1180,12 +1180,29 @@ let procTimer = null, openLimit = null;
 function tabLaunched(m) {
   m.append(el("h2", "seth", "Launched"));
   const grid = el("div", "lgrid"); m.append(grid);
+  // Cards are only rebuilt when something on them changed; uptime / RAM / CPU update in place, so a
+  // click never lands on a card that's just been replaced
+  const cards = new Map(); let lastTouch = 0;
+  grid.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
   const draw = procs => {
-    grid.innerHTML = "";
-    if (!procs || !procs.length) { grid.append(el("div", "muted", "Roblox isn't running. Launch a game from Games or Groups.")); return; }
-    for (const p of procs) grid.append(procCard(p, procs.length));
+    if (!procs || !procs.length) { cards.clear(); grid.innerHTML = ""; grid.append(el("div", "muted", "Roblox isn't running")); return; }
+    if (!cards.size) grid.innerHTML = "";
+    const seen = new Set();
+    procs.forEach((p, index) => {
+      seen.add(p.pid);
+      const { started, ram, cpu, autoNote, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
+      let item = cards.get(p.pid);
+      if (item && item.sig === sig) { item.el.updateStats(p); }
+      else { const c = procCard(p, procs.length); if (item) item.el.replaceWith(c); else grid.append(c); item = { el: c, sig }; cards.set(p.pid, item); }
+      if (grid.children[index] !== item.el) grid.insertBefore(item.el, grid.children[index] || null);
+    });
+    for (const [pid, item] of cards) if (!seen.has(pid)) { item.el.remove(); cards.delete(pid); }
   };
-  const tick = async () => { if ($("#settingsPanel").hidden || S.settingsTab !== "launched") { clearInterval(procTimer); procTimer = null; return; } if (grid.querySelector("input[type=range]:active")) return; const procs = await getProcs(); if (grid.isConnected) draw(procs); };
+  const tick = async () => {
+    if ($("#settingsPanel").hidden || S.settingsTab !== "launched") { clearInterval(procTimer); procTimer = null; return; }
+    if (grid.querySelector("input[type=range]:active") || Date.now() - lastTouch < 900) return;
+    const procs = await getProcs(); if (grid.isConnected) draw(procs);
+  };
   clearInterval(procTimer); procTimer = setInterval(tick, 1500); tick();
 
   // graphics for the game the bridge is in
@@ -1221,12 +1238,22 @@ function autoClearBox(p) {
   target.oninput = () => { st.target = +target.value; targetOut.textContent = targetText(st.target); };
   target.onchange = save;
   box.append(el("div", "ah", "Auto clear RAM"), row("Every", every, everyOut), row("Clear to", target, targetOut));
-  if (p.autoNote) box.append(el("div", "an", p.autoNote));
+  box.append(el("div", "an", p.autoNote || ""));
   const cpu = el("div", "crow" + (st.cpu ? " on" : ""));
   const ct = el("div", "t", "CPU cleaner"); ct.append(el("small", null, p.headless ? "Headless already runs it at the lowest CPU" : "Power-saving, lower priority"));
   cpu.append(ct, el("div", "sw"));
   cpu.onclick = () => { if (p.headless) return; st.cpu = !st.cpu; cpu.classList.toggle("on", st.cpu); save(); toast(st.cpu ? "CPU cleaner on" : "CPU cleaner off"); };
   box.append(cpu);
+  const r3 = el("div", "crow" + (p.no3d ? " on" : ""));
+  const r3t = el("div", "t", "Turn off 3D rendering"); r3t.append(el("small", null, p.bridge || p.headless ? "Black screen, saves GPU" : "Needs the bridge in that Roblox"));
+  r3.append(r3t, el("div", "sw"));
+  r3.onclick = async () => {
+    const on = !r3.classList.contains("on"); r3.classList.toggle("on", on);
+    const res = await api("/roblox/no3d", { pid: p.pid, on }).catch(() => null);
+    const j = res ? await res.json().catch(() => ({})) : {};
+    toast(on ? (j.bridge ? "3D rendering off" : "Saved: turns off when the bridge runs in that Roblox") : "3D rendering on");
+  };
+  box.append(r3);
   return box;
 }
 // The limiter (memory button): RAM limit, CPU limit (smooth / strict), cores, priority.
@@ -1314,6 +1341,12 @@ function procCard(p, count) {
   const stats = el("div", "stats");
   const stat = (icon, label, value) => { const d = el("div", "stat"); const l = el("div", "l"); l.innerHTML = icon; l.append(label); d.append(l, el("div", "v", value)); return d; };
   const up = stat(ICON.clock, "Uptime", fmtUp(Date.now() - p.started));
+  const ramS = stat(ICON.ram, "RAM", fmtRam(p.ram)), cpuS = stat(ICON.cpu, "CPU", p.cpu.toFixed(1) + "%");
+  c.updateStats = q => {
+    up.querySelector(".v").textContent = fmtUp(Date.now() - q.started);
+    ramS.querySelector(".v").textContent = fmtRam(q.ram); cpuS.querySelector(".v").textContent = q.cpu.toFixed(1) + "%";
+    const an = c.querySelector(".auto .an"); if (an) an.textContent = q.autoNote || "";
+  };
   const clr = el("button", "clrram", "Clear RAM"); clr.title = "Move this Roblox's memory out of RAM. The game keeps running and takes back only what it needs.";
   clr.onclick = async () => {
     clr.disabled = true; clr.textContent = "Clearing...";
@@ -1324,7 +1357,7 @@ function procCard(p, count) {
     toast("Cleared " + fmtRam(Math.max(0, j.before - j.after)) + " (" + fmtRam(j.before) + " → " + fmtRam(j.after) + ")");
   };
   up.append(clr);
-  stats.append(up, stat(ICON.ram, "RAM", fmtRam(p.ram)), stat(ICON.cpu, "CPU", p.cpu.toFixed(1) + "%"));
+  stats.append(up, ramS, cpuS);
   c.append(stats);
   c.append(autoClearBox(p));
   if (p.placeId) {

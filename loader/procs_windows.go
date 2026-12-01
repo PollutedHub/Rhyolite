@@ -418,3 +418,5 @@ func setCPUClean(pid uint32, on bool) {
 		procSetProcessInformation.Call(uintptr(h), 4, uintptr(unsafe.Pointer(&state)), unsafe.Sizeof(state))
 	}
 }
+
+func fakeUser(pid uint32) int64 { return 0 }

@@ -1,7 +1,7 @@
 {
-  "version": "1.32.0",
+  "version": "1.33.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "a95a6e0ede5956070a030bd14280e082da2e48ca03c42a5f0f626d018515a793",
-  "notes": "CPU limiter: smooth (no stutter) or strict, cores, priority; sliders stay put",
+  "sha256": "76b26e60879ba2eab73d67927fe2bdf56aa468250cf3a4645c16686a0c81c02a",
+  "notes": "Turn off 3D rendering per Roblox with a black Rhyolite screen; settings saved per account; Launched buttons respond reliably",
   "discordAppId": "1577298871292403802"
 }

@@ -376,6 +376,8 @@ type Proc struct {
 	AutoTarget int    `json:"autoTarget"`
 	CPUClean   bool   `json:"cpuClean"`
 	AutoNote   string `json:"autoNote,omitempty"`
+	No3D       bool   `json:"no3d,omitempty"`
+	Bridge     bool   `json:"bridge,omitempty"` // a bridge is connected in it
 }
 
 type procLimit struct {
@@ -402,6 +404,8 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 	for i := range procs {
 		procs[i].Headless = isHeadless(procs[i].PID)
 		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
+		procs[i].No3D = isNo3D(procs[i].PID)
+		procs[i].Bridge = procs[i].UserID != 0 && hasBridge(procs[i].PID)
 	}
 	json.NewEncoder(w).Encode(map[string]any{"procs": procs})
 }
@@ -457,6 +461,9 @@ func serveLimit(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
 		return
 	}
+	rememberFor(body.PID, func(s *InstanceSettings) {
+		s.RAM, s.CPU, s.Mode, s.Cores, s.Priority = body.RAM, body.CPU, body.Mode, body.Cores, body.Priority
+	})
 	json.NewEncoder(w).Encode(map[string]any{"note": note})
 }
 

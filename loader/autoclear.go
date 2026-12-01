@@ -121,5 +121,6 @@ func serveAutoClear(w http.ResponseWriter, r *http.Request) {
 	if cpuChanged {
 		setCPUClean(body.PID, body.CPU)
 	}
+	rememberFor(body.PID, func(s *InstanceSettings) { s.Every, s.Target, s.CPUClean = body.Every, body.Target, body.CPU })
 	w.WriteHeader(http.StatusNoContent)
 }

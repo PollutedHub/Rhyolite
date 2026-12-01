@@ -109,3 +109,13 @@ func isRoblox(pid uint32) bool {
 
 func trimTo(pid uint32, targetMB int) (uint64, uint64, error) { return trimProcess(pid) }
 func setCPUClean(pid uint32, on bool)                         {}
+
+// the account of a pretend process (tests)
+func fakeUser(pid uint32) int64 {
+	for _, p := range listProcesses() {
+		if p.PID == pid {
+			return p.UserID
+		}
+	}
+	return 0
+}

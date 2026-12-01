@@ -1,3 +1,17 @@
+## 01.12.2026 (Rhyolite, update 58)
+
+```diff
+[RhyoliteLoader 1.33.0 + Remote Bridge 1.18]
++ Launched cards: "Turn off 3D rendering" under CPU cleaner (needs the bridge running in that Roblox; if it
++ isn't yet, it turns off as soon as the bridge runs)
++ While 3D rendering is off (this switch, the graphics setting or headless) Roblox shows a black Rhyolite
++ screen instead of the white one; the game's own UI stays on top
++ Limiter, auto clear, CPU cleaner and 3D off are saved per Roblox account and set again by themselves
++ whenever that account's Roblox opens
+- Buttons on the Launched page sometimes didn't respond: the cards were rebuilt every 1.5 s, so a click could
+- land on a card that had just been replaced. Cards now only update their numbers in place
+```
+
 ## 01.12.2026 (Rhyolite, update 57)
 
 ```diff

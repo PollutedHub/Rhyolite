@@ -586,5 +586,12 @@ const Editor = (() => {
     devicesChanged() { if (ui && document.body.contains(ui.ta)) { fillDevices(); caretInfo(); } },
     closed() { ui = null; closePop(); },
     activity() { return file().name; },
+    // the UI Builder hands its exported code over (it replaces that UI's earlier export)
+    openScript(name, code) {
+      name = String(name || "UI").slice(0, 40);
+      let f = st.files.find(x => x.name === name && x.fromBuilder);
+      if (f) f.code = code; else { f = { id: Math.max(...st.files.map(x => x.id)) + 1, name, code, fromBuilder: true }; st.files.push(f); }
+      st.active = f.id; store.save(st); remoteDiag = runtimeDiag = null;
+    },
   };
 })();

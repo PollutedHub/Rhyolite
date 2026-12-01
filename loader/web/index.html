@@ -410,6 +410,63 @@ html.synth .settings{backdrop-filter:blur(8px)}html.synth .setbox{backdrop-filte
 .inspbox pre{margin:0;padding:10px 12px;overflow:auto;font-size:11px;line-height:1.45;user-select:text;white-space:pre}
 .gb .mwrap{padding:0}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--out);border-radius:3px}
+
+/* UI Builder */
+.ub{height:100%;min-height:460px;display:grid;grid-template-columns:150px minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr);gap:8px}
+.ubbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ubbar>b{font-size:15px;margin-right:4px}.ubbar .grow{flex:1}
+.ubtn{height:28px;padding:0 11px;border-radius:8px;border:1px solid var(--out);background:var(--main);color:inherit;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.ubtn:hover{border-color:var(--acc)}.ubtn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.ubtn.risky{color:var(--risky)}
+.ubpal,.ubprops{background:var(--bg);border:1px solid var(--out);border-radius:var(--r);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:4px;min-height:0}
+.ubprops{gap:10px}
+.ubh{font-size:11px;opacity:.5;text-transform:uppercase;letter-spacing:.06em;margin:6px 2px 2px}.ubh:first-child{margin-top:0}
+.ubp{display:flex;align-items:center;gap:8px;min-height:30px;padding:0 8px;border-radius:8px;border:1px solid transparent;background:var(--main);cursor:grab;font-size:12px;flex:none}
+.ubp:hover{border-color:var(--acc)}.ubp .ic{color:var(--acc);display:flex}
+.ubhint{font-size:11px;opacity:.45;margin-top:6px;line-height:1.3}
+.ubstage{overflow:auto;min-height:0;container-type:inline-size}
+.ubw{min-height:100%;display:grid;grid-template-rows:44px minmax(0,1fr) 26px;border:1px solid var(--out);border-radius:var(--r);background:var(--bg);color:var(--font);overflow:hidden}
+.ubw.obs{--bg:#0f0f0f;--main:#191919;--acc:#7d55ff;--out:#282828;--font:#ffffff;--r:4px;font-family:"Roboto Mono",Consolas,monospace}
+.ubw.obs .btn,.ubw.obs .inp,.ubw.obs .dd .box,.ubw.obs .tabb,.ubw.obs .ubw-srch{border-radius:4px}
+.ubw-top{display:grid;grid-template-columns:150px minmax(0,1fr);border-bottom:1px solid var(--out)}
+.ubw-ttl{display:flex;align-items:center;gap:8px;padding:0 12px;border-right:1px solid var(--out);cursor:pointer;min-width:0}.ubw-ttl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ubw-ico{width:18px;height:18px;border-radius:5px;background:var(--acc);flex:none}
+.ubw-srch{align-self:center;margin:0 10px;height:28px;border-radius:8px;border:1px solid var(--out);background:var(--main);display:flex;align-items:center;gap:8px;padding:0 10px;opacity:.6}
+.ubw-mid{display:grid;grid-template-columns:150px minmax(0,1fr);min-height:0}
+.ubw-tabs{border-right:1px solid var(--out);padding:6px 0;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.ubw-tabs .tabb{color:inherit;font:inherit}
+.ubw-add{margin:4px 8px;height:28px;border-radius:8px;border:1px dashed var(--out);background:transparent;color:inherit;font:inherit;font-size:12px;opacity:.5;cursor:pointer}.ubw-add:hover{opacity:1;border-color:var(--acc)}
+.ubw-page{padding:8px;overflow:auto;min-height:0}
+.ubw-foot{border-top:1px solid var(--out);display:flex;align-items:center;justify-content:center;font-size:12px;opacity:.6;overflow:hidden;white-space:nowrap}
+.ubcol{min-height:120px}
+.ubw .gb header{cursor:grab}.ubw .gb header .ic{color:var(--acc);display:flex}
+.ubi{border-radius:4px;cursor:pointer}.ubi>*{pointer-events:none}
+.ubi:hover{outline:1px dashed color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:3px}
+.ubsel,.ubi.ubsel{outline:1.5px solid var(--acc)!important;outline-offset:3px}
+.gb.ubsel{outline-offset:-1px}.tabb.ubsel{outline-offset:-2px}
+.ubempty{border:1px dashed var(--out);border-radius:8px;padding:14px 8px;text-align:center;font-size:12px;opacity:.45;cursor:pointer}
+.ubdrop{height:2px;background:var(--acc);border-radius:2px;flex:none;margin:-1px 0;box-shadow:0 0 6px var(--acc)}
+.ubtab-drop{outline:1.5px dashed var(--acc)!important;opacity:1!important}
+@container (max-width:520px){.ubw .cols{grid-template-columns:1fr}.ubw-mid,.ubw-top{grid-template-columns:110px minmax(0,1fr)}}
+.ubtitle{font-size:14px;font-weight:bold}
+.ubf{display:flex;flex-direction:column;gap:5px}.ubf>label{font-size:11px;opacity:.6}
+.ubf .inp{user-select:text}
+.ubta{height:auto;min-height:74px;padding:6px 8px;resize:vertical;font:12px/1.45 "Roboto Mono",Consolas,monospace;color:inherit}
+.ubcode-in{min-height:96px;tab-size:2;white-space:pre}
+.ubrow2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ubacts{display:flex;gap:6px}.ubacts .ubtn{flex:1}
+.ubwarn{font-size:11px;color:var(--risky)}.ubwarn:empty{display:none}
+.ubkey{align-self:flex-start;min-width:70px}
+.ubcolor{width:60px;height:30px;padding:0;border:1px solid var(--out);border-radius:8px;background:none;cursor:pointer}
+.ubprops .row{min-height:22px}
+.ubov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:center;justify-content:center}
+.ubm{width:min(980px,94vw);height:min(660px,90vh);background:var(--bg);border:1px solid var(--out);border-radius:var(--r);display:grid;grid-template-columns:160px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.ubmh,.ubmf{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 12px}.ubmh{border-bottom:1px solid var(--out)}.ubmf{border-top:1px solid var(--out)}.ubmh .grow,.ubmf .grow{flex:1}
+.ubtl{border-right:1px solid var(--out);padding:6px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+.ubtli{display:flex;align-items:center;justify-content:space-between;gap:6px;height:32px;padding:0 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;opacity:.6}
+.ubtli small{opacity:.6;font-size:10px}.ubtli:hover{opacity:.9;background:var(--main)}.ubtli.on{opacity:1;background:var(--main);border-color:var(--acc)}
+.ubcodewrap{overflow:auto;background:#141414;min-height:0}
+.ubcode{margin:0;padding:12px 14px;font:12px/1.55 "Roboto Mono",Consolas,monospace;white-space:pre;tab-size:4;user-select:text;color:#d4d4d4}
+.ubcode i{font-style:normal}.ubcode .c{color:#6a9955}.ubcode .s{color:#ce9178}.ubcode .w{color:#c586c0}.ubcode .n{color:#b5cea8}.ubcode .k{color:#9cdcfe}
+.ubnote{font-size:12px;opacity:.6}
 </style>
 </head>
 <body>
@@ -474,6 +531,7 @@ html.synth .settings{backdrop-filter:blur(8px)}html.synth .setbox{backdrop-filte
 <div id="padHL"></div><div id="padCur"></div>
 
 <script src="editor.js"></script>
+<script src="builder.js"></script>
 <script>
 "use strict";
 const BRIDGE = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua"))()';
@@ -507,7 +565,7 @@ function updateConn() {
 // what this system can do (Windows: everything; macOS / Linux: no window docking, RAM limits, ...)
 const F = () => S.features || { platform: "windows", dock: true, cover: true, headless: true, ramLimit: true, cores: true, strict: true, audio: true, renderMode: true, tray: true, exclusive: true };
 // the app switches views by itself when Roblox connects / a UI loads, but never away from Instances
-function autoView(v) { if (S.view !== "robloxes") S.view = v; }
+function autoView(v) { if (S.view !== "robloxes" && S.view !== "builder") S.view = v; }
 function handle(m) {
   switch (m.type) {
     case "game":
@@ -980,6 +1038,7 @@ function appActivity() {
   if (S.view === "player") return ["Changing player settings", ""];
   if (S.view === "editor") return ["Writing a script", Editor.activity()];
   if (S.view === "robloxes") return ["Managing Instances", ""];
+  if (S.view === "builder") return ["Building a UI", clean(Builder.activity())];
   if (S.view === "loader" || !(S.layout || S.mirror)) return ["Using Rhyolite", ""];
   if (S.mode === "mirror" && S.mirror) return ["Using Rhyolite", clean(S.mirror.title || "")];
   const tab = S.tab || "";
@@ -1008,6 +1067,8 @@ function renderSide() {
   const grow = side.querySelector(".grow");
   const rb = el("button", "tabb rbxtab" + (S.view === "robloxes" ? " on" : "")); rb.append(iconEl("layout-grid"), el("span", null, "Instances"));
   rb.onclick = () => { S.view = "robloxes"; renderAll(); }; if (F().dock) side.insertBefore(rb, side.firstChild);
+  const ub = el("button", "tabb rbxtab" + (S.view === "builder" ? " on" : "")); ub.append(iconEl("layout-template"), el("span", null, "UI Builder"));
+  ub.onclick = () => { S.view = "builder"; renderAll(); }; side.insertBefore(ub, F().dock ? rb.nextSibling : side.firstChild);
   $("#title").textContent = S.layout ? clean(S.layout.title) : "RhyoliteLoader";
   document.title = S.layout ? clean(S.layout.title) + " · RhyoliteLoader" : "RhyoliteLoader";
   if (S.view === "player") {
@@ -1036,6 +1097,7 @@ function renderContent() {
   if (S.view === "editor") return Editor.render(c);
   Editor.closed();
   if (S.view === "robloxes" && F().dock) return Robloxes.render(c);
+  if (S.view === "builder") return Builder.render(c);
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];

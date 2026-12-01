@@ -1,3 +1,19 @@
+## 01.12.2026 (Rhyolite, update 82)
+
+```diff
+[RhyoliteLoader 1.47.0]
++ UI Builder (left, under Instances): build your own UI with tabs, groupboxes, toggles, checkboxes,
++ buttons, sliders, inputs, dropdowns, labels, dividers, keybinds and colour pickers. Click to add or
++ drag them in, drag to reorder or move between groupboxes / sides / tabs, and set each one's text, ID,
++ tooltip, default, range and the Lua that runs when it changes. Preview it as Rhyolite or Obsidian.
++ Export ready-to-run Lua for Rhyolite, Obsidian, LinoriaLib, Rayfield, Fluent or Kavo, or the layout
++ as JSON (import it again later). Copy, download, or open it in the Editor to run. Undo / redo,
++ Ctrl+D duplicate, Delete removes
+- Accounts could get mixed up when several Robloxes started around the same time (an instance showed
+- another account's name, and the one still finding its account took the wrong name). Each Roblox is
+- now matched to the log file it actually has open; start times are only a fallback
+```
+
 ## 01.12.2026 (Rhyolite, update 81)
 
 ```diff

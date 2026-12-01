@@ -84,8 +84,8 @@ func userForProcess(pid uint32, startedMs int64) int64 {
 	return id
 }
 
-// Every open Roblox gets its own log: each process is paired with the log created closest to when
-// it started, closest pairs first, and no log is given to two processes (several Roblox started
+// Every open Roblox gets its own log: the one it has open when the system can say (exact), otherwise
+// the log created closest to when it started, closest pairs first, and no log is given to two processes (several Roblox started
 // around the same time used to all get the same one, so they showed the same account).
 var logAssign = struct {
 	sync.Mutex
@@ -112,8 +112,28 @@ func logForPID(pid uint32, startedMs int64) string {
 		diff time.Duration
 	}
 	var cands []cand
+	pids := map[uint32]bool{}
+	for p := range starts {
+		pids[p] = true
+	}
+	// first: the log each Roblox actually has open (exact)
+	var recent []string
+	for _, path := range robloxLogFiles() {
+		if created, ok := fileCreated(path); ok && time.Since(created) < 7*24*time.Hour {
+			for _, st := range starts {
+				if d := created.Sub(time.UnixMilli(st)); d > -5*time.Second {
+					recent = append(recent, path)
+					break
+				}
+			}
+		}
+	}
+	owners := logOwners(recent, pids)
 	{
 		for _, path := range robloxLogFiles() {
+			if _, owned := owners[path]; owned {
+				continue // belongs to the Roblox that has it open
+			}
 			created, ok := fileCreated(path)
 			if !ok {
 				continue
@@ -134,6 +154,18 @@ func logForPID(pid uint32, startedMs int64) string {
 	sort.Slice(cands, func(i, j int) bool { return cands[i].diff < cands[j].diff })
 	m := map[uint32]string{}
 	used := map[string]bool{}
+	owned := make([]string, 0, len(owners))
+	for path := range owners {
+		owned = append(owned, path)
+	}
+	newest := func(p string) time.Time { t, _ := fileCreated(p); return t }
+	sort.Slice(owned, func(i, j int) bool { return newest(owned[i]).After(newest(owned[j])) })
+	for _, path := range owned { // a Roblox with two logs open: its newest
+		if p := owners[path]; m[p] == "" {
+			m[p], used[path] = path, true
+		}
+	}
+	// then: the rest by start time (a Roblox whose log couldn't be checked)
 	for _, c := range cands {
 		if _, done := m[c.pid]; done || used[c.path] {
 			continue

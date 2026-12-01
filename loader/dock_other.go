@@ -35,3 +35,10 @@ func dockTick(l dockLayout) {
 }
 
 func hasGameWindow(pid uint32) bool { return pid != 4343 || fakeOn }
+
+func foregroundPID() uint32 {
+	if fakeOn {
+		return 4242
+	}
+	return 0
+}

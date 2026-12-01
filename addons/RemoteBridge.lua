@@ -399,7 +399,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.19" }
+local Bridge = { Running = true, Version = "1.20" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -417,6 +417,25 @@ local function Send(Data)
         end
     end
 end
+
+-- live FPS for RhyoliteLoader's Instances tiles, every 2 seconds
+task.spawn(function()
+    local RunService = cloneref(game:GetService("RunService"))
+    local Frames = 0
+    local Conn = RunService.Heartbeat:Connect(function()
+        Frames += 1
+    end)
+    local Last = os.clock()
+    while Bridge.Running do
+        task.wait(2)
+        local Now = os.clock()
+        if Socket then
+            Send({ type = "stats", fps = math.floor(Frames / (Now - Last) + 0.5) })
+        end
+        Frames, Last = 0, Now
+    end
+    Conn:Disconnect()
+end)
 
 --// Loaded UIs \\--
 local Libs = {} -- { Lib = Library, Id = number }

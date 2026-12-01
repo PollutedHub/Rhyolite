@@ -211,7 +211,11 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxtile.fg{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .rbxtile .th{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;font-size:12px;min-width:0}
 .rbxtile .th img{width:22px;height:22px;border-radius:50%;background:var(--bg);flex:none}
-.rbxtile .th .nm{font-weight:700;white-space:nowrap}.rbxtile .th .gm{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.rbxtile .th .nm{font-weight:700;white-space:nowrap}.rbxtile .th .un{opacity:.55;white-space:nowrap}
+.rbxtile .th .gm{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.rbxtile .th .st{flex:none;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--font) 10%,transparent);opacity:.75}
+.rbxtile .th .st.on{background:color-mix(in srgb,#3fd17a 22%,transparent);color:#6ee69c;opacity:1}
+.rbxtile .th .live{flex:none;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rbxtile .th button{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid transparent;background:transparent;color:inherit;cursor:pointer;opacity:.7}
 .rbxtile .th button:hover{opacity:1;border-color:var(--out);background:var(--bg)}
 .rbxtile .th button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -658,7 +662,19 @@ const Robloxes = (() => {
     const t = el("div", "rbxtile"); t.dataset.pid = p.pid;
     const th = el("div", "th");
     const av = el("img"); av.src = p.userId ? "/roblox/avatar/" + p.userId : "logo.png"; av.onerror = () => { av.src = "logo.png"; };
-    th.append(av, el("span", "nm", clean(p.display || p.name || "Roblox")), el("span", "gm", clean(p.game || "")));
+    const nm = el("span", "nm"), un = el("span", "un"), gm = el("span", "gm"), st = el("span", "st"), live = el("span", "live");
+    th.append(av, nm, un, st, gm, live);
+    // name, Active / Idle and live numbers change in place (the tile isn't rebuilt)
+    t.update = q => {
+      nm.textContent = clean(q.display || q.name || "Roblox");
+      un.textContent = q.name ? "@" + clean(q.name) : ""; un.hidden = !q.name || q.name === q.display;
+      gm.textContent = clean(q.game || "");
+      st.textContent = q.headless ? "Headless" : q.focused ? "Active" : "Idle"; st.className = "st" + (q.focused ? " on" : "");
+      live.textContent = [q.fps ? q.fps + " FPS" : "", fmtRam(q.ram || 0), (q.cpu || 0).toFixed(1) + "% CPU"].filter(Boolean).join(" · ");
+      live.title = q.fps ? "" : "FPS shows when the bridge is running in it";
+      t.classList.toggle("fg", !!q.focused);
+    };
+    t.update(p);
     const btn = (icon, tip, fn) => { const b = el("button"); b.innerHTML = icon; b.title = tip; b.onclick = fn; th.append(b); };
     if (focus) btn(ICON.back, "Show all", () => { focus = 0; draw(); });
     else if (procs.length > 1) btn(ICON.focus, "Make this one big", () => { focus = p.pid; draw(); });
@@ -693,7 +709,9 @@ const Robloxes = (() => {
     for (const pid of out) if (!list.some(p => p.pid === pid)) out.delete(pid);
     if (focus && !list.some(p => p.pid === focus)) focus = 0;
     const changed = sig(list) !== sig(procs);
-    procs = list; if (changed) draw();
+    procs = list;
+    if (changed) draw();
+    else if (grid) for (const t of grid.querySelectorAll(".rbxtile[data-pid]")) { const q = list.find(p => p.pid === +t.dataset.pid); if (q && t.update) t.update(q); }
     const cnt = root && root.querySelector(".rbxbar .muted"); if (cnt) cnt.textContent = list.length === 1 ? "1 open" : list.length + " open";
   };
   return {
@@ -707,7 +725,7 @@ const Robloxes = (() => {
       grid = el("div", "rbxgrid"); root.append(bar, grid); c.append(root);
       c.style.overflow = "hidden";
       draw();
-      if (!timer) timer = setInterval(refresh, 2000);
+      if (!timer) timer = setInterval(refresh, 1000);
       if (!beat) beat = setInterval(() => report(true), 1000); // keeps them in the app (stops if the app closes)
       if (!ro) { ro = new ResizeObserver(() => layout()); }
       ro.observe(c);

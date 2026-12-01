@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 66)
+
+```diff
+[RhyoliteLoader 1.36.0 + Remote Bridge 1.20]
++ Instances tiles show the display name and @username, Active (the one you're using, outlined) or Idle,
++ and live FPS, RAM and CPU, updated every second without rebuilding the tile
++ The bridge reports its live FPS every 2 seconds (FPS shows once the bridge runs in that Roblox)
+- Tiles showed "Roblox" when the account's name hadn't been looked up yet; the bridge's name is used now
+```
+
 ## 01.12.2026 (Rhyolite, update 65)
 
 ```diff

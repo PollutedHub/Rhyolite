@@ -378,6 +378,8 @@ type Proc struct {
 	AutoNote   string `json:"autoNote,omitempty"`
 	No3D       bool   `json:"no3d,omitempty"`
 	HasWindow  bool   `json:"hasWindow,omitempty"` // a game window is open (not just a process left in the tray)
+	Focused    bool   `json:"focused,omitempty"`   // it's the window you're using
+	FPS        int    `json:"fps,omitempty"`       // live, from the bridge in it
 	AutoCores  int    `json:"autoCores,omitempty"` // CPU limiter Auto: cores / FPS cap it has now
 	AutoFps    int    `json:"autoFps,omitempty"`
 	Bridge     bool   `json:"bridge,omitempty"` // a bridge is connected in it
@@ -404,7 +406,19 @@ type LimitRequest struct {
 func serveProcs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	procs := listProcesses()
+	fg := foregroundPID()
 	for i := range procs {
+		procs[i].Focused = procs[i].PID == fg
+		if procs[i].UserID != 0 {
+			fps, player, display := bridgeInfo(procs[i].UserID)
+			procs[i].FPS = fps
+			if procs[i].Name == "" {
+				procs[i].Name = player
+			}
+			if procs[i].Display == "" {
+				procs[i].Display = display
+			}
+		}
 		procs[i].Headless = isHeadless(procs[i].PID)
 		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
 		procs[i].No3D = isNo3D(procs[i].PID)
@@ -551,4 +565,22 @@ func serveData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Write(data)
+}
+
+// live FPS and names from the bridge running for that account on this PC
+func bridgeInfo(user int64) (fps int, player, display string) {
+	if theHub == nil {
+		return
+	}
+	theHub.mu.Lock()
+	defer theHub.mu.Unlock()
+	for _, d := range theHub.devices {
+		if d.UserID == user && !d.Remote {
+			if time.Since(d.FPSAt) < 6*time.Second {
+				fps = d.FPS
+			}
+			return fps, d.Player, d.Display
+		}
+	}
+	return
 }

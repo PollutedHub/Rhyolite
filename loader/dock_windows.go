@@ -323,3 +323,12 @@ func allTopmost(list map[uintptr]bool) bool {
 	}
 	return true
 }
+
+// the process whose window you're using
+func foregroundPID() uint32 {
+	fg, _, _ := procGetForegroundWindow.Call()
+	if fg == 0 {
+		return 0
+	}
+	return windowPID(fg)
+}

@@ -123,6 +123,17 @@ func (h *Hub) handleGame(conn *WSConn, remote bool, addr string) {
 		if head.Type == "loaded" || (head.Type == "hello" && dev.Loaded) {
 			noteBridgeLoaded(dev.Place)
 		}
+		if head.Type == "stats" {
+			// live numbers from the bridge (Instances tiles)
+			var st struct {
+				FPS int `json:"fps"`
+			}
+			if json.Unmarshal(msg, &st) == nil {
+				dev.FPS, dev.FPSAt = st.FPS, time.Now()
+			}
+			h.mu.Unlock()
+			continue
+		}
 		if head.Type == "exec" || head.Type == "check" || head.Type == "output" {
 			// script editor replies: from any device, marked with which one
 			var m map[string]any

@@ -24,23 +24,25 @@ import (
 const LanPort = "47822"
 
 type Device struct {
-	ID       int    `json:"id"`
-	Player   string `json:"player"`
-	Display  string `json:"display"`
-	UserID   int64  `json:"userId"`
-	Place    int64  `json:"place"`
-	Platform string `json:"platform"` // Roblox's own name for it: Windows, OSX, IOS, Android, ...
-	Executor string `json:"executor"`
-	Touch    bool   `json:"touch"`
-	Keyboard bool   `json:"keyboard"`
-	Console  bool   `json:"console"`
-	Bridge   string `json:"bridge"`
-	Remote   bool   `json:"remote"`  // connected over Wi-Fi, not from this PC
-	Address  string `json:"address"` // where it connected from
-	Since    int64  `json:"since"`
-	Active   bool   `json:"active"`
-	Loaded   bool   `json:"loaded"` // the game has finished loading
-	FpsCap   bool   `json:"fpsCap"` // its executor can cap the FPS (CPU limiter's Auto mode uses it)
+	ID       int       `json:"id"`
+	Player   string    `json:"player"`
+	Display  string    `json:"display"`
+	UserID   int64     `json:"userId"`
+	Place    int64     `json:"place"`
+	Platform string    `json:"platform"` // Roblox's own name for it: Windows, OSX, IOS, Android, ...
+	Executor string    `json:"executor"`
+	Touch    bool      `json:"touch"`
+	Keyboard bool      `json:"keyboard"`
+	Console  bool      `json:"console"`
+	Bridge   string    `json:"bridge"`
+	Remote   bool      `json:"remote"`  // connected over Wi-Fi, not from this PC
+	Address  string    `json:"address"` // where it connected from
+	Since    int64     `json:"since"`
+	Active   bool      `json:"active"`
+	Loaded   bool      `json:"loaded"` // the game has finished loading
+	FpsCap   bool      `json:"fpsCap"` // its executor can cap the FPS (CPU limiter's Auto mode uses it)
+	FPS      int       `json:"-"`      // live FPS the bridge reports
+	FPSAt    time.Time `json:"-"`
 	hello    []byte
 }
 

@@ -23,6 +23,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .srch{flex:1;display:flex;align-items:center;gap:8px;height:32px;border:1px solid var(--out);border-radius:var(--r);background:var(--main);padding:0 10px;min-width:0}
 .srch input{flex:1;background:none;border:0;outline:0;text-align:center;font-size:14px;min-width:0}
 .pill{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--out);border-radius:var(--r);background:var(--main);white-space:nowrap;cursor:pointer}
+.pill.on{border-color:var(--acc)}#conn{cursor:pointer}
 .pill select{background:none;border:0;outline:0;max-width:160px;cursor:pointer}
 .pill select option{background:var(--main)}
 .dot{width:8px;height:8px;border-radius:50%;background:#e05050;flex:none}.dot.on{background:#3ad46a}
@@ -120,7 +121,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
     <div class="pill" id="libPill" hidden title="Which loaded UI to show"><select id="libs"></select></div>
     <div class="pill" id="showPill" hidden title="Show or hide the UI inside Roblox"><span>In game</span><div class="row" id="showRow" style="cursor:pointer"><div class="sw"></div></div></div>
     <div class="pill" id="topLoad" title="Load another UI"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Load UI</span></div>
-    <div class="pill" id="conn" title="Connection to Roblox"><span class="dot" id="dot"></span><span id="connText">Waiting for Roblox</span></div>
+    <div class="pill" id="conn" title="Player options (walk speed, jump power, noclip)"><span class="dot" id="dot"></span><span id="connText">Waiting for Roblox</span></div>
   </div>
   <nav class="side" id="side">
     <div class="grow"></div>
@@ -197,6 +198,11 @@ function handle(m) {
       updateConn(); break;
     }
     case "inspect": showInspect(m.text); break;
+    case "playerState": {
+      const vals = { "p:walkspeed": m.walkspeed, "p:jumppower": m.jumppower, "p:noclip": !!m.noclip };
+      for (const [k, v] of Object.entries(vals)) { S.values[k] = v; const u = S.updaters[k]; if (u) for (const f of u) f(v); }
+      break;
+    }
     case "hint": toast(m.text); break;
     case "version":
       if (S.version && S.version !== m.version) toast("Updated to v" + m.version);
@@ -218,6 +224,10 @@ $("#showRow").onclick = () => { const on = !$("#showRow").classList.contains("on
 $("#libs").onchange = e => send({ type: "select", id: Number(e.target.value) });
 $("#openLoader").onclick = () => { S.view = S.view === "loader" && (S.layout || S.mirror) ? "ui" : "loader"; renderAll(); };
 $("#topLoad").onclick = () => $("#openLoader").onclick();
+$("#conn").onclick = () => {
+  if (!S.game) return toast("Roblox isn't connected yet");
+  S.view = S.view === "player" ? (S.layout || S.mirror ? "ui" : "loader") : "player"; renderAll();
+};
 $("#search").oninput = e => { S.search = e.target.value.trim().toLowerCase(); renderSide(); renderContent(); };
 
 function applyTheme(t) {
@@ -234,12 +244,17 @@ function icons() { if (lucideReady && window.lucide) try { lucide.createIcons({ 
 function iconEl(name) { const s = el("span", "ic"); if (name && lucideReady) { const i = el("i"); i.setAttribute("data-lucide", name); s.append(i); } else s.innerHTML = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>'; return s; }
 
 /* ---------- rendering ---------- */
-function renderAll() { $(".app").classList.toggle("full", S.mode === "mirror" && S.view === "ui" && !!S.mirror); renderSide(); renderContent(); icons(); }
+function renderAll() { $(".app").classList.toggle("full", S.mode === "mirror" && S.view === "ui" && !!S.mirror);
+  $("#conn").classList.toggle("on", S.view === "player"); renderSide(); renderContent(); icons(); }
 function renderSide() {
   const side = $("#side"); [...side.querySelectorAll(".tabb")].forEach(b => b.remove());
   const grow = side.querySelector(".grow");
   $("#title").textContent = S.layout ? clean(S.layout.title) : "RhyoliteLoader";
   document.title = S.layout ? clean(S.layout.title) + " · RhyoliteLoader" : "RhyoliteLoader";
+  if (S.view === "player") {
+    const b = el("button", "tabb on"); b.append(iconEl("user"), el("span", null, "Player"));
+    side.insertBefore(b, grow);
+  }
   if (S.mode === "mirror" && S.mirror) {
     $("#title").textContent = clean(S.mirror.title); document.title = clean(S.mirror.title) + " · RhyoliteLoader";
     const b = el("button", "tabb" + (S.view === "ui" ? " on" : "")); b.append(iconEl("monitor"), el("span", null, "Live view"));
@@ -257,6 +272,7 @@ function renderSide() {
 }
 function renderContent() {
   const c = $("#cont"); c.innerHTML = ""; S.updaters = {}; closeMenu(); views = new Set();
+  if (S.view === "player") return renderPlayer();
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
@@ -290,7 +306,9 @@ function groupbox(b) {
   g.append(h, body); return g;
 }
 function watch(k, f) { (S.updaters[k] ||= []).push(f); }
-const set = (k, v) => { S.values[k] = v; send({ type: "set", k, v }); };
+// "p:" keys belong to the Player page (walk speed etc.), everything else to the loaded UI
+const sendSet = (k, v) => k.startsWith("p:") ? send({ type: "player", key: k.slice(2), value: v }) : send({ type: "set", k, v });
+const set = (k, v) => { S.values[k] = v; sendSet(k, v); };
 
 function element(e) {
   const fn = { toggle, slider, input, dropdown, button, label, divider }[e.t];
@@ -360,7 +378,7 @@ function slider(e) {
   const step = Math.pow(10, -(e.rounding || 0));
   let last = 0, timer;
   const from = x => { const r = bar.getBoundingClientRect(); const p = Math.max(0, Math.min(1, (x - r.left) / r.width)); let v = e.min + p * (e.max - e.min); v = Math.round(v / step) * step; v = +v.toFixed(e.rounding || 0); fill.style.width = p * 100 + "%"; val.textContent = fmt(v, e.rounding) + "/" + fmt(e.max, e.rounding) + clean(e.suffix); S.values[e.k] = v;
-    const now = Date.now(); clearTimeout(timer); if (now - last > 50) { last = now; send({ type: "set", k: e.k, v }); } else timer = setTimeout(() => send({ type: "set", k: e.k, v }), 60); };
+    const now = Date.now(); clearTimeout(timer); if (now - last > 50) { last = now; sendSet(e.k, v); } else timer = setTimeout(() => sendSet(e.k, v), 60); };
   bar.onpointerdown = ev => { dragging = true; bar.setPointerCapture(ev.pointerId); from(ev.clientX); };
   bar.onpointermove = ev => { if (dragging) from(ev.clientX); };
   bar.onpointerup = bar.onpointercancel = () => { dragging = false; };
@@ -409,7 +427,7 @@ function openMenu(anchor, values, selected, pick, multi) {
 }
 function button(e) {
   const w = el("div", "btns");
-  const b = el("button", "btn" + (e.risky ? " risky" : ""), clean(e.text)); b.onclick = () => send({ type: "press", k: e.k }); w.append(b);
+  const b = el("button", "btn" + (e.risky ? " risky" : ""), clean(e.text)); b.onclick = () => e.k.startsWith("p:") ? send({ type: "player", key: e.k.slice(2) }) : send({ type: "press", k: e.k }); w.append(b);
   if (e.sub) { const s = el("button", "btn" + (e.sub.risky ? " risky" : ""), clean(e.sub.text)); s.onclick = () => send({ type: "press", k: e.k, sub: true }); w.append(s); }
   return w;
 }
@@ -554,6 +572,21 @@ function showInspect(text) {
 }
 function closeInspect() { const o = $(".insp"); if (o) o.remove(); }
 window.addEventListener("resize", () => updateViews());
+
+/* ---------- Player page ---------- */
+function renderPlayer() {
+  const c = $("#cont"); const cols = el("div", "cols"), L = el("div", "col"), R = el("div", "col"); cols.append(L, R);
+  L.append(groupbox({ name: "Movement", key: "player/movement", elements: [
+    { k: "p:walkspeed", t: "slider", text: "Walk speed", min: 0, max: 250, rounding: 0, suffix: "" },
+    { k: "p:jumppower", t: "slider", text: "Jump power", min: 0, max: 300, rounding: 0, suffix: "" },
+    { k: "p:noclip", t: "toggle", variant: "switch", text: "Noclip" },
+    { k: "p:reset", t: "button", text: "Reset to normal" },
+  ] }));
+  R.append(groupbox({ name: "About", key: "player/about", elements: [
+    { k: "p:info", t: "label", wrap: true, text: (S.player ? "@" + S.player + " · " : "") + "These apply to your character in Roblox and stay on after you respawn. Reset puts the game's own values back." },
+  ] }));
+  c.append(cols); icons();
+}
 
 /* ---------- loader screen ---------- */
 let runText = "", runKind = "";

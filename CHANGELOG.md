@@ -1,3 +1,10 @@
+## 01.12.2026 (Rhyolite, update 25)
+
+```diff
++ RhyoliteLoader 1.7.0 / bridge 1.7: click your name (top right) for a Player page:
++ walk speed, jump power, noclip, and Reset to normal. Kept on through respawns.
+```
+
 ## 01.12.2026 (Rhyolite, update 24)
 
 ```diff

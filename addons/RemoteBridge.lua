@@ -33,7 +33,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.6" }
+local Bridge = { Running = true, Version = "1.7" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1004,6 +1004,123 @@ local function Run(Source)
     Send({ type = "run", ok = false, text = Failed and ("Script error: " .. Failed) or "No Rhyolite / Obsidian UI showed up" })
 end
 
+--// Player page in the app: walk speed, jump power, noclip \\--
+local RunService = cloneref(game:GetService("RunService"))
+local Mods = { WalkSpeed = nil, JumpPower = nil, Noclip = false }
+local Defaults = {}
+local NoclipParts = {}
+
+local function MyHumanoid()
+    local Character = Players.LocalPlayer and Players.LocalPlayer.Character
+    return Character and Character:FindFirstChildOfClass("Humanoid"), Character
+end
+
+local function CurrentJump(Humanoid)
+    if Humanoid.UseJumpPower then
+        return Humanoid.JumpPower
+    end
+    -- JumpHeight -> the JumpPower that gives the same height
+    return math.sqrt(2 * workspace.Gravity * Humanoid.JumpHeight)
+end
+
+local function PlayerState()
+    local Humanoid = MyHumanoid()
+    return {
+        type = "playerState",
+        walkspeed = Mods.WalkSpeed or (Humanoid and Round(Humanoid.WalkSpeed)) or 16,
+        jumppower = Mods.JumpPower or (Humanoid and Round(CurrentJump(Humanoid))) or 50,
+        noclip = Mods.Noclip,
+    }
+end
+
+local LastPlayerState
+local function SendPlayerState(Force)
+    local State = PlayerState()
+    local Encoded = HttpService:JSONEncode(State)
+    if Force or Encoded ~= LastPlayerState then
+        LastPlayerState = Encoded
+        Send(State)
+    end
+end
+
+-- keep the chosen values (games and respawns reset them)
+local function ApplyMods()
+    local Humanoid = MyHumanoid()
+    if not Humanoid then
+        return
+    end
+    if Defaults.WalkSpeed == nil then
+        Defaults.WalkSpeed = Humanoid.WalkSpeed
+        Defaults.UseJumpPower = Humanoid.UseJumpPower
+        Defaults.JumpPower = Humanoid.JumpPower
+        Defaults.JumpHeight = Humanoid.JumpHeight
+    end
+    if Mods.WalkSpeed and Humanoid.WalkSpeed ~= Mods.WalkSpeed then
+        Humanoid.WalkSpeed = Mods.WalkSpeed
+    end
+    if Mods.JumpPower then
+        if not Humanoid.UseJumpPower then
+            Humanoid.UseJumpPower = true
+        end
+        if Humanoid.JumpPower ~= Mods.JumpPower then
+            Humanoid.JumpPower = Mods.JumpPower
+        end
+    end
+end
+
+local NoclipConnection
+local function SetNoclip(On)
+    Mods.Noclip = On
+    if NoclipConnection then
+        NoclipConnection:Disconnect()
+        NoclipConnection = nil
+    end
+    if On then
+        NoclipConnection = RunService.Stepped:Connect(function()
+            local _, Character = MyHumanoid()
+            if not Character then
+                return
+            end
+            for _, Part in Character:GetDescendants() do
+                if Part:IsA("BasePart") and Part.CanCollide then
+                    Part.CanCollide = false
+                    NoclipParts[Part] = true
+                end
+            end
+        end)
+    else
+        for Part in NoclipParts do
+            if Part.Parent and Part.Name ~= "HumanoidRootPart" then
+                Part.CanCollide = true
+            end
+        end
+        table.clear(NoclipParts)
+    end
+end
+
+local function PlayerCommand(Data)
+    local Key, Value = Data.key, Data.value
+    if Key == "walkspeed" then
+        Mods.WalkSpeed = math.clamp(tonumber(Value) or 16, 0, 1000)
+    elseif Key == "jumppower" then
+        Mods.JumpPower = math.clamp(tonumber(Value) or 50, 0, 1000)
+    elseif Key == "noclip" then
+        SetNoclip(Value == true)
+    elseif Key == "reset" then
+        Mods.WalkSpeed, Mods.JumpPower = nil, nil
+        SetNoclip(false)
+        local Humanoid = MyHumanoid()
+        if Humanoid and Defaults.WalkSpeed ~= nil then
+            Humanoid.WalkSpeed = Defaults.WalkSpeed
+            Humanoid.UseJumpPower = Defaults.UseJumpPower
+            Humanoid.JumpPower = Defaults.JumpPower
+            Humanoid.JumpHeight = Defaults.JumpHeight
+        end
+    end
+    ApplyMods()
+    SendPlayerState(true)
+end
+
 -- Ctrl+click in a live view: what that part is made of, to paste when something looks wrong
 local function Describe(Inst, Depth, Lines, Indent)
     if #Lines > 220 then
@@ -1109,6 +1226,8 @@ local function OnMessage(Raw)
             Entry.Signature = nil
         end
         SendLibs()
+    elseif Type == "player" then
+        pcall(PlayerCommand, Data)
     elseif Type == "inspect" then
         pcall(Inspect, Data)
     elseif Type == "mirrorInput" then
@@ -1152,6 +1271,8 @@ local function TryConnect()
         place = game.PlaceId,
         bridge = Bridge.Version,
     })
+    LastPlayerState = nil
+    pcall(SendPlayerState, true)
     LastSignature = nil
     for _, Entry in Libs do
         Entry.Signature = nil
@@ -1162,6 +1283,7 @@ end
 
 function Bridge.Stop()
     Bridge.Running = false
+    pcall(SetNoclip, false)
     if Socket then
         pcall(function()
             Socket:Close()
@@ -1186,6 +1308,8 @@ task.spawn(function()
             if os.clock() - (Bridge.LastScan or 0) > 0.5 then
                 Bridge.LastScan = os.clock()
                 Scan()
+                pcall(ApplyMods)
+                pcall(SendPlayerState)
             end
             pcall(Sync)
             if Selected and Selected.Kind == "mirror" then

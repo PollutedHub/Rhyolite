@@ -219,15 +219,15 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .rbxtile:hover{border-color:color-mix(in srgb,var(--acc) 50%,var(--out))}
 .rbxtile{position:relative;flex:none;box-sizing:border-box;background:var(--main);border:1px solid var(--out);border-radius:12px;display:flex;flex-direction:column;min-width:0;padding:0 6px 6px}
 .rbxtile.fg{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.rbxtile .th{height:34px;flex:none;margin:0 -6px;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;font-size:12px;min-width:0}
-.rbxtile .th img{width:22px;height:22px;border-radius:50%;background:var(--bg);flex:none}
-.rbxtile .th{overflow:hidden}
-.rbxtile .th .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:30px}
-.rbxtile .th .un{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 3 auto;min-width:0}
-.rbxtile .th .gm{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-.rbxtile .th .st{flex:none;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--font) 10%,transparent);opacity:.75}
+.rbxtile .th{height:44px;flex:none;margin:0 -6px;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;font-size:12px;min-width:0;overflow:hidden}
+.rbxtile .th img{width:28px;height:28px;border-radius:50%;background:var(--bg);flex:none}
+.rbxtile .th .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rbxtile .th .r1{display:flex;align-items:center;gap:6px;min-width:0}
+.rbxtile .th .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rbxtile .th .sub{font-size:11px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbxtile .th .st{flex:none;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--font) 10%,transparent);opacity:.75}
 .rbxtile .th .st.on{background:color-mix(in srgb,#3fd17a 22%,transparent);color:#6ee69c;opacity:1}
-.rbxtile .th .live{flex:none;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rbxtile .th .live{flex:none;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;line-height:1.35}
 .rbxtile .th button{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:7px;border:1px solid transparent;background:transparent;color:inherit;cursor:pointer;opacity:.7}
 .rbxtile .th button:hover{opacity:1;border-color:var(--out);background:var(--bg)}
 .rbxtile .th button svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -626,7 +626,7 @@ function buildFx(kind) {
 
 /* ---------- Robloxes: every Roblox window as a tile in the app (the app places the real windows) ---------- */
 const Robloxes = (() => {
-  const HEAD = 34, GAP = 10;
+  const HEAD = 44, GAP = 10;
   let procs = [], timer = null, beat = null, lastSent = "", grid = null, root = null, ro = null, away = false;
   const out = new Set();  // sent back to the desktop
   let focus = 0;          // one shown big (0 = all)
@@ -734,15 +734,18 @@ const Robloxes = (() => {
     const t = el("div", "rbxtile"); t.dataset.pid = p.pid; t.dataset.key = keyOf(p);
     const th = el("div", "th");
     const av = el("img"); av.src = p.userId ? "/roblox/avatar/" + p.userId : "logo.png"; av.onerror = () => { av.src = "logo.png"; };
-    const nm = el("span", "nm"), un = el("span", "un"), gm = el("span", "gm"), st = el("span", "st"), live = el("span", "live");
-    th.append(av, nm, un, st, gm, live);
+    const nm = el("span", "nm"), st = el("span", "st"), sub = el("div", "sub"), l1 = el("div"), l2 = el("div");
+    const info = el("div", "info"), r1 = el("div", "r1"); r1.append(nm, st); info.append(r1, sub);
+    const live = el("div", "live"); live.append(l1, l2);
+    th.append(av, info, live);
     // name, Active / Idle and live numbers change in place (the tile isn't rebuilt)
     t.update = q => {
-      nm.textContent = clean(q.display || q.name || "Roblox");
-      un.textContent = q.name ? "@" + clean(q.name) : ""; un.hidden = !q.name || q.name === q.display;
-      gm.textContent = clean(q.game || "");
+      nm.textContent = clean(q.display || q.name || "Finding account…");
+      sub.textContent = [q.name ? "@" + clean(q.name) : "", clean(q.game || "")].filter(Boolean).join(" · ") || "Roblox";
+      sub.title = sub.textContent;
       st.textContent = q.headless ? "Headless" : q.focused ? "Active" : "Idle"; st.className = "st" + (q.focused ? " on" : "");
-      live.textContent = [q.fps ? q.fps + " FPS" : "", fmtRam(q.ram || 0), (q.cpu || 0).toFixed(1) + "% CPU"].filter(Boolean).join(" · ");
+      l1.textContent = [q.fps ? q.fps + " FPS" : "", (q.cpu || 0).toFixed(1) + "% CPU"].filter(Boolean).join(" · ");
+      l2.textContent = fmtRam(q.ram || 0) + " · up " + fmtUp(Date.now() - (q.started || Date.now()));
       live.title = q.fps ? "" : "FPS shows when the bridge is running in it";
       t.classList.toggle("fg", !!q.focused);
     };

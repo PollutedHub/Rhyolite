@@ -1,3 +1,17 @@
+## 01.12.2026 (Rhyolite, update 70)
+
+```diff
+[RhyoliteLoader 1.40.0]
+- Some instances showed no account or game, and two Roblox started around the same time could both show
+- the same account: they were matched to the same Roblox log. Each open Roblox now gets its own log
+- (closest start time first, never shared), so every instance finds its own account and game. The
+- loading screen reads the right log per instance too
+~ Instances top bar is two lines: name and Active / Idle, then @username and game; on the right FPS and
+~ CPU, then RAM and uptime
+~ Both loading screens show in the instance's tile: RhyoliteLoader's follows the Roblox window into its
+~ tile, and the in-game one is drawn by Roblox itself
+```
+
 ## 01.12.2026 (Rhyolite, update 69)
 
 ```diff

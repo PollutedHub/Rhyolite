@@ -208,7 +208,7 @@ func tickLoading(starts map[uint32]int64) {
 	for pid, started := range starts {
 		t := loading.tails[pid]
 		if t == nil {
-			path := findLogFor(started)
+			path := logForPID(pid, started)
 			if path == "" {
 				coverNote("no log found yet for Roblox %d", pid)
 				continue

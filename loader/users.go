@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"sync"
 	"time"
 )
@@ -45,29 +46,97 @@ func forgetUser(pid uint32) {
 
 // startedMs: the process start time (unix ms)
 func userForProcess(pid uint32, startedMs int64) int64 {
+	path := logForPID(pid, startedMs)
 	userLock.Lock()
-	if id, ok := pidUsers[pid]; ok {
+	if id, ok := pidUsers[pid]; ok && pidLogs[pid] == path {
 		userLock.Unlock()
 		return id
 	}
-	if t, ok := pidChecked[pid]; ok && time.Since(t) < 5*time.Second {
+	if t, ok := pidChecked[pid]; ok && time.Since(t) < 3*time.Second && pidLogs[pid] == path {
 		userLock.Unlock()
 		return 0
 	}
 	pidChecked[pid] = time.Now()
 	userLock.Unlock()
 
-	path := findLogFor(startedMs)
 	id := userInLog(path)
 	userLock.Lock()
-	if path != "" {
-		pidLogs[pid] = path
+	if pidLogs[pid] != path {
+		delete(pidPlaces, pid) // matched to a different log now
 	}
+	pidLogs[pid] = path
 	if id != 0 {
 		pidUsers[pid] = id
+	} else {
+		delete(pidUsers, pid)
 	}
 	userLock.Unlock()
 	return id
+}
+
+// Every open Roblox gets its own log: each process is paired with the log created closest to when
+// it started, closest pairs first, and no log is given to two processes (several Roblox started
+// around the same time used to all get the same one, so they showed the same account).
+var logAssign = struct {
+	sync.Mutex
+	at time.Time
+	m  map[uint32]string
+}{m: map[uint32]string{}}
+
+func logForPID(pid uint32, startedMs int64) string {
+	logAssign.Lock()
+	defer logAssign.Unlock()
+	if path, ok := logAssign.m[pid]; ok && time.Since(logAssign.at) < 4*time.Second {
+		return path
+	}
+	if time.Since(logAssign.at) < 700*time.Millisecond {
+		return logAssign.m[pid]
+	}
+	starts := robloxStarts()
+	if _, ok := starts[pid]; !ok {
+		starts[pid] = startedMs
+	}
+	entries, err := os.ReadDir(robloxLogDir())
+	type cand struct {
+		pid  uint32
+		path string
+		diff time.Duration
+	}
+	var cands []cand
+	if err == nil {
+		for _, e := range entries {
+			if e.IsDir() || filepath.Ext(e.Name()) != ".log" {
+				continue
+			}
+			path := filepath.Join(robloxLogDir(), e.Name())
+			created, ok := fileCreated(path)
+			if !ok {
+				continue
+			}
+			for p, st := range starts {
+				// the log is created a moment after the process starts
+				diff := created.Sub(time.UnixMilli(st))
+				if diff < -5*time.Second || diff > 90*time.Second {
+					continue
+				}
+				if diff < 0 {
+					diff = -diff
+				}
+				cands = append(cands, cand{p, path, diff})
+			}
+		}
+	}
+	sort.Slice(cands, func(i, j int) bool { return cands[i].diff < cands[j].diff })
+	m := map[uint32]string{}
+	used := map[string]bool{}
+	for _, c := range cands {
+		if _, done := m[c.pid]; done || used[c.path] {
+			continue
+		}
+		m[c.pid], used[c.path] = c.path, true
+	}
+	logAssign.m, logAssign.at = m, time.Now()
+	return m[pid]
 }
 
 func findUserInLogs(startedMs int64) int64 { return userInLog(findLogFor(startedMs)) }

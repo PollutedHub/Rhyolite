@@ -1,7 +1,7 @@
 {
-  "version": "1.39.0",
+  "version": "1.40.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "c59c881f3c825d990f5ac241f3fafc7e0d1189618795f3da7ec632c92aeeb6f0",
-  "notes": "Instances: Keep Docked; popups no longer hide instances",
+  "sha256": "4d9ea02f503707a48a35042d54afa911347c53f58ebf32e7651c85a6b8b78ada",
+  "notes": "Instances: every Roblox finds its own account; username, game and uptime",
   "discordAppId": "1577298871292403802"
 }

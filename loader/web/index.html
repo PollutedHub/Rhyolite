@@ -511,6 +511,35 @@ function icons() { if (lucideReady && window.lucide) try { lucide.createIcons({ 
 function iconEl(name) { const s = el("span", "ic"); if (name && lucideReady) { const i = el("i"); i.setAttribute("data-lucide", name); s.append(i); } else s.innerHTML = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>'; return s; }
 
 /* ---------- rendering ---------- */
+/* ---------- what you're doing, for Discord Rich Presence ---------- */
+function appActivity() {
+  if (!$("#settingsPanel").hidden) {
+    if (S.settingsTab === "games") return S.gameView && S.gameView.name ? ["Looking at a game", clean(S.gameView.name)] : ["Browsing Games", ""];
+    if (S.settingsTab === "groups") return ["Managing Groups", ""];
+    if (S.settingsTab === "launched") return ["Checking Launched", ""];
+    return ["Changing Settings", ""];
+  }
+  if (S.view === "player") return ["Changing player settings", ""];
+  if (S.view === "loader" || !(S.layout || S.mirror)) return ["Using Rhyolite", ""];
+  if (S.mode === "mirror" && S.mirror) return ["Using Rhyolite", clean(S.mirror.title || "")];
+  const tab = S.tab || "";
+  if (/^offload/i.test(tab) && S.layout) {
+    // the UI loaded into that OffLoad tab
+    const t = (S.layout.tabs || []).find(x => x.name === tab);
+    let name = "";
+    for (const b of (t && t.boxes) || []) { const lib = b.embed != null && S.libs.find(l => l.id === b.embed); if (lib) { name = clean(lib.title); break; } }
+    return ["Editing " + tab, name];
+  }
+  return ["Using Rhyolite", S.layout ? clean(S.layout.title) + (tab ? " · " + tab : "") : ""];
+}
+let lastActivity = "", lastActivityAt = 0;
+function reportActivity(force) {
+  const [activity, detail] = appActivity(); const key = activity + "|" + detail;
+  if (!force && key === lastActivity && Date.now() - lastActivityAt < 25000) return;
+  lastActivity = key; lastActivityAt = Date.now();
+  fetch("/discord/app", { method: "POST", headers: { "X-Rhyolite": "1", "Content-Type": "application/json" }, body: JSON.stringify({ activity, detail }) }).catch(() => {});
+}
+setInterval(() => reportActivity(false), 1500);
 function renderAll() { $(".app").classList.toggle("full", S.mode === "mirror" && S.view === "ui" && !!S.mirror);
   $("#conn").classList.toggle("on", S.view === "player"); renderSide(); renderContent(); icons(); }
 function renderSide() {
@@ -1313,14 +1342,14 @@ function discordSettings(m) {
     box.append(switchRow("Show what I'm doing on Discord", "Your Discord profile shows the Roblox game you're playing, or what you're doing in Roblox Studio", st.enabled, v => { st.enabled = v; save(); }));
     if (!st.enabled) return;
     const idRow = el("div", "pair"); idRow.style.marginTop = "0";
-    const inp = el("input"); inp.placeholder = "Discord Application ID (numbers)"; inp.value = st.appId || "";
+    const inp = el("input"); inp.placeholder = j.hasDefault ? "Optional: your own Discord Application ID" : "Discord Application ID (numbers)"; inp.value = st.appId || "";
     inp.style.cssText = "flex:1;min-width:220px;height:34px;border-radius:9px;border:1px solid var(--out);background:var(--main);color:inherit;padding:0 10px;outline:0;user-select:text";
     const sv = el("button", "btn", "Save"); sv.style.cssText = "height:34px;flex:none";
-    sv.onclick = () => { st.appId = inp.value.trim(); if (!/^\d{15,22}$/.test(st.appId)) return toast("That isn't an Application ID (it's a long number)"); save(); toast("Saved"); };
+    sv.onclick = () => { st.appId = inp.value.trim(); if (st.appId && !/^\d{15,22}$/.test(st.appId)) return toast("That isn't an Application ID (it's a long number)"); save(); toast(st.appId ? "Saved" : "Using RhyoliteLoader's Discord app"); };
     inp.onkeydown = e => { if (e.key === "Enter") sv.click(); };
     idRow.append(inp, sv); box.append(idRow);
     const how = el("div", "note");
-    how.innerHTML = "<b>Getting an Application ID</b> (once, free): open <b>discord.com/developers/applications</b>, press <b>New Application</b>, and name it what Discord should say you're playing (e.g. <b>Roblox</b>). Copy the <b>Application ID</b> from its General Information page and paste it above. Keep the Discord app open on this PC.";
+    how.innerHTML = j.hasDefault ? "Works straight away with RhyoliteLoader's own Discord app; just keep the Discord app open on this PC. Only paste an Application ID above if you want your own app's name to show instead." : "<b>Getting an Application ID</b> (once, free): open <b>discord.com/developers/applications</b>, press <b>New Application</b>, and name it what Discord should say you're playing (e.g. <b>Roblox</b>). Copy the <b>Application ID</b> from its General Information page and paste it above. Keep the Discord app open on this PC.";
     how.style.margin = "4px 0 10px"; box.append(how);
     const status = el("div", "muted", j.status || ""); status.style.marginBottom = "10px"; box.append(status);
     box.append(switchRow("Roblox games", "\"Playing <game>\", by who, how long, with the game's icon", st.showGame, v => { st.showGame = v; save(); }));
@@ -1328,7 +1357,8 @@ function discordSettings(m) {
     box.append(switchRow("Roblox Studio", "\"Editing <place>\" and what you're doing: viewing a script, editing an instance, play testing", st.showStudio, v => { st.showStudio = v; save(); }));
     box.append(switchRow("Script names", "Show which script you're viewing (off: \"Viewing a script\")", st.showScripts, v => { st.showScripts = v; save(); }));
     box.append(switchRow("Instance names", "Show what you've selected, e.g. \"Editing Ore (Part)\" (off: \"Editing instances\")", st.showInstances, v => { st.showInstances = v; save(); }));
-    box.append(switchRow("When nothing's going on", "\"In RhyoliteLoader\" while Roblox and Studio aren't open", st.showIdle, v => { st.showIdle = v; save(); }));
+    box.append(switchRow("What I'm doing in RhyoliteLoader", "\"Using Rhyolite\", \"Browsing Games\", \"Changing Settings\", \"Editing OffLoad (UI name)\"", st.showApp, v => { st.showApp = v; save(); }));
+    box.append(switchRow("Executor", "The executor the bridge is running in, e.g. \"Using Rhyolite · Wave\"", st.showExecutor, v => { st.showExecutor = v; save(); }));
     // Studio plugin
     const pr = el("div", "pair");
     const inst = el("button", "btn", j.pluginInstalled ? "Reinstall Studio plugin" : "Install Studio plugin"); inst.style.cssText = "height:32px;flex:none";

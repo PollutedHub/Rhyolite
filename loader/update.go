@@ -21,7 +21,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.23.0"
+var Version = "1.24.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -30,6 +30,8 @@ type Manifest struct {
 	URL     string `json:"url"`
 	SHA256  string `json:"sha256"`
 	Notes   string `json:"notes"`
+	// RhyoliteLoader's Discord application (Rich Presence); here so it can be set without a new build
+	DiscordAppID string `json:"discordAppId"`
 }
 
 // newer reports whether version a is higher than b ("1.2.0" > "1.1.9").
@@ -202,6 +204,9 @@ func checkForUpdate(hub *Hub, release func(), manual bool) {
 	}
 	defer updating.Unlock()
 	m, err := fetchManifest()
+	if err == nil {
+		setDefaultDiscordID(m.DiscordAppID)
+	}
 	if err != nil {
 		if manual {
 			hub.setUpdate(updateMessage("failed", nil, "couldn't reach GitHub: "+err.Error()))

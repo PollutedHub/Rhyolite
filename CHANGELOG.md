@@ -1,3 +1,16 @@
+## 01.12.2026 (Rhyolite, update 47)
+
+```diff
+[RhyoliteLoader 1.24.0]
++ Rich Presence works for everyone straight away with RhyoliteLoader's own Discord app (no Application ID to
++ paste; your own is optional). Switch it on in Options > App settings
++ Shows what you're doing in the app: "Using Rhyolite", "Browsing Games", "Looking at a game (name)",
++ "Managing Groups", "Checking Launched", "Changing Settings", "Changing player settings",
++ "Editing OffLoad (name of the UI loaded there)"
++ While playing: "Playing <game>" with that activity and the executor underneath, e.g.
++ "Editing OffLoad (Tap Sim Reborn) · Wave". The game comes from the bridge when it's connected (phones too)
+```
+
 ## 01.12.2026 (Rhyolite, update 46)
 
 ```diff

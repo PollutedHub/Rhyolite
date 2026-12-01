@@ -299,6 +299,7 @@ func main() {
 	go cleanupOldExe()
 
 	hub := NewHub()
+	theHub = hub
 	page, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
 	files := http.FileServer(http.FS(page))
@@ -457,6 +458,7 @@ func main() {
 		}
 	})
 	mux.HandleFunc("/studio", guard(serveStudio))
+	mux.HandleFunc("/discord/app", guard(serveAppActivity))
 	mux.HandleFunc("/studio/plugin", guard(serveStudioPlugin))
 	go watchDiscord()
 	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {

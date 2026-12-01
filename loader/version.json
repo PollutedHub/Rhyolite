@@ -1,6 +1,7 @@
 {
-  "version": "1.23.0",
+  "version": "1.24.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "0f4fce66871980f6e757997b999dcba4a7d6f2b32c3ea5e36dd9b8740ec93377",
-  "notes": "Discord Rich Presence for Roblox games and Roblox Studio"
+  "sha256": "e33b3c7ccb42327e162159be46d4b57f989acc5042cdf16dcbeca58e76c8b9ed",
+  "notes": "Discord Rich Presence with RhyoliteLoader's own Discord app; shows what you're doing in the app",
+  "discordAppId": "1577298871292403802"
 }

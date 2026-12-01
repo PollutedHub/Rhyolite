@@ -34,7 +34,108 @@ type DiscordSettings struct {
 	ShowScripts   bool   `json:"showScripts"`   // script names in Studio
 	ShowInstances bool   `json:"showInstances"` // selected instance names in Studio
 	ShowButton    bool   `json:"showButton"`    // "View game" button
-	ShowIdle      bool   `json:"showIdle"`      // "In RhyoliteLoader" when nothing else is going on
+	ShowApp       bool   `json:"showApp"`       // what you're doing in RhyoliteLoader ("Browsing Games")
+	ShowExecutor  bool   `json:"showExecutor"`  // the executor the bridge runs in
+}
+
+// RhyoliteLoader's own Discord application, from the update manifest (so nobody needs their own).
+// Remembered on this PC for when GitHub can't be reached.
+var defaultDiscord struct {
+	sync.Mutex
+	id string
+}
+
+func defaultDiscordPath() string { return filepath.Join(filepath.Dir(dataPath()), "discord-app.txt") }
+
+func setDefaultDiscordID(id string) {
+	id = strings.TrimSpace(id)
+	if !appIDPattern.MatchString(id) {
+		return
+	}
+	defaultDiscord.Lock()
+	changed := defaultDiscord.id != id
+	defaultDiscord.id = id
+	defaultDiscord.Unlock()
+	if changed {
+		os.WriteFile(defaultDiscordPath(), []byte(id), 0o644)
+	}
+}
+
+// RhyoliteLoader's Discord application (the update manifest can change it without a new build)
+const builtInDiscordID = "1577298871292403802"
+
+func defaultDiscordID() string {
+	defaultDiscord.Lock()
+	defer defaultDiscord.Unlock()
+	if defaultDiscord.id == "" {
+		defaultDiscord.id = builtInDiscordID
+		if data, err := os.ReadFile(defaultDiscordPath()); err == nil && appIDPattern.Match(bytes.TrimSpace(data)) {
+			defaultDiscord.id = string(bytes.TrimSpace(data))
+		}
+	}
+	return defaultDiscord.id
+}
+
+// the Application ID in use: yours if you set one, otherwise RhyoliteLoader's
+func (s DiscordSettings) appID() string {
+	if appIDPattern.MatchString(s.AppID) {
+		return s.AppID
+	}
+	return defaultDiscordID()
+}
+
+// --- what you're doing in the app, reported by its window ---
+
+var appActivity struct {
+	sync.Mutex
+	text, detail string
+	at           time.Time
+	since        time.Time
+}
+
+func serveAppActivity(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Activity string `json:"activity"`
+		Detail   string `json:"detail"`
+	}
+	json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
+	appActivity.Lock()
+	if body.Activity != appActivity.text || appActivity.since.IsZero() {
+		appActivity.since = time.Now()
+	}
+	appActivity.text, appActivity.detail, appActivity.at = cut(body.Activity, 80), cut(body.Detail, 60), time.Now()
+	appActivity.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// "Editing OffLoad (Tap Sim Reborn)"; empty when the app window hasn't said for a while
+func currentAppActivity() (string, time.Time) {
+	appActivity.Lock()
+	defer appActivity.Unlock()
+	if appActivity.text == "" || time.Since(appActivity.at) > 70*time.Second {
+		return "", time.Time{}
+	}
+	text := appActivity.text
+	if appActivity.detail != "" {
+		text += " (" + appActivity.detail + ")"
+	}
+	return text, appActivity.since
+}
+
+var theHub *Hub
+
+// the Roblox the app controls, as the bridge reports it
+func bridgeDevice() *Device {
+	if theHub == nil {
+		return nil
+	}
+	theHub.mu.Lock()
+	defer theHub.mu.Unlock()
+	if d := theHub.devices[theHub.game]; d != nil {
+		copy := *d
+		return &copy
+	}
+	return nil
 }
 
 var appIDPattern = regexp.MustCompile(`^\d{15,22}$`)
@@ -42,7 +143,7 @@ var appIDPattern = regexp.MustCompile(`^\d{15,22}$`)
 func discordPath() string { return filepath.Join(filepath.Dir(dataPath()), "discord.json") }
 
 func loadDiscordSettings() DiscordSettings {
-	s := DiscordSettings{ShowGame: true, ShowStudio: true, ShowScripts: true, ShowInstances: true, ShowButton: true}
+	s := DiscordSettings{ShowGame: true, ShowStudio: true, ShowScripts: true, ShowInstances: true, ShowButton: true, ShowApp: true, ShowExecutor: true}
 	if data, err := os.ReadFile(discordPath()); err == nil {
 		json.Unmarshal(data, &s)
 	}
@@ -152,12 +253,11 @@ type discordConn struct {
 
 var discord struct {
 	sync.Mutex
-	conn     *discordConn
-	status   string
-	last     string // last activity sent (only changes are sent)
-	retryAt  time.Time
-	games    map[uint32][2]int64 // pid -> place, unix seconds it started playing there
-	idleFrom int64
+	conn    *discordConn
+	status  string
+	last    string // last activity sent (only changes are sent)
+	retryAt time.Time
+	games   map[uint32][2]int64 // pid -> place, unix seconds it started playing there
 }
 
 func writeFrame(w io.Writer, op uint32, payload any) error {
@@ -335,7 +435,17 @@ func buildActivity(s DiscordSettings) map[string]any {
 			return act
 		}
 	}
-	// a Roblox game
+	appText, appSince := "", time.Time{}
+	if s.ShowApp {
+		appText, appSince = currentAppActivity()
+	}
+	executor := ""
+	dev := bridgeDevice()
+	if s.ShowExecutor && dev != nil && dev.Executor != "" && dev.Executor != "nil" {
+		executor = dev.Executor
+	}
+
+	// a Roblox game: the one the bridge is in, else the newest Roblox window's
 	if s.ShowGame {
 		starts := robloxStarts()
 		discord.Lock()
@@ -364,6 +474,16 @@ func buildActivity(s DiscordSettings) map[string]any {
 				delete(discord.games, pid)
 			}
 		}
+		if dev != nil && dev.Place != 0 && (best[0] == 0 || dev.Place != best[0]) {
+			// the bridge knows exactly which game (also for a phone / another PC)
+			bestPID = 0
+			best = [2]int64{dev.Place, dev.Since / 1000}
+			for _, g := range discord.games {
+				if g[0] == dev.Place {
+					best[1] = g[1]
+				}
+			}
+		}
 		discord.Unlock()
 		if best[0] != 0 {
 			name, creator, icon := fmt.Sprintf("Place %d", best[0]), "", ""
@@ -371,21 +491,40 @@ func buildActivity(s DiscordSettings) map[string]any {
 				name, creator, icon = g.Name, g.Creator, g.Icon
 			}
 			details := "Playing " + name
-			state := "In game"
-			if creator != "" {
-				state = "by " + creator
+			// second line: what you're doing in RhyoliteLoader, and the executor
+			var parts []string
+			if appText != "" {
+				parts = append(parts, appText)
+			}
+			if executor != "" {
+				parts = append(parts, executor)
+			}
+			state := strings.Join(parts, " · ")
+			if state == "" {
+				state = "In game"
+				if creator != "" {
+					state = "by " + creator
+				}
 			}
 			loading.Lock()
-			if st := loading.active; st != nil && st.PID == bestPID && st.Loaded == 0 {
+			if st := loading.active; st != nil && bestPID != 0 && st.PID == bestPID && st.Loaded == 0 {
 				details, state = "Joining "+name, "Loading..."
 			}
 			loading.Unlock()
+			large := name
+			if creator != "" {
+				large += " by " + creator
+			}
+			small := "RhyoliteLoader"
+			if executor != "" {
+				small += " · " + executor
+			}
 			act := map[string]any{
 				"type":       0,
 				"details":    cut(details, 128),
 				"state":      cut(state, 128),
 				"timestamps": map[string]any{"start": best[1]},
-				"assets":     map[string]any{"large_image": rhyoliteLogo, "large_text": cut(name, 128), "small_image": rhyoliteLogo, "small_text": "RhyoliteLoader"},
+				"assets":     map[string]any{"large_image": rhyoliteLogo, "large_text": cut(large, 128), "small_image": rhyoliteLogo, "small_text": cut(small, 128)},
 			}
 			if icon != "" {
 				act["assets"].(map[string]any)["large_image"] = icon
@@ -396,17 +535,13 @@ func buildActivity(s DiscordSettings) map[string]any {
 			return act
 		}
 	}
-	if s.ShowIdle {
-		discord.Lock()
-		if discord.idleFrom == 0 {
-			discord.idleFrom = now.Unix()
-		}
-		from := discord.idleFrom
-		discord.Unlock()
+	// not in a game: what you're doing in the app
+	if appText != "" {
 		return map[string]any{
 			"type":       0,
-			"details":    "In RhyoliteLoader",
-			"timestamps": map[string]any{"start": from},
+			"details":    cut(appText, 128),
+			"state":      "RhyoliteLoader",
+			"timestamps": map[string]any{"start": appSince.Unix()},
 			"assets":     map[string]any{"large_image": rhyoliteLogo, "large_text": "RhyoliteLoader"},
 		}
 	}
@@ -426,7 +561,8 @@ func watchDiscord() {
 		discord.Lock()
 		c := discord.conn
 		discord.Unlock()
-		if !s.Enabled || !appIDPattern.MatchString(s.AppID) {
+		appID := s.appID()
+		if !s.Enabled || appID == "" {
 			if c != nil {
 				c.setActivity(nil)
 				c.rw.Close()
@@ -435,13 +571,13 @@ func watchDiscord() {
 				discord.Unlock()
 			}
 			if s.Enabled {
-				setDiscordStatus("Paste your Discord Application ID")
+				setDiscordStatus("Waiting for RhyoliteLoader's Discord app (or paste your own Application ID)")
 			} else {
 				setDiscordStatus("Off")
 			}
 			continue
 		}
-		if c != nil && (!c.alive() || c.appID != s.AppID) {
+		if c != nil && (!c.alive() || c.appID != appID) {
 			c.rw.Close()
 			c = nil
 			discord.Lock()
@@ -455,7 +591,7 @@ func watchDiscord() {
 			if wait {
 				continue
 			}
-			conn, err := dialDiscord(s.AppID)
+			conn, err := dialDiscord(appID)
 			if err != nil {
 				setDiscordStatus(err.Error())
 				discord.Lock()
@@ -531,6 +667,6 @@ func serveDiscord(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
 		"settings": loadDiscordSettings(), "status": status, "studio": studioText,
-		"pluginInstalled": pluginInstalled(),
+		"pluginInstalled": pluginInstalled(), "hasDefault": defaultDiscordID() != "",
 	})
 }

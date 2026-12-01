@@ -1,13 +1,13 @@
 {
   "version": "1.46.0",
-  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-b91820921225-RhyoliteLoader.exe",
+  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3f852a044700e6cd3cf75a6487d90b89e6b574a3/loader/dist/u-b91820921225-RhyoliteLoader.exe",
   "sha256": "b91820921225ac4692d531007a6006212123da9e5a1cfa73c9aeb5c47d2a408a",
   "notes": "Mac/Linux: Strict CPU cap, Efficiency cores, RAM saver",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-42a3b3e61614-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "42a3b3e6161415797877df5d764f8a901160baf5563163b98b1b7f1874fde564", "kind": "zip" },
-    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-59a9b6541748-RhyoliteLoader-macOS-Intel.zip", "sha256": "59a9b654174864c066394060368a5325f06a10c9ce23ff360e0d83a6674df97e", "kind": "zip" },
-    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-ebd1ac9aed5b-RhyoliteLoader-Linux-x64.tar.gz", "sha256": "ebd1ac9aed5b30244c9c80138d4596854f4b5de14b9c6f8fdd0cef5c5b7e5e45", "kind": "tar.gz" },
-    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-cb50e4458747-RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "cb50e4458747c12e08a04c7805c735ce3840b218bec20500acbd330a8a3d9ad9", "kind": "tar.gz" }
+    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3f852a044700e6cd3cf75a6487d90b89e6b574a3/loader/dist/u-42a3b3e61614-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "42a3b3e6161415797877df5d764f8a901160baf5563163b98b1b7f1874fde564", "kind": "zip" },
+    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3f852a044700e6cd3cf75a6487d90b89e6b574a3/loader/dist/u-59a9b6541748-RhyoliteLoader-macOS-Intel.zip", "sha256": "59a9b654174864c066394060368a5325f06a10c9ce23ff360e0d83a6674df97e", "kind": "zip" },
+    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3f852a044700e6cd3cf75a6487d90b89e6b574a3/loader/dist/u-ebd1ac9aed5b-RhyoliteLoader-Linux-x64.tar.gz", "sha256": "ebd1ac9aed5b30244c9c80138d4596854f4b5de14b9c6f8fdd0cef5c5b7e5e45", "kind": "tar.gz" },
+    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3f852a044700e6cd3cf75a6487d90b89e6b574a3/loader/dist/u-cb50e4458747-RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "cb50e4458747c12e08a04c7805c735ce3840b218bec20500acbd330a8a3d9ad9", "kind": "tar.gz" }
   }
 }

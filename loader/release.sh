@@ -1,5 +1,10 @@
 #!/bin/sh
-# Builds dist/RhyoliteLoader.exe and writes version.json for the auto updater.
+# Builds RhyoliteLoader for every system and writes version.json for the auto updater.
+#   dist/RhyoliteLoader.exe                     Windows (x64)
+#   dist/RhyoliteLoader-macOS-AppleSilicon.zip  macOS on M1 / M2 / M3 / M4 (RhyoliteLoader.app)
+#   dist/RhyoliteLoader-macOS-Intel.zip         macOS on Intel Macs
+#   dist/RhyoliteLoader-Linux-x64.tar.gz        Linux on PCs (any distro)
+#   dist/RhyoliteLoader-Linux-ARM64.tar.gz      Linux on ARM (Raspberry Pi 4/5, ARM laptops)
 # Usage: ./release.sh 1.2.0 "what changed"
 # Set Version in update.go to the same number first.
 set -e
@@ -8,17 +13,66 @@ VERSION="$1"
 NOTES="${2:-}"
 grep -q "var Version = \"$VERSION\"" update.go || { echo "update.go Version isn't $VERSION"; exit 1; }
 mkdir -p dist
+RAW="https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o dist/RhyoliteLoader.exe .
 SHA=$(sha256sum dist/RhyoliteLoader.exe | cut -d' ' -f1)
+
+# Linux: one program that runs on every distro (nothing to install)
+linux() { # arch name
+  mkdir -p "$TMP/linux-$1"
+  GOOS=linux GOARCH=$1 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$TMP/linux-$1/RhyoliteLoader" .
+  tar -C "$TMP/linux-$1" -czf "dist/RhyoliteLoader-Linux-$2.tar.gz" --owner=0 --group=0 RhyoliteLoader
+}
+linux amd64 x64
+linux arm64 ARM64
+
+# macOS: RhyoliteLoader.app (Go signs Apple Silicon builds ad hoc, which macOS requires)
+mac() { # arch name
+  APP="$TMP/mac-$1/RhyoliteLoader.app"
+  mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+  GOOS=darwin GOARCH=$1 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$APP/Contents/MacOS/RhyoliteLoader" .
+  sed "s/__VERSION__/$VERSION/g" macos/Info.plist > "$APP/Contents/Info.plist"
+  cp macos/RhyoliteLoader.icns "$APP/Contents/Resources/RhyoliteLoader.icns"
+  python3 - "$TMP/mac-$1" "dist/RhyoliteLoader-macOS-$2.zip" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for dirpath, dirs, files in sorted(os.walk(root)):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, root)
+            info = zipfile.ZipInfo(rel, (2026, 1, 1, 0, 0, 0))
+            mode = 0o755 if os.access(path, os.X_OK) else 0o644
+            info.external_attr = (0o100000 | mode) << 16  # keep it runnable
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(path, "rb") as f:
+                z.writestr(info, f.read())
+PY
+}
+mac arm64 AppleSilicon
+mac amd64 Intel
+
+sum() { sha256sum "dist/$1" | cut -d' ' -f1; }
 # RhyoliteLoader's Discord application ID (Rich Presence), if there is one
 DISCORD=$(cat discord-app-id.txt 2>/dev/null | tr -dc '0-9')
 cat > version.json <<JSON
 {
   "version": "$VERSION",
-  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
+  "url": "$RAW/RhyoliteLoader.exe",
   "sha256": "$SHA",
   "notes": "$NOTES",
-  "discordAppId": "$DISCORD"
+  "discordAppId": "$DISCORD",
+  "downloads": {
+    "darwin-arm64": { "url": "$RAW/RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "$(sum RhyoliteLoader-macOS-AppleSilicon.zip)", "kind": "zip" },
+    "darwin-amd64": { "url": "$RAW/RhyoliteLoader-macOS-Intel.zip", "sha256": "$(sum RhyoliteLoader-macOS-Intel.zip)", "kind": "zip" },
+    "linux-amd64": { "url": "$RAW/RhyoliteLoader-Linux-x64.tar.gz", "sha256": "$(sum RhyoliteLoader-Linux-x64.tar.gz)", "kind": "tar.gz" },
+    "linux-arm64": { "url": "$RAW/RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "$(sum RhyoliteLoader-Linux-ARM64.tar.gz)", "kind": "tar.gz" }
+  }
 }
 JSON
 echo "Built $VERSION ($SHA)"
+ls -la dist

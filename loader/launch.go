@@ -9,6 +9,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -83,7 +84,11 @@ func loadLaunchSettings() LaunchSettings {
 
 func (s LaunchSettings) flags() map[string]string {
 	f := map[string]string{}
-	switch s.Render {
+	render := s.Render
+	if runtime.GOOS != "windows" {
+		render, s.Exclusive = "auto", false // Windows-only choices
+	}
+	switch render {
 	case "d3d11":
 		f["FFlagDebugGraphicsPreferD3D11"] = "True"
 	case "vulkan":
@@ -125,6 +130,21 @@ func (s LaunchSettings) flags() map[string]string {
 // Where Roblox reads ClientAppSettings.json: every installed version folder, plus the
 // Modifications folder of bootstrappers (they copy it into Roblox on each launch).
 func clientSettingsFiles() (files []string, installs []string) {
+	if os.Getenv("RHYOLITELOADER_TEST_ROBLOX") == "" {
+		switch runtime.GOOS {
+		case "darwin":
+			for _, app := range macRobloxApps() {
+				files = append(files, filepath.Join(app, "Contents", "MacOS", "ClientSettings", "ClientAppSettings.json"))
+				installs = append(installs, "Roblox")
+			}
+			return files, installs
+		case "linux":
+			if soberInstalled() {
+				installs = append(installs, "Sober") // its flags live in its config.json (writeSoberFlags)
+			}
+			return nil, installs
+		}
+	}
 	local := os.Getenv("LOCALAPPDATA")
 	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
 		local = dir
@@ -216,19 +236,16 @@ var fullscreenSetting = regexp.MustCompile(`(<bool name="Fullscreen">)(true|fals
 var traySetting = regexp.MustCompile(`(<bool name="[^"]*[Tt]ray[^"]*">)true(</bool>)`)
 
 func writeNoTray(on bool) {
-	if !on {
+	if !on || runtime.GOOS != "windows" {
 		return
 	}
-	local := os.Getenv("LOCALAPPDATA")
-	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
-		local = dir
+	for _, path := range globalSettingsFiles() {
+		data, err := os.ReadFile(path)
+		if err != nil || !traySetting.Match(data) {
+			continue
+		}
+		os.WriteFile(path, traySetting.ReplaceAll(data, []byte("${1}false${2}")), 0o644)
 	}
-	path := filepath.Join(local, "Roblox", "GlobalBasicSettings_13.xml")
-	data, err := os.ReadFile(path)
-	if err != nil || !traySetting.Match(data) {
-		return
-	}
-	os.WriteFile(path, traySetting.ReplaceAll(data, []byte("${1}false${2}")), 0o644)
 }
 
 // Fullscreen in Roblox's settings file (only when asked for; otherwise Roblox keeps its own choice).
@@ -236,14 +253,7 @@ func writeFullscreen(on bool) {
 	if !on {
 		return
 	}
-	local := os.Getenv("LOCALAPPDATA")
-	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
-		local = dir
-	}
-	for _, path := range []string{
-		filepath.Join(local, "Roblox", "GlobalBasicSettings_13.xml"),
-		filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr", "LocalState", "GlobalBasicSettings_13.xml"),
-	} {
+	for _, path := range globalSettingsFiles() {
 		data, err := os.ReadFile(path)
 		if err != nil || !fullscreenSetting.Match(data) {
 			continue
@@ -256,17 +266,6 @@ func writeFullscreen(on bool) {
 }
 
 var framerateSetting = regexp.MustCompile(`(<int name="FramerateCap">)(-?\d+)(</int>)`)
-
-func globalSettingsFiles() []string {
-	local := os.Getenv("LOCALAPPDATA")
-	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
-		local = dir
-	}
-	return []string{
-		filepath.Join(local, "Roblox", "GlobalBasicSettings_13.xml"),
-		filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr", "LocalState", "GlobalBasicSettings_13.xml"),
-	}
-}
 
 // Roblox's own max frame rate setting, read when it starts. Your own value is kept and put back
 // when this is set to "Roblox" again.
@@ -307,9 +306,6 @@ func writeFramerate(fps int) {
 func applyLaunchSettings() []string {
 	launchLock.Lock()
 	defer launchLock.Unlock()
-	if runtime.GOOS != "windows" && os.Getenv("RHYOLITELOADER_TEST_ROBLOX") == "" {
-		return nil
-	}
 	s := loadLaunchSettings()
 	files, installs := clientSettingsFiles()
 	if _, err := os.Stat(launchPath()); err != nil {
@@ -318,6 +314,9 @@ func applyLaunchSettings() []string {
 	want := s.flags()
 	for _, f := range files {
 		writeFlags(f, want)
+	}
+	if runtime.GOOS == "linux" {
+		writeSoberFlags(want)
 	}
 	writeFullscreen(s.Fullscreen)
 	writeNoTray(s.NoTray)
@@ -341,4 +340,57 @@ func serveLaunchSettings(w http.ResponseWriter, r *http.Request) {
 	installs := applyLaunchSettings()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"settings": loadLaunchSettings(), "installs": installs})
+}
+
+// Sober reads flags from the "fflags" part of its own config.json (with real true / numbers)
+func writeSoberFlags(want map[string]string) {
+	path := soberDir("config", "sober", "config.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return // Sober not set up yet
+	}
+	var cfg map[string]json.RawMessage
+	if json.Unmarshal(data, &cfg) != nil {
+		return // never overwrite a config we can't read
+	}
+	flags := map[string]any{}
+	if raw, ok := cfg["fflags"]; ok {
+		json.Unmarshal(raw, &flags)
+	}
+	typed := func(v string) any {
+		switch v {
+		case "True", "true":
+			return true
+		case "False", "false":
+			return false
+		}
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+		return v
+	}
+	changed := false
+	for _, k := range managedFlags {
+		if _, ok := flags[k]; ok {
+			if _, keep := want[k]; !keep {
+				delete(flags, k)
+				changed = true
+			}
+		}
+	}
+	for k, v := range want {
+		if tv := typed(v); fmt.Sprint(flags[k]) != fmt.Sprint(tv) {
+			flags[k] = tv
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+	raw, _ := json.Marshal(flags)
+	cfg["fflags"] = raw
+	out, err := json.MarshalIndent(cfg, "", "    ")
+	if err == nil {
+		os.WriteFile(path, out, 0o644)
+	}
 }

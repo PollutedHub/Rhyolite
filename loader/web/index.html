@@ -504,6 +504,8 @@ function updateConn() {
   $("#showPill").hidden = !S.game || !S.layout || S.mode === "mirror";
   if (S.view === "loader") renderLoader();
 }
+// what this system can do (Windows: everything; macOS / Linux: no window docking, RAM limits, ...)
+const F = () => S.features || { platform: "windows", dock: true, cover: true, headless: true, ramLimit: true, cores: true, strict: true, audio: true, renderMode: true, tray: true, exclusive: true };
 // the app switches views by itself when Roblox connects / a UI loads, but never away from Instances
 function autoView(v) { if (S.view !== "robloxes") S.view = v; }
 function handle(m) {
@@ -551,7 +553,9 @@ function handle(m) {
     case "version":
       // the app updated itself: this page is still the old one, so load the new one
       if (S.version && S.version !== m.version) { sessionStorage.setItem("justUpdated", m.version); sessionStorage.setItem("justUpdatedNotes", (N.update && N.update.notes) || ""); location.reload(); return; }
-      S.version = m.version; $("#ver").textContent = "v" + m.version; break;
+      S.version = m.version; $("#ver").textContent = "v" + m.version;
+      if (m.features) { S.features = m.features; if (!m.features.dock && S.view === "robloxes") S.view = "loader"; renderAll(); }
+      break;
     case "update": onUpdate(m); break;
     case "alert": {
       const o = (S.data.options && S.data.options.alerts) || {};
@@ -1003,7 +1007,7 @@ function renderSide() {
   side.querySelectorAll(".rbxsep").forEach(b => b.remove());
   const grow = side.querySelector(".grow");
   const rb = el("button", "tabb rbxtab" + (S.view === "robloxes" ? " on" : "")); rb.append(iconEl("layout-grid"), el("span", null, "Instances"));
-  rb.onclick = () => { S.view = "robloxes"; renderAll(); }; side.insertBefore(rb, side.firstChild);
+  rb.onclick = () => { S.view = "robloxes"; renderAll(); }; if (F().dock) side.insertBefore(rb, side.firstChild);
   $("#title").textContent = S.layout ? clean(S.layout.title) : "RhyoliteLoader";
   document.title = S.layout ? clean(S.layout.title) + " · RhyoliteLoader" : "RhyoliteLoader";
   if (S.view === "player") {
@@ -1031,7 +1035,7 @@ function renderContent() {
   if (S.view === "player") return renderPlayer();
   if (S.view === "editor") return Editor.render(c);
   Editor.closed();
-  if (S.view === "robloxes") return Robloxes.render(c);
+  if (S.view === "robloxes" && F().dock) return Robloxes.render(c);
   if (S.view !== "loader" && S.mode === "mirror" && S.mirror) return renderMirror();
   if (S.view === "loader" || !S.layout) return renderLoader();
   let boxes = [];
@@ -1631,8 +1635,10 @@ function autoClearBox(p) {
   const targetOut = el("span", "aval", targetText(st.target));
   target.oninput = () => { st.target = +target.value; targetOut.textContent = targetText(st.target); };
   target.onchange = save;
-  box.append(el("div", "ah", "Auto clear RAM"), row("Every", every, everyOut), row("Clear to", target, targetOut));
-  box.append(el("div", "an", p.autoNote || ""));
+  if (F().ramLimit) {
+    box.append(el("div", "ah", "Auto clear RAM"), row("Every", every, everyOut), row("Clear to", target, targetOut));
+    box.append(el("div", "an", p.autoNote || ""));
+  }
   const cpu = el("div", "crow" + (st.cpu ? " on" : ""));
   const ct = el("div", "t", "CPU cleaner"); ct.append(el("small", null, p.headless ? "Headless already runs it at the lowest CPU" : "Power-saving, lower priority"));
   cpu.append(ct, el("div", "sw"));
@@ -1693,7 +1699,9 @@ function limiterPanel(p) {
     for (const [id, label, tip] of options) { const b = el("button", value === id ? "on" : "", label); if (tip) b.title = tip; b.onclick = () => { w.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); pick(id); }; w.append(b); }
     return w;
   };
-  const mode = seg([["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge) and cores. No stutter"], ["smooth", "Smooth", "Fixed number of cores"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]], st.mode, v => { st.mode = v; cpuText(); apply({ auto: "Auto limit", smooth: "Smooth limit", strict: "Strict limit" }[v]); });
+  const modes = [["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge) and cores. No stutter"], ["smooth", "Smooth", "Fixed number of cores"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]]
+    .filter(m => (m[0] !== "strict" || F().strict) && (m[0] !== "smooth" || F().cores));
+  const mode = seg(modes, st.mode, v => { st.mode = v; cpuText(); apply({ auto: "Auto limit", smooth: "Smooth limit", strict: "Strict limit" }[v]); });
   // cores
   const coreBox = el("div", "cores");
   const drawCores = () => {
@@ -1712,7 +1720,10 @@ function limiterPanel(p) {
   const prio = seg([["idle", "Low"], ["below", "Below"], ["normal", "Normal"], ["above", "Above"], ["high", "High"]], st.priority || "normal", v => { st.priority = v; apply("Priority: " + v); });
   const remove = el("button", "btn", "Remove limits");
   remove.onclick = () => { Object.assign(st, { ram: 0, cpu: 0, mode: "smooth", cores: [], priority: "normal" }); ram.value = 0; cpu.value = 0; ramText(); cpuText(); drawCores(); apply("Limits removed"); };
-  panel.append(ramL, ram, cpuL, cpu, el("div", "lsub", "Limit style"), mode, el("div", "lsub", "Cores"), coreBox, el("div", "lsub", "Priority"), prio, remove);
+  if (F().ramLimit) panel.append(ramL, ram);
+  panel.append(cpuL, cpu, el("div", "lsub", "Limit style"), mode);
+  if (F().cores) panel.append(el("div", "lsub", "Cores"), coreBox);
+  panel.append(el("div", "lsub", "Priority"), prio, remove);
   return panel;
 }
 function procCard(p, count) {
@@ -1732,7 +1743,7 @@ function procCard(p, count) {
   eye.title = p.headless ? "Headless (hidden, nothing drawn). Click to show its window again" : "Make headless: hide its window and stop it drawing";
   eye.innerHTML = p.headless ? '<svg class="i" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   eye.onclick = async () => { await api("/roblox/headless", { pid: p.pid, on: !p.headless }).catch(() => {}); toast(p.headless ? "Showing its window again" : "Headless: hidden and not drawing"); };
-  hd.append(av, who, eye, lim, kill); c.append(hd);
+  hd.append(av, who); if (F().headless) hd.append(eye); hd.append(lim, kill); c.append(hd);
   if (p.headless) { const b = el("div", "hbadge", "Headless · hidden, nothing drawn, low power"); c.append(b); }
   const stats = el("div", "stats");
   const stat = (icon, label, value) => { const d = el("div", "stat"); const l = el("div", "l"); l.innerHTML = icon; l.append(label); d.append(l, el("div", "v", value)); return d; };
@@ -1753,7 +1764,7 @@ function procCard(p, count) {
     if (!res || j.error) return toast(j.error || "Couldn't clear RAM");
     toast("Cleared " + fmtRam(Math.max(0, j.before - j.after)) + " (" + fmtRam(j.before) + " → " + fmtRam(j.after) + ")");
   };
-  up.append(clr);
+  if (F().ramLimit) up.append(clr);
   stats.append(up, ramS, cpuS);
   c.append(stats);
   c.append(autoClearBox(p));
@@ -1856,7 +1867,8 @@ function gameSettings(m) {
   };
   const draw = (installs) => {
     box.innerHTML = "";
-    box.append(el("div", "lt", "Launch settings"), el("div", null, "Render mode"));
+    box.append(el("div", "lt", "Launch settings"));
+    if (F().renderMode) box.append(el("div", null, "Render mode"));
     const grid = el("div", "tgrid"); grid.style.margin = "8px 0 12px";
     for (const [id, label, desc] of [
       ["auto", "Automatic", ""],
@@ -1868,9 +1880,9 @@ function gameSettings(m) {
       card.onclick = () => { st.render = id; save(); draw(installs); };
       grid.append(card);
     }
-    box.append(grid);
+    if (F().renderMode) box.append(grid);
     box.append(switchRow("Launch in fullscreen", "", st.fullscreen, v => { st.fullscreen = v; save(); }));
-    box.append(switchRow("Exclusive fullscreen with Alt+Enter", "", st.exclusive, v => { st.exclusive = v; save(); }));
+    if (F().exclusive) box.append(switchRow("Exclusive fullscreen with Alt+Enter", "", st.exclusive, v => { st.exclusive = v; save(); }));
     if (installs && installs.length) grid.title = "Found: " + installs.join(", ");
 
     box.append(el("div", "lt", "Graphics"), el("div", "muted", "Set when Roblox starts, no executor needed"));
@@ -1888,14 +1900,16 @@ function gameSettings(m) {
     box.append(switchRow("Low detail models", "", st.lowMesh, v => { st.lowMesh = v; save(); }));
     box.append(switchRow("Plain grey sky", "", st.graySky, v => { st.graySky = v; save(); }));
 
-    box.append(el("div", "lt", "Headless client"));
-    box.append(switchRow("Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.headless, v => { st.headless = v; save(v ? "Games you launch now run headless" : "Saved"); }));
-
-    box.append(el("div", "lt", "System tray"));
-    box.append(switchRow("Close Roblox fully when its window is closed", "No system tray", st.noTray, v => { st.noTray = v; save(v ? "Roblox will close fully when you close its window" : "Saved"); }));
-
+    if (F().headless) {
+      box.append(el("div", "lt", "Headless client"));
+      box.append(switchRow("Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.headless, v => { st.headless = v; save(v ? "Games you launch now run headless" : "Saved"); }));
+    }
+    if (F().tray) {
+      box.append(el("div", "lt", "System tray"));
+      box.append(switchRow("Close Roblox fully when its window is closed", "No system tray", st.noTray, v => { st.noTray = v; save(v ? "Roblox will close fully when you close its window" : "Saved"); }));
+    }
     box.append(el("div", "lt", "Loading screen"));
-    box.append(switchRow("Replace Roblox's loading screen", "", st.cover, v => { st.cover = v; st.coverSet = true; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
+    if (F().cover) box.append(switchRow("Replace Roblox's loading screen", "", st.cover, v => { st.cover = v; st.coverSet = true; save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
     const o = S.data.options || {};
     const bgRow = el("div", "pair");
     bgRow.append(el("span", null, "Background:"));
@@ -1921,7 +1935,7 @@ function gameSettings(m) {
     };
     bgRow.append(useGame, pickBtn, file);
     if (o.loadingBg) { const prev = el("img"); prev.src = o.loadingBg; prev.style.cssText = "height:44px;border-radius:8px;border:1px solid var(--out)"; bgRow.append(prev); }
-    box.append(bgRow);
+    if (F().cover) box.append(bgRow);
     if (S.values["g:loading"] === undefined) S.values["g:loading"] = true;
     box.append(switchRow("In-game loading screen", "Needs the bridge in autoexec", S.values["g:loading"] !== false, v => {
       S.values["g:loading"] = v;

@@ -6,6 +6,7 @@ package main
 // opening another one.
 
 import (
+	"os/exec"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -55,3 +56,6 @@ func focusExisting() bool {
 	procSetForegroundWindow.Call(found)
 	return true
 }
+
+func unixAppWindow() *exec.Cmd { return nil }
+func installDesktopEntry()     {}

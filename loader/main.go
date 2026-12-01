@@ -198,7 +198,7 @@ func (h *Hub) handleUI(conn *WSConn) {
 	h.mu.Lock()
 	h.uis[conn] = true
 	conn.WriteText(status(h.game != nil))
-	version, _ := json.Marshal(map[string]any{"type": "version", "version": Version})
+	version, _ := json.Marshal(map[string]any{"type": "version", "version": Version, "features": features()})
 	conn.WriteText(version)
 	for _, m := range [][]byte{h.hello, h.libs, h.layout, h.update} {
 		if m != nil {
@@ -317,11 +317,18 @@ func findBrowser() (string, []string) {
 	return "", nil
 }
 
-// openWindow opens the app page as its own window. Returns the process (nil if it fell back
-// to the default browser).
+// openWindow opens the app page as its own window (a Chromium-family browser in app mode). Returns
+// the process (nil if it fell back to the default browser, where it opens as a tab).
 func openWindow() *exec.Cmd {
 	if runtime.GOOS != "windows" {
-		exec.Command("xdg-open", PageURL).Start()
+		if cmd := unixAppWindow(); cmd != nil {
+			return cmd
+		}
+		if runtime.GOOS == "darwin" {
+			exec.Command("open", PageURL).Start()
+		} else {
+			exec.Command("xdg-open", PageURL).Start()
+		}
 		return nil
 	}
 	if path, args := findBrowser(); path != "" {
@@ -513,6 +520,7 @@ func main() {
 	mux.HandleFunc("/audio/levels", readable(serveAudio))
 	mux.HandleFunc("/roblox/dock", guard(serveDock))
 	go restoreDocked(afterUpdate)
+	go installDesktopEntry()
 	go watchInstances()
 	go watchAutoCPU()
 	go watchAlerts()

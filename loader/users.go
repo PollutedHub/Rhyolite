@@ -28,11 +28,21 @@ var (
 
 var userIDPattern = regexp.MustCompile(`(?i)(?:"userId"\s*:\s*|userid[:= ]+)(\d{3,})`)
 
-func robloxLogDir() string {
-	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
-		return filepath.Join(dir, "Roblox", "logs")
+// every Roblox log file (all of this system's log folders)
+func robloxLogFiles() []string {
+	var out []string
+	for _, dir := range robloxLogDirs() {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() && filepath.Ext(e.Name()) == ".log" {
+				out = append(out, filepath.Join(dir, e.Name()))
+			}
+		}
 	}
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Roblox", "logs")
+	return out
 }
 
 func forgetUser(pid uint32) {
@@ -96,19 +106,14 @@ func logForPID(pid uint32, startedMs int64) string {
 	if _, ok := starts[pid]; !ok {
 		starts[pid] = startedMs
 	}
-	entries, err := os.ReadDir(robloxLogDir())
 	type cand struct {
 		pid  uint32
 		path string
 		diff time.Duration
 	}
 	var cands []cand
-	if err == nil {
-		for _, e := range entries {
-			if e.IsDir() || filepath.Ext(e.Name()) != ".log" {
-				continue
-			}
-			path := filepath.Join(robloxLogDir(), e.Name())
+	{
+		for _, path := range robloxLogFiles() {
 			created, ok := fileCreated(path)
 			if !ok {
 				continue
@@ -143,17 +148,9 @@ func findUserInLogs(startedMs int64) int64 { return userInLog(findLogFor(started
 
 // the log Roblox created when this process started
 func findLogFor(startedMs int64) string {
-	entries, err := os.ReadDir(robloxLogDir())
-	if err != nil {
-		return ""
-	}
 	started := time.UnixMilli(startedMs)
 	best, bestDiff := "", time.Duration(1<<62)
-	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".log" {
-			continue
-		}
-		path := filepath.Join(robloxLogDir(), e.Name())
+	for _, path := range robloxLogFiles() {
 		created, ok := fileCreated(path)
 		if !ok {
 			continue

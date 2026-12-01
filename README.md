@@ -27,7 +27,7 @@ local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/P
 
 ## RhyoliteLoader (desktop app)
 
-`loader/` is a Windows app that shows a Rhyolite UI in its own window, e.g. on a second monitor. Run the bridge in your executor (`addons/RemoteBridge.lua`), paste a loadstring into the app, and toggles in the app change the game (and the other way round). See [loader/README.md](loader/README.md).
+`loader/` is a desktop app (Windows, macOS and Linux) that shows a Rhyolite UI in its own window, e.g. on a second monitor. Run the bridge in your executor (`addons/RemoteBridge.lua`), paste a loadstring into the app, and toggles in the app change the game (and the other way round). See [loader/README.md](loader/README.md).
 
 ## UI Loader
 

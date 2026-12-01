@@ -5,6 +5,9 @@ package main
 // window reconnects to the new process by itself.
 
 import (
+	"archive/tar"
+	"archive/zip"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,7 +25,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.41.0"
+var Version = "1.42.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -32,6 +36,23 @@ type Manifest struct {
 	Notes   string `json:"notes"`
 	// RhyoliteLoader's Discord application (Rich Presence); here so it can be set without a new build
 	DiscordAppID string `json:"discordAppId"`
+	// macOS / Linux builds, by "os-arch" (Windows uses URL / SHA256 above)
+	Downloads map[string]Download `json:"downloads"`
+}
+
+type Download struct {
+	URL    string `json:"url"`
+	SHA256 string `json:"sha256"`
+	Kind   string `json:"kind"` // "zip" (macOS .app), "tar.gz" (Linux)
+}
+
+// this system's download (Windows: the exe itself)
+func (m *Manifest) mine() (Download, bool) {
+	if runtime.GOOS == "windows" {
+		return Download{URL: m.URL, SHA256: m.SHA256, Kind: "exe"}, m.URL != ""
+	}
+	d, ok := m.Downloads[runtime.GOOS+"-"+runtime.GOARCH]
+	return d, ok && d.URL != ""
 }
 
 // newer reports whether version a is higher than b ("1.2.0" > "1.1.9").
@@ -129,8 +150,17 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 }
 
 func download(m *Manifest, to string, report func(int)) error {
+	d, ok := m.mine()
+	if !ok {
+		return errors.New("no download for this system yet")
+	}
+	file := to
+	if d.Kind != "exe" {
+		file = to + ".download"
+		defer os.Remove(file)
+	}
 	client := &http.Client{Timeout: 3 * time.Minute}
-	resp, err := client.Get(fmt.Sprintf("%s?t=%d", m.URL, time.Now().Unix()))
+	resp, err := client.Get(fmt.Sprintf("%s?t=%d", d.URL, time.Now().Unix()))
 	if err != nil {
 		return err
 	}
@@ -138,25 +168,90 @@ func download(m *Manifest, to string, report func(int)) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download: %s", resp.Status)
 	}
-	file, err := os.Create(to)
+	f, err := os.Create(file)
 	if err != nil {
 		return err
 	}
 	hash := sha256.New()
 	progress := &progressWriter{total: resp.ContentLength, last: -1, report: report}
-	_, err = io.Copy(io.MultiWriter(file, hash, progress), io.LimitReader(resp.Body, 100<<20))
-	file.Close()
+	_, err = io.Copy(io.MultiWriter(f, hash, progress), io.LimitReader(resp.Body, 150<<20))
+	f.Close()
+	if err != nil {
+		os.Remove(file)
+		return err
+	}
+	if !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), d.SHA256) {
+		os.Remove(file)
+		return errors.New("downloaded file didn't match (checksum)")
+	}
+	// macOS / Linux: the program is inside the download
+	switch d.Kind {
+	case "zip":
+		err = extractZip(file, "RhyoliteLoader.app/Contents/MacOS/RhyoliteLoader", to)
+	case "tar.gz":
+		err = extractTarGz(file, "RhyoliteLoader", to)
+	}
 	if err != nil {
 		os.Remove(to)
 		return err
 	}
-	if !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), m.SHA256) {
-		os.Remove(to)
-		return errors.New("downloaded file didn't match (checksum)")
-	}
 	os.Chmod(to, 0o755) // needed off Windows; harmless on it
 	report(100)
 	return nil
+}
+
+func extractZip(archive, name, to string) error {
+	z, err := zip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer z.Close()
+	for _, f := range z.File {
+		if f.Name != name {
+			continue
+		}
+		r, err := f.Open()
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		return writeFrom(r, to)
+	}
+	return errors.New("the download didn't have the app in it")
+}
+
+func extractTarGz(archive, name, to string) error {
+	f, err := os.Open(archive)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return err
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return errors.New("the download didn't have the app in it")
+		}
+		if strings.TrimPrefix(h.Name, "./") == name {
+			return writeFrom(tr, to)
+		}
+	}
+}
+
+func writeFrom(r io.Reader, to string) error {
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, io.LimitReader(r, 200<<20))
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 func updateMessage(state string, m *Manifest, text string) []byte {
@@ -218,6 +313,9 @@ func checkForUpdate(hub *Hub, release func(), manual bool) {
 			hub.setUpdate(updateMessage("current", m, ""))
 		}
 		return
+	}
+	if _, ok := m.mine(); !ok {
+		return // not built for this system yet
 	}
 	pendingUpdate = m
 	hub.setUpdate(updateMessage("available", m, ""))

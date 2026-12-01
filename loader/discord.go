@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -174,6 +175,9 @@ var studio struct {
 var presencePlugin []byte
 
 func studioPluginPath() string {
+	if runtime.GOOS == "darwin" && os.Getenv("RHYOLITELOADER_TEST_ROBLOX") == "" {
+		return filepath.Join(homeDir(), "Documents", "Roblox", "Plugins", "RhyolitePresence.lua")
+	}
 	local := os.Getenv("LOCALAPPDATA")
 	if dir := os.Getenv("RHYOLITELOADER_TEST_ROBLOX"); dir != "" {
 		local = dir

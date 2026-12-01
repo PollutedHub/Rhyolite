@@ -2,8 +2,8 @@
 
 package main
 
-// Not Windows: Roblox doesn't run here. With RHYOLITELOADER_FAKE_PROCS set, pretend processes exist
-// so the Launched tab can be tested.
+// Test mode (RHYOLITELOADER_FAKE_PROCS): pretend Roblox processes, so every page can be tried
+// without Roblox.
 
 import (
 	"fmt"
@@ -30,9 +30,7 @@ func init() {
 	}
 }
 
-func hiddenCmd(name string, args ...string) *exec.Cmd { return exec.Command(name, args...) }
-
-func noteLaunched() {
+func fake_noteLaunched() {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	if fakeOn {
@@ -40,7 +38,7 @@ func noteLaunched() {
 	}
 }
 
-func listProcesses() []Proc {
+func fake_listProcesses() []Proc {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	out := append([]Proc{}, fakeProcs...)
@@ -50,7 +48,7 @@ func listProcesses() []Proc {
 	return out
 }
 
-func limitProcess(req LimitRequest) (string, error) {
+func fake_limitProcess(req LimitRequest) (string, error) {
 	pid, ramMB, cpuPct := req.PID, req.RAM, req.CPU
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
@@ -69,7 +67,7 @@ func limitProcess(req LimitRequest) (string, error) {
 	return "", fmt.Errorf("that isn't a Roblox process")
 }
 
-func trimProcess(pid uint32) (uint64, uint64, error) {
+func fake_trimProcess(pid uint32) (uint64, uint64, error) {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	for i := range fakeProcs {
@@ -82,7 +80,7 @@ func trimProcess(pid uint32) (uint64, uint64, error) {
 	return 0, 0, fmt.Errorf("that isn't a Roblox process")
 }
 
-func killProcess(pid uint32) error {
+func fake_killProcess(pid uint32) error {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	for i, p := range fakeProcs {
@@ -94,7 +92,7 @@ func killProcess(pid uint32) error {
 	return fmt.Errorf("that isn't a Roblox process")
 }
 
-func closeAllRoblox() {
+func fake_closeAllRoblox() {
 	fakeLock.Lock()
 	fakeProcs = nil
 	fakeLock.Unlock()
@@ -103,7 +101,7 @@ func closeAllRoblox() {
 	}
 }
 
-func isRoblox(pid uint32) bool {
+func fake_isRoblox(pid uint32) bool {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	for _, p := range fakeProcs {
@@ -114,12 +112,12 @@ func isRoblox(pid uint32) bool {
 	return false
 }
 
-func trimTo(pid uint32, targetMB int) (uint64, uint64, error) { return trimProcess(pid) }
-func setCPUClean(pid uint32, on bool)                         {}
+func fake_trimTo(pid uint32, targetMB int) (uint64, uint64, error) { return fake_trimProcess(pid) }
+func fake_setCPUClean(pid uint32, on bool)                         {}
 
 // the account of a pretend process (tests)
 func fakeUser(pid uint32) int64 {
-	for _, p := range listProcesses() {
+	for _, p := range fake_listProcesses() {
 		if p.PID == pid {
 			return p.UserID
 		}
@@ -131,7 +129,7 @@ func fakeUser(pid uint32) int64 {
 var fakeCPUTime = map[uint32]float64{}
 var fakeCores = map[uint32]int{}
 
-func processCPUTime(pid uint32) (uint64, bool) {
+func fake_processCPUTime(pid uint32) (uint64, bool) {
 	fakeLock.Lock()
 	defer fakeLock.Unlock()
 	for _, p := range fakeProcs {
@@ -150,7 +148,7 @@ func processCPUTime(pid uint32) (uint64, bool) {
 	return 0, false
 }
 
-func setCoreCount(pid uint32, n int) {
+func fake_setCoreCount(pid uint32, n int) {
 	fakeLock.Lock()
 	fakeCores[pid] = n
 	fakeLock.Unlock()

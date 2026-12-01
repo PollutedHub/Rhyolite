@@ -1,3 +1,21 @@
+## 01.12.2026 (Rhyolite, update 72)
+
+```diff
+[RhyoliteLoader 1.42.0]
++ RhyoliteLoader runs on macOS (Apple Silicon and Intel, as RhyoliteLoader.app) and Linux (any distro, one
++ program for x64 or ARM64; it adds itself to the app menu). The window opens in Chrome / Edge / Brave /
++ Chromium / Vivaldi in app mode (Flatpak and Snap browsers too), or your default browser
++ macOS: works with the Roblox app (launching games, Launched, its logs for accounts and games, graphics
++ settings in Roblox.app and its settings file). Linux: works with Sober (games launch in it, its logs,
++ graphics flags in Sober's config.json, FPS cap in its settings file) and Roblox under Wine
++ CPU limiter on macOS / Linux: Auto (FPS through the bridge, plus cores on Linux), Smooth on Linux,
++ priority; CPU cleaner lowers its priority. Discord Rich Presence finds Discord installed normally, as a
++ Flatpak or Snap. The Synthesiser theme hears what's playing on Linux (PulseAudio / PipeWire)
+~ Things only Windows allows aren't shown on macOS / Linux: Instances, the loading screen over Roblox,
+~ headless, RAM limits / clearing, render mode, exclusive fullscreen and the tray setting
+~ Updates download the build for your system
+```
+
 ## 01.12.2026 (Rhyolite, update 71)
 
 ```diff

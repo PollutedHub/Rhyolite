@@ -5,7 +5,19 @@ toggle, slider and dropdown linked to the game both ways.
 
 ## Use it
 
-1. Download [RhyoliteLoader.exe](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe) and open it. Its window opens (it uses Edge / Chrome in app mode, so no install).
+1. Download it for your system and open it. Its window opens (it uses Edge / Chrome / Brave / Chromium in app mode, so no install):
+   - **Windows**: [RhyoliteLoader.exe](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe)
+   - **macOS**: [Apple Silicon (M1 and newer)](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-AppleSilicon.zip) or [Intel](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-macOS-Intel.zip). Unzip, move **RhyoliteLoader.app** to Applications. It isn't signed by Apple, so the first time run this once in Terminal, then open it normally:
+     ```sh
+     xattr -cr /Applications/RhyoliteLoader.app
+     ```
+   - **Linux** (any distro): [x64](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-x64.tar.gz) or [ARM64](https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader-Linux-ARM64.tar.gz). Unpack it somewhere to keep (e.g. `~/Applications`) and run `./RhyoliteLoader`; it adds itself to your app menu. Roblox on Linux is [Sober](https://sober.vinegarhq.org) (games launch in it).
+
+   On macOS and Linux, a few things Windows allows aren't possible, so the app doesn't show them: Roblox
+   windows inside the app (**Instances**), the app's loading screen over Roblox, headless, and RAM limits /
+   clearing. CPU limits (Auto uses the bridge's FPS cap), priority, cores (Linux), graphics settings,
+   Discord, notifications and everything else work. The **Synthesiser** theme hears what's playing on
+   Linux (PulseAudio / PipeWire); on macOS its bars just move gently.
 2. In your executor, run the bridge once (or put it in your autoexec folder):
    ```lua
    loadstring(game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua"))()
@@ -23,7 +35,7 @@ The **notepad** icon (next to the bell) opens the **script editor**: write Luau 
 ## Updates
 
 RhyoliteLoader finds its own updates and shows them under the **bell**; press **Update** to install (with progress) and restart. When it opens, every 10 minutes while open, when you open the exe again, and from "check for updates" in the footer, it checks `loader/version.json` on GitHub; if
-there's a newer build it downloads `loader/dist/RhyoliteLoader.exe`, checks its SHA-256, swaps
+there's a newer build it downloads the one for your system (`loader/dist/`), checks its SHA-256, swaps
 itself out and restarts (the window reconnects by itself). The version is shown at the bottom.
 
 To release: set `Version` in `update.go`, run `./release.sh <version> "notes"`, commit and push.

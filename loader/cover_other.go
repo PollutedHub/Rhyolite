@@ -8,8 +8,14 @@ var coverShownFor uint32 // the Roblox the cover would be over (tests read it)
 
 func robloxStarts() map[uint32]int64 {
 	out := map[uint32]int64{}
-	for _, p := range listProcesses() {
-		out[p.PID] = p.Started
+	if fakeOn {
+		for _, p := range fake_listProcesses() {
+			out[p.PID] = p.Started
+		}
+		return out
+	}
+	for _, r := range robloxProcs() { // (not listProcesses: that looks up accounts, which calls this)
+		out[r.pid] = r.started
 	}
 	return out
 }

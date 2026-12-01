@@ -323,10 +323,20 @@ func launchRoblox(placeID int64, jobID, link string) error {
 		noteLaunched()
 		return os.WriteFile(path, []byte(target+"\n"), 0o644)
 	}
-	if runtime.GOOS != "windows" {
+	switch runtime.GOOS {
+	case "windows":
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
+	case "darwin":
+		return exec.Command("open", target).Start() // the Roblox app handles roblox:// links
+	default:
+		// Sober (Flatpak) takes roblox:// links; otherwise whatever handles them on this system
+		if soberInstalled() {
+			if path, err := exec.LookPath("flatpak"); err == nil {
+				return exec.Command(path, "run", soberID, "--", target).Start()
+			}
+		}
 		return exec.Command("xdg-open", target).Start()
 	}
-	return exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
 }
 
 func serveLaunch(w http.ResponseWriter, r *http.Request) {
@@ -550,13 +560,7 @@ func serveAvatar(w http.ResponseWriter, r *http.Request) {
 var dataLock sync.Mutex
 
 func dataPath() string {
-	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "RhyoliteLoader")
-	if runtime.GOOS != "windows" {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".rhyoliteloader")
-	}
-	os.MkdirAll(dir, 0o755)
-	return filepath.Join(dir, "data.json")
+	return filepath.Join(appDataDir(), "data.json")
 }
 
 func serveData(w http.ResponseWriter, r *http.Request) {

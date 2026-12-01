@@ -1,3 +1,9 @@
+## 01.12.2026 (Rhyolite, update 17)
+
+```diff
++ Rhyolite logo: README, docs (header + favicon), RhyoliteLoader (window, loader screen, exe icon)
+```
+
 ## 30.11.2026 (Rhyolite, update 16)
 
 ```diff

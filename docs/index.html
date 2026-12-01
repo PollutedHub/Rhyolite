@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rhyolite Docs</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -21,7 +22,7 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
 aside{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);padding:22px 18px 40px}
 .brand{font-weight:700;font-size:18px;margin:0 0 16px;display:flex;align-items:center;gap:10px}
-.brand i{width:22px;height:22px;border-radius:7px;background:linear-gradient(140deg,#0a84ff,#5ac8fa);display:block}
+.brand img{width:28px;height:28px;border-radius:7px;display:block}
 .search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);margin-bottom:18px}
 .search input{flex:1;border:0;background:transparent;color:var(--ink);font:15px Inter,sans-serif;height:40px;outline:none}
 .search kbd{font:12px "JetBrains Mono",monospace;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
@@ -173,7 +174,7 @@ hr.dv{border:0;border-top:1px solid #2a2a2a;margin:2px 0;width:100%}
 <body>
 <div class="layout">
 <aside id="side">
-  <p class="brand"><i></i>Rhyolite</p>
+  <p class="brand"><img src="logo.png" alt="">Rhyolite</p>
   <label class="search"><input id="q" type="search" placeholder="Search" aria-label="Search the docs"><kbd>Ctrl K</kbd></label>
   <nav id="nav">
     <h4>Introduction</h4>

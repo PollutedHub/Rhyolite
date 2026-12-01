@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RhyoliteLoader</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#0f0f0f;--main:#191919;--acc:#7d55ff;--out:#282828;--font:#ffffff;--r:12px;--risky:#ff5a5a}
 *{box-sizing:border-box}
@@ -13,6 +14,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [data-lucide]{width:16px;height:16px;flex:none}
 .app{display:grid;grid-template-columns:clamp(150px,24%,230px) minmax(0,1fr);grid-template-rows:49px minmax(0,1fr) 22px;height:100%}
+.ttl span{overflow:hidden;text-overflow:ellipsis}
+.ttl img{width:26px;height:26px;border-radius:6px;flex:none}
+.hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin:26px auto 0}.hero img{width:84px;height:84px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.6)}.hero b{font-size:18px}.hero span{opacity:.5;font-size:12px}
 .ttl{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;border-right:1px solid var(--out);border-bottom:1px solid var(--out);padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top{display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--out);min-width:0}
 .srch{flex:1;display:flex;align-items:center;gap:8px;height:32px;border:1px solid var(--out);border-radius:var(--r);background:var(--main);padding:0 10px;min-width:0}
@@ -93,7 +97,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 </head>
 <body>
 <div class="app">
-  <div class="ttl" id="title">RhyoliteLoader</div>
+  <div class="ttl"><img src="logo.png" alt=""><span id="title">RhyoliteLoader</span></div>
   <div class="top">
     <label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="search" placeholder="Search"></label>
     <div class="pill" id="libPill" hidden title="Which loaded UI to show"><select id="libs"></select></div>
@@ -367,6 +371,8 @@ function renderLoader() {
   const c = $("#cont"); if (S.view !== "loader" && S.layout) return;
   const hadFocus = document.activeElement && document.activeElement.tagName === "TEXTAREA";
   c.innerHTML = "";
+  const hero = el("div", "hero"); hero.innerHTML = '<img src="logo.png" alt=""><b>RhyoliteLoader</b><span>Rhyolite UIs on your desktop</span>';
+  c.append(hero);
   const card = el("section", "card");
   card.innerHTML = '<header><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Load a UI</header>';
   const body = el("div", "body");

@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/rhyolite-logo.png" width="160" alt="Rhyolite"></p>
+
 # Rhyolite
 
 A Roblox UI library with an iOS-style **Liquid Glass** theme, a player card and profile page, a chatbox addon, full controller support and mobile fixes.

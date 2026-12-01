@@ -1298,8 +1298,55 @@ function tabOptions(m) {
   if (page[0] === "devices") return tabDevices(m);
   appSettings(m);
 }
+/* ---------- Discord Rich Presence (in App settings) ---------- */
+function discordSettings(m) {
+  m.append(el("div", "lt", "Discord Rich Presence"));
+  const box = el("div"); m.append(box);
+  let st = null, timer = null;
+  const save = async () => {
+    const r = await api("/discord", st).catch(() => null);
+    if (!r) return toast("Couldn't save");
+    draw(await r.json());
+  };
+  const draw = j => {
+    st = j.settings; box.innerHTML = "";
+    box.append(switchRow("Show what I'm doing on Discord", "Your Discord profile shows the Roblox game you're playing, or what you're doing in Roblox Studio", st.enabled, v => { st.enabled = v; save(); }));
+    if (!st.enabled) return;
+    const idRow = el("div", "pair"); idRow.style.marginTop = "0";
+    const inp = el("input"); inp.placeholder = "Discord Application ID (numbers)"; inp.value = st.appId || "";
+    inp.style.cssText = "flex:1;min-width:220px;height:34px;border-radius:9px;border:1px solid var(--out);background:var(--main);color:inherit;padding:0 10px;outline:0;user-select:text";
+    const sv = el("button", "btn", "Save"); sv.style.cssText = "height:34px;flex:none";
+    sv.onclick = () => { st.appId = inp.value.trim(); if (!/^\d{15,22}$/.test(st.appId)) return toast("That isn't an Application ID (it's a long number)"); save(); toast("Saved"); };
+    inp.onkeydown = e => { if (e.key === "Enter") sv.click(); };
+    idRow.append(inp, sv); box.append(idRow);
+    const how = el("div", "note");
+    how.innerHTML = "<b>Getting an Application ID</b> (once, free): open <b>discord.com/developers/applications</b>, press <b>New Application</b>, and name it what Discord should say you're playing (e.g. <b>Roblox</b>). Copy the <b>Application ID</b> from its General Information page and paste it above. Keep the Discord app open on this PC.";
+    how.style.margin = "4px 0 10px"; box.append(how);
+    const status = el("div", "muted", j.status || ""); status.style.marginBottom = "10px"; box.append(status);
+    box.append(switchRow("Roblox games", "\"Playing <game>\", by who, how long, with the game's icon", st.showGame, v => { st.showGame = v; save(); }));
+    box.append(switchRow("\"View game\" button", "A button on your profile that opens the game's page", st.showButton, v => { st.showButton = v; save(); }));
+    box.append(switchRow("Roblox Studio", "\"Editing <place>\" and what you're doing: viewing a script, editing an instance, play testing", st.showStudio, v => { st.showStudio = v; save(); }));
+    box.append(switchRow("Script names", "Show which script you're viewing (off: \"Viewing a script\")", st.showScripts, v => { st.showScripts = v; save(); }));
+    box.append(switchRow("Instance names", "Show what you've selected, e.g. \"Editing Ore (Part)\" (off: \"Editing instances\")", st.showInstances, v => { st.showInstances = v; save(); }));
+    box.append(switchRow("When nothing's going on", "\"In RhyoliteLoader\" while Roblox and Studio aren't open", st.showIdle, v => { st.showIdle = v; save(); }));
+    // Studio plugin
+    const pr = el("div", "pair");
+    const inst = el("button", "btn", j.pluginInstalled ? "Reinstall Studio plugin" : "Install Studio plugin"); inst.style.cssText = "height:32px;flex:none";
+    inst.onclick = async () => { const r = await api("/studio/plugin", {}).catch(() => null); const k = r ? await r.json() : { error: "Couldn't reach the app" }; if (k.error) return toast(k.error); toast("Installed. Restart Roblox Studio (allow it to talk to 127.0.0.1 when asked)"); refresh(); };
+    pr.append(inst);
+    if (j.pluginInstalled) { const rm = el("button", "btn", "Remove plugin"); rm.style.cssText = "height:32px;flex:none"; rm.onclick = async () => { await api("/studio/plugin", { remove: true }).catch(() => {}); toast("Plugin removed"); refresh(); }; pr.append(rm); }
+    pr.append(el("span", "muted", j.studio || (j.pluginInstalled ? "Installed; open Studio and it connects" : "Studio needs this small plugin to tell the app what you're doing")));
+    box.append(pr);
+    m.lastChild.style.marginBottom = "14px";
+  };
+  const refresh = () => fetch("/discord").then(r => r.json()).then(j => { if (box.isConnected) draw(j); });
+  refresh();
+  // keep the status line fresh while this page is open
+  timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); fetch("/discord").then(r => r.json()).then(j => { const line = box.querySelector(".muted"); if (line && st && st.enabled) line.textContent = j.status || ""; }).catch(() => {}); }, 3000);
+}
 function appSettings(m) {
-  m.append(el("p", "setsub", "How RhyoliteLoader looks, the controller, and updates."));
+  m.append(el("p", "setsub", "Discord, how RhyoliteLoader looks, the controller, and updates."));
+  discordSettings(m);
   m.append(el("div", "lt", "Theme"));
   const grid = el("div", "tgrid"); const choice = themeChoice();
   const pick = id => { S.data.options = Object.assign(S.data.options || {}, { theme: id }); saveData(); applyAppTheme(); renderSettings(); };

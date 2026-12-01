@@ -449,6 +449,16 @@ func main() {
 		startLanFromSaved(hub)
 	}()
 	go watchLoading()
+	mux.HandleFunc("/discord", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			guard(serveDiscord)(w, r)
+		} else {
+			readable(serveDiscord)(w, r)
+		}
+	})
+	mux.HandleFunc("/studio", guard(serveStudio))
+	mux.HandleFunc("/studio/plugin", guard(serveStudioPlugin))
+	go watchDiscord()
 	mux.HandleFunc("/data", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			guard(serveData)(w, r)

@@ -1,6 +1,6 @@
 {
-  "version": "1.22.0",
+  "version": "1.23.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "079c1e448bac86dc18d24d3bef61303c16a4272aaa0d31b8793b821c038b2514",
-  "notes": "Loading screen fits Roblox exactly and stays through server moves"
+  "sha256": "0f4fce66871980f6e757997b999dcba4a7d6f2b32c3ea5e36dd9b8740ec93377",
+  "notes": "Discord Rich Presence for Roblox games and Roblox Studio"
 }

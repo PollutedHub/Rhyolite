@@ -1,3 +1,15 @@
+## 01.12.2026 (Rhyolite, update 46)
+
+```diff
+[RhyoliteLoader 1.23.0]
++ Discord Rich Presence (Options > App settings): "Playing <game>" with the game's icon, creator, time played and
++ a "View game" button; in Roblox Studio "Editing <place>" with "Viewing script <name>", "Editing <instance>
++ (<class>)" or "Play testing". Each part can be switched off, including script and instance names
++ Uses your own Discord Application ID (steps in the app) and the Discord app on this PC; no Discord login
++ Rhyolite Presence Studio plugin (installed from the app, only when you press Install): tells the app the place,
++ the open script, the selection and play testing, and sends them only to RhyoliteLoader on this PC
+```
+
 ## 01.12.2026 (Rhyolite, update 45)
 
 ```diff

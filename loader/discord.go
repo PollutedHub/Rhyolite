@@ -257,6 +257,7 @@ var discord struct {
 	status  string
 	last    string // last activity sent (only changes are sent)
 	retryAt time.Time
+	note    string              // why the last activity was shown plainer
 	games   map[uint32][2]int64 // pid -> place, unix seconds it started playing there
 }
 
@@ -294,8 +295,31 @@ func nonce() string {
 	return hex.EncodeToString(b)
 }
 
-// connects and says hello with the Application ID
+// connects and says hello with the Application ID (gives up if Discord doesn't answer)
 func dialDiscord(appID string) (*discordConn, error) {
+	type result struct {
+		c   *discordConn
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		c, err := dialDiscordNow(appID)
+		done <- result{c, err}
+	}()
+	select {
+	case r := <-done:
+		return r.c, r.err
+	case <-time.After(8 * time.Second):
+		go func() {
+			if r := <-done; r.c != nil {
+				r.c.markClosed()
+			}
+		}()
+		return nil, errors.New("Discord didn't answer (is it fully open?)")
+	}
+}
+
+func dialDiscordNow(appID string) (*discordConn, error) {
 	var rw io.ReadWriteCloser
 	var err error
 	for i := 0; i < 10; i++ {
@@ -345,25 +369,75 @@ func dialDiscord(appID string) (*discordConn, error) {
 	if c.user == "" {
 		c.user = ready.Data.User.Username
 	}
-	go func() {
-		// answers have to be read so the pipe doesn't fill up
-		for {
-			op, _, err := readFrame(rw)
-			if err != nil || op == 2 {
-				break
-			}
-		}
-		close(c.closed)
-	}()
 	return c, nil
 }
 
+// Sends the activity and reads Discord's answer to it. Done one at a time: on Windows the pipe
+// can't read and write at once (a waiting read would block the send).
 func (c *discordConn) setActivity(activity any) error {
-	return writeFrame(c.rw, 1, map[string]any{
-		"cmd":   "SET_ACTIVITY",
-		"args":  map[string]any{"pid": os.Getpid(), "activity": activity},
-		"nonce": nonce(),
-	})
+	n := nonce()
+	result := make(chan error, 1)
+	go func() {
+		err := writeFrame(c.rw, 1, map[string]any{
+			"cmd":   "SET_ACTIVITY",
+			"args":  map[string]any{"pid": os.Getpid(), "activity": activity},
+			"nonce": n,
+		})
+		for i := 0; err == nil && i < 8; i++ {
+			op, body, rerr := readFrame(c.rw)
+			if rerr != nil {
+				err = rerr
+				break
+			}
+			if op == 2 {
+				err = errors.New("Discord closed the connection")
+				break
+			}
+			var reply struct {
+				Nonce string `json:"nonce"`
+				Evt   string `json:"evt"`
+				Data  struct {
+					Message string `json:"message"`
+				} `json:"data"`
+			}
+			json.Unmarshal(body, &reply)
+			if reply.Nonce != n {
+				continue // something else Discord sent
+			}
+			if reply.Evt == "ERROR" {
+				result <- discordRefused(reply.Data.Message)
+				return
+			}
+			break
+		}
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if err != nil {
+			if _, refused := err.(discordRefused); !refused {
+				c.markClosed()
+			}
+		}
+		return err
+	case <-time.After(8 * time.Second):
+		c.markClosed()
+		return errors.New("Discord didn't answer")
+	}
+}
+
+// Discord read the activity but said no (the connection is fine)
+type discordRefused string
+
+func (e discordRefused) Error() string { return "Discord said: " + string(e) }
+
+func (c *discordConn) markClosed() {
+	select {
+	case <-c.closed:
+	default:
+		close(c.closed)
+		c.rw.Close()
+	}
 }
 
 func (c *discordConn) alive() bool {
@@ -565,7 +639,7 @@ func watchDiscord() {
 		if !s.Enabled || appID == "" {
 			if c != nil {
 				c.setActivity(nil)
-				c.rw.Close()
+				c.markClosed()
 				discord.Lock()
 				discord.conn, discord.last = nil, ""
 				discord.Unlock()
@@ -578,7 +652,7 @@ func watchDiscord() {
 			continue
 		}
 		if c != nil && (!c.alive() || c.appID != appID) {
-			c.rw.Close()
+			c.markClosed()
 			c = nil
 			discord.Lock()
 			discord.conn, discord.last = nil, ""
@@ -616,15 +690,30 @@ func watchDiscord() {
 			} else {
 				err = c.setActivity(act)
 			}
+			refusedNote := ""
+			if refused, ok := err.(discordRefused); ok && act != nil {
+				// try again plainer: no pictures or button (in case those were what it didn't like)
+				plain := map[string]any{}
+				for k, v := range act {
+					if k != "assets" && k != "buttons" {
+						plain[k] = v
+					}
+				}
+				err = c.setActivity(plain)
+				refusedNote = " (" + refused.Error() + "; showing it without pictures)"
+			}
 			if err != nil {
-				c.rw.Close()
+				setDiscordStatus("Couldn't update Discord: " + err.Error())
+				c.markClosed()
 				discord.Lock()
 				discord.conn, discord.last = nil, ""
+				discord.retryAt = time.Now().Add(10 * time.Second)
 				discord.Unlock()
 				continue
 			}
 			discord.Lock()
 			discord.last = string(key)
+			discord.note = refusedNote
 			discord.Unlock()
 		}
 		status := "Connected to Discord"
@@ -636,6 +725,9 @@ func watchDiscord() {
 		} else if d, ok := act["details"].(string); ok {
 			status += " · showing \"" + d + "\""
 		}
+		discord.Lock()
+		status += discord.note
+		discord.Unlock()
 		setDiscordStatus(status)
 	}
 }

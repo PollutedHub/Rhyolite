@@ -1,7 +1,7 @@
 {
-  "version": "1.24.0",
+  "version": "1.25.0",
   "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/RhyoliteLoader.exe",
-  "sha256": "e33b3c7ccb42327e162159be46d4b57f989acc5042cdf16dcbeca58e76c8b9ed",
-  "notes": "Discord Rich Presence with RhyoliteLoader's own Discord app; shows what you're doing in the app",
+  "sha256": "f133d2f145ac9c95de137e8f6472c3097c63461612f6baceb88a2dc6d0c70891",
+  "notes": "Fixes Discord Rich Presence not showing on Windows",
   "discordAppId": "1577298871292403802"
 }

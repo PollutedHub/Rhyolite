@@ -286,6 +286,8 @@ html.sirmeme{background:#000}html.sirmeme #fx{display:block}
 .opage:hover{opacity:1;border-color:color-mix(in srgb,var(--acc) 60%,var(--out))}
 .opage.on{opacity:1;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);color:var(--acc)}
 .opth{font-size:15px;margin:0 0 4px}
+.dstatus{font-size:12px;padding:8px 12px;border-radius:10px;border:1px solid var(--out);background:var(--main);margin:0 0 8px;max-width:620px;color:#ffb347}
+.dstatus.ok{color:#3ad46a}
 .pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .pair .code{font:700 22px/1 ui-monospace,Consolas,monospace;letter-spacing:4px;padding:10px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--acc);color:var(--acc)}
 .pair code{font-size:12px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--out);word-break:break-all;flex:1;min-width:240px;user-select:text}
@@ -1351,7 +1353,9 @@ function discordSettings(m) {
     const how = el("div", "note");
     how.innerHTML = j.hasDefault ? "Works straight away with RhyoliteLoader's own Discord app; just keep the Discord app open on this PC. Only paste an Application ID above if you want your own app's name to show instead." : "<b>Getting an Application ID</b> (once, free): open <b>discord.com/developers/applications</b>, press <b>New Application</b>, and name it what Discord should say you're playing (e.g. <b>Roblox</b>). Copy the <b>Application ID</b> from its General Information page and paste it above. Keep the Discord app open on this PC.";
     how.style.margin = "4px 0 10px"; box.append(how);
-    const status = el("div", "muted", j.status || ""); status.style.marginBottom = "10px"; box.append(status);
+    const status = el("div", "dstatus", j.status || "Starting..."); status.id = "dStatus"; box.append(status);
+    const tip = el("div", "muted", "Nothing on your Discord profile? In Discord: User Settings > Activity Privacy > turn on \"Share my activity\" (\"Display current activity as a status message\"). Your own profile can take a few seconds to update.");
+    tip.style.marginBottom = "10px"; box.append(tip);
     box.append(switchRow("Roblox games", "\"Playing <game>\", by who, how long, with the game's icon", st.showGame, v => { st.showGame = v; save(); }));
     box.append(switchRow("\"View game\" button", "A button on your profile that opens the game's page", st.showButton, v => { st.showButton = v; save(); }));
     box.append(switchRow("Roblox Studio", "\"Editing <place>\" and what you're doing: viewing a script, editing an instance, play testing", st.showStudio, v => { st.showStudio = v; save(); }));
@@ -1372,7 +1376,7 @@ function discordSettings(m) {
   const refresh = () => fetch("/discord").then(r => r.json()).then(j => { if (box.isConnected) draw(j); });
   refresh();
   // keep the status line fresh while this page is open
-  timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); fetch("/discord").then(r => r.json()).then(j => { const line = box.querySelector(".muted"); if (line && st && st.enabled) line.textContent = j.status || ""; }).catch(() => {}); }, 3000);
+  timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); fetch("/discord").then(r => r.json()).then(j => { const line = box.querySelector("#dStatus"); if (line && st && st.enabled) { line.textContent = j.status || ""; line.classList.toggle("ok", /^Connected/.test(j.status || "")); } }).catch(() => {}); }, 2000);
 }
 function appSettings(m) {
   m.append(el("p", "setsub", "Discord, how RhyoliteLoader looks, the controller, and updates."));

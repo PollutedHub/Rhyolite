@@ -1,3 +1,13 @@
+## 01.12.2026 (Rhyolite, update 48)
+
+```diff
+[RhyoliteLoader 1.25.0]
+- Discord Rich Presence never showed on Windows: the app waited for Discord's messages while sending, and on
+- Windows that blocks the send. Now it sends, then reads Discord's answer
++ If Discord turns the status down, the reason shows in the app and it's sent again without pictures
++ Clear status line (green when connected) and a tip for Discord's "Share my activity" setting
+```
+
 ## 01.12.2026 (Rhyolite, update 47)
 
 ```diff

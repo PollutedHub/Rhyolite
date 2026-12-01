@@ -444,6 +444,7 @@ func main() {
 		go func() {
 			time.Sleep(200 * time.Millisecond)
 			undockAll()
+			releaseThrottles()
 			overlayKill()
 			os.Exit(0)
 		}()
@@ -556,6 +557,7 @@ func main() {
 	mux.HandleFunc("/roblox/headless", guard(serveHeadless))
 	mux.HandleFunc("/roblox/autoclear", guard(serveAutoClear))
 	mux.HandleFunc("/roblox/no3d", guard(serveNo3D))
+	mux.HandleFunc("/roblox/ramsaver", guard(serveRAMSaver))
 	mux.HandleFunc("/audio/levels", readable(serveAudio))
 	mux.HandleFunc("/roblox/dock", guard(serveDock))
 	serveHTTPBridge(mux, hub)
@@ -600,6 +602,7 @@ func main() {
 		hub.mu.Unlock()
 		if empty && idle > 12*time.Second {
 			undockAll()
+			releaseThrottles()
 			overlayKill()
 			os.Exit(0)
 		}

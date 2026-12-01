@@ -413,3 +413,5 @@ func foregroundPID() uint32 {
 	}
 	return windowPID(fg)
 }
+
+func releaseThrottles() {} // (Windows' cap is a job object)

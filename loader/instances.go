@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -24,6 +25,7 @@ type InstanceSettings struct {
 	Target   int    `json:"target"`
 	CPUClean bool   `json:"cpuClean"`
 	No3D     bool   `json:"no3d"`
+	RAMSaver int    `json:"ramSaver"` // macOS / Linux: graphics lowered to save RAM (0-4)
 }
 
 var instances = struct {
@@ -33,7 +35,10 @@ var instances = struct {
 	applied map[uint32]bool             // Roblox processes its account's settings were set on
 	no3d    map[uint32]bool             // 3D off for this Roblox
 	told    map[uint32]map[*WSConn]bool // bridges told about 3D off
-}{saved: map[int64]*InstanceSettings{}, applied: map[uint32]bool{}, no3d: map[uint32]bool{}, told: map[uint32]map[*WSConn]bool{}}
+	saver   map[uint32]int              // RAM saver level for this Roblox
+	toldRS  map[uint32]map[*WSConn]int  // RAM saver level each bridge was sent (+1)
+}{saved: map[int64]*InstanceSettings{}, applied: map[uint32]bool{}, no3d: map[uint32]bool{}, told: map[uint32]map[*WSConn]bool{},
+	saver: map[uint32]int{}, toldRS: map[uint32]map[*WSConn]int{}}
 
 func instancesPath() string { return filepath.Join(filepath.Dir(dataPath()), "instances.json") }
 
@@ -111,7 +116,7 @@ func isNo3D(pid uint32) bool {
 
 // tells the bridges in that Roblox (same account, this PC) to turn 3D rendering off / on
 func tellNo3D(pid uint32, on bool) {
-	user := accountOf(pid)
+	user := leverUser(pid)
 	if user == 0 || theHub == nil {
 		return
 	}
@@ -140,7 +145,7 @@ func tellNo3D(pid uint32, on bool) {
 
 // does that Roblox have a bridge connected (needed for 3D off)
 func hasBridge(pid uint32) bool {
-	user := accountOf(pid)
+	user := leverUser(pid)
 	if user == 0 || theHub == nil {
 		return false
 	}
@@ -165,6 +170,8 @@ func watchInstances() {
 				delete(instances.applied, pid)
 				delete(instances.no3d, pid)
 				delete(instances.told, pid)
+				delete(instances.saver, pid)
+				delete(instances.toldRS, pid)
 			}
 		}
 		var todo []uint32
@@ -207,11 +214,25 @@ func watchInstances() {
 				setNo3D(pid, true)
 				no3d = append(no3d, pid)
 			}
+			if copy.RAMSaver > 0 {
+				instances.Lock()
+				instances.saver[pid] = copy.RAMSaver
+				instances.Unlock()
+			}
 			coverNote("set saved settings for account %d on Roblox %d", user, pid)
 		}
-		// 3D off reaches bridges that connect later too
+		// 3D off and the RAM saver reach bridges that connect later too
 		for _, pid := range no3d {
 			tellNo3D(pid, true)
+		}
+		instances.Lock()
+		savers := map[uint32]int{}
+		for pid, lv := range instances.saver {
+			savers[pid] = lv
+		}
+		instances.Unlock()
+		for pid, lv := range savers {
+			tellRAMSaver(pid, lv)
 		}
 	}
 }
@@ -232,6 +253,69 @@ func serveNo3D(w http.ResponseWriter, r *http.Request) {
 		tellNo3D(body.PID, true)
 	}
 	rememberFor(body.PID, func(s *InstanceSettings) { s.No3D = body.On })
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"bridge": hasBridge(body.PID)})
+}
+
+// RAM saver (macOS / Linux, where RAM can't be capped): the bridge lowers the graphics live, more
+// at each level (1 a little ... 4 everything, 3D off)
+func tellRAMSaver(pid uint32, level int) {
+	user := leverUser(pid)
+	if user == 0 || theHub == nil {
+		return
+	}
+	msg := []byte(`{"type":"ramsaver","level":` + strconv.Itoa(level) + `}`)
+	theHub.mu.Lock()
+	defer theHub.mu.Unlock()
+	for c, d := range theHub.devices {
+		if d.UserID != user || d.Remote {
+			continue
+		}
+		instances.Lock()
+		if instances.toldRS[pid] == nil {
+			instances.toldRS[pid] = map[*WSConn]int{}
+		}
+		send := instances.toldRS[pid][c] != level+1
+		instances.toldRS[pid][c] = level + 1
+		instances.Unlock()
+		if send {
+			c.WriteText(msg)
+		}
+	}
+}
+
+func ramSaverOf(pid uint32) int {
+	instances.Lock()
+	defer instances.Unlock()
+	return instances.saver[pid]
+}
+
+// POST /roblox/ramsaver {pid, level}
+func serveRAMSaver(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		PID   uint32 `json:"pid"`
+		Level int    `json:"level"`
+	}
+	json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&body)
+	if !isRoblox(body.PID) {
+		http.Error(w, "that isn't a Roblox process", http.StatusBadRequest)
+		return
+	}
+	if body.Level < 0 {
+		body.Level = 0
+	}
+	if body.Level > 4 {
+		body.Level = 4
+	}
+	instances.Lock()
+	if body.Level > 0 {
+		instances.saver[body.PID] = body.Level
+	} else {
+		delete(instances.saver, body.PID)
+	}
+	instances.Unlock()
+	tellRAMSaver(body.PID, body.Level)
+	rememberFor(body.PID, func(s *InstanceSettings) { s.RAMSaver = body.Level })
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"bridge": hasBridge(body.PID)})
 }

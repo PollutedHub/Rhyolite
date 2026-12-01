@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.23" }
+local Bridge = { Running = true, Version = "1.24" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1846,7 +1846,32 @@ local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 -- No3D: 3D rendering off for this Roblox, set from RhyoliteLoader's Launched page.
 -- CpuFps: an FPS cap from RhyoliteLoader's CPU limiter (Auto), which tunes it to hit the CPU %
 -- CpuLean: the limiter's FPS is at its lowest and still over: 3D off and lowest graphics too
-local Headless = { On = false, No3D = false, CpuFps = 0, CpuLean = false }
+-- RamSaver: RhyoliteLoader's RAM saver level (macOS / Linux, where RAM can't be capped), 0-4
+local Headless = { On = false, No3D = false, CpuFps = 0, CpuLean = false, RamSaver = 0 }
+
+-- your graphics settings with the RAM saver on top (your saved settings aren't changed)
+local SaverLevels = {
+    { quality = 4, particles = false, effects = false },
+    { quality = 2, particles = false, effects = false, shadows = false, clouds = false, water = false, textures = false },
+    { quality = 1, particles = false, effects = false, shadows = false, clouds = false, water = false, textures = false, plastic = true },
+    { quality = 1, particles = false, effects = false, shadows = false, clouds = false, water = false, textures = false, plastic = true, render3d = false },
+}
+local function SaverGfx(G)
+    local Level = SaverLevels[Headless.RamSaver or 0]
+    if not Level then
+        return G
+    end
+    local Out = table.clone(G)
+    for Key, Value in Level do
+        if Key == "quality" then
+            local Own = tonumber(G.quality) or 0
+            Out.quality = (Own == 0 or Own > Value) and Value or Own
+        else
+            Out[Key] = Value
+        end
+    end
+    return Out
+end
 
 -- While 3D rendering is off, Roblox shows a plain white screen: a Rhyolite standby screen instead
 -- (the game's own UI stays on top of it). Everything moving is a tween run by the engine; the
@@ -2225,7 +2250,7 @@ local function ApplyGfx()
     if Headless.On then
         return -- headless overrides the graphics settings until it's turned off
     end
-    local G = Settings.gfx
+    local G = SaverGfx(Settings.gfx)
     -- FPS cap (executor function; 0 = no cap)
     local Fps = math.floor(tonumber(G.fps) or 0)
     local CpuFps = Headless.CpuFps or 0
@@ -2698,6 +2723,9 @@ local function OnMessage(Raw)
         pcall(MirrorInput, Data)
     elseif Type == "headless" then
         pcall(SetHeadless, Data.on == true)
+    elseif Type == "ramsaver" then
+        Headless.RamSaver = math.clamp(math.floor(tonumber(Data.level) or 0), 0, 4)
+        pcall(ApplyGfx)
     elseif Type == "cpulimit" then
         Headless.CpuFps = math.max(math.floor(tonumber(Data.fps) or 0), 0)
         Headless.CpuLean = Data.lean == true

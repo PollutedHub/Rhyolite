@@ -394,6 +394,7 @@ type Proc struct {
 	AutoFps    int    `json:"autoFps,omitempty"`
 	AutoWhy    string `json:"autoWhy,omitempty"`  // Auto can't steer the FPS: "bridge" / "fpscap"
 	AutoLean   bool   `json:"autoLean,omitempty"` // Auto turned 3D off to reach the limit
+	RAMSaver   int    `json:"ramSaver,omitempty"` // macOS / Linux RAM saver level (0-4)
 	Bridge     bool   `json:"bridge,omitempty"`   // a bridge is connected in it
 }
 
@@ -448,6 +449,7 @@ func serveProcs(w http.ResponseWriter, r *http.Request) {
 		procs[i].Headless = isHeadless(procs[i].PID)
 		procs[i].AutoEvery, procs[i].AutoTarget, procs[i].CPUClean, procs[i].AutoNote = autoClearFor(procs[i].PID)
 		procs[i].No3D = isNo3D(procs[i].PID)
+		procs[i].RAMSaver = ramSaverOf(procs[i].PID)
 		procs[i].HasWindow = hasGameWindow(procs[i].PID)
 		var autoOn bool
 		procs[i].AutoCores, procs[i].AutoFps, autoOn = autoCPUOf(procs[i].PID)

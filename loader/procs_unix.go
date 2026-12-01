@@ -95,12 +95,8 @@ func isRoblox(pid uint32) bool {
 	if fakeOn {
 		return fake_isRoblox(pid)
 	}
-	for _, r := range robloxProcs() {
-		if r.pid == pid {
-			return true
-		}
-	}
-	return false
+	_, ok := robloxProc(pid)
+	return ok
 }
 
 func setNice(pid uint32, nice int) error {
@@ -123,15 +119,23 @@ func limitProcess(req LimitRequest) (string, error) {
 	if fixed {
 		setCores(req.PID, req.Cores)
 	}
+	limited := req.CPU > 0 && req.CPU < 100
+	// Strict: the exact cap (paused for part of every 50 ms)
+	if limited && req.Mode == "strict" {
+		setStrict(req.PID, req.CPU)
+	} else {
+		setStrict(req.PID, 0)
+	}
+	// Smooth on a Mac: the efficiency cores (Apple Silicon), slower and cooler
+	setBackground(req.PID, limited && req.Mode == "smooth" && !coresSupported())
 	switch {
-	case req.CPU > 0 && req.CPU < 100 && (req.Mode == "auto" || req.Mode == "strict"):
-		// (an exact cap is Windows-only: Auto does the job here)
+	case limited && req.Mode == "auto":
 		n := cores
 		if fixed {
 			n = len(req.Cores)
 		}
 		setAutoCPU(req.PID, req.CPU, n, fixed || !coresSupported())
-	case req.CPU > 0 && req.CPU < 100 && req.Mode == "smooth":
+	case limited && req.Mode == "smooth":
 		setAutoCPU(req.PID, 0, 0, false)
 		if !fixed && coresSupported() {
 			setCoreCount(req.PID, (req.CPU*cores+99)/100)
@@ -181,6 +185,9 @@ func setCPUClean(pid uint32, on bool) {
 		nice = 10
 	}
 	setNice(pid, nice)
+	if !coresSupported() {
+		setBackground(pid, on) // a Mac: efficiency cores while it's on
+	}
 }
 
 func killProcess(pid uint32) error {
@@ -216,12 +223,8 @@ func processCPUTime(pid uint32) (uint64, bool) {
 	if fakeOn {
 		return fake_processCPUTime(pid)
 	}
-	for _, r := range robloxProcs() {
-		if r.pid == pid {
-			return r.cpu, true
-		}
-	}
-	return 0, false
+	r, ok := robloxProc(pid)
+	return r.cpu, ok
 }
 
 // lets it use the last n cores (Linux)

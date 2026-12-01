@@ -1,3 +1,20 @@
+## 01.12.2026 (Rhyolite, update 80)
+
+```diff
+[RhyoliteLoader 1.46.0 + Remote Bridge 1.24]
++ CPU limiter on macOS and Linux works like on Windows:
++   Strict: an exact cap. Roblox is paused for part of every 50 ms so it uses just its share (it lands on
++   the number: 40% -> 40.1%, 5% -> 5.0%, 2% -> 2.3% in testing). Like Windows, tight caps can stutter.
++   Roblox is always resumed when the cap is removed or changed, when the app quits or updates, and when
++   the app starts
++   Efficiency (macOS): runs Roblox on the Mac's efficiency cores, slower, cooler, much less power, no
++   stutter (Linux: Smooth with fewer cores, as before). The CPU cleaner uses them on a Mac too
++ RAM saver (macOS / Linux, where RAM can't be capped): a slider on each Roblox that lowers its graphics
++ live through the bridge: Low (quality, particles, effects), Lower (+ shadows, textures, water, clouds),
++ Lowest (+ plain materials, quality 1), Minimum (+ 3D off). Your own graphics settings aren't changed;
++ it's saved for that account and comes back when its Roblox opens
+```
+
 ## 01.12.2026 (Rhyolite, update 79)
 
 ```diff

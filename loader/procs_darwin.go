@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -80,4 +81,24 @@ func isMacRoblox(path string) bool {
 		}
 	}
 	return true
+}
+
+// background state: macOS runs it on the efficiency cores (Apple Silicon) at low priority
+func setBackground(pid uint32, on bool) {
+	const prioDarwinProcess, prioDarwinBG = 4, 0x1000
+	v := 0
+	if on {
+		v = prioDarwinBG
+	}
+	syscall.Setpriority(prioDarwinProcess, int(pid), v)
+}
+
+// one Roblox (ps for just that process)
+func robloxProc(pid uint32) (rawProc, bool) {
+	for _, r := range robloxProcs() {
+		if r.pid == pid {
+			return r, true
+		}
+	}
+	return rawProc{}, false
 }

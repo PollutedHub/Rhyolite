@@ -1582,7 +1582,7 @@ function tabLaunched(m) {
     const seen = new Set();
     procs.forEach((p, index) => {
       seen.add(p.pid);
-      const { started, ram, cpu, autoNote, autoCores, autoFps, autoWhy, autoLean, fps, focused, ...rest } = p; const sig = JSON.stringify(rest) + procs.length;
+      const { started, ram, cpu, autoNote, autoCores, autoFps, autoWhy, autoLean, fps, focused, ...rest } = p; const sig = JSON.stringify(rest) + procs.length; // (a RAM saver change rebuilds the card)
       let item = cards.get(p.pid);
       if (item && item.sig === sig) { item.el.updateStats(p); }
       else { const c = procCard(p, procs.length); if (item) item.el.replaceWith(c); else grid.append(c); item = { el: c, sig }; cards.set(p.pid, item); }
@@ -1666,7 +1666,7 @@ function limiterPanel(p) {
   let d = limDraft[p.pid];
   if (d && JSON.stringify(d) === JSON.stringify(server)) { delete limDraft[p.pid]; d = null; }
   const st = d ? { ...d, cores: [...d.cores] } : server;
-  if (!F().cores && st.mode !== "auto") st.mode = "auto"; // (Smooth / Strict aren't possible here)
+  if ((st.mode === "strict" && !F().strict) || (st.mode === "smooth" && !F().smooth)) st.mode = "auto";
   let timer = null;
   const apply = (msg) => {
     limDraft[p.pid] = { ...st, cores: [...st.cores] };
@@ -1707,8 +1707,11 @@ function limiterPanel(p) {
     for (const [id, label, tip] of options) { const b = el("button", value === id ? "on" : "", label); if (tip) b.title = tip; b.onclick = () => { w.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); pick(id); }; w.append(b); }
     return w;
   };
-  const modes = [["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge) and cores; if that's not enough, turns 3D off. No stutter"], ["smooth", "Smooth", "Fixed number of cores"], ["strict", "Strict", "Exact cap: Windows pauses Roblox when it goes over (can stutter)"]]
-    .filter(m => (m[0] !== "strict" || F().strict) && (m[0] !== "smooth" || F().cores));
+  const mac = F().platform === "darwin";
+  const modes = [["auto", "Auto", "Steers Roblox to the % every second: lowers its FPS (with the bridge)" + (F().cores ? " and cores" : "") + "; if that's not enough, turns 3D off. No stutter"],
+    ["smooth", mac ? "Efficiency" : "Smooth", mac ? "Runs Roblox on the Mac's efficiency cores: slower, cooler, much less power. No stutter" : "Fixed number of cores"],
+    ["strict", "Strict", "Exact cap: Roblox is paused whenever it goes over (can stutter)"]]
+    .filter(m => (m[0] !== "strict" || F().strict) && (m[0] !== "smooth" || F().smooth));
   const mode = seg(modes, st.mode, v => { st.mode = v; cpuText(); apply({ auto: "Auto limit", smooth: "Smooth limit", strict: "Strict limit" }[v]); });
   // cores
   const coreBox = el("div", "cores");
@@ -1729,6 +1732,20 @@ function limiterPanel(p) {
   const remove = el("button", "btn", "Remove limits");
   remove.onclick = () => { Object.assign(st, { ram: 0, cpu: 0, mode: "smooth", cores: [], priority: "normal" }); ram.value = 0; cpu.value = 0; ramText(); cpuText(); drawCores(); apply("Limits removed"); };
   if (F().ramLimit) panel.append(ramL, ram);
+  else if (F().ramSaver) {
+    // RAM can't be capped here: lower Roblox's graphics live instead (through the bridge)
+    const LV = ["Off", "Low", "Lower", "Lowest", "Minimum (3D off)"];
+    const sl = lbl("RAM saver", LV[p.ramSaver || 0]); const sv = el("input"); sv.type = "range"; sv.min = 0; sv.max = 4; sv.step = 1; sv.value = p.ramSaver || 0;
+    sv.title = "Lowers Roblox's graphics to use less RAM: quality, particles and effects, then shadows, textures, water and clouds, then plain materials, then 3D off. Needs the bridge in this Roblox";
+    sv.oninput = () => { sl.lastChild.textContent = LV[+sv.value]; };
+    sv.onchange = async () => {
+      p.ramSaver = +sv.value;
+      const res = await api("/roblox/ramsaver", { pid: p.pid, level: +sv.value }).catch(() => null);
+      const j = res ? await res.json().catch(() => ({})) : {};
+      toast(+sv.value ? (j.bridge ? "RAM saver: " + LV[+sv.value] : "Saved: applies when the bridge runs in this Roblox") : "RAM saver off");
+    };
+    panel.append(sl, sv);
+  }
   panel.append(cpuL, cpu, el("div", "lsub", "Limit style"), mode);
   if (F().cores) panel.append(el("div", "lsub", "Cores"), coreBox);
   panel.append(el("div", "lsub", "Priority"), prio, remove);

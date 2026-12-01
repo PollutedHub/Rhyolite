@@ -25,7 +25,7 @@ import (
 )
 
 // Version of this build. Bump it (and loader/version.json) for every release.
-var Version = "1.45.0"
+var Version = "1.46.0"
 
 const ManifestURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/version.json"
 
@@ -378,6 +378,7 @@ func installUpdate(hub *Hub, release func()) {
 	hub.setUpdate(updateMessage("restarting", m, ""))
 	time.Sleep(400 * time.Millisecond)
 	release()
+	releaseThrottles() // (a capped Roblox runs freely until the new version caps it again)
 	overlayKill()
 	os.Exit(0)
 }

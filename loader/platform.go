@@ -147,6 +147,8 @@ type Features struct {
 	RAMLimit   bool   `json:"ramLimit"`   // RAM limit / clear RAM / auto clear
 	Cores      bool   `json:"cores"`      // choose CPU cores
 	Strict     bool   `json:"strict"`     // exact CPU cap
+	Smooth     bool   `json:"smooth"`     // fewer cores (Windows / Linux) or efficiency cores (Mac)
+	RAMSaver   bool   `json:"ramSaver"`   // lower graphics to save RAM (where RAM can't be capped)
 	Audio      bool   `json:"audio"`      // Synthesiser hears what's playing
 	RenderMode bool   `json:"renderMode"` // DirectX / Vulkan / OpenGL choice
 	Tray       bool   `json:"tray"`       // Roblox's system tray setting
@@ -160,11 +162,11 @@ func features() Features {
 	}
 	switch goos {
 	case "windows":
-		return Features{Platform: "windows", Client: "Roblox", Dock: true, Cover: true, Headless: true, RAMLimit: true, Cores: true, Strict: true, Audio: true, RenderMode: true, Tray: true, Exclusive: true}
+		return Features{Platform: "windows", Client: "Roblox", Dock: true, Cover: true, Headless: true, RAMLimit: true, Cores: true, Strict: true, Smooth: true, Audio: true, RenderMode: true, Tray: true, Exclusive: true}
 	case "darwin":
-		return Features{Platform: "darwin", Client: "Roblox"}
+		return Features{Platform: "darwin", Client: "Roblox", Strict: true, Smooth: true, RAMSaver: true}
 	case "linux":
-		return Features{Platform: "linux", Client: "Sober", Cores: true, Audio: true}
+		return Features{Platform: "linux", Client: "Sober", Cores: true, Strict: true, Smooth: true, RAMSaver: true, Audio: true}
 	}
 	return Features{Platform: runtime.GOOS, Client: "Roblox"}
 }

@@ -1,13 +1,13 @@
 {
   "version": "1.45.0",
-  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-d641a7e52d46-RhyoliteLoader.exe",
+  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c0d48f2d7a491263f7229df2239520d1a741427f/loader/dist/u-d641a7e52d46-RhyoliteLoader.exe",
   "sha256": "d641a7e52d46111ec8e04490696c3af46d9c09f2aa41c42630101047645078de",
   "notes": "CPU limiter turns 3D off when FPS isn't enough; no more update 404s",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-d9872efb971b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d9872efb971bb000e6ca8efff520a98fd0f97bfe42231292c408afdb1658e719", "kind": "zip" },
-    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-c646f9fb5fe2-RhyoliteLoader-macOS-Intel.zip", "sha256": "c646f9fb5fe2dd4e91c307bcb11fb16f5dcaf85fe09e49a4f914947a2e4249ae", "kind": "zip" },
-    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-6ea7ffd8c68f-RhyoliteLoader-Linux-x64.tar.gz", "sha256": "6ea7ffd8c68fcfadbf90cd57302b53fdc0578a895b19f7f7a32ae1fd63b59207", "kind": "tar.gz" },
-    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/loader/dist/u-e723adafb7b5-RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "e723adafb7b5e2e7d5d58a08dd16b6ddc53f76ba7793457a41a5954efdc577f7", "kind": "tar.gz" }
+    "darwin-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c0d48f2d7a491263f7229df2239520d1a741427f/loader/dist/u-d9872efb971b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d9872efb971bb000e6ca8efff520a98fd0f97bfe42231292c408afdb1658e719", "kind": "zip" },
+    "darwin-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c0d48f2d7a491263f7229df2239520d1a741427f/loader/dist/u-c646f9fb5fe2-RhyoliteLoader-macOS-Intel.zip", "sha256": "c646f9fb5fe2dd4e91c307bcb11fb16f5dcaf85fe09e49a4f914947a2e4249ae", "kind": "zip" },
+    "linux-amd64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c0d48f2d7a491263f7229df2239520d1a741427f/loader/dist/u-6ea7ffd8c68f-RhyoliteLoader-Linux-x64.tar.gz", "sha256": "6ea7ffd8c68fcfadbf90cd57302b53fdc0578a895b19f7f7a32ae1fd63b59207", "kind": "tar.gz" },
+    "linux-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c0d48f2d7a491263f7229df2239520d1a741427f/loader/dist/u-e723adafb7b5-RhyoliteLoader-Linux-ARM64.tar.gz", "sha256": "e723adafb7b5e2e7d5d58a08dd16b6ddc53f76ba7793457a41a5954efdc577f7", "kind": "tar.gz" }
   }
 }

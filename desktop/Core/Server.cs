@@ -35,7 +35,7 @@ public static class Server {
         app.Map("/game", (Func<HttpContext, Task>)Game);
         app.MapPost("/bridge/open", (Func<HttpContext, Task>)Open);
         app.MapPost("/bridge/send", (Func<HttpContext, Task>)SendBatch);
-        app.MapGet("/bridge/poll", (Func<HttpContext, Task>)Poll);
+        app.MapMethods("/bridge/poll", new[] { "GET", "POST" }, (Func<HttpContext, Task>)Poll); // the bridge polls with POST (some executors cache GETs)
         app.MapGet("/asset/{id}", (Func<HttpContext, Task>)ServeAsset);
         app.MapPost("/studio", (Func<HttpContext, Task>)Discord.ServeStudio); // the Rhyolite Presence plugin in Roblox Studio
         // opening the app again while it's running: look for an update too, and show the window that's open

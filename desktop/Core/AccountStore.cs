@@ -117,6 +117,49 @@ static class Vault {
     }
 }
 
+/// macOS: Roblox refuses a second copy for two separate reasons — a named semaphore it holds itself, and
+/// an "LSMultipleInstancesProhibited" flag in its own Info.plist that LaunchServices checks. Clearing either
+/// alone isn't enough. For each launch while "Multi Roblox" is on, this runs a private copy of the app with
+/// that flag cleared, and releases Roblox's own semaphore right before opening it.
+static class MacMulti {
+    [DllImport("libc", SetLastError = true)] static extern int sem_unlink(string name);
+    public static void BreakLock() { try { sem_unlink("/RobloxPlayerUniq"); } catch { } }
+
+    const string App = "/Applications/Roblox.app";
+
+    /// Makes a fresh copy of Roblox.app with multi-instance allowed, or null if that failed
+    /// (missing install, no disk space, sandboxing) — callers fall back to the normal single-instance open.
+    public static string? NewCopy() {
+        try {
+            if (!Directory.Exists(App)) return null;
+            var root = Path.Combine(Path.GetTempPath(), "rhyolite-multiroblox");
+            Directory.CreateDirectory(root);
+            CleanOld(root);
+            var dir = Path.Combine(root, Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(dir);
+            var dest = Path.Combine(dir, "Roblox.app");
+            if (Run("cp", "-a", App, dest) != 0) { try { Directory.Delete(dir, true); } catch { } return null; }
+            Run("plutil", "-replace", "LSMultipleInstancesProhibited", "-bool", "NO", Path.Combine(dest, "Contents", "Info.plist"));
+            return dest;
+        } catch { return null; }
+    }
+
+    /// Each launch gets its own copy under the temp folder; old ones (Roblox has since quit) are swept up here
+    /// rather than deleted immediately, since the copy has to outlive the `open` call that launches it.
+    static void CleanOld(string root) {
+        try { foreach (var d in Directory.GetDirectories(root)) if (Directory.GetCreationTimeUtc(d) < DateTime.UtcNow.AddHours(-6)) Directory.Delete(d, true); } catch { }
+    }
+
+    static int Run(string exe, params string[] args) {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi);
+        if (p == null) return -1;
+        p.WaitForExit();
+        return p.ExitCode;
+    }
+}
+
 /// Signing in to Roblox and starting it as a saved account.
 public static class AccountLauncher {
     static readonly HttpClient Api = new(new SocketsHttpHandler { UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(15) };
@@ -288,11 +331,16 @@ public static class AccountLauncher {
         AllowMultiple();
         Launch.Apply();
         ProcessStartInfo psi;
+        bool multi = AccountSettings.Get().Multi;
         if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(uri) { UseShellExecute = true };
-        else if (OperatingSystem.IsMacOS()) psi = new ProcessStartInfo("open", [uri]);
-        else if (Launch.SoberInstalled) psi = new ProcessStartInfo("flatpak", ["run", Launch.SoberId, "--", uri]);
+        else if (OperatingSystem.IsMacOS()) {
+            string? copy = multi ? MacMulti.NewCopy() : null;
+            if (copy != null) { MacMulti.BreakLock(); psi = new ProcessStartInfo("open", ["-a", copy, uri]); }
+            else psi = new ProcessStartInfo("open", [uri]);
+        } else if (Launch.SoberInstalled) psi = new ProcessStartInfo("flatpak", ["run", Launch.SoberId, "--", uri]);
         else psi = new ProcessStartInfo("xdg-open", [uri]);
         Process.Start(psi)?.Dispose();
+        if (OperatingSystem.IsMacOS() && multi) _ = Task.Run(async () => { await Task.Delay(3000); MacMulti.BreakLock(); });
         AccountStore.Used(acc.UserId);
         AccountServices.Launched(acc, place, job);
     }

@@ -204,9 +204,9 @@ public static class Discord {
                 else if (st.Selected != "") state = s.ShowInstances ? "Editing " + st.Selected + (st.SelectedClass != "" && st.SelectedClass != st.Selected ? " (" + st.SelectedClass + ")" : "") : "Editing instances";
                 var act = new JsonObject { ["type"] = 0, ["details"] = Cut("Editing " + place + " in Roblox Studio", 128), ["state"] = Cut(state, 128),
                     ["timestamps"] = new JsonObject { ["start"] = new DateTimeOffset(st.Since).ToUnixTimeSeconds() },
-                    ["assets"] = new JsonObject { ["large_image"] = Logo, ["large_text"] = "Roblox Studio", ["small_image"] = Logo, ["small_text"] = "RhyoliteLoader" } };
+                    ["assets"] = new JsonObject { ["large_image"] = Logo, ["large_text"] = "Roblox Studio", ["small_image"] = Logo, ["small_text"] = "Rhyolite" } };
                 if (st.PlaceId > 0 && RobloxWeb.PlaceInfo(st.PlaceId) is { Icon.Length: > 0 } gi)
-                    act["assets"] = new JsonObject { ["large_image"] = gi.Icon, ["large_text"] = Cut(place, 128), ["small_image"] = Logo, ["small_text"] = "Roblox Studio · RhyoliteLoader" };
+                    act["assets"] = new JsonObject { ["large_image"] = gi.Icon, ["large_text"] = Cut(place, 128), ["small_image"] = Logo, ["small_text"] = "Roblox Studio · Rhyolite" };
                 return act;
             }
         }
@@ -240,14 +240,14 @@ public static class Discord {
                 var (ld, _) = Loading.Current;
                 if (ld != null && bestPid != 0 && ld.Pid == bestPid && ld.Loaded == 0) { details = "Joining " + name; state = "Loading..."; }
                 var act = new JsonObject { ["type"] = 0, ["details"] = Cut(details, 128), ["state"] = Cut(state, 128), ["timestamps"] = new JsonObject { ["start"] = best.since },
-                    ["assets"] = new JsonObject { ["large_image"] = icon != "" ? icon : Logo, ["large_text"] = Cut(name + (creator != "" ? " by " + creator : ""), 128), ["small_image"] = Logo, ["small_text"] = Cut("RhyoliteLoader" + (executor != "" ? " · " + executor : ""), 128) } };
+                    ["assets"] = new JsonObject { ["large_image"] = icon != "" ? icon : Logo, ["large_text"] = Cut(name + (creator != "" ? " by " + creator : ""), 128), ["small_image"] = Logo, ["small_text"] = Cut("Rhyolite" + (executor != "" ? " · " + executor : ""), 128) } };
                 if (s.ShowButton) act["buttons"] = new JsonArray(new JsonObject { ["label"] = "View game", ["url"] = $"https://www.roblox.com/games/{best.place}" });
                 return act;
             }
         }
         // not in a game: what you're doing in the app
-        if (appText != "") return new JsonObject { ["type"] = 0, ["details"] = Cut(appText, 128), ["state"] = "RhyoliteLoader",
-            ["timestamps"] = new JsonObject { ["start"] = new DateTimeOffset(appSince).ToUnixTimeSeconds() }, ["assets"] = new JsonObject { ["large_image"] = Logo, ["large_text"] = "RhyoliteLoader" } };
+        if (appText != "") return new JsonObject { ["type"] = 0, ["details"] = Cut(appText, 128), ["state"] = "Rhyolite",
+            ["timestamps"] = new JsonObject { ["start"] = new DateTimeOffset(appSince).ToUnixTimeSeconds() }, ["assets"] = new JsonObject { ["large_image"] = Logo, ["large_text"] = "Rhyolite" } };
         return null;
     }
 

@@ -93,7 +93,7 @@ public static class Notifications {
             var clear = U.Btn("Clear", () => { Items.Clear(); Prefs.Save(); Refresh(); }, height: 26);
             var head = new Border { Child = U.Row(8, U.T("Notifications", 14, bold: true).Star(), clear), Padding = new Thickness(12, 10), BorderThickness = new Thickness(0, 0, 0, 1) }; head.Edge("Out");
             var dock = new DockPanel(); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head); dock.Children.Add(new ScrollViewer { Content = list });
-            panel = U.Box(dock, "Bg", "Out", 14);
+            panel = U.Box(dock, "BgSolid", "Out", 14);
             panel.Width = 340; panel.MaxHeight = 520; panel.HorizontalAlignment = HorizontalAlignment.Right; panel.VerticalAlignment = VerticalAlignment.Top; panel.Margin = new Thickness(0, 52, 12, 0);
             panel.BoxShadow = BoxShadows.Parse("0 18 50 0 #99000000");
             panel.IsVisible = false;

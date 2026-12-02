@@ -24,9 +24,59 @@ public static class Options {
             if (!on) b.Hover();
             pages.Children.Add(b.Click(() => { page = id; Prefs.Set("optPage", id); Settings.Render(); }));
         }
-        var body = page switch { "account" => Accounts(), "devices" => Devices(), "app" => App(), _ => Game() };
-        return U.V(14, U.T("Options", 20, bold: true), pages, body);
+        Control Page(string id) => id switch { "account" => Accounts(), "devices" => Devices(), "app" => App(), _ => Game() };
+        // search: every page's settings, only the ones that match (a matching heading shows its whole section)
+        var holder = new ContentControl();
+        void Show() {
+            var q = query.Trim();
+            if (q == "") { holder.Content = Page(page); pages.IsVisible = true; return; }
+            pages.IsVisible = false;
+            var found = new StackPanel { Spacing = 6 };
+            foreach (var (id, label) in new[] { ("game", "Game settings"), ("account", "Account settings"), ("devices", "Device linking"), ("app", "App settings") }) {
+                Control body; try { body = Page(id); } catch { continue; }
+                if (!Keep(body, q)) continue;
+                found.Children.Add(U.T(label, 12, .5).Margin(0, 8, 0, 0));
+                found.Children.Add(body);
+            }
+            if (found.Children.Count == 0) found.Children.Add(U.T("No settings match \"" + q + "\"", 13, .6).Margin(0, 10, 0, 0));
+            holder.Content = found;
+        }
+        var search = new TextBox { Text = query, Watermark = "Search settings", Width = 260, Height = 34, MinHeight = 34, CornerRadius = new CornerRadius(999), Padding = new Thickness(34, 6, 10, 6), VerticalContentAlignment = VerticalAlignment.Center };
+        var sIcon = Icons.Make("search", 15, "Font"); sIcon.HorizontalAlignment = HorizontalAlignment.Left; sIcon.Margin = new Thickness(12, 0, 0, 0); sIcon.IsHitTestVisible = false; sIcon.Opacity = .6;
+        var searchBox = new Panel { Children = { search, sIcon }, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 44, 0) }; // (clear of the close button)
+        search.TextChanged += (_, _) => { query = search.Text ?? ""; Show(); };
+        Show();
+        return U.V(14, U.Row(10, U.T("Options", 20, bold: true).Star(), searchBox), pages, holder);
     }
+    static string query = "";
+
+    /// shows only the parts of a settings page whose words contain the search
+    static bool Keep(Control c, string q) {
+        if (c is Panel p and (StackPanel or WrapPanel) && p.Children.Count > 0) {
+            var kids = p.Children.ToList(); var keep = new bool[kids.Count]; bool any = false;
+            for (int i = 0; i < kids.Count; i++) keep[i] = Keep(kids[i], q);
+            // headings: shown when something under them is; a matching heading shows its whole section
+            for (int i = 0; i < kids.Count; i++) {
+                if (!IsHeading(kids[i])) continue;
+                bool hit = Words(kids[i]).Contains(q, StringComparison.OrdinalIgnoreCase), under = false;
+                for (int j = i + 1; j < kids.Count && !IsHeading(kids[j]); j++) { if (hit) keep[j] = true; under |= keep[j]; }
+                keep[i] = hit || under;
+            }
+            for (int i = 0; i < kids.Count; i++) { kids[i].IsVisible = keep[i]; any |= keep[i]; }
+            return any;
+        }
+        return Words(c).Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+    static bool IsHeading(Control c) => c is TextBlock t && t.FontWeight >= FontWeight.Bold && t.FontSize >= 14;
+    static string Words(Control? c) => c switch {
+        null => "",
+        TextBlock t => t.Text ?? "",
+        TextBox b => (b.Text ?? "") + " " + (b.Watermark ?? ""),
+        Panel p => string.Join(" ", p.Children.Select(Words)),
+        Decorator d => Words(d.Child),
+        ContentControl cc => cc.Content is Control k ? Words(k) : cc.Content?.ToString() ?? "",
+        _ => "",
+    };
 
     static Control H(string t) => U.T(t, 14, bold: true).Margin(0, 10, 0, 2);
     static Border SwitchRow(string text, string sub, bool on, Action<bool> toggle) {
@@ -247,7 +297,7 @@ public static class Options {
             box.Children.Add(SwitchRow("Roblox Studio", "", st.ShowStudio, v => { st.ShowStudio = v; Save(); }));
             box.Children.Add(SwitchRow("Script names", "", st.ShowScripts, v => { st.ShowScripts = v; Save(); }));
             box.Children.Add(SwitchRow("Instance names", "", st.ShowInstances, v => { st.ShowInstances = v; Save(); }));
-            box.Children.Add(SwitchRow("What I'm doing in RhyoliteLoader", "", st.ShowApp, v => { st.ShowApp = v; Save(); }));
+            box.Children.Add(SwitchRow("What I'm doing in Rhyolite", "", st.ShowApp, v => { st.ShowApp = v; Save(); }));
             box.Children.Add(SwitchRow("Executor", "", st.ShowExecutor, v => { st.ShowExecutor = v; Save(); }));
             // Studio plugin
             bool inst = Discord.PluginInstalled;
@@ -277,7 +327,7 @@ public static class Options {
         m.Children.Add(SwitchRow("RAM cleared", "Auto clear, at most every 2 minutes", Al()["cleared"] is not JsonValue c || c.GetValue<bool>(), v => SetAl("cleared", v)));
         // theme
         m.Children.Add(H("Theme"));
-        var choice = Data.Options.Str("theme", "auto");
+        var choice = Data.Options.Str("theme", "christmas");
         var grid = new WrapPanel();
         void Pick(string id) { Data.Options["theme"] = id; Data.Save(); W.ApplyAppTheme(); Settings.Render(); }
         foreach (var (id, t) in AppTheme.All) grid.Children.Add(ThemeCard(t.Name, [t.Bg, t.Main, t.Acc, t.Out], choice == id, () => Pick(id), id));
@@ -334,7 +384,7 @@ public static class Options {
         }
         m.Children.Add(help);
         m.Children.Add(H("Updates"));
-        var upText = U.T("RhyoliteLoader v" + Rhyolite.App.Version + " · updates install when you press Update (the bell shows them)", 13, .8, wrap: true); upText.VerticalAlignment = VerticalAlignment.Center;
+        var upText = U.T("Rhyolite v" + Rhyolite.App.Version + " · updates install when you press Update (the bell shows them)", 13, .8, wrap: true); upText.VerticalAlignment = VerticalAlignment.Center;
         m.Children.Add(U.Row(10, upText.Star(), U.Btn("Check for updates", () => _ = Rhyolite.Core.Update.Check(true), height: 32)));
         return m;
     }
@@ -352,6 +402,13 @@ public static class Options {
             var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
             foreach (var v in new[] { 30, 55, 80, 62, 92, 70, 45, 70, 92, 62, 80, 55, 30 }) { var b = new Border { Width = 5, Height = 50 * v / 100.0, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Bottom }; b.Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 1, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 0, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#5b2bff"), 0), new(Color.Parse("#ff3fd8"), 1) } }; bars.Children.Add(b); }
             sw = new Grid { Height = 54, Background = new SolidColorBrush(Color.Parse("#0a0618")), Children = { bars } };
+        } else if (id == "christmas") {
+            var snow = new Canvas { Height = 54 };
+            var rnd = new Random(7);
+            for (int i = 0; i < 26; i++) { double r = 1 + rnd.NextDouble() * 2; var e = new Avalonia.Controls.Shapes.Ellipse { Width = r * 2, Height = r * 2, Fill = new SolidColorBrush(Color.FromArgb((byte)(90 + rnd.Next(150)), 255, 255, 255)) }; Canvas.SetLeft(e, rnd.NextDouble() * 140); Canvas.SetTop(e, 10 + rnd.NextDouble() * 42); snow.Children.Add(e); }
+            var lights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0) };
+            foreach (var col in new[] { "#ff3b52", "#ffd166", "#3ddc84", "#5aa9ff", "#ff8a3d", "#ff3b52", "#ffd166" }) lights.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 8, Fill = new SolidColorBrush(Color.Parse(col)) });
+            sw = new Grid { Height = 54, Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#2a1418"), 0), new(Color.Parse("#0d2318"), .5), new(Color.Parse("#061009"), 1) } }, Children = { snow, lights } };
         } else for (int i = 0; i < 4; i++) { var c = AppTheme.Parse(cols[i]); var b = new Border { Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)) }; Grid.SetColumn(b, i); sw.Children.Add(b); }
         var pic = new Border { Child = sw, CornerRadius = new CornerRadius(8), ClipToBounds = true };
         var card = U.Box(U.V(8, pic, U.T(name, 13, bold: true)), "Main", on ? "Acc" : "Out", 12, 8); card.Width = 150; card.Margin = new Thickness(0, 0, 8, 8);

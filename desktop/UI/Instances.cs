@@ -283,7 +283,7 @@ public static class Instances {
         var dock = new DockPanel(); DockPanel.SetDock(hd, Dock.Top); hd.Margin = new Thickness(0, 0, 0, 12);
         var body = Launched.Limits(p); body.Margin = new Thickness(0, 0, 14, 0); // room for the scroll bar
         dock.Children.Add(hd); dock.Children.Add(U.Scroll(body));
-        var box = U.Box(dock, "Bg", "Out", 16, 16);
+        var box = U.Box(dock, "BgSolid", "Out", 16, 16);
         box.Width = 480; box.MaxHeight = Math.Min(680, Math.Max(300, W.Bounds.Height - 80)); box.Margin = new Thickness(0, 20); box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
         popup = new Border { Background = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), Child = box };
         popup.PointerPressed += (_, e) => { if (e.Source == popup) ClosePopup(); };

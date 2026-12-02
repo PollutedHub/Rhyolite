@@ -45,7 +45,7 @@ public sealed class LoadingWindow : Window {
         Title = "Rhyolite Loading"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; CanResize = false;
         Background = Brushes.Black; Width = 960; Height = 540; FontFamily = FontFamily.Default;
         Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
-        var o = Data.Options; acc = Color.Parse(o.Str("theme") == "custom" && o["colors"] is System.Text.Json.Nodes.JsonObject c && c.Str("acc") != "" ? c.Str("acc") : "#7d55ff");
+        var o = Data.Options; acc = Color.Parse(o.Str("theme") == "custom" && o["colors"] is System.Text.Json.Nodes.JsonObject c && c.Str("acc") != "" ? c.Str("acc") : o.Str("theme", "christmas") == "christmas" ? "#ff3b52" : "#7d55ff");
         acc2 = Color.FromRgb((byte)Math.Min(255, acc.R + 44), (byte)Math.Min(255, acc.G + 54), acc.B);
         // background: the game's picture, blurred, slowly drifting (or your own picture, as it is)
         if (o.Str("loadingBg") is { Length: > 0 } custom) try { var b64 = custom[(custom.IndexOf(',') + 1)..]; bg.Source = new Bitmap(new MemoryStream(Convert.FromBase64String(b64))); bg.Opacity = 1; customBg = true; } catch { }

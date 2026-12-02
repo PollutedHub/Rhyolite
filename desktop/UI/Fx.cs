@@ -27,6 +27,13 @@ public static class Fx {
         } else if (fx == "sirmeme") {
             w.Background = Brushes.Black;
             Layer.Children.Add(new SirMemeView(w));
+        } else if (fx == "christmas") {
+            // a deep pine night, warmer towards the top where the lights hang
+            w.Background = new RadialGradientBrush {
+                Center = new RelativePoint(.5, -.15, RelativeUnit.Relative), GradientOrigin = new RelativePoint(.5, -.15, RelativeUnit.Relative),
+                RadiusX = new RelativeScalar(1.1, RelativeUnit.Relative), RadiusY = new RelativeScalar(1.15, RelativeUnit.Relative),
+                GradientStops = { new(Color.Parse("#2a1418"), 0), new(Color.Parse("#0d2318"), .38), new(Color.Parse("#061009"), .75), new(Color.Parse("#030805"), 1) } };
+            Layer.Children.Add(new ChristmasView(w));
         } else w.Bind(Window.BackgroundProperty, U.Res("Bg"));
     }
 }
@@ -158,6 +165,84 @@ sealed class SirMemeView : Canvas {
             SetLeft(img, left * W); SetTop(img, H + 70 - ih);
             if (img.RenderTransform is TransformGroup { Children: [RotateTransform r, TranslateTransform t] }) { r.Angle = rot; t.X = tx; t.Y = ty; }
             else img.RenderTransform = new TransformGroup { Children = { new RotateTransform(rot), new TranslateTransform(tx, ty) } };
+        }
+    }
+}
+
+/// Christmas: snow drifting down (near flakes bigger, faster and brighter than far ones), a string of
+/// fairy lights hanging across the top that twinkle, and a soft drift of snow along the bottom
+sealed class ChristmasView : Control {
+    readonly Window win;
+    readonly DispatcherTimer timer;
+    readonly Random rnd = new();
+    struct Flake { public double X, Y, R, Speed, Sway, Phase, Alpha; }
+    readonly List<Flake> flakes = new();
+    static readonly Color[] bulbs = { Color.Parse("#ff3b52"), Color.Parse("#ffd166"), Color.Parse("#3ddc84"), Color.Parse("#5aa9ff"), Color.Parse("#ff8a3d") };
+    double t; DateTime last = DateTime.UtcNow;
+    public ChristmasView(Window w) {
+        win = w; IsHitTestVisible = false;
+        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Tick());
+        timer.Start();
+        DetachedFromVisualTree += (_, _) => timer.Stop();
+        AttachedToVisualTree += (_, _) => timer.Start();
+    }
+    Flake New(double W, double H, bool anywhere) {
+        double depth = rnd.NextDouble(); // 0 far .. 1 near
+        return new Flake {
+            X = rnd.NextDouble() * W, Y = anywhere ? rnd.NextDouble() * H : -10 - rnd.NextDouble() * 40,
+            R = .8 + depth * depth * 2.6, Speed = 14 + depth * 46, Sway = 6 + depth * 18, Phase = rnd.NextDouble() * Math.PI * 2,
+            Alpha = .35 + depth * .6,
+        };
+    }
+    void Tick() {
+        if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
+        var now = DateTime.UtcNow; double dt = Math.Min(.06, (now - last).TotalSeconds); last = now; t += dt;
+        double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;
+        int want = (int)Math.Clamp(W * H / 9000, 60, 260);
+        while (flakes.Count < want) flakes.Add(New(W, H, true));
+        if (flakes.Count > want) flakes.RemoveRange(want, flakes.Count - want);
+        for (int i = 0; i < flakes.Count; i++) {
+            var f = flakes[i];
+            f.Y += f.Speed * dt; f.Phase += dt * (.6 + f.R * .15);
+            if (f.Y > H + 6) f = New(W, H, false);
+            flakes[i] = f;
+        }
+        InvalidateVisual();
+    }
+    public override void Render(DrawingContext dc) {
+        double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;
+        // snow
+        foreach (var f in flakes) {
+            double x = f.X + Math.Sin(f.Phase) * f.Sway;
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(f.Alpha * 255), 255, 255, 255)), null, new Point(x, f.Y), f.R, f.R);
+        }
+        // a soft drift along the bottom
+        var drift = new StreamGeometry();
+        using (var g = drift.Open()) {
+            g.BeginFigure(new Point(0, H), true);
+            for (double x = 0; x <= W + 20; x += 20) g.LineTo(new Point(x, H - 10 - 6 * Math.Sin(x / 90) - 4 * Math.Sin(x / 37 + 1)));
+            g.LineTo(new Point(W, H)); g.EndFigure(true);
+        }
+        dc.DrawGeometry(new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new(Color.FromArgb(60, 255, 255, 255), 0), new(Color.FromArgb(20, 220, 235, 255), 1) } }, null, drift);
+        // fairy lights: a wire dipping between hooks, a bulb every so often
+        double span = Math.Clamp(W / 5, 160, 320), sag = 24, top = -2;
+        var wire = new Pen(new SolidColorBrush(Color.FromArgb(150, 30, 45, 35)), 1.4);
+        int idx = 0;
+        for (double x0 = -span / 2; x0 < W + span; x0 += span) {
+            Point P(double u) => new(x0 + u * span, top + sag * 4 * u * (1 - u));
+            var seg = new StreamGeometry();
+            using (var g = seg.Open()) { g.BeginFigure(P(0), false); for (int k = 1; k <= 16; k++) g.LineTo(P(k / 16.0)); g.EndFigure(false); }
+            dc.DrawGeometry(null, wire, seg);
+            for (int k = 1; k <= 5; k++) {
+                var at = P(k / 6.0); var c = bulbs[idx % bulbs.Length]; idx++;
+                double tw = .55 + .45 * Math.Sin(t * (1.3 + (idx % 3) * .4) + idx * 1.7); // twinkle
+                var glow = new RadialGradientBrush { GradientStops = { new(Color.FromArgb((byte)(170 * tw), c.R, c.G, c.B), 0), new(Color.FromArgb(0, c.R, c.G, c.B), 1) } };
+                dc.DrawEllipse(glow, null, new Point(at.X, at.Y + 8), 24, 24);
+                dc.DrawRectangle(new SolidColorBrush(Color.Parse("#2b3a30")), null, new Rect(at.X - 2, at.Y, 4, 3));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(150 + 105 * tw), c.R, c.G, c.B)), null, new Point(at.X, at.Y + 8), 4.4, 6);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(120 * tw), 255, 255, 255)), null, new Point(at.X - 1.3, at.Y + 6), 1.3, 1.8);
+            }
         }
     }
 }

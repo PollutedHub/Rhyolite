@@ -17,7 +17,7 @@ public sealed class MainWindow : Window {
     readonly Grid app = new();
     readonly StackPanel sideTabs = new() { Spacing = 2 };
     readonly Border content = new() { Padding = new Thickness(8) };
-    readonly TextBlock title = U.T("RhyoliteLoader", 16);
+    readonly TextBlock title = U.T("Rhyolite", 16);
     readonly TextBlock connText = U.T("Waiting for Roblox", 13);
     readonly Border dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4) };
     readonly TextBlock footInfo = U.T("not connected", 11, .6);
@@ -31,7 +31,7 @@ public sealed class MainWindow : Window {
 
     public MainWindow() {
         I = this;
-        Title = "RhyoliteLoader"; Width = 1100; Height = 760; MinWidth = 720; MinHeight = 480;
+        Title = "Rhyolite"; Width = 1100; Height = 760; MinWidth = 720; MinHeight = 480;
         Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
         FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
         FontSize = 13;
@@ -145,7 +145,7 @@ public sealed class MainWindow : Window {
         Grid.SetRow(content, 1); Grid.SetColumn(content, 1); app.Children.Add(content);
         // footer
         var upd = U.T("check for updates", 11, .6); upd.TextDecorations = TextDecorations.Underline; upd.Click(() => _ = Core.Update.Check(true)); upd.Hand();
-        var foot = U.H(6, U.H(0, U.T("RhyoliteLoader ", 11, .6), verText), U.T("·", 11, .6), upd, U.T("·", 11, .6), footInfo);
+        var foot = U.H(6, U.H(0, U.T("Rhyolite ", 11, .6), verText), U.T("·", 11, .6), upd, U.T("·", 11, .6), footInfo);
         foot.HorizontalAlignment = HorizontalAlignment.Center;
         var footBox = new Border { Child = foot, BorderThickness = new Thickness(0, 1, 0, 0) }; footBox.Edge("Out");
         Grid.SetRow(footBox, 2); Grid.SetColumnSpan(footBox, 2); app.Children.Add(footBox);
@@ -264,7 +264,9 @@ public sealed class MainWindow : Window {
 
     /* ---------- theme ---------- */
     public void ApplyAppTheme() {
-        var choice = Data.Options.Str("theme", "auto");
+        // Christmas is the default now: switched to once (picking another theme afterwards sticks)
+        if (Data.Options["christmasDefault"] == null) { Data.Options["christmasDefault"] = true; Data.Options["theme"] = "christmas"; Data.Save(); }
+        var choice = Data.Options.Str("theme", "christmas");
         var p = AppTheme.All.TryGetValue(choice, out var x) ? x : AppTheme.All["auto"];
         if (choice == "custom") { var c = Options.Custom(); p = new Palette("Custom", c["bg"], c["main"], c["acc"], c["out"], c["font"]); }
         if (choice == "auto" && S.UiTheme is { } t)
@@ -321,8 +323,8 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Add(SideTab("users", "Accounts", S.View == "accounts", () => { S.View = "accounts"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
-        title.Text = uiTitle != "" ? uiTitle : "RhyoliteLoader";
-        Title = uiTitle != "" ? uiTitle + " · RhyoliteLoader" : "RhyoliteLoader";
+        title.Text = uiTitle != "" ? uiTitle : "Rhyolite";
+        Title = uiTitle != "" ? uiTitle + " · Rhyolite" : "Rhyolite";
         // a live view gets the whole width (like the web version's full mode)
         bool full = S.Mode == "mirror" && S.Mirror != null && S.View == "ui";
         app.ColumnDefinitions[0].Width = full ? new GridLength(0) : new GridLength(230);
@@ -404,7 +406,7 @@ public sealed class MainWindow : Window {
     }
 
     Control LoaderView() {
-        var hero = U.V(6, U.Logo(64), U.T("RhyoliteLoader", 22, bold: true), U.T("Rhyolite UIs on your desktop", 13, .6));
+        var hero = U.V(6, U.Logo(64), U.T("Rhyolite", 22, bold: true), U.T("Rhyolite UIs on your desktop", 13, .6));
         foreach (var c in hero.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
         hero.Margin = new Thickness(0, 18, 0, 14);
         var ta = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, Watermark = "loadstring(game:HttpGet(\"...\"))()", Text = Prefs.Get("lastSource"), CornerRadius = new CornerRadius(8), FontFamily = FontFamily };
@@ -428,7 +430,7 @@ public sealed class MainWindow : Window {
             var copy = U.Btn("Copy", () => { _ = Clipboard?.SetTextAsync(BridgeLine); Toast("Copied"); }, height: 30);
             step.Children.Add(U.Box(U.Row(10, code.Star(), copy), "Main", "Out", 8, 10));
         }
-        foreach (var tip in new[] { "Put the line in your executor's autoexec folder to have it run every time.", "UIs you load in the executor yourself show up here too.", "Close this window to quit RhyoliteLoader." })
+        foreach (var tip in new[] { "Put the line in your executor's autoexec folder to have it run every time.", "UIs you load in the executor yourself show up here too.", "Close this window to quit Rhyolite." })
             step.Children.Add(U.H(8, U.T("•", 13, .6), U.T(tip, 13, .8, wrap: true)));
         body.Children.Add(step.Margin(0, 6, 0, 0));
         if (S.Layout != null) body.Children.Add(U.Btn("Back to " + U.Clean(S.Layout.Str("title")), () => { S.View = "ui"; RenderAll(); }));

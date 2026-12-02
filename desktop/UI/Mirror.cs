@@ -156,7 +156,8 @@ public static class Mirrors {
             var tb = new TextBlock {
                 Text = U.Clean(text), FontSize = n.Num("ts", 14), LineHeight = n.Num("ts", 14) * 1.1, FontFamily = FontFamily.Default,
                 Foreground = new SolidColorBrush(Rgba(n.Str("tc"), n["t"] != null ? n.Num("tt") : .5)),
-                TextWrapping = n.Bool("wr") ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                // wrapping on a box only one line tall (very common) is really a single line: shrunk to fit, not wrapped
+                TextWrapping = n.Bool("wr") && h > n.Num("ts", 14) * 1.7 ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 TextTrimming = n.Bool("tr") ? TextTrimming.CharacterEllipsis : TextTrimming.None,
                 HorizontalAlignment = n.Str("ax") switch { "Left" => HorizontalAlignment.Left, "Right" => HorizontalAlignment.Right, _ => HorizontalAlignment.Center },
                 VerticalAlignment = n.Str("ay") switch { "Top" => VerticalAlignment.Top, "Bottom" => VerticalAlignment.Bottom, _ => VerticalAlignment.Center },

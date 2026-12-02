@@ -40,7 +40,7 @@ public static class Editor {
 
     static Store Load() {
         try { if (JsonSerializer.Deserialize<Store>(System.IO.File.ReadAllText(Paths.File("editor.json")), JO) is { Files.Count: > 0 } s) return s; } catch { }
-        return new Store { Files = { new FileItem { Id = 1, Name = "Script 1", Code = "-- Write Luau here, pick a device, then press Execute (Ctrl+Enter)\nlocal Players = game:GetService(\"Players\")\nlocal player = Players.LocalPlayer\n\nprint(\"Hello from RhyoliteLoader,\", player.Name)\n" } }, Active = 1 };
+        return new Store { Files = { new FileItem { Id = 1, Name = "Script 1", Code = "-- Write Luau here, pick a device, then press Execute (Ctrl+Enter)\nlocal Players = game:GetService(\"Players\")\nlocal player = Players.LocalPlayer\n\nprint(\"Hello from Rhyolite,\", player.Name)\n" } }, Active = 1 };
     }
     static void Save() {
         saveTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (_, _) => { saveTimer!.Stop(); SaveNow(); });

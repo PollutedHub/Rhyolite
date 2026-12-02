@@ -43,7 +43,7 @@ public static class Settings {
         Grid.SetColumn(scroll, 1); grid.Children.Add(navBox); grid.Children.Add(scroll);
         var x = U.Box(Icons.Make("x", 16, "Font"), "Bg", "Bg", 8, border: 0); x.Width = 32; x.Height = 32; x.Child!.HorizontalAlignment = HorizontalAlignment.Center;
         x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top; x.Margin = new Thickness(10); x.Click(Close).Tip("Close");
-        var box = U.Box(new Panel { Children = { grid, x } }, "Bg", "Out", 16);
+        var box = U.Box(new Panel { Children = { grid, x } }, "BgSolid", "Out", 16);
         box.MaxWidth = 1680; box.MaxHeight = 1080; box.Margin = new Thickness(24); box.ClipToBounds = true;
         overlay = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Child = box, IsVisible = false };
         overlay.PointerPressed += (_, e) => { if (e.Source == overlay) Close(); };

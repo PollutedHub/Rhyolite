@@ -9,6 +9,7 @@ public sealed record Palette(string Name, string Bg, string Main, string Acc, st
 
 public static class AppTheme {
     public static readonly Dictionary<string, Palette> All = new() {
+        ["christmas"] = new("Christmas", "rgba(5,16,10,.30)", "rgba(14,34,23,.80)", "#ff3b52", "#2f5a3f", "#fff8ee", "christmas"),
         ["auto"] = new("Match loaded UI", "#0f0f0f", "#191919", "#7d55ff", "#282828", "#ffffff"),
         ["rhyolite"] = new("Rhyolite", "#0d0a12", "#1b1426", "#8f5bff", "#2e2440", "#ffffff"),
         ["emerald"] = new("Emerald", "#06120a", "#0e2216", "#3fd17a", "#1a3a25", "#ffffff"),
@@ -39,7 +40,9 @@ public static class AppTheme {
         var res = Application.Current!.Resources;
         void Set(string k, Color c) => res[k] = new SolidColorBrush(c);
         Color bg = Parse(p.Bg), main = Parse(p.Main), acc = Parse(p.Acc), outl = Parse(p.Out), font = Parse(p.Font);
-        Set("Bg", bg); Set("Main", main); Set("Acc", acc); Set("Out", outl); Set("Font", font);
+        Set("Bg", bg); Set("Main", main);
+        // pop-ups over the page (Settings, notifications) can't be see-through, even when the theme's background is
+        Set("BgSolid", Color.FromArgb(255, bg.R, bg.G, bg.B)); Set("Acc", acc); Set("Out", outl); Set("Font", font);
         Set("Risky", Parse("#ff5a5a"));
         Set("AccSoft", Color.FromArgb(36, acc.R, acc.G, acc.B));
         Set("MainHalf", Color.FromArgb((byte)(main.A / 2), main.R, main.G, main.B));

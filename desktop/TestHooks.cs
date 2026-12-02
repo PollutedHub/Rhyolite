@@ -26,6 +26,10 @@ static class TestHooks {
                                 Dispatcher.UIThread.RunJobs();
                                 var f = w.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/shot.png"); return f == null ? "no frame" : "saved";
                             }
+                            case "/shotcover": {
+                                Dispatcher.UIThread.RunJobs();
+                                var f = LoadingWindow.I?.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/cover.png"); return f == null ? "no cover" : "saved";
+                            }
                             case "/click": {
                                 var p = new Point(double.Parse(q["x"]!), double.Parse(q["y"]!));
                                 var btn = q["button"] == "right" ? MouseButton.Right : MouseButton.Left;

@@ -41,6 +41,7 @@ public class App : Application {
                 Core.Manager.Start();
                 Core.Lan.StartFromSaved();
                 Core.Alerts.Start();
+                Core.Loading.Start(); LoadingWindow.Hook();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };

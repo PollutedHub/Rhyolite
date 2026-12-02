@@ -1,10 +1,10 @@
 {
-  "version": "2.0.11",
-  "notes": "Mute: also turns that Roblox's Windows volume to 0, more detail when it can't",
+  "version": "2.0.12",
+  "notes": "Instance shortcuts under Instances (open one over the whole page), layout choice, smoother docking",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/34496d042e499da914c0f24ef5adb24397a92d6f/desktop/dist/u-39821ba45305-RhyoliteLoader.exe", "sha256": "39821ba453054fc7a9499431b23a9b95ec35747854c4d8a69d9dd98f42e19f87", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/34496d042e499da914c0f24ef5adb24397a92d6f/desktop/dist/u-0db2b8ddc0ed-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0db2b8ddc0ed587c74b6c38f2bda827e954bcd9dcc68e9d4ac329016270465ce", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/34496d042e499da914c0f24ef5adb24397a92d6f/desktop/dist/u-b39330c50e73-RhyoliteLoader-macOS-Intel.zip", "sha256": "b39330c50e735ddd476b4e4e98381878c42bd8180cd4a203c9a7ea68d9ea9475", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6f00b2c729fb-RhyoliteLoader.exe", "sha256": "6f00b2c729fb6daa6098733fcfca9b34e3da3279900f47ed219f048812d6a6c4", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7111535cde77-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7111535cde77ef5d06f55b8f7c3e0ed61e91b2fe66be93a42669b9c0ec9f8d3f", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1f43190be874-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f43190be874fe4985a495e7291c053ea4c3471c97e6a5dc91215306febb6e27", "kind": "zip" }
   }
 }

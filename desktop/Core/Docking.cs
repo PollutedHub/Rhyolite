@@ -22,7 +22,12 @@ public static class Docking {
     [DllImport("gdi32")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
     [DllImport("gdi32")] static extern int CombineRgn(IntPtr dst, IntPtr a, IntPtr b, int mode);
     [DllImport("gdi32")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("user32")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
     [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
+    /// a Roblox that's still loading can stop answering for a while; taking it then would freeze whoever waits on it
+    static bool Answers(IntPtr h) => SendMessageTimeoutW(h, 0, IntPtr.Zero, IntPtr.Zero, 0x2 /* abort if hung */, 250, out _) != IntPtr.Zero;
+    static readonly Dictionary<uint, DateTime> nextLook = new(); // when to look for a window that isn't there yet
+    static readonly HashSet<uint> taking = new();
 
     const long WsCaption = 0x00C00000, WsThickFrame = 0x00040000, WsMaximize = 0x01000000, WsPopup = 0x80000000;
     const long WsExToolWindow = 0x80, WsExAppWindow = 0x40000;
@@ -162,11 +167,27 @@ public static class Docking {
         foreach (var (pid, s) in want) {
             Docked? d; lock (mu) docked.TryGetValue(pid, out d);
             if (d == null) {
-                if (Manager.IsHeadless(pid)) continue;
-                var h = Win32.RobloxWindow(pid);
-                if (h == IntPtr.Zero) continue;
-                d = Take(h);
-                lock (mu) { docked[pid] = d; Save(); }
+                // found and taken on the side (a Roblox still loading can be slow to answer), so the
+                // ones already in place keep following without waiting
+                lock (mu) {
+                    if (taking.Contains(pid) || (nextLook.TryGetValue(pid, out var at) && DateTime.UtcNow < at)) continue;
+                    nextLook[pid] = DateTime.UtcNow.AddMilliseconds(400); taking.Add(pid);
+                }
+                var p0 = pid;
+                Task.Run(() => {
+                    try {
+                        if (Manager.IsHeadless(p0)) return;
+                        var h = Win32.RobloxWindow(p0);
+                        if (h == IntPtr.Zero || !Answers(h)) return;
+                        bool still; lock (mu) still = layout.On && layout.Slots.Any(x => x.Pid == p0) || layout.Hold;
+                        if (!still) return;
+                        var nd = Take(h); bool off;
+                        lock (mu) { off = !layout.On; if (!off) { docked[p0] = nd; Save(); } }
+                        if (off) { PutBack(nd); return; } // the page closed meanwhile
+                        wake.Set();
+                    } catch { } finally { lock (mu) taking.Remove(p0); }
+                });
+                continue;
             }
             var hw = (IntPtr)d.Hwnd; hwnds.Add(hw);
             if (GetWindowLongPtrW(hw, GwlpOwner) != app) SetWindowLongPtrW(hw, GwlpOwner, app); // (kept docked over a restart)

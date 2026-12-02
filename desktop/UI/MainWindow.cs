@@ -87,6 +87,7 @@ public sealed class MainWindow : Window {
 
     /* ---------- shell ---------- */
     void Build() {
+        Instances.ListChanged += () => { if (S.View == "robloxes") RenderSide(); };
         app.ColumnDefinitions = new ColumnDefinitions("230,*");
         app.RowDefinitions = new RowDefinitions("48,*,24");
         // title (logo + name)
@@ -272,9 +273,37 @@ public sealed class MainWindow : Window {
         return b;
     }
 
+    /// a darker little tab under Instances for one Roblox
+    Border InstanceTab(Proc p) {
+        bool on = Instances.FullPid == p.Pid;
+        var name = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox " + p.Pid);
+        var av = Launched.RemoteImage(p.UserId != 0 ? RobloxWeb.Avatar(p.UserId) : Task.FromResult<byte[]?>(null), 20, 10);
+        var t = U.T(name, 12, on ? 1 : .75); t.TextTrimming = TextTrimming.CharacterEllipsis;
+        var b = new Border { MinHeight = 32, Padding = new Thickness(8, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = U.Row(8, av, t.Star()) };
+        b.Bg("Bg"); b.Edge(on ? "Acc" : "Out");
+        if (on) t.Fg("Acc");
+        b.PointerEntered += (_, _) => { if (!on) b.Edge("Font"); }; b.PointerExited += (_, _) => { if (!on) b.Edge("Out"); };
+        var pid = p.Pid;
+        b.Click(() => { bool was = S.View == "robloxes"; S.View = "robloxes"; Instances.Show(pid); if (was) RenderSide(); else RenderAll(); });
+        return b.Tip("Open " + name + " over the whole page");
+    }
+    public void FullContent(bool on) => content.Padding = new Thickness(on ? 0 : 8);
+
     void RenderSide() {
         sideTabs.Children.Clear();
-        if (S.F("dock")) sideTabs.Children.Add(SideTab("layout-grid", "Instances", S.View == "robloxes", () => { S.View = "robloxes"; RenderAll(); }));
+        if (S.F("dock")) {
+            bool here = S.View == "robloxes";
+            var open = here ? Instances.Listed : new List<Proc>();
+            var it = SideTab("layout-grid", "Instances", here && Instances.FullPid == 0, () => { S.View = "robloxes"; Instances.Show(0); RenderAll(); });
+            if (open.Count > 0 && it.Child is StackPanel sp) { var chev = Icons.Make("chevron-down", 14); chev.Opacity = .6; sp.Children.Add(chev); }
+            sideTabs.Children.Add(it);
+            // a shortcut to each Roblox: opens it over the whole page
+            if (open.Count > 0) {
+                var list = new StackPanel { Spacing = 2, Margin = new Thickness(14, 2, 6, 6) };
+                foreach (var p in open) list.Children.Add(InstanceTab(p));
+                sideTabs.Children.Add(list);
+            }
+        }
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";

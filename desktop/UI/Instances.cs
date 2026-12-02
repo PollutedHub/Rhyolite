@@ -15,6 +15,15 @@ public static class Instances {
     static List<Proc> procs = new();
     static readonly HashSet<uint> outside = new(); // sent back to the desktop
     static uint focus;                              // one shown big (0 = all)
+    static bool full;                               // that one covers the whole page (from the sidebar)
+    static Control? bar;
+    static readonly Dictionary<uint, string> tileSig = new(); // a tile is only rebuilt when this changes
+    /// the open Roblox windows (for the sidebar's list under Instances)
+    public static List<Proc> Listed => procs;
+    public static uint FullPid => full ? focus : 0;
+    public static event Action? ListChanged;
+    static string sideSig = "";
+    static string GridKind => Prefs.Data.Str("instanceGrid") is { Length: > 0 } g ? g : "auto";
     static Control? root; static WrapPanel? grid; static ScrollViewer? scroll; static TextBlock? count;
     static readonly Dictionary<uint, (Border tile, Border slot, Action<Proc> update)> tiles = new();
     static DispatcherTimer? refresh, report; static bool away;
@@ -42,26 +51,46 @@ public static class Instances {
         KeepLook();
         var reset = BarBtn("Reset sizes", "Back to three to a row", () => { Prefs.Set("instanceSizes", new JsonObject()); Layout(); });
         var all = BarBtn("Back to the desktop", "Put every Roblox window back", () => { foreach (var p in procs) outside.Add(p.Pid); Draw(); });
-        var bar = U.Row(10, U.T("Instances", 16, bold: true), count, new Panel().Star(), keep, reset, all);
+        // how the tiles are laid out
+        string[] kinds = { "auto", "1", "2", "3", "4", "fit" };
+        string Label(string k) => k switch { "auto" => "Auto", "fit" => "Fit to page", "1" => "1 per row", _ => k + " per row" };
+        Border? gridBtn = null;
+        void GridLook() { if (gridBtn!.Child is StackPanel sp && sp.Children.LastOrDefault() is TextBlock t) t.Text = Label(GridKind); }
+        gridBtn = U.Btn("Auto", () => Menu.Show(gridBtn!, kinds.Select(Label).ToList(), new[] { Label(GridKind) }, pick => {
+            Prefs.Set("instanceGrid", kinds.First(k => Label(k) == pick));
+            if (GridKind != "auto") Prefs.Set("instanceSizes", new JsonObject()); // a set layout replaces sizes dragged by hand
+            GridLook(); Draw(); return null;
+        }), height: 30, icon: "layout-grid", tip: "Layout: how many to a row, or all fitted on the page");
+        GridLook();
+        bar = U.Row(10, U.T("Instances", 16, bold: true), count, new Panel().Star(), gridBtn, keep, reset, all);
+        bar.IsVisible = !full;
         grid = new WrapPanel();
         scroll = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         scroll.SizeChanged += (_, _) => Layout();
         scroll.ScrollChanged += (_, _) => Report(); // the Roblox windows follow the scrolling straight away
-        var dock = new DockPanel(); DockPanel.SetDock(bar, Dock.Top); bar.Margin = new Thickness(0, 0, 0, 10);
+        var dock = new DockPanel(); DockPanel.SetDock(bar!, Dock.Top); bar!.Margin = new Thickness(0, 0, 0, 10);
         dock.Children.Add(bar); dock.Children.Add(scroll);
         root = dock;
         Draw(); Refresh();
         return root;
     }
 
+    /// from the sidebar: one Roblox over the whole page (pid), or every one in the grid (0)
+    public static void Show(uint pid) {
+        focus = pid; full = pid != 0;
+        W.FullContent(full);
+        if (bar != null) bar.IsVisible = !full;
+        if (root != null) { Draw(); Report(); }
+    }
+
     /// another tab: with Keep Docked they stay in the app out of sight, otherwise back to the desktop
     public static void Leave() {
         if (root == null || away) return;
-        refresh?.Stop(); ClosePopup();
+        refresh?.Stop(); ClosePopup(); W.FullContent(false);
         if (KeepDocked) { away = true; return; } // report keeps sending "hold"
         report?.Stop();
         Docking.Set(new Docking.Layout(false, false, false, new(), new()));
-        root = null; grid = null; tiles.Clear(); procs = new();
+        root = null; grid = null; tiles.Clear(); tileSig.Clear(); procs = new(); full = false; focus = 0; ListChanged?.Invoke();
     }
 
     static void Refresh() {
@@ -69,11 +98,14 @@ public static class Instances {
             list = list.Where(p => p.HasWindow || p.Headless).ToList(); // not ones left in the tray with no window
             string Sig(List<Proc> l) => string.Join(",", l.Select(p => $"{p.Pid}:{(p.Headless ? 1 : 0)}:{p.UserId}"));
             outside.RemoveWhere(pid => !list.Any(p => p.Pid == pid));
-            if (focus != 0 && !list.Any(p => p.Pid == focus)) focus = 0;
+            if (focus != 0 && !list.Any(p => p.Pid == focus)) { focus = 0; if (full) { full = false; W.FullContent(false); if (bar != null) bar.IsVisible = true; } }
             bool changed = Sig(list) != Sig(procs);
             procs = list;
             if (changed) Draw(); else foreach (var p in list) if (tiles.TryGetValue(p.Pid, out var t)) t.update(p);
             if (count != null) count.Text = list.Count == 1 ? "1 open" : list.Count + " open";
+            if (full && focus == 0) Show(0);
+            var ss = string.Join(",", list.Select(p => $"{p.Pid}:{p.Display}:{p.Name}:{p.UserId}"));
+            if (ss != sideSig) { sideSig = ss; ListChanged?.Invoke(); }
         });
     }
 
@@ -86,13 +118,21 @@ public static class Instances {
 
     static void Draw() {
         if (grid == null) return;
-        grid.Children.Clear(); tiles.Clear();
         var list = procs.Where(p => focus == 0 || p.Pid == focus).ToList();
         if (list.Count == 0) {
+            grid.Children.Clear(); tiles.Clear(); tileSig.Clear();
             var e = U.T("No Roblox windows open. Launch games from Settings > Games, and each one shows up here.", 13, .5, wrap: true);
             e.Margin = new Thickness(40); e.TextAlignment = TextAlignment.Center; e.Width = 600; grid.Children.Add(e); return;
         }
-        foreach (var p in list) grid.Children.Add(Tile(p));
+        // tiles that didn't change are kept as they are (no rebuilding, no fetching the picture again)
+        var want = new List<Control>();
+        foreach (var p in list) {
+            var sig = $"{p.Headless}|{p.UserId}|{outside.Contains(p.Pid)}|{focus}|{full}|{procs.Count > 1}";
+            if (tiles.TryGetValue(p.Pid, out var t) && tileSig.GetValueOrDefault(p.Pid) == sig) { t.update(p); want.Add(t.tile); continue; }
+            want.Add(Tile(p)); tileSig[p.Pid] = sig;
+        }
+        foreach (var pid in tiles.Keys.Where(k => !list.Any(p => p.Pid == k)).ToList()) { tiles.Remove(pid); tileSig.Remove(pid); }
+        if (!grid.Children.SequenceEqual(want)) { grid.Children.Clear(); foreach (var c in want) grid.Children.Add(c); }
         Layout();
     }
 
@@ -130,6 +170,7 @@ public static class Instances {
         slot.Child = inside;
         var body = new DockPanel(); DockPanel.SetDock(head, Dock.Top); body.Children.Add(head); body.Children.Add(slot);
         var tile = U.Box(body, "Main", "Out", 12); tile.Margin = new Thickness(0, 0, Gap, Gap); tile.Tag = KeyOf(p);
+        if (full) { head.IsVisible = false; slot.Margin = default; slot.CornerRadius = default; tile.Margin = default; tile.CornerRadius = default; tile.BorderThickness = default; tile.Padding = default; }
         void Update(Proc q) {
             nm.Text = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Finding account…");
             sub.Text = string.Join(" · ", new[] { q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
@@ -139,7 +180,7 @@ public static class Instances {
             tile.Edge(q.Focused ? "Acc" : "Out");
         }
         Update(p);
-        if (focus == 0) Resizable(tile);
+        if (focus == 0 && GridKind == "auto") Resizable(tile);
         tiles[p.Pid] = (tile, slot, Update);
         return tile;
     }
@@ -175,11 +216,28 @@ public static class Instances {
         if (grid == null || scroll == null) return;
         double W0 = scroll.Bounds.Width - 2;
         if (W0 <= 0) return;
-        if (focus != 0) { foreach (var (_, t) in tiles) { t.tile.Width = W0 - Gap; t.tile.Height = Math.Max(200, scroll.Bounds.Height - Gap - 2); } return; }
-        int cols = W0 >= 3 * 300 + 3 * Gap ? 3 : W0 >= 2 * 280 + 2 * Gap ? 2 : 1;
+        double H0 = scroll.Bounds.Height - 2;
+        if (full) { foreach (var (_, t) in tiles) { t.tile.Width = W0 + 2; t.tile.Height = H0 + 2; } return; }
+        if (focus != 0) { foreach (var (_, t) in tiles) { t.tile.Width = W0 - Gap; t.tile.Height = Math.Max(200, H0 - Gap); } return; }
+        int n = Math.Max(1, tiles.Count);
+        if (GridKind == "fit") {
+            // every one on the page with no scrolling: the column count that gives the biggest picture
+            int bestC = 1; double best = 0;
+            for (int c = 1; c <= n; c++) {
+                int r = (int)Math.Ceiling(n / (double)c);
+                double cw = (W0 - Gap * c) / c, ch = (H0 - Gap * r) / r;
+                double pic = Math.Min(cw - Pad * 2, (ch - Head - Pad) * 16 / 9);
+                if (pic > best) { best = pic; bestC = c; }
+            }
+            int rows = (int)Math.Ceiling(n / (double)bestC);
+            double fw = Math.Floor((W0 - Gap * bestC) / bestC), fh = Math.Max(140, Math.Floor((H0 - Gap * rows) / rows));
+            foreach (var (_, t) in tiles) { t.tile.Width = fw; t.tile.Height = fh; }
+            return;
+        }
+        int cols = GridKind is "1" or "2" or "3" or "4" ? int.Parse(GridKind) : W0 >= 3 * 300 + 3 * Gap ? 3 : W0 >= 2 * 280 + 2 * Gap ? 2 : 1;
         double w = Math.Floor((W0 - Gap * cols) / cols), h = Math.Round((w - Pad * 2) * 9 / 16) + Head + Pad;
         foreach (var (_, t) in tiles) {
-            var sz = Sizes[(string)t.tile.Tag!] as JsonObject;
+            var sz = GridKind == "auto" ? Sizes[(string)t.tile.Tag!] as JsonObject : null;
             t.tile.Width = Math.Min(sz != null ? sz.Num("w") : w, W0 - Gap); t.tile.Height = sz != null ? sz.Num("h") : h;
         }
     }
@@ -206,9 +264,11 @@ public static class Instances {
         if (focus != 0) foreach (var p in procs) if (p.Pid != focus && !outside.Contains(p.Pid) && !p.Headless) slots.Add(new Docking.Slot(p.Pid, 0, 0, 0, 0, Hide: true));
         // the app's pop-ups over the tiles: the Roblox windows get a hole there
         var holes = new List<(int, int, int, int)>();
-        foreach (var c in new Control?[] { popup?.Child, Notifications.PanelIfOpen }) {
-            if (c == null || !c.IsVisible || c.TranslatePoint(new Point(0, 0), W) is not { } p0) continue;
-            holes.Add(((int)(p0.X * k), (int)(p0.Y * k), (int)(c.Bounds.Width * k), (int)(c.Bounds.Height * k)));
+        foreach (var c in new Control?[] { popup?.Child, Notifications.PanelIfOpen, Menu.OpenChild }) {
+            if (c == null || !c.IsVisible) continue;
+            var p0 = c.TranslatePoint(new Point(0, 0), W) ?? (TopLevel.GetTopLevel(c) != null ? W.PointToClient(c.PointToScreen(new Point(0, 0))) : (Point?)null);
+            if (p0 == null) continue;
+            holes.Add(((int)(p0.Value.X * k), (int)(p0.Value.Y * k), (int)(c.Bounds.Width * k), (int)(c.Bounds.Height * k)));
         }
         Docking.Set(new Docking.Layout(true, parked, false, slots, holes));
     }

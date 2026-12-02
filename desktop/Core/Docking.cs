@@ -27,7 +27,8 @@ public static class Docking {
     const long WsCaption = 0x00C00000, WsThickFrame = 0x00040000, WsMaximize = 0x01000000, WsPopup = 0x80000000;
     const long WsExToolWindow = 0x80, WsExAppWindow = 0x40000;
     const int GwlStyle = -16, GwlExStyle = -20;
-    const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, FrameChanged = 0x20, NoOwnerZ = 0x200;
+    const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, FrameChanged = 0x20, NoOwnerZ = 0x200, Async = 0x4000;
+    const int GwlpOwner = -8;
     static readonly IntPtr Topmost = new(-1), NotTopmost = new(-2);
 
     public struct R { [JsonPropertyName("L")] public int L { get; set; } [JsonPropertyName("T")] public int T { get; set; } [JsonPropertyName("R")] public int Rt { get; set; } [JsonPropertyName("B")] public int B { get; set; } }
@@ -39,6 +40,7 @@ public static class Docking {
         [JsonPropertyName("wasMax")] public bool WasMax { get; set; }
         [JsonIgnore] public (int x, int y, int w, int h) Last = (int.MinValue, 0, 0, 0);
         [JsonIgnore] public string Region = "";
+        [JsonIgnore] public (int x, int y)? Offset; // where it sits in the app (client pixels), while shown
     }
 
     /// what the Instances page wants: each tile in the app window's client pixels
@@ -50,7 +52,7 @@ public static class Docking {
     static Layout layout = new(false, false, false, new(), new());
     static DateTime seen;
     static Thread? loop;
-    static IntPtr zmode;
+    static readonly AutoResetEvent wake = new(false);
     public static IntPtr AppWindow; // the app's own window (set by the window when it opens)
     static string SavePath => Paths.File("docked.json");
 
@@ -62,12 +64,12 @@ public static class Docking {
         bool start;
         lock (mu) { layout = l; seen = DateTime.UtcNow; start = l.On && loop == null; }
         if (start) { loop = new Thread(Loop) { IsBackground = true, Name = "dock" }; loop.Start(); }
-        if (!l.On) UndockAll();
+        if (!l.On) UndockAll(); else wake.Set(); // placed right away (scrolling, resizing), not on the next round
     }
 
     static void Loop() {
         while (true) {
-            Thread.Sleep(30);
+            wake.WaitOne(60);
             Layout l; bool stale;
             lock (mu) { l = layout; stale = DateTime.UtcNow - seen > TimeSpan.FromSeconds(3) && !l.Parked; }
             if (!l.On || stale) { lock (mu) { loop = null; layout = layout with { On = false }; } UndockAll(); return; }
@@ -114,6 +116,8 @@ public static class Docking {
         ShowWindow(h, 0);
         SetWindowLongPtrW(h, GwlStyle, (IntPtr)((style & ~(WsCaption | WsThickFrame | WsMaximize)) | WsPopup));
         SetWindowLongPtrW(h, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
+        // owned by the app's window: always just above it, and under any other app's window that's in front of it
+        SetWindowLongPtrW(h, GwlpOwner, AppWindow);
         ShowWindow(h, 4); // SW_SHOWNOACTIVATE
         SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged);
         return d;
@@ -121,6 +125,7 @@ public static class Docking {
     static void PutBack(Docked d) {
         var h = (IntPtr)d.Hwnd;
         SetWindowRgn(h, IntPtr.Zero, true);
+        SetWindowLongPtrW(h, GwlpOwner, IntPtr.Zero);
         SetWindowPos(h, NotTopmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
         ShowWindow(h, 0);
         SetWindowLongPtrW(h, GwlStyle, (IntPtr)(d.Style & ~WsMaximize));
@@ -133,7 +138,7 @@ public static class Docking {
     public static void UndockAll() {
         if (!OperatingSystem.IsWindows()) return;
         Dictionary<uint, Docked> list;
-        lock (mu) { zmode = IntPtr.Zero; list = new(docked); docked.Clear(); Save(); }
+        lock (mu) { list = new(docked); docked.Clear(); Save(); }
         foreach (var (pid, d) in list) if (IsWindow((IntPtr)d.Hwnd) && Win32.Pid((IntPtr)d.Hwnd) == pid) PutBack(d);
     }
 
@@ -161,10 +166,15 @@ public static class Docking {
                 lock (mu) { docked[pid] = d; Save(); }
             }
             var hw = (IntPtr)d.Hwnd; hwnds.Add(hw);
+            if (GetWindowLongPtrW(hw, GwlpOwner) != app) SetWindowLongPtrW(hw, GwlpOwner, app); // (kept docked over a restart)
             (int x, int y, int w, int h) r;
             if (parked || s.Hide) { int w = d.Last.w > 0 ? d.Last.w : 640, h = d.Last.h > 0 ? d.Last.h : 360; r = (-32000, -32000, w, h); }
             else r = (o.X + s.X, o.Y + s.Y, s.W, s.H);
-            if (r != d.Last) { d.Last = r; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ); }
+            lock (mu) {
+                d.Offset = parked || s.Hide ? null : (s.X, s.Y);
+                // (asynchronous: the app never waits on a busy Roblox)
+                if (r != d.Last) { d.Last = r; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async); }
+            }
             // the part that shows: clipped to the scroll area, with holes where the app's pop-ups are
             (int l, int t, int r, int b) keep = default; var holes = new List<(int l, int t, int r, int b)>();
             if (!parked && !s.Hide) {
@@ -187,17 +197,25 @@ public static class Docking {
                 }
             }
         }
-        // on top while you're using the app (or one of them); otherwise just under what you're using
-        if (!parked && hwnds.Count > 0) {
-            var fg = Win32.GetForegroundWindow();
-            bool ours = fg == app || hwnds.Contains(fg);
-            if (ours) {
-                if (zmode != (IntPtr)1 || !hwnds.All(IsTop)) { foreach (var h in hwnds) SetWindowPos(h, Topmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate); zmode = (IntPtr)1; }
-            } else if (fg != IntPtr.Zero && !IsTop(fg) && zmode != fg) {
-                foreach (var h in hwnds) SetWindowPos(h, fg, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
-                zmode = fg;
-            }
+    }
+
+    /// the app's window is moving: its Roblox windows go with it in the same moment (called from the
+    /// window's own messages, with where its client area is about to be)
+    public static void Follow(int clientX, int clientY) {
+        lock (mu) foreach (var d in docked.Values) {
+            if (d.Offset is not { } o) continue;
+            int x = clientX + o.x, y = clientY + o.y;
+            if (d.Last.x == x && d.Last.y == y) continue;
+            d.Last = (x, y, d.Last.w, d.Last.h);
+            SetWindowPos((IntPtr)d.Hwnd, IntPtr.Zero, x, y, 0, 0, NoSize | NoZOrder | NoActivate | NoOwnerZ | Async);
         }
     }
-    static bool IsTop(IntPtr h) => ((long)GetWindowLongPtrW(h, GwlExStyle) & 0x8) != 0;
+    /// WM_MOVING / WM_WINDOWPOSCHANGED of the app's window
+    public static void OnAppMessage(IntPtr hwnd, uint msg, IntPtr lParam) {
+        if (msg == 0x0216) { // moving: lParam is the window's new rectangle
+            var nr = Marshal.PtrToStructure<Win32.Rect>(lParam);
+            GetWindowRect(hwnd, out var wr); var o = new Pt(); ClientToScreen(hwnd, ref o);
+            Follow(nr.L + (o.X - wr.L), nr.T + (o.Y - wr.T));
+        } else if (msg == 0x0047) { var o = new Pt(); ClientToScreen(hwnd, ref o); Follow(o.X, o.Y); }
+    }
 }

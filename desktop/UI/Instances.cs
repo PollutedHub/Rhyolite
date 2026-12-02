@@ -32,16 +32,21 @@ public static class Instances {
         count = U.T("", 12, .5);
         Border BarBtn(string t, string tip, Action a, bool on = false) { var b = U.Btn(t, a, height: 30, tip: tip); if (on) b.Edge("Acc"); return b; }
         Border? keep = null;
+        // stays highlighted while it's on
+        void KeepLook() { bool on = KeepDocked; keep!.Edge(on ? "Acc" : "Out"); if (on) keep.Bg("AccSoft"); else keep.Bg("Main"); if (keep.Child is TextBlock kt) kt.Fg(on ? "Acc" : "Font"); }
         keep = BarBtn("Keep Docked", "Leave them in the app (out of sight) when you go to another tab, instead of back to the desktop", () => {
-            var on = !KeepDocked; Prefs.Set("keepDocked", on); keep!.Edge(on ? "Acc" : "Out");
+            var on = !KeepDocked; Prefs.Set("keepDocked", on); KeepLook();
             W.Toast(on ? "They stay in the app when you switch tabs" : "They go back to the desktop when you switch tabs");
-        }, KeepDocked);
+        });
+        keep.PointerExited += (_, _) => KeepLook(); // (after the button's own hover look)
+        KeepLook();
         var reset = BarBtn("Reset sizes", "Back to three to a row", () => { Prefs.Set("instanceSizes", new JsonObject()); Layout(); });
         var all = BarBtn("Back to the desktop", "Put every Roblox window back", () => { foreach (var p in procs) outside.Add(p.Pid); Draw(); });
         var bar = U.Row(10, U.T("Instances", 16, bold: true), count, new Panel().Star(), keep, reset, all);
         grid = new WrapPanel();
         scroll = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         scroll.SizeChanged += (_, _) => Layout();
+        scroll.ScrollChanged += (_, _) => Report(); // the Roblox windows follow the scrolling straight away
         var dock = new DockPanel(); DockPanel.SetDock(bar, Dock.Top); bar.Margin = new Thickness(0, 0, 0, 10);
         dock.Children.Add(bar); dock.Children.Add(scroll);
         root = dock;

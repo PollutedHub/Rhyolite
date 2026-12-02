@@ -23,7 +23,12 @@ pub() { # rid -> $TMP/<rid>/
     -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$TMP/$1" >/dev/null
 }
 
-pub win-x64
+# Windows: the program's icon and name (Task Manager, Explorer) go into the host first, since the SDK
+# only does that itself when building on Windows
+HOST=$(find "$HOME/.nuget/packages/microsoft.netcore.app.host.win-x64" -name singlefilehost.exe | sort -V | tail -1)
+python3 windows/set_resources.py "$HOST" "$TMP/singlefilehost.exe" Assets/logo.ico "$VERSION" Rhyolite
+dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:SingleFileHostSourcePath="$TMP/singlefilehost.exe" -o "$TMP/win-x64" >/dev/null
 cp "$TMP/win-x64/RhyoliteLoader.exe" dist/RhyoliteLoader.exe
 
 # Linux: the program (and any libraries next to it) in a .tar.gz

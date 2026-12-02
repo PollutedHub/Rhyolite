@@ -9,6 +9,9 @@
     <AssemblyName>RhyoliteLoader</AssemblyName>
     <RootNamespace>Rhyolite</RootNamespace>
     <ApplicationIcon>Assets/logo.ico</ApplicationIcon>
+    <AssemblyTitle>Rhyolite</AssemblyTitle>
+    <Product>Rhyolite</Product>
+    <Company>PollutedHub</Company>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <InvariantGlobalization>true</InvariantGlobalization>

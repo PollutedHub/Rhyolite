@@ -1,10 +1,10 @@
 {
-  "version": "2.0.20",
-  "notes": "Music player: drag-to-seek bar with elapsed/remaining time, blurred cover background. Seeking works on Windows, Mac (Spotify + Apple Music) and Linux (playerctl).",
+  "version": "2.0.21",
+  "notes": "Add Roblox sign-in works with Safari on Mac now too (via safaridriver), not just Chrome/Edge/Brave",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/03728f90636c342647445a64927bb5916eecfe94/desktop/dist/u-f607fd56efc3-RhyoliteLoader.exe", "sha256": "f607fd56efc3b98bd51d14b3839cab9e1d16a92735e2c49086345e36ddac4f9a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/03728f90636c342647445a64927bb5916eecfe94/desktop/dist/u-9dbef9266097-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9dbef92660972b03ded327399ccfe0307f055871e3cc88ea66c038a7c57b7b9c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/03728f90636c342647445a64927bb5916eecfe94/desktop/dist/u-e0ff77fb9525-RhyoliteLoader-macOS-Intel.zip", "sha256": "e0ff77fb9525e36812229a8aee402c48cbb28cd358bb8d61940f5d1931913276", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db491c58e5c086ed2e21833ee7d90bdd13d368e9/desktop/dist/u-3481375589fa-RhyoliteLoader.exe", "sha256": "3481375589fa420820553e7af531b406764f87cdf11f2379a78d98035c2ec86a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db491c58e5c086ed2e21833ee7d90bdd13d368e9/desktop/dist/u-5413582eba4e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5413582eba4e336010bda3ea680a5fb9b34fe178e67db90da31982ada78302df", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db491c58e5c086ed2e21833ee7d90bdd13d368e9/desktop/dist/u-d4eb4c52809f-RhyoliteLoader-macOS-Intel.zip", "sha256": "d4eb4c52809f0cd00432a0debe9166023c127548cf5b254cdb06e18a3424fa6e", "kind": "zip" }
   }
 }

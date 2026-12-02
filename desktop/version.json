@@ -3,8 +3,8 @@
   "notes": "Account launcher: Installation > Accounts. Sign in once, save accounts, start Roblox as any of them",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-caa4c738f52b-RhyoliteLoader.exe", "sha256": "caa4c738f52b0cc7e738c79a56f43d1b9e3cb998841119ebe5e73b361890ab3c", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c3268c9357fb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c3268c9357fb15c13516a3559256d0881863c55bacc4a82b0d4b439edec71efe", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-805851489961-RhyoliteLoader-macOS-Intel.zip", "sha256": "80585148996135962aaedf3c210c0cd1684026672c880be5a3b0f0d2a6a1afac", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/237d34fda22a3cf9b4bb4e12ec307d53e2eb313c/desktop/dist/u-caa4c738f52b-RhyoliteLoader.exe", "sha256": "caa4c738f52b0cc7e738c79a56f43d1b9e3cb998841119ebe5e73b361890ab3c", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/237d34fda22a3cf9b4bb4e12ec307d53e2eb313c/desktop/dist/u-c3268c9357fb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c3268c9357fb15c13516a3559256d0881863c55bacc4a82b0d4b439edec71efe", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/237d34fda22a3cf9b4bb4e12ec307d53e2eb313c/desktop/dist/u-805851489961-RhyoliteLoader-macOS-Intel.zip", "sha256": "80585148996135962aaedf3c210c0cd1684026672c880be5a3b0f0d2a6a1afac", "kind": "zip" }
   }
 }

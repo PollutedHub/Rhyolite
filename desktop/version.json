@@ -3,8 +3,8 @@
   "notes": "Music player above Load UI, live FPS cap in Limits, Limits fits the window, allowed fast flags in Game settings",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d206699e74c7-RhyoliteLoader.exe", "sha256": "d206699e74c76db6010e8440873750a72b071ee06f0885fda7975565c8cfc421", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-563fa19e089b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "563fa19e089bf43ffca484f376d2910eda01b9051e54ab288e5c57e0b37e5d79", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-414e522c2fe6-RhyoliteLoader-macOS-Intel.zip", "sha256": "414e522c2fe6da0fa57a8c5f2c2930458717cb2e641067dbc2c0bae07bbbea81", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/14ec186ca8fe7f4f833a8d8f7ed04591a051557d/desktop/dist/u-d206699e74c7-RhyoliteLoader.exe", "sha256": "d206699e74c76db6010e8440873750a72b071ee06f0885fda7975565c8cfc421", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/14ec186ca8fe7f4f833a8d8f7ed04591a051557d/desktop/dist/u-563fa19e089b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "563fa19e089bf43ffca484f376d2910eda01b9051e54ab288e5c57e0b37e5d79", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/14ec186ca8fe7f4f833a8d8f7ed04591a051557d/desktop/dist/u-414e522c2fe6-RhyoliteLoader-macOS-Intel.zip", "sha256": "414e522c2fe6da0fa57a8c5f2c2930458717cb2e641067dbc2c0bae07bbbea81", "kind": "zip" }
   }
 }

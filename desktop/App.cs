@@ -40,8 +40,11 @@ public class App : Application {
             } else {
                 Core.Manager.Start();
                 Core.Lan.StartFromSaved();
+                Core.Alerts.Start();
+                Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
                 d.MainWindow = new MainWindow();
-                d.Exit += (_, _) => Core.Server.Stop();
+                d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
+                d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
             }
             if (Program.Testing) TestHooks.Attach((MainWindow?)(d.MainWindow as MainWindow));
         }

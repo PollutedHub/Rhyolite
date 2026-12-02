@@ -68,7 +68,10 @@ public sealed class MainWindow : Window {
         libs.SelectionChanged += (_, _) => { if (!fillingLibs && libs.SelectedItem is ComboBoxItem it && it.Tag is long id) Send(new JsonObject { ["type"] = "select", ["id"] = id }); };
         libs.Margin = new Thickness(8, 0, 0, 0); Grid.SetColumn(libs, 1); top.Children.Add(libs);
         void Add(int col, Control c) { c.Margin = new Thickness(8, 0, 0, 0); Grid.SetColumn(c, col); top.Children.Add(c); }
-        Add(2, U.Pill(Icons.Make("bell", 16, "Font"), () => Toast("Notifications come in a later stage"), "Notifications"));
+        var bell = U.Pill(new Panel { Children = { Icons.Make("bell", 16, "Font"), Notifications.Badge } }, Notifications.Toggle, "Notifications");
+        Notifications.Badge.Margin = new Thickness(0, -2, -6, 0);
+        Notifications.BellPill = bell; Notifications.Init();
+        Add(2, bell);
         Add(3, U.Pill(Icons.Make("file-code", 16, "Font"), () => { S.View = S.View == "editor" ? Back() : "editor"; RenderAll(); }, "Script editor: write Luau and execute it on a linked device"));
         showSw = new SwitchView();
         showPill = U.Pill(U.H(8, U.T("In game", 13), showSw), () => { S.Shown = !S.Shown; showSw.On = S.Shown; Send(new JsonObject { ["type"] = "showInGame", ["shown"] = S.Shown }); }, "Show or hide the UI inside Roblox");
@@ -161,7 +164,7 @@ public sealed class MainWindow : Window {
                 break;
             case "hint": Toast(m.Str("text")); break;
             case "version": S.Version = m.Str("version"); verText.Text = "v" + S.Version; S.Features = m.Obj("features").DeepClone() as JsonObject ?? new(); break;
-            case "alert": Toast(m.Str("title") + (m.Str("text") is { Length: > 0 } t ? " · " + t : "")); break;
+            case "alert": Notifications.Alert(m); break;
             case "devices": S.Devices = Hub.Instance.Devices; S.LanOn = m.Bool("lan"); break;
             case "run":
                 SetRun(m.Bool("ok") ? (m.Bool("pending") ? "busy" : "ok") : "err", m.Str("text"));
@@ -218,7 +221,7 @@ public sealed class MainWindow : Window {
 
     void RenderSide() {
         sideTabs.Children.Clear();
-        if (S.F("dock") || Paths.IsWindows) sideTabs.Children.Add(SideTab("layout-grid", "Instances", S.View == "robloxes", () => { S.View = "robloxes"; RenderAll(); }));
+        if (S.F("dock")) sideTabs.Children.Add(SideTab("layout-grid", "Instances", S.View == "robloxes", () => { S.View = "robloxes"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
         title.Text = uiTitle != "" ? uiTitle : "RhyoliteLoader";
@@ -239,8 +242,10 @@ public sealed class MainWindow : Window {
 
     public void RenderContent() {
         S.Updaters.Clear(); Menu.Close();
+        if (S.View != "robloxes") Instances.Leave();
         content.Child = S.View switch {
-            "robloxes" => Placeholder("Instances", "layout-grid", "Your Roblox windows, docked here, come in stage 4 of the new app."),
+            "robloxes" when OperatingSystem.IsWindows() || S.F("dock") => Instances.Render(),
+            "robloxes" => Placeholder("Instances", "layout-grid", "Docking Roblox windows into the app works on Windows."),
             "builder" => Placeholder("UI Builder", "layout-template", "The UI Builder comes in stage 5 of the new app."),
             "editor" => Placeholder("Script editor", "file-code", "The script editor comes in stage 5 of the new app."),
             "player" => PlayerPage(),

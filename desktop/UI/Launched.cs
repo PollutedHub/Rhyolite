@@ -165,6 +165,9 @@ public static class Launched {
     }
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+    /// the limiter and auto clear for one Roblox (the Instances page shows them in a pop-up)
+    public static Control Limits(Proc p) { var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p); return U.V(10, auto, panel); }
+
     /// a slider that calls input while dragging and change when let go
     public static Slider Range(double min, double max, double step, double value, Action<double> input, Action<double> change) {
         var s = new Slider { Minimum = min, Maximum = max, SmallChange = step, LargeChange = step, TickFrequency = step, IsSnapToTickEnabled = true, Value = value, Margin = new Thickness(0, -8) };

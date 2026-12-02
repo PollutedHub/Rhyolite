@@ -129,6 +129,7 @@ public static class Games {
 
     /* ---------- launching (the screen while Roblox opens) ---------- */
     static int token;
+    public static bool Busy; // the launching screen is up (docked Roblox windows step aside)
     public static void Start(long place, string job, string link, GameInfo? info = null) {
         int me = ++token;
         var name = new TextBlock(); var stat = U.T("Opening Roblox...", 13, .8); var time = U.T("0:00", 13, .8);
@@ -160,7 +161,7 @@ public static class Games {
             if (text != null) stat.Text = text;
         }
         Border? overlay = null;
-        void End() { if (overlay != null) { overlay.IsVisible = false; (overlay.Parent as Panel)?.Children.Remove(overlay); } }
+        void End() { Busy = false; if (overlay != null) { overlay.IsVisible = false; (overlay.Parent as Panel)?.Children.Remove(overlay); } }
         var hide = U.Btn("Hide", () => { token++; End(); }, height: 30); hide.HorizontalAlignment = HorizontalAlignment.Center; hide.Padding = new Thickness(18, 0);
         var title = U.T("LAUNCHING", 12, .6); title.HorizontalAlignment = HorizontalAlignment.Center;
         var statRow = U.H(6, stat, U.T("·", 13, .6), time); statRow.HorizontalAlignment = HorizontalAlignment.Center;
@@ -168,7 +169,7 @@ public static class Games {
         var col = U.V(14, icon, title, name, steps, bar, statRow, hide); col.HorizontalAlignment = HorizontalAlignment.Center; col.VerticalAlignment = VerticalAlignment.Center;
         var layer = new Panel { Children = { bg, col } }; layer.Bg("Bg");
         overlay = new Border { Child = layer, ClipToBounds = true };
-        W.AddOverlay(overlay);
+        W.AddOverlay(overlay); Busy = true;
         Stage(0);
         var started = DateTime.UtcNow;
         var clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };

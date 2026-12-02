@@ -1,0 +1,203 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+namespace Rhyolite.Core;
+
+/// Instances (Windows): Roblox's own windows placed inside the app's page. Each one loses its title
+/// bar and taskbar button, sits exactly over its tile (following the app as it moves), is cut to
+/// the part you can see, and gets holes where the app's pop-ups are. Undocked, everything is put
+/// back as it was.
+public static class Docking {
+    [DllImport("user32")] static extern IntPtr GetWindowLongPtrW(IntPtr h, int i);
+    [DllImport("user32")] static extern IntPtr SetWindowLongPtrW(IntPtr h, int i, IntPtr v);
+    [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+    [DllImport("user32")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Win32.Rect r);
+    [DllImport("user32")] static extern bool GetClientRect(IntPtr h, out Win32.Rect r);
+    [DllImport("user32")] static extern bool ClientToScreen(IntPtr h, ref Pt p);
+    [DllImport("user32")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+    [DllImport("gdi32")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+    [DllImport("gdi32")] static extern int CombineRgn(IntPtr dst, IntPtr a, IntPtr b, int mode);
+    [DllImport("gdi32")] static extern bool DeleteObject(IntPtr o);
+    [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
+
+    const long WsCaption = 0x00C00000, WsThickFrame = 0x00040000, WsMaximize = 0x01000000, WsPopup = 0x80000000;
+    const long WsExToolWindow = 0x80, WsExAppWindow = 0x40000;
+    const int GwlStyle = -16, GwlExStyle = -20;
+    const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, FrameChanged = 0x20, NoOwnerZ = 0x200;
+    static readonly IntPtr Topmost = new(-1), NotTopmost = new(-2);
+
+    public struct R { [JsonPropertyName("L")] public int L { get; set; } [JsonPropertyName("T")] public int T { get; set; } [JsonPropertyName("R")] public int Rt { get; set; } [JsonPropertyName("B")] public int B { get; set; } }
+    sealed class Docked {
+        [JsonPropertyName("hwnd")] public long Hwnd { get; set; }
+        [JsonPropertyName("style")] public long Style { get; set; }
+        [JsonPropertyName("ex")] public long Ex { get; set; }
+        [JsonPropertyName("rect")] public R Rect { get; set; }
+        [JsonPropertyName("wasMax")] public bool WasMax { get; set; }
+        [JsonIgnore] public (int x, int y, int w, int h) Last = (int.MinValue, 0, 0, 0);
+        [JsonIgnore] public string Region = "";
+    }
+
+    /// what the Instances page wants: each tile in the app window's client pixels
+    public sealed record Slot(uint Pid, int X, int Y, int W, int H, bool Hide = false, (int x, int y, int w, int h)? Clip = null);
+    public sealed record Layout(bool On, bool Parked, bool Hold, List<Slot> Slots, List<(int x, int y, int w, int h)> Holes);
+
+    static readonly object mu = new();
+    static readonly Dictionary<uint, Docked> docked = new();
+    static Layout layout = new(false, false, false, new(), new());
+    static DateTime seen;
+    static Thread? loop;
+    static IntPtr zmode;
+    public static IntPtr AppWindow; // the app's own window (set by the window when it opens)
+    static string SavePath => Paths.File("docked.json");
+
+    public static List<uint> DockedPids { get { lock (mu) return docked.Keys.ToList(); } }
+    public static bool IsDocked(uint pid) { lock (mu) return docked.ContainsKey(pid); }
+
+    public static void Set(Layout l) {
+        if (!OperatingSystem.IsWindows()) return;
+        bool start;
+        lock (mu) { layout = l; seen = DateTime.UtcNow; start = l.On && loop == null; }
+        if (start) { loop = new Thread(Loop) { IsBackground = true, Name = "dock" }; loop.Start(); }
+        if (!l.On) UndockAll();
+    }
+
+    static void Loop() {
+        while (true) {
+            Thread.Sleep(30);
+            Layout l; bool stale;
+            lock (mu) { l = layout; stale = DateTime.UtcNow - seen > TimeSpan.FromSeconds(3) && !l.Parked; }
+            if (!l.On || stale) { lock (mu) { loop = null; layout = layout with { On = false }; } UndockAll(); return; }
+            try { Tick(l); } catch { }
+        }
+    }
+
+    static void Save() {
+        try {
+            if (docked.Count == 0) { File.Delete(SavePath); return; }
+            File.WriteAllText(SavePath, JsonSerializer.Serialize(docked.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value)));
+        } catch { }
+    }
+
+    /// after the app restarted: windows it had docked go back (or, after an update with Keep Docked, stay out of sight a while)
+    public static void Restore(bool keep) {
+        if (!OperatingSystem.IsWindows()) return;
+        Dictionary<string, Docked>? saved;
+        try { saved = JsonSerializer.Deserialize<Dictionary<string, Docked>>(File.ReadAllText(SavePath)); } catch { return; }
+        if (saved == null) return;
+        foreach (var (k, d) in saved.ToList()) if (!uint.TryParse(k, out var pid) || !IsWindow((IntPtr)d.Hwnd) || Win32.Pid((IntPtr)d.Hwnd) != pid) saved.Remove(k);
+        if (keep && saved.Count > 0) {
+            lock (mu) {
+                foreach (var (k, d) in saved) {
+                    docked[uint.Parse(k)] = d;
+                    int w = d.Rect.Rt - d.Rect.L, h = d.Rect.B - d.Rect.T; if (w <= 0) (w, h) = (640, 360);
+                    d.Last = (-32000, -32000, w, h);
+                    SetWindowPos((IntPtr)d.Hwnd, IntPtr.Zero, -32000, -32000, w, h, NoZOrder | NoActivate);
+                }
+                Save();
+            }
+            Task.Run(async () => { await Task.Delay(60000); bool running; lock (mu) running = loop != null; if (!running) UndockAll(); });
+            return;
+        }
+        foreach (var d in saved.Values) PutBack(d);
+        try { File.Delete(SavePath); } catch { }
+    }
+
+    static Docked Take(IntPtr h) {
+        long style = (long)GetWindowLongPtrW(h, GwlStyle), ex = (long)GetWindowLongPtrW(h, GwlExStyle);
+        var d = new Docked { Hwnd = (long)h, Style = style, Ex = ex, WasMax = (style & WsMaximize) != 0 };
+        if (d.WasMax) ShowWindow(h, 9); // restored first, so the saved size is the normal one
+        GetWindowRect(h, out var r); d.Rect = new R { L = r.L, T = r.T, Rt = r.R, B = r.B };
+        ShowWindow(h, 0);
+        SetWindowLongPtrW(h, GwlStyle, (IntPtr)((style & ~(WsCaption | WsThickFrame | WsMaximize)) | WsPopup));
+        SetWindowLongPtrW(h, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
+        ShowWindow(h, 4); // SW_SHOWNOACTIVATE
+        SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged);
+        return d;
+    }
+    static void PutBack(Docked d) {
+        var h = (IntPtr)d.Hwnd;
+        SetWindowRgn(h, IntPtr.Zero, true);
+        SetWindowPos(h, NotTopmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
+        ShowWindow(h, 0);
+        SetWindowLongPtrW(h, GwlStyle, (IntPtr)(d.Style & ~WsMaximize));
+        SetWindowLongPtrW(h, GwlExStyle, (IntPtr)d.Ex);
+        var r = d.Rect;
+        SetWindowPos(h, IntPtr.Zero, r.L, r.T, r.Rt - r.L, r.B - r.T, NoZOrder | NoActivate | FrameChanged);
+        ShowWindow(h, 4);
+        if (d.WasMax) ShowWindow(h, 3);
+    }
+    public static void UndockAll() {
+        if (!OperatingSystem.IsWindows()) return;
+        Dictionary<uint, Docked> list;
+        lock (mu) { zmode = IntPtr.Zero; list = new(docked); docked.Clear(); Save(); }
+        foreach (var (pid, d) in list) if (IsWindow((IntPtr)d.Hwnd) && Win32.Pid((IntPtr)d.Hwnd) == pid) PutBack(d);
+    }
+
+    static void Tick(Layout l) {
+        var app = AppWindow;
+        if (app == IntPtr.Zero || !IsWindow(app)) return;
+        bool parked = l.Parked || IsIconic(app) || !IsWindowVisible(app);
+        var o = new Pt(); ClientToScreen(app, ref o);
+        var want = l.Slots.ToDictionary(s => s.Pid);
+        if (l.Hold) lock (mu) foreach (var pid in docked.Keys) want[pid] = new Slot(pid, 0, 0, 0, 0, Hide: true);
+        var gone = new List<Docked>();
+        lock (mu) foreach (var (pid, d) in docked.ToList()) {
+            bool alive = IsWindow((IntPtr)d.Hwnd);
+            if (!want.ContainsKey(pid) || !alive) { docked.Remove(pid); if (alive) gone.Add(d); }
+        }
+        foreach (var d in gone) PutBack(d);
+        var hwnds = new HashSet<IntPtr>();
+        foreach (var (pid, s) in want) {
+            Docked? d; lock (mu) docked.TryGetValue(pid, out d);
+            if (d == null) {
+                if (Manager.IsHeadless(pid)) continue;
+                var h = Win32.RobloxWindow(pid);
+                if (h == IntPtr.Zero) continue;
+                d = Take(h);
+                lock (mu) { docked[pid] = d; Save(); }
+            }
+            var hw = (IntPtr)d.Hwnd; hwnds.Add(hw);
+            (int x, int y, int w, int h) r;
+            if (parked || s.Hide) { int w = d.Last.w > 0 ? d.Last.w : 640, h = d.Last.h > 0 ? d.Last.h : 360; r = (-32000, -32000, w, h); }
+            else r = (o.X + s.X, o.Y + s.Y, s.W, s.H);
+            if (r != d.Last) { d.Last = r; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ); }
+            // the part that shows: clipped to the scroll area, with holes where the app's pop-ups are
+            (int l, int t, int r, int b) keep = default; var holes = new List<(int l, int t, int r, int b)>();
+            if (!parked && !s.Hide) {
+                keep = s.Clip is { } c ? (c.x, c.y, c.x + c.w, c.y + c.h) : (0, 0, r.w, r.h);
+                foreach (var hl in l.Holes) {
+                    var hr = (l: hl.x - s.X, t: hl.y - s.Y, r: hl.x + hl.w - s.X, b: hl.y + hl.h - s.Y);
+                    if (hr.r > keep.l && hr.l < keep.r && hr.b > keep.t && hr.t < keep.b) holes.Add(hr);
+                }
+            }
+            var sig = s.Clip != null || holes.Count > 0 ? keep + string.Join(";", holes) : "";
+            if (sig != d.Region) {
+                d.Region = sig;
+                if (sig == "") SetWindowRgn(hw, IntPtr.Zero, true);
+                else {
+                    var rgn = CreateRectRgn(keep.l, keep.t, keep.r, keep.b);
+                    if (rgn != IntPtr.Zero) {
+                        foreach (var hr in holes) { var cut = CreateRectRgn(hr.l, hr.t, hr.r, hr.b); if (cut != IntPtr.Zero) { CombineRgn(rgn, rgn, cut, 4); DeleteObject(cut); } }
+                        SetWindowRgn(hw, rgn, true); // Windows owns the region from here
+                    }
+                }
+            }
+        }
+        // on top while you're using the app (or one of them); otherwise just under what you're using
+        if (!parked && hwnds.Count > 0) {
+            var fg = Win32.GetForegroundWindow();
+            bool ours = fg == app || hwnds.Contains(fg);
+            if (ours) {
+                if (zmode != (IntPtr)1 || !hwnds.All(IsTop)) { foreach (var h in hwnds) SetWindowPos(h, Topmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate); zmode = (IntPtr)1; }
+            } else if (fg != IntPtr.Zero && !IsTop(fg) && zmode != fg) {
+                foreach (var h in hwnds) SetWindowPos(h, fg, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
+                zmode = fg;
+            }
+        }
+    }
+    static bool IsTop(IntPtr h) => ((long)GetWindowLongPtrW(h, GwlExStyle) & 0x8) != 0;
+}

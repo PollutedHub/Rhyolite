@@ -3,8 +3,8 @@
   "notes": "Account picker for Load UI and the editor, version picker on launch, Uninstall, smoother OffLoad, Instances fit small windows",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-27ee049f0f47-RhyoliteLoader.exe", "sha256": "27ee049f0f477035d3d7752ae45db98827584557463d1705b67f5b6d29bbad23", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6631a475e7d2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6631a475e7d2459b340a5e3633661206c1abed04c9e12d17bdd3058a4d45b621", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2cd65a61b466-RhyoliteLoader-macOS-Intel.zip", "sha256": "2cd65a61b466bb2cdfb889331558da4dbdec5e1662aeccb289a52d514b028fea", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/91f9b5a7cfb1796df2e36169f02c79c4cd21f344/desktop/dist/u-27ee049f0f47-RhyoliteLoader.exe", "sha256": "27ee049f0f477035d3d7752ae45db98827584557463d1705b67f5b6d29bbad23", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/91f9b5a7cfb1796df2e36169f02c79c4cd21f344/desktop/dist/u-6631a475e7d2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6631a475e7d2459b340a5e3633661206c1abed04c9e12d17bdd3058a4d45b621", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/91f9b5a7cfb1796df2e36169f02c79c4cd21f344/desktop/dist/u-2cd65a61b466-RhyoliteLoader-macOS-Intel.zip", "sha256": "2cd65a61b466bb2cdfb889331558da4dbdec5e1662aeccb289a52d514b028fea", "kind": "zip" }
   }
 }

@@ -217,6 +217,9 @@ public static class AccountLauncher {
                 found.Add(Path.Combine(d, "Brave Browser.app", "Contents", "MacOS", "Brave Browser"));
                 found.Add(Path.Combine(d, "Chromium.app", "Contents", "MacOS", "Chromium"));
             }
+            // last resort: Safari has no "--user-data-dir" of its own, so unlike the ones above this
+            // reuses the person's actual Safari session rather than a disposable one — see SignInSafari
+            found.Add("/Applications/Safari.app/Contents/MacOS/Safari");
         } else {
             foreach (var n in new[] { "google-chrome", "google-chrome-stable", "microsoft-edge", "brave-browser", "chromium", "chromium-browser" })
                 foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)) found.Add(Path.Combine(dir, n));
@@ -250,7 +253,8 @@ public static class AccountLauncher {
     /// person has signed in there (password, 2-step, captcha: all done by Roblox itself), saves the
     /// account and closes the window again.
     public static async Task<SavedAccount> SignIn(Action<string> status, CancellationToken ct) {
-        var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge or Brave found. Use \"Paste cookie\" instead");
+        var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge, Brave or Safari found. Use \"Paste cookie\" instead");
+        if (exe.EndsWith("/Safari", StringComparison.Ordinal)) return await SignInSafari(status, ct);
         int port = FreePort();
         var dir = Path.Combine(Path.GetTempPath(), "rhyolite-signin-" + Guid.NewGuid().ToString("N")[..8]);
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
@@ -275,6 +279,56 @@ public static class AccountLauncher {
         } finally {
             try { if (!proc.HasExited) proc.Kill(true); } catch { }
             _ = Task.Run(async () => { for (int i = 0; i < 5; i++) { await Task.Delay(1500); try { Directory.Delete(dir, true); return; } catch { } } });
+        }
+    }
+
+    /// Safari has no CDP and no "--user-data-dir" of its own, so it's driven through Apple's own
+    /// automation bridge (WebDriver, via safaridriver) instead, and reuses the real Safari window/session
+    /// rather than a disposable one — if the person's already signed in to Roblox in Safari this picks
+    /// that cookie up immediately, and whatever cookie Roblox sets stays in their real Safari afterward.
+    static async Task<SavedAccount> SignInSafari(Action<string> status, CancellationToken ct) {
+        int port = FreePort();
+        var psi = new ProcessStartInfo("/usr/bin/safaridriver") { UseShellExecute = false };
+        psi.ArgumentList.Add("--port"); psi.ArgumentList.Add(port.ToString());
+        using var proc = Process.Start(psi) ?? throw new Exception("Couldn't start safaridriver");
+        var baseUrl = $"http://127.0.0.1:{port}";
+        string? sid = null;
+        try {
+            await Task.Delay(400, ct); // give safaridriver a moment to start listening
+            try {
+                using var res = await Api.PostAsync($"{baseUrl}/session",
+                    new StringContent("{\"capabilities\":{\"alwaysMatch\":{\"browserName\":\"safari\"}}}", Encoding.UTF8, "application/json"), ct);
+                var body = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
+                if (!res.IsSuccessStatusCode || body?["value"]?["sessionId"] is not { } sidNode)
+                    throw new Exception("Safari refused the automation session");
+                sid = sidNode.GetValue<string>();
+            } catch (Exception e) when (e is not OperationCanceledException) {
+                throw new Exception("Safari needs \"Allow Remote Automation\" turned on once — run \"safaridriver --enable\" in Terminal (it'll ask for your Mac password), " +
+                    "or in Safari go to Settings → Advanced → turn on the Develop menu, then Develop → Allow Remote Automation. Then try again.");
+            }
+            await Api.PostAsync($"{baseUrl}/session/{sid}/url",
+                new StringContent("{\"url\":\"https://www.roblox.com/login\"}", Encoding.UTF8, "application/json"), ct);
+            status("Sign in to Roblox in the Safari window that opened");
+            var until = DateTime.UtcNow.AddMinutes(10);
+            while (DateTime.UtcNow < until) {
+                ct.ThrowIfCancellationRequested();
+                try {
+                    using var cr = await Api.GetAsync($"{baseUrl}/session/{sid}/cookie/{CookieName}", ct);
+                    if (cr.IsSuccessStatusCode) {
+                        var c = JsonNode.Parse(await cr.Content.ReadAsStringAsync(ct));
+                        if (c?["value"]?["value"]?.GetValue<string>() is { Length: > 0 } cookie && await Who(cookie, ct) is { } who) {
+                            status("Saving…");
+                            return AccountStore.Put(who.id, who.name, who.display, cookie);
+                        }
+                    }
+                } catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch { }
+                await Task.Delay(1500, ct);
+            }
+            throw new Exception("Sign-in timed out");
+        } finally {
+            if (sid != null) try { await Api.DeleteAsync($"{baseUrl}/session/{sid}", CancellationToken.None); } catch { }
+            try { if (!proc.HasExited) proc.Kill(true); } catch { }
         }
     }
 

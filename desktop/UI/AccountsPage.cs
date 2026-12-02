@@ -248,7 +248,7 @@ public static class AccountsPage {
     /// opens the sign-in window; label is shown while waiting (used by import)
     static async Task<SavedAccount?> DoSignIn(string label) {
         if (signing != null) return null;
-        if (!AccountLauncher.HasBrowser) { W.Toast("No Chrome, Edge or Brave found. Use \"or paste a cookie\""); return null; }
+        if (!AccountLauncher.HasBrowser) { W.Toast("No Chrome, Edge, Brave or Safari found. Use \"or paste a cookie\""); return null; }
         var cts = signing = new CancellationTokenSource(); status = label != "" ? label : "Opening the sign-in window…"; Redraw();
         SavedAccount? acc = null;
         try {

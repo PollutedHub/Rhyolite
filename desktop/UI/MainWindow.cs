@@ -196,7 +196,7 @@ public sealed class MainWindow : Window {
             case "hello": S.Player = m.Str("player"); S.Bridge = m.Str("bridge"); S.UserId = m.Long("userId"); UpdateConn(); break;
             case "libs":
                 S.Libs = (JsonArray)m.Arr("libs").DeepClone(); S.Selected = m.Long("selected");
-                FillLibs();
+                FillLibs(); RenderSide();
                 { var sel = S.Libs.OfType<JsonObject>().FirstOrDefault(l => l.Long("id") == S.Selected);
                   if (sel != null && sel.Str("kind") != "mirror" && S.Mode == "mirror") { S.Mode = "layout"; S.Mirror = null; RenderAll(); } }
                 if (S.Libs.Count == 0) { S.Layout = null; AutoView("loader"); RenderAll(); }
@@ -304,6 +304,40 @@ public sealed class MainWindow : Window {
         b.Click(() => { bool was = S.View == "robloxes"; S.View = "robloxes"; Instances.Show(pid); if (was) RenderSide(); else RenderAll(); });
         return b.Tip("Open " + name + " over the whole page");
     }
+    static string OffLoadName(JsonObject l) {
+        var title = l.Str("title");
+        if (Prefs.Data.Obj("offloadNames")[title] is JsonValue v && v.TryGetValue<string>(out var n) && n != "") return n;
+        var i = title.IndexOf(" · "); return U.Clean(i >= 0 ? title[(i + 3)..] : title);
+    }
+    Border OffLoadTab(JsonObject l) {
+        long id = l.Long("id");
+        bool on = S.View == "ui" && S.Mode == "mirror" && S.Selected == id;
+        var b = SideTab("app-window", OffLoadName(l), on, () => {
+            if (on) return; // (already open; also lets a double-click reach it to rename)
+            if (S.Selected != id) { S.Selected = id; Send(new JsonObject { ["type"] = "select", ["id"] = id }); }
+            S.View = "ui"; RenderAll();
+        });
+        b.DoubleTapped += (_, e) => { e.Handled = true; Rename(); };
+        // (right-click renames too)
+        b.AddHandler(PointerReleasedEvent, (_, e) => { if (e.InitialPressMouseButton == MouseButton.Right) { e.Handled = true; Rename(); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        void Rename() {
+            if (b.Child is not StackPanel sp || sp.Children.LastOrDefault() is not TextBlock label) return;
+            var box = new TextBox { Text = label.Text, MinHeight = 26, Height = 26, Padding = new Thickness(6, 2), FontSize = 13, MinWidth = 120 };
+            sp.Children[sp.Children.Count - 1] = box;
+            bool done = false;
+            void Finish(bool save) {
+                if (done) return; done = true;
+                var all = (JsonObject)Prefs.Data.Obj("offloadNames").DeepClone();
+                var name = (box.Text ?? "").Trim();
+                if (save) { if (name == "") all.Remove(l.Str("title")); else all[l.Str("title")] = name; Prefs.Set("offloadNames", all); }
+                RenderSide();
+            }
+            box.KeyDown += (_, k) => { if (k.Key == Key.Enter) Finish(true); else if (k.Key == Key.Escape) Finish(false); };
+            box.LostFocus += (_, _) => Finish(true);
+            Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); });
+        }
+        return b.Tip("Double-click (or right-click) to rename");
+    }
     public void FullContent(bool on) => content.Padding = new Thickness(on ? 0 : 8);
 
     void RenderSide() {
@@ -324,11 +358,12 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("users", "Accounts", S.View == "accounts", () => { S.View = "accounts"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
+        // each OffLoad (a UI loaded from the app) gets its own tab, so you can go back to it; double-click renames it
+        foreach (var l in S.Libs.OfType<JsonObject>().Where(l => l.Str("kind") == "mirror")) sideTabs.Children.Add(OffLoadTab(l));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
-        title.Text = uiTitle != "" ? uiTitle : "Rhyolite";
-        Title = uiTitle != "" ? uiTitle + " · Rhyolite" : "Rhyolite";
+        title.Text = "Rhyolite"; Title = "Rhyolite"; // (the app's name stays, whichever UI is open)
         // a live view gets the whole width (like the web version's full mode)
-        bool full = S.Mode == "mirror" && S.Mirror != null && S.View == "ui";
+        bool full = false; // (OffLoads keep the sidebar: each has its own tab there)
         app.ColumnDefinitions[0].Width = full ? new GridLength(0) : new GridLength(230);
         sideBox.IsVisible = ttlBox.IsVisible = !full;
         if (S.View == "player") sideTabs.Children.Add(SideTab("user", "Player", true, () => { }));

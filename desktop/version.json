@@ -1,10 +1,10 @@
 {
-  "version": "2.0.34",
-  "notes": "OffLoad keeps showing the UI after a loading screen",
+  "version": "2.0.35",
+  "notes": "OffLoads get their own sidebar tabs (rename by double-click); the app name stays Rhyolite",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d70ce458bf2014041fd12bb1ed9bdbd28181f7f2/desktop/dist/u-351b8b5a9133-RhyoliteLoader.exe", "sha256": "351b8b5a9133e2c5f0307a685fccf6e9d8be5fb683da0fc44d05624440583288", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d70ce458bf2014041fd12bb1ed9bdbd28181f7f2/desktop/dist/u-ff0033d3c9cb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ff0033d3c9cb2c9a9c1f0da6a2f885416c4c3795ce445f98fa1b8023166ce27c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d70ce458bf2014041fd12bb1ed9bdbd28181f7f2/desktop/dist/u-c2296532fe8e-RhyoliteLoader-macOS-Intel.zip", "sha256": "c2296532fe8e3872c2ff4d9800b70e6e0c33976dbd4a831ae2100010e755d3bf", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2926fd1de567-RhyoliteLoader.exe", "sha256": "2926fd1de5676c14f8aadf6b139be86724d09d06b91b5592e168fdc524eb1dff", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e3f4a16508f6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e3f4a16508f62401a9f8e0222198df0ffebbbd040705b869ac68919537c1b16b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-81b919ca5225-RhyoliteLoader-macOS-Intel.zip", "sha256": "81b919ca52257fe11f8e12cc0a3be26d9aab0ca6387f7df399d1107cd1d99162", "kind": "zip" }
   }
 }

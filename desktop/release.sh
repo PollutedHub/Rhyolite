@@ -36,8 +36,8 @@ linux() { # arch name
   pub "linux-$1"
   tar -C "$TMP/linux-$1" -czf "dist/RhyoliteLoader-Linux-$2.tar.gz" --owner=0 --group=0 .
 }
-linux x64 x64
-linux arm64 ARM64
+# Linux builds only with LINUX=1 (each release is big, and they're committed to the repo)
+if [ "$LINUX" = 1 ]; then linux x64 x64; linux arm64 ARM64; fi
 
 # macOS: RhyoliteLoader.app, signed ad hoc (macOS won't run an unsigned arm64 program)
 mac() { # arch name
@@ -81,8 +81,14 @@ pin() { # file -> its pinned copy's name
 EXE=$(pin RhyoliteLoader.exe)
 MA=$(pin RhyoliteLoader-macOS-AppleSilicon.zip)
 MI=$(pin RhyoliteLoader-macOS-Intel.zip)
-LX=$(pin RhyoliteLoader-Linux-x64.tar.gz)
-LA=$(pin RhyoliteLoader-Linux-ARM64.tar.gz)
+LINUXJSON=""
+if [ "$LINUX" = 1 ]; then
+  LX=$(pin RhyoliteLoader-Linux-x64.tar.gz)
+  LA=$(pin RhyoliteLoader-Linux-ARM64.tar.gz)
+  LINUXJSON=",
+    \"linux-x64\": { \"url\": \"$RAW/$LX\", \"sha256\": \"$(sum $LX)\", \"kind\": \"tar.gz\" },
+    \"linux-arm64\": { \"url\": \"$RAW/$LA\", \"sha256\": \"$(sum $LA)\", \"kind\": \"tar.gz\" }"
+fi
 DISCORD=$(cat ../loader/discord-app-id.txt 2>/dev/null | tr -dc '0-9')
 cat > version.json <<JSON
 {
@@ -92,9 +98,7 @@ cat > version.json <<JSON
   "downloads": {
     "win-x64": { "url": "$RAW/$EXE", "sha256": "$(sum $EXE)", "kind": "exe" },
     "osx-arm64": { "url": "$RAW/$MA", "sha256": "$(sum $MA)", "kind": "zip" },
-    "osx-x64": { "url": "$RAW/$MI", "sha256": "$(sum $MI)", "kind": "zip" },
-    "linux-x64": { "url": "$RAW/$LX", "sha256": "$(sum $LX)", "kind": "tar.gz" },
-    "linux-arm64": { "url": "$RAW/$LA", "sha256": "$(sum $LA)", "kind": "tar.gz" }
+    "osx-x64": { "url": "$RAW/$MI", "sha256": "$(sum $MI)", "kind": "zip" }$LINUXJSON
   }
 }
 JSON

@@ -3,8 +3,8 @@
   "notes": "Christmas theme (default), settings search, OffLoad text fits, now called Rhyolite",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5667812d5224-RhyoliteLoader.exe", "sha256": "5667812d5224044f6d04a362f9364208a93df223d2e516f9bc1f943b7d00b334", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-571f2c8449e4-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "571f2c8449e437e9957c7a61a3037e03d4d588da4051121bb645d9ce1fd51304", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a0576a958625-RhyoliteLoader-macOS-Intel.zip", "sha256": "a0576a9586250b0c49c6effda0e5d0d2d0b589fa38e196fff1e4cde8ce234518", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3b4042ef80a82cf1757042f4d902d5d1f2412c29/desktop/dist/u-5667812d5224-RhyoliteLoader.exe", "sha256": "5667812d5224044f6d04a362f9364208a93df223d2e516f9bc1f943b7d00b334", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3b4042ef80a82cf1757042f4d902d5d1f2412c29/desktop/dist/u-571f2c8449e4-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "571f2c8449e437e9957c7a61a3037e03d4d588da4051121bb645d9ce1fd51304", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3b4042ef80a82cf1757042f4d902d5d1f2412c29/desktop/dist/u-a0576a958625-RhyoliteLoader-macOS-Intel.zip", "sha256": "a0576a9586250b0c49c6effda0e5d0d2d0b589fa38e196fff1e4cde8ce234518", "kind": "zip" }
   }
 }

@@ -10229,6 +10229,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
         -- window is clipped to the groupbox and follows it every frame.
         SetProgress(1, "Done")
         State.Main, State.Gui = Main, Gui
+        State.Reloading = nil
         State.Name = TabName
         State.Title = Gui.Name
         State.Owner = Library
@@ -10761,6 +10762,7 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                     BarBack.Visible = true
                     Host.Size = UDim2.new(1, 0, 0, 52)
                     SetProgress(0.7, "The UI reloaded itself, finding it again...")
+                    State.Reloading = os.clock() -- (RhyoliteLoader keeps showing this OffLoad meanwhile)
                     task.spawn(Attempt)
                     return
                 end

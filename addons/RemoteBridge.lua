@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.32" }
+local Bridge = { Running = true, Version = "1.33" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -470,10 +470,17 @@ local function Track(Key, Make)
             return Entry, false
         end
     end
-    NextId += 1
+    -- the same UI coming back (an OffLoad that swapped its loading screen for the real window) keeps its id
+    Bridge.KeyIds = Bridge.KeyIds or setmetatable({}, { __mode = "k" })
+    local Id = Bridge.KeyIds[Key]
+    if not Id then
+        NextId += 1
+        Id = NextId
+        Bridge.KeyIds[Key] = Id
+    end
     local Entry = Make()
     Entry.Key = Key
-    Entry.Id = NextId
+    Entry.Id = Id
     table.insert(Libs, Entry)
     return Entry, true
 end
@@ -481,6 +488,10 @@ end
 local function Alive(Entry, Guis)
     if Entry.Kind == "mirror" then
         local State = Entry.State
+        -- swapping a loading screen for the real window: still the same OffLoad
+        if State.Reloading and os.clock() - State.Reloading < 60 and State.Owner and not State.Owner.Unloaded then
+            return true
+        end
         local Main = State.Main
         return Main ~= nil
             and Main.Parent ~= nil

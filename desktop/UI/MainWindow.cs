@@ -218,8 +218,10 @@ public sealed class MainWindow : Window {
             case "mirror": {
                 var mm = Mirrors.Apply(m);
                 if (m["id"]?.ToJsonString().Trim('"') != S.Selected.ToString()) break; // an OffLoad tab's view: its groupbox draws it
-                bool first = S.Mode != "mirror" || S.Mirror == null;
-                S.Mode = "mirror"; S.Mirror = mm;
+                // (a different OffLoad than the one on screen, e.g. the real window after a loading screen: drawn afresh)
+                var mid = m["id"]?.ToJsonString().Trim('"') ?? "";
+                bool first = S.Mode != "mirror" || S.Mirror == null || shownMirror != mid;
+                S.Mode = "mirror"; S.Mirror = mm; shownMirror = mid;
                 if (first) { AutoView("ui"); RenderAll(); UpdateConn(); }
                 break;
             }
@@ -340,6 +342,7 @@ public sealed class MainWindow : Window {
     }
 
     string shownView = "";
+    string shownMirror = "";
     public void RenderContent() {
         S.Updaters.Clear(); Menu.Close();
         if (S.View != "robloxes") Instances.Leave();

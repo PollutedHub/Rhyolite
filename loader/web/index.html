@@ -1450,7 +1450,7 @@ function showInspect(text) {
   closeInspect();
   const o = el("div", "insp"); const box = el("div", "inspbox");
   const head = el("div", "insphead"); head.append(el("b", null, "What this part is made of"));
-  const copy = el("button", "btn", "Copy"); copy.style.flex = "none"; copy.onclick = async () => { try { await navigator.clipboard.writeText(text); } catch {} toast("Copied, paste it to Claude"); };
+  const copy = el("button", "btn", "Copy"); copy.style.flex = "none"; copy.onclick = async () => { try { await navigator.clipboard.writeText(text); } catch {} toast("Copied"); };
   const close = el("button", "btn", "Close"); close.style.flex = "none"; close.onclick = closeInspect;
   head.append(copy, close);
   const pre = el("pre", null, text); box.append(head, pre); o.append(box);

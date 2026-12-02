@@ -31,6 +31,12 @@ public static class MultiRoblox {
         answered!.Wait(TimeSpan.FromSeconds(8));
         return Held;
     }
+    /// right before starting another Roblox: the running ones stop listening for "close, a new one started"
+    public static void BeforeLaunch() {
+        if (!OperatingSystem.IsWindows()) return;
+        Ensure();
+        try { CloseInRoblox(); } catch { }
+    }
     /// Multi Roblox turned off: let it go (the next Roblox takes it again)
     public static void Release() {
         lock (mu) { if (holder == null || !held) return; answered!.Reset(); wantRelease = true; ask!.Set(); }
@@ -78,6 +84,10 @@ public static class MultiRoblox {
     [DllImport("kernel32")] static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr CreateMutexW(IntPtr attrs, bool owner, string? name);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr CreateEventW(IntPtr attrs, bool manual, bool initial, string? name);
+    // Roblox also has an event: a new Roblox sets it and the one already running closes itself. With the
+    // running ones' hold on it closed, the new one can't reach them.
+    static readonly string[] Names = { Name, "ROBLOX_singletonEvent" };
 
     // SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX (x64: 40 bytes) after a 16-byte header
     record struct Entry(long Pid, long Handle, ushort Type);
@@ -111,14 +121,14 @@ public static class MultiRoblox {
     static void CloseInRoblox() {
         var pids = Process.GetProcessesByName("RobloxPlayerBeta").Select(p => { var id = p.Id; p.Dispose(); return (long)id; }).ToHashSet();
         if (pids.Count == 0) return;
-        // which object type a mutex is (the number changes between Windows versions): from one of our own
-        var probe = CreateMutexW(IntPtr.Zero, false, null);
+        // which object types a mutex and an event are (the numbers change between Windows versions): from our own
+        var probe = CreateMutexW(IntPtr.Zero, false, null); var probe2 = CreateEventW(IntPtr.Zero, false, false, null);
         try {
             var all = Handles();
             long me = Environment.ProcessId;
-            var type = all.FirstOrDefault(e => e.Pid == me && e.Handle == (long)probe).Type;
-            if (type == 0) return;
-            foreach (var group in all.Where(e => e.Type == type && pids.Contains(e.Pid)).GroupBy(e => e.Pid)) {
+            var types = all.Where(e => e.Pid == me && (e.Handle == (long)probe || e.Handle == (long)probe2)).Select(e => e.Type).Where(t => t != 0).ToHashSet();
+            if (types.Count == 0) return;
+            foreach (var group in all.Where(e => types.Contains(e.Type) && pids.Contains(e.Pid)).GroupBy(e => e.Pid)) {
                 var proc = OpenProcess(0x0040 /* PROCESS_DUP_HANDLE */, false, (int)group.Key);
                 if (proc == IntPtr.Zero) continue;
                 try {
@@ -126,11 +136,11 @@ public static class MultiRoblox {
                         if (!DuplicateHandle(proc, (IntPtr)e.Handle, GetCurrentProcess(), out var dup, 0, false, 2 /* same access */)) continue;
                         string name;
                         try { name = ObjectName(dup); } finally { CloseHandle(dup); }
-                        if (name.EndsWith(Name, StringComparison.Ordinal))
+                        if (Names.Any(n => name.EndsWith(n, StringComparison.Ordinal)))
                             DuplicateHandle(proc, (IntPtr)e.Handle, IntPtr.Zero, out _, 0, false, 1 /* close it there */);
                     }
                 } finally { CloseHandle(proc); }
             }
-        } finally { CloseHandle(probe); }
+        } finally { CloseHandle(probe); CloseHandle(probe2); }
     }
 }

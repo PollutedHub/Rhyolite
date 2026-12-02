@@ -340,6 +340,7 @@ public static class AccountLauncher {
         if (!AccountSettings.Get().Multi) { MultiRoblox.Release(); return; }
         MultiRoblox.Ensure();
     }
+    static void BeforeLaunch() { if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch(); }
 
     /// Starts Roblox signed in as this account: in `place`, or at Roblox's main menu when place is 0.
     /// Throws AccountException (E401 = the login expired and the account has to be signed in again).
@@ -382,7 +383,7 @@ public static class AccountLauncher {
             uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}+placelauncherurl:{Uri.EscapeDataString(launcher)}" + common;
         }
 
-        AllowMultiple();
+        AllowMultiple(); BeforeLaunch();
         Launch.Apply();
         ProcessStartInfo psi;
         bool multi = AccountSettings.Get().Multi;

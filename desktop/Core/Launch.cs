@@ -227,6 +227,8 @@ public static class Launch {
         if (place == 0) place = ParsePlace(link);
         if (Cached().Headless) LaunchingHeadless?.Invoke(); else Launching?.Invoke(place);
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_LAUNCH") is { Length: > 0 } testPath) { (Procs.Os as FakeProcs)?.Launched(); File.WriteAllText(testPath, target + "\n"); return; }
+        if (OperatingSystem.IsWindows()) AccountLauncher.AllowMultiple(); // (Multi Roblox: the ones already open stay)
+        if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch();
         ProcessStartInfo psi;
         if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(target) { UseShellExecute = true };
         else if (OperatingSystem.IsMacOS()) psi = new ProcessStartInfo("open", [target]); // the Roblox app handles roblox:// links

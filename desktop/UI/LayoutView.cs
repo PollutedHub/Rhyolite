@@ -44,6 +44,9 @@ public static class LayoutView {
         return U.Scroll(cols);
     }
 
+    /// a groupbox made here (Player page, graphics): name, key for remembering it closed, elements
+    public static Control Box(string name, string key, params JsonObject[] elements) => Groupbox(new JsonObject { ["elements"] = new JsonArray(elements) }, name, key);
+
     static Control Groupbox(JsonObject b, string name, string key) {
         var closed = Prefs.Data.Obj("closed").Bool(key);
         var arrow = Icons.Make("chevron-up", 16, "Font");

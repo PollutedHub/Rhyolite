@@ -147,7 +147,7 @@ public static class Launched {
             var gi = RemoteImage(p.GameIcon != "" ? RobloxWeb.Image(p.GameIcon) : Task.FromResult<byte[]?>(null), 38, 8);
             var lbl = U.T("PLAYING", 10, .5);
             var g = U.Box(U.Row(10, gi, U.V(1, lbl, U.T(U.Clean(p.Game != "" ? p.Game : "Place " + p.PlaceId), 13, bold: true)).Star()), "Bg", "Out", 10, 8).Hover();
-            g.Tip("Open this game"); g.Click(() => W.Toast("Games come in stage 3"));
+            g.Tip("Open this game"); g.Click(() => Games.Open(p.PlaceId));
             col.Children.Add(g);
         }
         var badges = U.H(6);

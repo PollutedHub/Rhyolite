@@ -53,7 +53,6 @@ public static class AppTheme {
         Set("TextControlPlaceholderForegroundFocused", Color.FromArgb(110, font.R, font.G, font.B));
         Set("TextControlSelectionHighlightColor", Color.FromArgb(120, acc.R, acc.G, acc.B));
         Set("ScrollBarThumbFill", outl); Set("ScrollBarThumbFillPointerOver", acc);
-        Set("SystemAccentColor", acc);
         res["SystemAccentColor"] = acc; res["SystemAccentColorLight1"] = acc; res["SystemAccentColorDark1"] = acc;
         Changed?.Invoke();
     }

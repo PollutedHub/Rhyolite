@@ -59,7 +59,9 @@ public static class Settings {
             nav.Children.Add(Tab2(icon, name, Tab == id, () => { Tab = id; Render(); }));
         main.Content = Tab switch {
             "launched" => Launched.Render(),
-            _ => Placeholder(),
+            "games" => Games.Render(),
+            "groups" => Games.RenderGroups(),
+            _ => Options.Render(),
         };
     }
     static Control Placeholder() {

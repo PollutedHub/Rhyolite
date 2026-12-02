@@ -1,0 +1,283 @@
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Rhyolite.Core;
+namespace Rhyolite.UI;
+
+/// Settings > Options: game settings, account settings, device linking, app settings.
+public static class Options {
+    static MainWindow W => MainWindow.I!;
+    static State S => W.S;
+    static string page = Prefs.Get("optPage", "game");
+
+    public static Control Render() {
+        var pages = new WrapPanel();
+        foreach (var (id, label, icon) in new[] { ("game", "Game settings", "gamepad-2"), ("account", "Account settings", "circle-user"), ("devices", "Device linking", "monitor-smartphone"), ("app", "App settings", "settings") }) {
+            bool on = page == id;
+            var b = U.Box(U.H(8, Icons.Make(icon, 16, on ? "Acc" : "Font"), U.T(label, 13)), on ? "Main" : "Bg", on ? "Acc" : "Out", 10); b.Height = 38; b.Padding = new Thickness(14, 0); b.Margin = new Thickness(0, 0, 8, 8);
+            if (!on) b.Hover();
+            pages.Children.Add(b.Click(() => { page = id; Prefs.Set("optPage", id); Settings.Render(); }));
+        }
+        var body = page switch { "account" => Accounts(), "devices" => Devices(), "app" => App(), _ => Game() };
+        return U.V(14, U.T("Options", 20, bold: true), pages, body);
+    }
+
+    static Control H(string t) => U.T(t, 14, bold: true).Margin(0, 10, 0, 2);
+    static Border SwitchRow(string text, string sub, bool on, Action<bool> toggle) {
+        var sw = new SwitchView { On = on };
+        var t = sub != "" ? U.V(1, U.T(text, 13), U.T(sub, 11, .5, wrap: true)) : (Control)U.T(text, 13);
+        var r = new Border { Child = U.Row(10, t.Star(), sw), Background = Brushes.Transparent, Padding = new Thickness(0, 6), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        r.MinWidth = 420;
+        return r.Click(() => { sw.On = !sw.On; toggle(sw.On); });
+    }
+    static Control Cards(List<(string id, string label, string desc)> items, string cur, Action<string> pick) {
+        var g = new WrapPanel();
+        foreach (var (id, label, desc) in items) {
+            bool on = id == cur;
+            var c = U.Box(desc == "" ? U.T(label, 13, bold: true) : U.V(2, U.T(label, 13, bold: true), U.T(desc, 11, .5)), "Main", on ? "Acc" : "Out", 12, 12);
+            c.MinWidth = 140; c.Margin = new Thickness(0, 0, 8, 8); if (!on) c.Hover();
+            g.Children.Add(c.Click(() => pick(id)));
+        }
+        return g;
+    }
+
+    /* ---------- game settings (launch-time) ---------- */
+    static Control Game() {
+        var box = new StackPanel { Spacing = 4 };
+        var st = Launch.Load(); List<string> installs = new();
+        void Save(string? msg = null) {
+            var s = st.Copy();
+            Launched.Bg(() => Launch.Save(s), i => { installs = i; W.Toast(msg ?? "Saved. Applies the next time Roblox starts."); }, _ => W.Toast("Couldn't save"));
+        }
+        void Draw() {
+            box.Children.Clear();
+            box.Children.Add(H("Launch settings"));
+            if (S.F("renderMode")) {
+                box.Children.Add(U.T("Render mode", 13, .8));
+                var c = Cards([("auto", "Automatic", ""), ("d3d11", "DirectX 11", ""), ("vulkan", "Vulkan", ""), ("opengl", "OpenGL", "")], st.Render, v => { st.Render = v; Save(); Draw(); });
+                if (installs.Count > 0) c.Tip("Found: " + string.Join(", ", installs));
+                box.Children.Add(c);
+            }
+            box.Children.Add(SwitchRow("Launch in fullscreen", "", st.Fullscreen, v => { st.Fullscreen = v; Save(); }));
+            if (S.F("exclusive")) box.Children.Add(SwitchRow("Exclusive fullscreen with Alt+Enter", "", st.Exclusive, v => { st.Exclusive = v; Save(); }));
+            box.Children.Add(H("Graphics")); box.Children.Add(U.T("Set when Roblox starts, no executor needed", 12, .5));
+            Control SegRow(string label, int cur, (int v, string t)[] opts, Action<int> pick) {
+                var r = U.Row(12, U.T(label, 13).Star(), Launched.Seg(opts.Select(o => (o.v.ToString(), o.t, "")).ToList(), cur.ToString(), v => { pick(int.Parse(v)); Save(); }));
+                r.MaxWidth = 640; r.HorizontalAlignment = HorizontalAlignment.Left; r.MinWidth = 560; return r;
+            }
+            box.Children.Add(SegRow("FPS cap", st.Fps, [(0, "Roblox"), (15, "15"), (30, "30"), (60, "60"), (120, "120"), (240, "240")], v => st.Fps = v));
+            box.Children.Add(SegRow("Graphics quality", st.Quality, [(0, "Roblox"), (1, "Lowest"), (5, "Low"), (10, "Medium"), (15, "High"), (21, "Max")], v => st.Quality = v));
+            box.Children.Add(SegRow("Textures", st.Textures, [(0, "Normal"), (1, "Lowest"), (2, "Low"), (3, "Medium"), (4, "High")], v => st.Textures = v));
+            box.Children.Add(SegRow("Anti-aliasing", st.Msaa, [(0, "Auto"), (1, "Off"), (2, "2x"), (4, "4x"), (8, "8x")], v => st.Msaa = v));
+            box.Children.Add(SwitchRow("No grass", "", st.NoGrass, v => { st.NoGrass = v; Save(); }));
+            box.Children.Add(SwitchRow("Low detail models", "", st.LowMesh, v => { st.LowMesh = v; Save(); }));
+            box.Children.Add(SwitchRow("Plain grey sky", "", st.GraySky, v => { st.GraySky = v; Save(); }));
+            if (S.F("headless")) {
+                box.Children.Add(H("Headless client"));
+                box.Children.Add(SwitchRow("Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.Headless, v => { st.Headless = v; Save(v ? "Games you launch now run headless" : "Saved"); }));
+            }
+            if (S.F("tray")) {
+                box.Children.Add(H("System tray"));
+                box.Children.Add(SwitchRow("Close Roblox fully when its window is closed", "No system tray", st.NoTray, v => { st.NoTray = v; Save(v ? "Roblox will close fully when you close its window" : "Saved"); }));
+            }
+            box.Children.Add(H("Loading screen"));
+            if (S.F("cover")) {
+                box.Children.Add(SwitchRow("Replace Roblox's loading screen", "", st.Cover, v => { st.Cover = v; st.CoverSet = true; Save(v ? "The Rhyolite loading screen shows next time you join a game" : "Saved"); }));
+                box.Children.Add(Background());
+            }
+            if (!S.Values.ContainsKey("g:loading")) S.Values["g:loading"] = true;
+            box.Children.Add(SwitchRow("In-game loading screen", "Needs the bridge in autoexec", J.Truthy(S.Values["g:loading"]), v => {
+                S.Values["g:loading"] = v;
+                if (S.Game) W.Send(new JsonObject { ["type"] = "gfx", ["key"] = "loading", ["value"] = v }); else W.Toast("Connect Roblox (run the bridge) to change this");
+            }));
+        }
+        Draw();
+        Launched.Bg(Launch.Apply, i => installs = i);
+        return box;
+    }
+
+    /// the loading screen's background: the game's picture, or one of your own (stored on this PC, made smaller)
+    static Control Background() {
+        var o = Data.Options; bool own = o.Str("loadingBg") != "";
+        var useGame = U.Btn("The game's picture", () => { o.Remove("loadingBg"); Data.Save(); W.Toast("Using the game's picture"); Settings.Render(); }, height: 32);
+        var pick = U.Btn(own ? "Change image" : "My own image", async () => {
+            var files = await W.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { Title = "Loading screen background", FileTypeFilter = [Avalonia.Platform.Storage.FilePickerFileTypes.ImageAll] });
+            if (files.Count == 0) return;
+            try {
+                await using var s = await files[0].OpenReadAsync();
+                using var bmp = new Bitmap(s);
+                double k = Math.Min(1, Math.Min(1920 / bmp.Size.Width, 1080 / bmp.Size.Height));
+                using var small = bmp.CreateScaledBitmap(new PixelSize((int)(bmp.PixelSize.Width * k), (int)(bmp.PixelSize.Height * k)));
+                using var ms = new MemoryStream(); small.Save(ms, 88);
+                o["loadingBg"] = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+                Data.Save(); W.Toast("Loading screen background set"); Settings.Render();
+            } catch { W.Toast("Couldn't read that image"); }
+        }, height: 32);
+        (own ? pick : useGame).Edge("Acc");
+        var row = U.H(8, U.T("Background:", 13), useGame, pick);
+        if (own) try { var b64 = o.Str("loadingBg"); var bytes = Convert.FromBase64String(b64[(b64.IndexOf(',') + 1)..]); row.Children.Add(new Image { Height = 44, Source = new Bitmap(new MemoryStream(bytes)) }); } catch { }
+        return row;
+    }
+
+    /* ---------- accounts ---------- */
+    static Control Accounts() {
+        var grid = new CardGrid(360, 12);
+        var seen = new Dictionary<long, (string name, string display, HashSet<string> where)>();
+        void Add(long id, string name, string display, string where) {
+            if (id == 0) return;
+            if (!seen.TryGetValue(id, out var a)) a = ("", "", new());
+            if (a.name == "") a.name = name; if (a.display == "") a.display = display; a.where.Add(where); seen[id] = a;
+        }
+        void Draw() {
+            grid.Children.Clear();
+            if (seen.Count == 0) { grid.Children.Add(U.T("No accounts found", 13, .5)); return; }
+            foreach (var (id, a) in seen) {
+                var av = Launched.RemoteImage(RobloxWeb.Avatar(id), 46, 23);
+                var who = U.V(2, U.T(U.Clean(a.display != "" ? a.display : a.name != "" ? a.name : "User " + id), 15, bold: true), U.T((a.name != "" ? "@" + U.Clean(a.name) + " · " : "") + "ID " + id, 12, .5));
+                var tags = new WrapPanel(); foreach (var w in a.where) tags.Children.Add(Tag(w));
+                var row = U.H(8, U.Btn("Copy user ID", () => { _ = W.Clipboard?.SetTextAsync(id.ToString()); W.Toast("Copied " + id); }, height: 32),
+                    U.Btn("Copy profile link", () => { _ = W.Clipboard?.SetTextAsync($"https://www.roblox.com/users/{id}/profile"); W.Toast("Copied profile link"); }, height: 32));
+                if (S.Game && S.UserId == id) row.Children.Add(U.Btn("Player settings", () => { Settings.Close(); S.View = "player"; W.RenderAll(); }, height: 32));
+                grid.Children.Add(U.Box(U.V(10, U.Row(12, av, who.Star()), tags, row), "Main", "Out", 14, 14));
+            }
+        }
+        if (S.Game && S.UserId != 0) Add(S.UserId, S.Player ?? "", "", "Connected through the bridge");
+        foreach (var d in Hub.Instance.Devices) Add(d.UserId, d.Player, d.Display, Kind(d).name);
+        Draw();
+        Launched.Bg(Manager.List, procs => { foreach (var p in procs) Add(p.UserId, p.Name, p.Display, "Roblox open on this PC"); Draw(); });
+        return grid;
+    }
+    static Border Tag(string t, bool acc = false) {
+        var b = U.Box(U.T(t, 11, acc ? 1 : .8, fg: acc ? "Acc" : "Font"), acc ? "AccSoft" : "Bg", "Out", 999); b.Padding = new Thickness(8, 2); b.Margin = new Thickness(0, 0, 6, 6); return b;
+    }
+
+    /* ---------- devices ---------- */
+    public static (string icon, string name) Kind(Device d) {
+        var p = d.Platform.ToLowerInvariant();
+        if (p is "windows" or "uwp") return ("monitor", "Windows PC");
+        if (p == "osx") return ("laptop", "Mac");
+        if (p == "ios") return ("tablet-smartphone", d.Keyboard ? "iPad (iOS)" : "iPhone / iPad (iOS)");
+        if (p == "android") return ("smartphone", "Android");
+        if (p.Contains("xbox") || p.Contains("ps4") || p.Contains("ps5") || p.Contains("console") || d.Console) return ("gamepad-2", "Console");
+        if (p == "linux") return ("monitor", "Linux");
+        if (d.Touch && !d.Keyboard) return ("smartphone", "Phone / tablet");
+        if (!d.Remote) return ("monitor", "Windows PC");
+        return ("monitor", d.Platform != "" ? d.Platform : "Unknown device");
+    }
+    static int VerNum(string v) { var p = (v ?? "0").Split('.'); int a = p.Length > 0 && int.TryParse(p[0], out var x) ? x : 0, b = p.Length > 1 && int.TryParse(p[1], out var y) ? y : 0; return a * 1000 + b; }
+
+    static Control Devices() {
+        var page = new StackPanel { Spacing = 10 };
+        var grid = new CardGrid(360, 12);
+        var list = Hub.Instance.Devices;
+        if (list.Count == 0) grid.Children.Add(U.T("Nothing connected", 13, .5));
+        foreach (var d in list) {
+            var k = Kind(d);
+            var who = U.V(2, U.T(k.name, 15, bold: true), U.T((d.Player is { Length: > 0 } and not "?" ? "@" + U.Clean(d.Player) : "Roblox") + (d.Place != 0 ? " · place " + d.Place : ""), 12, .5));
+            var hd = U.Row(12, Icons.Make(k.icon, 26), who.Star(), d.UserId != 0 ? Launched.RemoteImage(RobloxWeb.Avatar(d.UserId), 34, 17) : null);
+            var tags = new WrapPanel();
+            tags.Children.Add(Tag(d.Active ? "Shown in the app" : "Connected", d.Active));
+            tags.Children.Add(Tag(d.Remote ? "Wi-Fi · " + d.Address : "This PC"));
+            if (d.Executor != "") tags.Children.Add(Tag(U.Clean(d.Executor)));
+            tags.Children.Add(Tag("for " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - d.Since)));
+            if (VerNum(d.Bridge) < 1012) tags.Children.Add(Tag("old bridge: run it again for device details"));
+            var col = U.V(10, hd, tags);
+            if (!d.Active) { var id = d.Id; var b = U.Btn("Show this one", () => { W.Send(new JsonObject { ["type"] = "useDevice", ["id"] = id }); Settings.Render(); }, height: 32); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b); }
+            grid.Children.Add(U.Box(col, "Main", d.Active ? "Acc" : "Out", 14, 14));
+        }
+        page.Children.Add(grid);
+        page.Children.Add(H("Phones and other computers"));
+        var box = new StackPanel { Spacing = 8 }; page.Children.Add(box);
+        void Draw(Lan.Status st) {
+            box.Children.Clear();
+            box.Children.Add(SwitchRow("Let devices on my Wi-Fi connect", "", st.Enabled, v => Launched.Bg(() => Lan.Set(v), Draw)));
+            if (st.Error != "") box.Children.Add(Warn(st.Error));
+            if (!st.Enabled) return;
+            var code = U.T(st.Code, 22, bold: true, fg: "Acc");
+            box.Children.Add(U.H(12, code, U.Btn("New code", () => Launched.Bg(() => Lan.Set(true, true), Draw), height: 32)));
+            var addr = st.Addresses.FirstOrDefault();
+            if (addr == null) { box.Children.Add(Warn("This PC isn't on a local network.")); return; }
+            var line = $"getgenv().RhyoliteLoaderURL = \"ws://{addr}:{st.Port}/game?code={st.Code}\"; " + MainWindow.BridgeLine;
+            box.Children.Add(U.T("Run this in the executor on your phone (or other computer):", 13));
+            var codeLine = new SelectableTextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            box.Children.Add(U.Box(U.Row(10, codeLine.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync(line); W.Toast("Copied"); }, height: 30)), "Main", "Out", 8, 10));
+            if (st.Addresses.Count > 1) box.Children.Add(U.T("Other addresses for this PC: " + string.Join(", ", st.Addresses.Skip(1)), 12, .5));
+        }
+        Draw(Lan.Get());
+        return page;
+    }
+    static Control Warn(string t) { var w = U.T(t, 12, wrap: true); w.Foreground = new SolidColorBrush(Color.Parse("#ffb347")); return w; }
+
+    /* ---------- app settings ---------- */
+    static Control App() {
+        var m = new StackPanel { Spacing = 4 };
+        m.Children.Add(H("Discord Rich Presence")); m.Children.Add(U.T("Comes in stage 6 of the new app.", 12, .5));
+        m.Children.Add(H("Notifications"));
+        JsonObject Al() { if (Data.Options["alerts"] is not JsonObject a) Data.Options["alerts"] = a = new JsonObject(); return a; }
+        void SetAl(string k, bool v) { Al()[k] = v; Data.Save(); }
+        m.Children.Add(SwitchRow("Over RAM / CPU limit", "", Al()["limit"] is not JsonValue l || l.GetValue<bool>(), v => SetAl("limit", v)));
+        m.Children.Add(SwitchRow("Back under the limit", "", Al()["normal"] is not JsonValue n || n.GetValue<bool>(), v => SetAl("normal", v)));
+        m.Children.Add(SwitchRow("RAM cleared", "Auto clear, at most every 2 minutes", Al()["cleared"] is not JsonValue c || c.GetValue<bool>(), v => SetAl("cleared", v)));
+        // theme
+        m.Children.Add(H("Theme"));
+        var choice = Data.Options.Str("theme", "auto");
+        var grid = new WrapPanel();
+        void Pick(string id) { Data.Options["theme"] = id; Data.Save(); W.ApplyAppTheme(); Settings.Render(); }
+        foreach (var (id, t) in AppTheme.All) grid.Children.Add(ThemeCard(t.Name, [t.Bg, t.Main, t.Acc, t.Out], choice == id, () => Pick(id), id));
+        var cc = Custom();
+        grid.Children.Add(ThemeCard("Custom", [cc["bg"]!, cc["main"]!, cc["acc"]!, cc["out"]!], choice == "custom", () => Pick("custom"), "custom"));
+        m.Children.Add(grid);
+        m.Children.Add(H("Custom colours"));
+        var row = new WrapPanel();
+        foreach (var (key, label) in new[] { ("bg", "Background"), ("main", "Boxes"), ("acc", "Accent"), ("out", "Outline"), ("font", "Text") }) {
+            var col = AppTheme.Parse(cc[key]!);
+            var sw = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Background = new SolidColorBrush(col) }; sw.Edge("Out");
+            var b = U.Box(U.H(8, sw, U.T(label, 13)), "Main", "Out", 10, 6); b.Margin = new Thickness(0, 0, 8, 8); b.Hover();
+            b.Click(() => {
+                var view = new ColorView { Color = col, IsAlphaVisible = false, Width = 300, Height = 330 };
+                IDisposable? t = null;
+                view.ColorChanged += (_, e) => {
+                    var c = e.NewColor; sw.Background = new SolidColorBrush(c);
+                    var colors = Custom(); colors[key] = $"#{c.R:x2}{c.G:x2}{c.B:x2}";
+                    Data.Options["colors"] = new JsonObject(colors.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value)));
+                    Data.Options["theme"] = "custom"; W.ApplyAppTheme();
+                    t?.Dispose(); t = DispatcherTimer.RunOnce(Data.Save, TimeSpan.FromMilliseconds(250));
+                };
+                var pop = new Popup { PlacementTarget = b, Placement = PlacementMode.Bottom, IsLightDismissEnabled = true, Child = U.Box(view, "Main", "Out", 8, 6) };
+                pop.Closed += (_, _) => { Data.Save(); Settings.Render(); };
+                W.Overlay(pop);
+            });
+            row.Children.Add(b);
+        }
+        m.Children.Add(row);
+        m.Children.Add(H("Controller")); m.Children.Add(U.T("Controller support comes in stage 6 of the new app.", 12, .5));
+        m.Children.Add(H("Updates"));
+        m.Children.Add(U.T("RhyoliteLoader v" + Rhyolite.App.Version + " · updates come in stage 6 of the new app", 13, .8));
+        return m;
+    }
+    public static Dictionary<string, string> Custom() {
+        var d = new Dictionary<string, string> { ["bg"] = "#0f0f0f", ["main"] = "#191919", ["acc"] = "#7d55ff", ["out"] = "#282828", ["font"] = "#ffffff" };
+        if (Data.Options["colors"] is JsonObject c) foreach (var k in d.Keys.ToList()) if (c.Str(k) is { Length: > 0 } v) d[k] = v;
+        return d;
+    }
+    static Control ThemeCard(string name, string[] cols, bool on, Action pick, string id) {
+        var sw = new Grid { Height = 54, ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
+        if (id == "sirmeme") {
+            var img = new Image { Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/sirmeme.png"))), Width = 80 };
+            sw = new Grid { Height = 54, Background = Brushes.Black, Children = { img } };
+        } else if (id == "synth") {
+            var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
+            foreach (var v in new[] { 30, 55, 80, 62, 92, 70, 45, 70, 92, 62, 80, 55, 30 }) { var b = new Border { Width = 5, Height = 50 * v / 100.0, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Bottom }; b.Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 1, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 0, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#5b2bff"), 0), new(Color.Parse("#ff3fd8"), 1) } }; bars.Children.Add(b); }
+            sw = new Grid { Height = 54, Background = new SolidColorBrush(Color.Parse("#0a0618")), Children = { bars } };
+        } else for (int i = 0; i < 4; i++) { var c = AppTheme.Parse(cols[i]); var b = new Border { Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)) }; Grid.SetColumn(b, i); sw.Children.Add(b); }
+        var pic = new Border { Child = sw, CornerRadius = new CornerRadius(8), ClipToBounds = true };
+        var card = U.Box(U.V(8, pic, U.T(name, 13, bold: true)), "Main", on ? "Acc" : "Out", 12, 8); card.Width = 150; card.Margin = new Thickness(0, 0, 8, 8);
+        if (!on) card.Hover();
+        return card.Click(pick);
+    }
+}

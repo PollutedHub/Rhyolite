@@ -12,6 +12,7 @@ public sealed class GameInfo {
     public long Down { get; set; }
     public string Icon { get; set; } = "";
     public string Creator { get; set; } = "";
+    public string Desc { get; set; } = "";
 }
 
 /// Roblox's public web APIs (names, games, icons, avatars). Lookups for the lists run in the
@@ -59,7 +60,7 @@ public static class RobloxWeb {
         var ids = universes.Distinct().ToList(); if (ids.Count == 0) return outp;
         var b = await Get("https://games.roblox.com/v1/games?universeIds=" + string.Join(",", ids));
         foreach (var d in b.Arr("data").OfType<JsonObject>())
-            outp[d.Long("id")] = new GameInfo { UniverseId = d.Long("id"), PlaceId = d.Long("rootPlaceId"), Name = d.Str("name"), Playing = d.Long("playing"), Creator = d.Obj("creator").Str("name") };
+            outp[d.Long("id")] = new GameInfo { UniverseId = d.Long("id"), PlaceId = d.Long("rootPlaceId"), Name = d.Str("name"), Playing = d.Long("playing"), Creator = d.Obj("creator").Str("name"), Desc = d.Str("description") };
         try {
             var v = await Get("https://games.roblox.com/v1/games/votes?universeIds=" + string.Join(",", ids));
             foreach (var d in v.Arr("data").OfType<JsonObject>()) if (outp.TryGetValue(d.Long("id"), out var g)) { g.Up = d.Long("upVotes"); g.Down = d.Long("downVotes"); }

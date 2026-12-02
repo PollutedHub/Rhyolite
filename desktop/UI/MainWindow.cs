@@ -195,8 +195,9 @@ public sealed class MainWindow : Window {
 
     /* ---------- theme ---------- */
     public void ApplyAppTheme() {
-        var choice = Prefs.Get("theme", "auto");
+        var choice = Data.Options.Str("theme", "auto");
         var p = AppTheme.All.TryGetValue(choice, out var x) ? x : AppTheme.All["auto"];
+        if (choice == "custom") { var c = Options.Custom(); p = new Palette("Custom", c["bg"], c["main"], c["acc"], c["out"], c["font"]); }
         if (choice == "auto" && S.UiTheme is { } t)
             p = new Palette("Match loaded UI", "#" + t.Str("background", "0f0f0f"), "#" + t.Str("main", "191919"), "#" + t.Str("accent", "7d55ff"), "#" + t.Str("outline", "282828"), "#" + t.Str("font", "ffffff"));
         if (p != AppTheme.Current || Application.Current!.Resources.Count == 0) AppTheme.Apply(p);
@@ -242,11 +243,30 @@ public sealed class MainWindow : Window {
             "robloxes" => Placeholder("Instances", "layout-grid", "Your Roblox windows, docked here, come in stage 4 of the new app."),
             "builder" => Placeholder("UI Builder", "layout-template", "The UI Builder comes in stage 5 of the new app."),
             "editor" => Placeholder("Script editor", "file-code", "The script editor comes in stage 5 of the new app."),
-            "player" => Placeholder("Player", "user", "Player settings come in stage 3 of the new app."),
+            "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),
             _ when S.Mode == "mirror" && S.Mirror != null => MirrorPage(),
             _ => LayoutView.Render(),
         };
+    }
+
+    /// the Player page: settings for your character in Roblox (through the bridge, "p:" keys)
+    Control PlayerPage() {
+        JsonObject Sl(string k, string t, int min, int max) => new() { ["k"] = k, ["t"] = "slider", ["text"] = t, ["min"] = min, ["max"] = max, ["rounding"] = 0, ["suffix"] = "" };
+        JsonObject Tg(string k, string t) => new() { ["k"] = k, ["t"] = "toggle", ["text"] = t };
+        JsonObject Lb(string k, string t, string? key = null, string kind = "key") { var o = new JsonObject { ["k"] = k, ["t"] = "label", ["text"] = t }; if (key != null) o["addons"] = new JsonArray(new JsonObject { ["k"] = key, ["t"] = kind, ["press"] = true }); return o; }
+        JsonObject Info(string k, string t) => new() { ["k"] = k, ["t"] = "label", ["text"] = t, ["wrap"] = true };
+        var L = U.V(6,
+            LayoutView.Box("Movement", "player/movement", Sl("p:walkspeed", "Walk speed", 0, 250), Sl("p:jumppower", "Jump power", 0, 300), Tg("p:noclip", "Noclip"), Tg("p:fly", "Fly (Space / A up, Ctrl / B down)"), Sl("p:flySpeed", "Fly speed", 5, 300), new JsonObject { ["k"] = "p:reset", ["t"] = "button", ["text"] = "Reset to normal" }),
+            LayoutView.Box("Controller binds", "player/pad", Lb("p:pl1", "Walk speed up", "p:pad_speedUp", "pad"), Lb("p:pl2", "Walk speed down", "p:pad_speedDown", "pad"), Lb("p:pl3", "Jump power up", "p:pad_jumpUp", "pad"), Lb("p:pl4", "Jump power down", "p:pad_jumpDown", "pad"), Lb("p:pl5", "Noclip on / off", "p:pad_noclip", "pad"), Lb("p:pl6", "Fly on / off", "p:pad_fly", "pad"),
+                Info("p:pinfo", "Click a bind, then press a controller button. For a combo, hold one button and press another (e.g. hold LB, press D-Pad Up) so it doesn't clash with the game. Esc clears it. These work in Roblox like the keyboard keys.")),
+            LayoutView.Box("About", "player/about", Info("p:info", (S.Player is { Length: > 0 } ? "@" + S.Player + " · " : "") + "These apply to your character in Roblox and stay on after you respawn. Reset puts the game's own values back.")));
+        var R = U.V(6, LayoutView.Box("Keybinds", "player/keybinds", Lb("p:lk1", "Walk speed up", "p:key_speedUp"), Lb("p:lk2", "Walk speed down", "p:key_speedDown"), Sl("p:speedStep", "Walk speed step", 1, 50),
+            Lb("p:lk3", "Jump power up", "p:key_jumpUp"), Lb("p:lk4", "Jump power down", "p:key_jumpDown"), Sl("p:jumpStep", "Jump power step", 1, 50), Lb("p:lk5", "Noclip on / off", "p:key_noclip"), Lb("p:lk6", "Fly on / off", "p:key_fly"),
+            Info("p:info2", "Click a key to change it (Esc clears it). Hold a speed / jump key to keep changing. The keys work in Roblox even with this app minimised or closed, and everything here saves by itself.")));
+        var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        R.Margin = new Thickness(6, 0, 0, 0); Grid.SetColumn(R, 1); cols.Children.Add(L); cols.Children.Add(R);
+        return U.Scroll(cols);
     }
 
     Control MirrorPage() {

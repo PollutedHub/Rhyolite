@@ -65,7 +65,7 @@ public static class U {
     /// the web version's .btn
     public static Border Btn(string text, Action click, bool risky = false, bool primary = false, double height = 28, string? icon = null, string? tip = null) {
         var t = T(text, 13, 1, fg: risky ? "Risky" : primary ? "Font" : "Font"); t.HorizontalAlignment = HorizontalAlignment.Center;
-        Control content = icon == null ? t : H(7, Icons.Make(icon, 14), t);
+        Control content = icon == null ? t : H(7, Icons.Make(icon, 14, primary ? "Font" : "Acc"), t);
         content.HorizontalAlignment = HorizontalAlignment.Center;
         var b = Box(content, primary ? "Acc" : "Main", primary ? "Acc" : "Out", 8);
         b.Height = height; b.Padding = new Thickness(10, 0);

@@ -914,6 +914,7 @@ local function Fire(Signal, ...)
     if not Signal then
         return false
     end
+    local Args = table.pack(...)
     if getconnections then
         local Ok, List = pcall(getconnections, Signal)
         if Ok and List and #List > 0 then
@@ -927,7 +928,7 @@ local function Fire(Signal, ...)
                     task.spawn(Fn, ...)
                     Ran = true
                 elseif pcall(function()
-                    Connection:Fire(...)
+                    Connection:Fire(table.unpack(Args, 1, Args.n))
                 end) then
                     Ran = true
                 end

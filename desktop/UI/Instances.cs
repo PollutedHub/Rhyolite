@@ -180,6 +180,8 @@ public static class Instances {
             tile.Edge(q.Focused ? "Acc" : "Out");
         }
         Update(p);
+        // a narrow tile drops the stats (then the name's second line) so nothing spills out of its box
+        tile.SizeChanged += (_, e) => { live.IsVisible = e.NewSize.Width >= 470; sub.IsVisible = e.NewSize.Width >= 300; };
         if (focus == 0 && GridKind == "auto") Resizable(tile);
         tiles[p.Pid] = (tile, slot, Update);
         return tile;

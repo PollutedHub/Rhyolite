@@ -230,6 +230,14 @@ public sealed class Hub {
             target.Send(J.Msg(new { type = type == "check" ? "check" : "exec", source = m.Str("source"), tag = m.Str("tag") }));
             return;
         }
+        // to particular accounts (the app's account picker): {"devices":[ids]}
+        if (m["devices"] is JsonArray ids && ids.Count > 0) {
+            var want = ids.Select(x => int.TryParse(x?.ToJsonString(), out var n) ? n : 0).ToHashSet(); // (numbers made in code or parsed)
+            var copy = (JsonObject)m.DeepClone(); copy.Remove("devices"); var text = copy.ToJsonString();
+            List<IConn> to; lock (mu) to = devices.Where(kv => want.Contains(kv.Value.Id)).Select(kv => kv.Key).ToList();
+            foreach (var c in to) c.Send(text);
+            return;
+        }
         if (type == "useDevice") {
             lock (mu) foreach (var (c, d) in devices.ToList()) if (d.Id == (int)m.Long("id") && c != game) Activate(c);
             return;

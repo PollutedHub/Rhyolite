@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.33" }
+local Bridge = { Running = true, Version = "1.34" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1492,8 +1492,8 @@ end
 -- Snapshots that take long are spaced out, so the game keeps its frame rate.
 local function SyncMirror(Entry)
     local Now = os.clock()
-    -- up to ~30 a second while it's cheap; a slow snapshot waits a few times its own cost so the game keeps its frame rate
-    local Wait = math.max(1 / 30, (Entry.Cost or 0) * 4)
+    -- up to ~60 a second while it's cheap; a slow snapshot waits a few times its own cost so the game keeps its frame rate
+    local Wait = math.max(1 / 60, (Entry.Cost or 0) * 4)
     local Due = Now - (Entry.LastSent or 0) >= Wait
     if not Due and MirrorBurst[1] and Now >= MirrorBurst[1] and Now - (Entry.LastSent or 0) >= math.max(0.03, (Entry.Cost or 0) * 2) then
         Due = true
@@ -3143,7 +3143,7 @@ local function HttpSocket()
                     break
                 end
             end
-            task.wait(0.05)
+            task.wait() -- (a frame: live views can go out up to 60 times a second)
         end
         Shut()
     end)
@@ -3301,7 +3301,11 @@ task.spawn(function()
                 pcall(SendPlayerState)
             end
             pcall(Sync)
-            task.wait(MirrorActive() and 0.03 or 0.05)
+            if MirrorActive() then
+                task.wait() -- every frame while a live view is open
+            else
+                task.wait(0.05)
+            end
         end
     end
 end)

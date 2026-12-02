@@ -157,7 +157,7 @@ public static class Installation {
         }
     }
     /// the program's own icon (once it's installed somewhere), else a plain one
-    static Control ProgIcon(string? exe, string fallback, double size, string? official = null) {
+    public static Control ProgIcon(string? exe, string fallback, double size, string? official = null) {
         var holder = new Panel { Width = size, Height = size };
         holder.Children.Add(Icons.Make(fallback, size * .6, "Acc").Margin(size * .2, size * .2, 0, 0));
         void Show(Avalonia.Media.Imaging.Bitmap bmp) => Dispatcher.UIThread.Post(() => { holder.Children.Clear(); holder.Children.Add(new Image { Source = bmp, Width = size, Height = size }); });
@@ -196,14 +196,18 @@ public static class Installation {
             var items = new List<string>();
             if (OperatingSystem.IsWindows() && i.Kind == "Player" && !isDefault) items.Add("Use for Roblox links");
             items.Add("Open folder");
-            if (i.Ours) items.Add("Delete");
+            items.Add("Uninstall");
             Menu.Show(more!, items, Array.Empty<string>(), pick => {
                 switch (pick) {
                     case "Use for Roblox links": try { Installer.MakeDefault(i); W.Toast("Roblox links now open " + i.Version); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } Redraw(); break;
                     case "Open folder": Installer.OpenFolder(i.Folder); break;
-                    case "Delete":
-                        if (Confirm("del" + i.Folder, "Choose Delete again to remove " + i.Version + " from this computer")) {
-                            Task.Run(() => { try { Installer.Delete(i); Dispatcher.UIThread.Post(() => { W.Toast("Deleted"); loadedAt = default; Load(); }); } catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast("Couldn't delete it: " + e.Message)); } });
+                    case "Uninstall":
+                        var what = (i.Kind == "Studio" ? "Roblox Studio " : "Roblox ") + (i.Version != "" ? i.Version : i.Number);
+                        if (Confirm("del" + i.Folder + i.Kind, "Choose Uninstall again to remove " + what + " from this computer")) {
+                            Task.Run(() => {
+                                try { var done = Installer.UninstallInstalled(i); Dispatcher.UIThread.Post(() => { W.Toast(done); loadedAt = default; Load(); }); }
+                                catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast("Couldn't uninstall it (close it first if it's open): " + e.Message)); }
+                            });
                         }
                         break;
                 }

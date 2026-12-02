@@ -327,11 +327,11 @@ public static class AccountsPage {
     }
 
     /* ---------- launching ---------- */
-    static async Task<bool> Run(SavedAccount a) {
+    static async Task<bool> Run(SavedAccount a, string? exe = null) {
         var (place, job) = Target();
         if (Picked == -1 && place == 0) { Dispatcher.UIThread.Post(() => W.Toast("Enter a place ID first")); return false; }
         Dispatcher.UIThread.Post(() => { starting.Add(a.UserId); Redraw(); });
-        try { await AccountLauncher.Start(a, place, job); return true; }
+        try { await AccountLauncher.Start(a, place, job, exe); return true; }
         catch (AccountException e) when (e.Expired) {
             Dispatcher.UIThread.Post(() => {
                 W.Toast($"{Name(a)}: login expired (E401). Sign in again");
@@ -345,15 +345,48 @@ public static class AccountsPage {
     }
     static void LaunchOne(SavedAccount a) {
         if (starting.Contains(a.UserId)) return;
-        W.Toast("Starting Roblox as " + Name(a) + "…");
-        Task.Run(() => Run(a));
+        PickVersion("Launch " + Name(a), exe => { W.Toast("Starting Roblox as " + Name(a) + "…"); Task.Run(() => Run(a, exe)); });
+    }
+
+    /// two or more different Roblox versions installed: asks which one (newest marked Latest, the others Old);
+    /// otherwise goes straight on with the usual one
+    static void PickVersion(string title, Action<string?> go) {
+        List<Installer.Installed> players;
+        try { players = Installer.Find().Where(i => i.Kind == "Player").ToList(); } catch { players = new(); }
+        string Key(Installer.Installed i) => i.Version != "" ? i.Version : i.Number;
+        var distinct = players.GroupBy(Key).Select(g => g.First()).ToList();
+        if (distinct.Count < 2) { go(null); return; }
+        System.Version Num(Installer.Installed i) => System.Version.TryParse(i.Number, out var v) ? v : new System.Version(0, 0);
+        var newest = distinct.OrderByDescending(Num).First();
+        Border? o = null;
+        void Close() => W.RootPanel.Children.Remove(o!);
+        var list = new StackPanel { Spacing = 8 };
+        foreach (var i in distinct.OrderByDescending(Num)) {
+            bool latest = i == newest;
+            var chip = U.Box(U.T(latest ? "LATEST" : "OLD", 10, bold: true, fg: latest ? "Acc" : "Risky"), "Bg", latest ? "Acc" : "Risky", 999); chip.Padding = new Thickness(7, 1);
+            var src = i.Source != "Roblox" ? U.T(i.Source, 11, .5) : null;
+            var head = U.H(8, U.T("Roblox", 14, bold: true), chip); if (src != null) head.Children.Add(src);
+            var ver = U.T(Key(i), 11, .55); ver.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+            var exe = i.Exe;
+            var row = U.Box(U.Row(10, Installation.ProgIcon(i.Exe, "gamepad-2", 30, "Player"), U.V(3, head, ver).Star(),
+                U.Btn("Launch", () => { Close(); go(exe); }, primary: latest, height: 30, icon: "play")), "Main", latest ? "Acc" : "Out", 12, 10);
+            list.Children.Add(row);
+        }
+        var box = U.Box(U.V(12, U.Row(10, U.V(2, U.T(title, 16, bold: true), U.T("Pick which Roblox to start", 12, .6)).Star(), U.Btn("Cancel", Close, height: 30)), list), "BgSolid", "Out", 16, 18);
+        box.Width = 460; box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
+        o = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Child = box };
+        o.PointerPressed += (_, e) => { if (e.Source == o) Close(); };
+        W.AddOverlay(o);
+        Anim.In(box, 8, 1, 160);
     }
     /// one after another with a pause, so each Roblox gets going before the next starts
     static void LaunchMany(List<SavedAccount> list) {
         var todo = list.Where(a => !a.Expired && !starting.Contains(a.UserId)).ToList();
         if (todo.Count == 0) { W.Toast(list.Count > 0 ? "Those accounts need signing in again" : "No accounts to start"); return; }
+        PickVersion($"Launch {todo.Count} account{(todo.Count == 1 ? "" : "s")}", exe => {
         W.Toast($"Starting {todo.Count} account{(todo.Count == 1 ? "" : "s")}…");
-        Task.Run(async () => { foreach (var a in todo) { await Run(a); if (a != todo[^1]) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000)); } });
+        Task.Run(async () => { foreach (var a in todo) { await Run(a, exe); if (a != todo[^1]) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000)); } });
+        });
     }
 
     /// finds logins Roblox has ended, so the account shows it before a launch fails

@@ -344,7 +344,8 @@ public static class AccountLauncher {
 
     /// Starts Roblox signed in as this account: in `place`, or at Roblox's main menu when place is 0.
     /// Throws AccountException (E401 = the login expired and the account has to be signed in again).
-    public static async Task Start(SavedAccount acc, long place, string job = "") {
+    /// exe: a particular installed Roblox to start (null: whichever Roblox links open)
+    public static async Task Start(SavedAccount acc, long place, string job = "", string? exe = null) {
         var cookie = AccountStore.Cookie(acc) ?? throw new AccountException("E401", "Couldn't read this account's saved login");
         var (st, who) = await Check(cookie);
         if (who == null) {
@@ -386,7 +387,9 @@ public static class AccountLauncher {
         Launch.Apply();
         ProcessStartInfo psi;
         bool multi = AccountSettings.Get().Multi;
-        if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(uri) { UseShellExecute = true };
+        if (exe != null && OperatingSystem.IsWindows()) psi = new ProcessStartInfo(exe, [uri]) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) ?? "" };
+        else if (exe != null && OperatingSystem.IsMacOS() && !multi) psi = new ProcessStartInfo("open", ["-a", exe, uri]);
+        else if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(uri) { UseShellExecute = true };
         else if (OperatingSystem.IsMacOS()) {
             string? copy = multi ? MacMulti.NewCopy() : null;
             if (copy != null) { MacMulti.BreakLock(); psi = new ProcessStartInfo("open", ["-a", copy, uri]); }

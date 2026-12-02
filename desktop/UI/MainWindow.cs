@@ -114,7 +114,8 @@ public sealed class MainWindow : Window {
         showPill = U.Pill(U.H(8, U.T("In game", 13), showSw), () => { S.Shown = !S.Shown; showSw.On = S.Shown; Send(new JsonObject { ["type"] = "showInGame", ["shown"] = S.Shown }); }, "Show or hide the UI inside Roblox");
         Add(4, showPill);
         var loadLabel = U.T("Load UI");
-        Add(5, U.Pill(U.H(7, Icons.Make("download", 16, "Font"), loadLabel), () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, "Load another UI"));
+        targetPill = Targets.Pill(); targetPill.Margin = new Thickness(0, 0, 8, 0); targetPill.IsVisible = false;
+        Add(5, U.H(0, targetPill, U.Pill(U.H(7, Icons.Make("download", 16, "Font"), loadLabel), () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, "Load another UI")));
         // a narrower window: the pills drop their words (icons stay, the words are in the tooltips) so the
         // search box keeps room instead of ending up under the UI picker
         void Fit() {
@@ -232,7 +233,7 @@ public sealed class MainWindow : Window {
             case "hint": Toast(m.Str("text")); break;
             case "version": S.Version = m.Str("version"); verText.Text = "v" + S.Version; S.Features = m.Obj("features").DeepClone() as JsonObject ?? new(); break;
             case "alert": Notifications.Alert(m); break;
-            case "devices": S.Devices = Hub.Instance.Devices; S.LanOn = m.Bool("lan"); Editor.DevicesChanged(); break;
+            case "devices": S.Devices = Hub.Instance.Devices; S.LanOn = m.Bool("lan"); Targets.DevicesChanged(); Editor.DevicesChanged(); if (targetPill != null) targetPill.IsVisible = S.Devices.Count >= 2; break;
             case "exec": case "check": case "output": Editor.OnMessage(m); break;
             case "run":
                 SetRun(m.Bool("ok") ? (m.Bool("pending") ? "busy" : "ok") : "err", m.Str("text"));
@@ -381,6 +382,7 @@ public sealed class MainWindow : Window {
 
     string shownView = "";
     string shownMirror = "";
+    Border? targetPill;
     public void RenderContent() {
         S.Updaters.Clear(); Menu.Close();
         if (S.View != "robloxes") Instances.Leave();
@@ -431,7 +433,7 @@ public sealed class MainWindow : Window {
         var pre = new SelectableTextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.NoWrap };
         Border? o = null;
         var head = U.Row(8, U.T("What this part is made of", 14, bold: true).Star(), U.Btn("Copy", () => { _ = Clipboard?.SetTextAsync(text); Toast("Copied"); }), U.Btn("Close", () => root.Children.Remove(o!)));
-        var box = U.Box(new DockPanel { Children = { head, new ScrollViewer { Content = pre, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0) } } }, "Bg", "Out", 14, 14);
+        var box = U.Box(new DockPanel { Children = { head, new ScrollViewer { Content = pre, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0) } } }, "BgSolid", "Out", 14, 14);
         DockPanel.SetDock(head, Dock.Top);
         box.MaxWidth = 900; box.MaxHeight = 640; box.Margin = new Thickness(30);
         o = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Child = box };
@@ -459,8 +461,11 @@ public sealed class MainWindow : Window {
             Prefs.Set("lastSource", src); SetRun("busy", "Sending to Roblox...");
             // bridges from 1.32 load it into their own hidden Rhyolite (an OffLoad tab): any UI shows here,
             // and stays hidden in Roblox until you open it from the app
-            bool offload = Version.TryParse(S.Bridge ?? "", out var bv) && bv >= new Version(1, 32);
-            Send(new JsonObject { ["type"] = offload ? "offload" : "run", ["source"] = src });
+            // to every account picked next to Load UI (each bridge: OffLoad from 1.32, else run as before)
+            foreach (var d in Targets.Chosen()) {
+                bool offload = Version.TryParse(d.Bridge ?? "", out var bv) && bv >= new Version(1, 32);
+                Send(new JsonObject { ["type"] = offload ? "offload" : "run", ["source"] = src, ["devices"] = new JsonArray(d.Id) });
+            }
         }
         ta.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; Go(); } };
         var go = U.Btn("Load", Go, height: 34); go.HorizontalAlignment = HorizontalAlignment.Left; go.MinWidth = 90;

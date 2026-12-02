@@ -29,6 +29,7 @@ public static class Editor {
     static string panelTab = "output";
     static int checkSeq, runSeq, closeArm;
     static (string tag, int device, IDisposable timer)? running;
+    static readonly Dictionary<string, string> extra = new();
 
     // the open view
     static TextEditor? ed; static Panel? root; static ComboBox? dev; static Border? run; static StackPanel? plist; static TextBlock? tProb, tOut; static Border? clearB;
@@ -49,7 +50,8 @@ public static class Editor {
     static void SaveNow() { try { System.IO.File.WriteAllText(Paths.File("editor.json"), JsonSerializer.Serialize(st, JO)); } catch { } }
 
     static List<Device> Devices() => MainWindow.I!.S.Devices.OrderByDescending(d => d.Active).ToList();
-    static Device? Picked() { var l = Devices(); return l.FirstOrDefault(d => d.Id == st.Device) ?? l.FirstOrDefault(d => d.Active); }
+    static Device? Picked() => Targets.Chosen().FirstOrDefault();
+    static void TargetsChanged() { if (ed != null) { RemoteCheckSoon(); Caret(); } }
     static bool VerOK(Device d) { var p = d.Bridge.Split('.'); int a = p.Length > 0 && int.TryParse(p[0], out var x) ? x : 0, b = p.Length > 1 && int.TryParse(p[1], out var y) ? y : 0; return a * 1000 + b >= 1013; }
     static string DevName(Device d) => Options.Kind(d).name;
     static void Toast(string t) => MainWindow.I?.Toast(t);
@@ -78,8 +80,11 @@ public static class Editor {
         var barB = new Border { Padding = new Thickness(6), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = B("#2b2b2b"), Background = B("#181818"), Child = bar };
         var openB = EdBtn("Open", OpenFile, "Open a .lua / .luau / .txt file"); var saveB = EdBtn("Save", SaveFile, "Save this script as a .lua file");
         openB.Margin = new Thickness(6, 0, 0, 0); saveB.Margin = dev.Margin = new Thickness(6, 0, 0, 0);
-        Grid.SetColumn(openB, 1); Grid.SetColumn(saveB, 2); Grid.SetColumn(dev, 3); Grid.SetColumn(run, 4);
-        bar.Children.Add(tabScroll); bar.Children.Add(openB); bar.Children.Add(saveB); bar.Children.Add(dev); bar.Children.Add(run);
+        // which account(s) run it: the same picker as next to Load UI (one, several with Ctrl+click, or all)
+        var pick = Targets.Pill(28); pick.Margin = new Thickness(6, 0, 0, 0);
+        Targets.Changed -= TargetsChanged; Targets.Changed += TargetsChanged;
+        Grid.SetColumn(openB, 1); Grid.SetColumn(saveB, 2); Grid.SetColumn(pick, 3); Grid.SetColumn(run, 4);
+        bar.Children.Add(tabScroll); bar.Children.Add(openB); bar.Children.Add(saveB); bar.Children.Add(pick); bar.Children.Add(run);
         DockPanel.SetDock(barB, Dock.Top); shell.Children.Add(barB);
 
         // status line and the problems / output panel
@@ -514,7 +519,13 @@ public static class Editor {
         var tag = "run-" + (++runSeq);
         runtime = null; Redraw();
         panelTab = "output";
-        Log("info", $"▶ {File.Name} on {DevName(d)}" + (d.Player is { Length: > 0 } and not "?" ? $" (@{d.Player})" : ""));
+        // the other picked accounts run it too; their answers are logged with their name
+        var others = Targets.Chosen().Skip(1).ToList();
+        foreach (var o in others) {
+            var t2 = "run-" + (++runSeq); extra[t2] = o.Player is { Length: > 0 } and not "?" ? "@" + o.Player : DevName(o);
+            Send(new { type = "execute", device = o.Id, source = ed.Text, tag = t2 });
+        }
+        Log("info", $"▶ {File.Name} on {DevName(d)}" + (d.Player is { Length: > 0 } and not "?" ? $" (@{d.Player})" : "") + (others.Count > 0 ? $" and {others.Count} more" : ""));
         running?.timer.Dispose();
         bool ok = VerOK(d);
         running = (tag, d.Id, DispatcherTimer.RunOnce(() => {
@@ -540,6 +551,13 @@ public static class Editor {
         }
         if (type == "exec") {
             if (m.Bool("check")) return;
+            if (extra.TryGetValue(m.Str("tag"), out var who)) { // another picked account's answer
+                if (m.Bool("started")) return;
+                if (m.Bool("ok") && m.Bool("done")) Log("ok", $"✓ {who}: finished in {m.Long("ms")} ms");
+                else if (!m.Bool("ok")) Log("error", $"{who}: " + CleanErr(m.Str("error")));
+                if (m.Bool("done") || !m.Bool("ok")) extra.Remove(m.Str("tag"));
+                return;
+            }
             bool ours = running?.tag == m.Str("tag");
             if (m.Bool("started")) { if (ours) running!.Value.timer.Dispose(); if (!m.Bool("captured")) Log("info", "(this executor can't send print output back; it still shows in Roblox's console)"); return; }
             if (ours) { running!.Value.timer.Dispose(); if (m.Bool("done") || !m.Bool("ok")) running = null; }

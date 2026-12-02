@@ -147,6 +147,23 @@ public static class Installer {
         var l = Ours(); l.RemoveAll(x => x.Folder == i.Folder && x.Kind == i.Kind); SaveOurs(l);
         if (l.All(x => x.Folder != i.Folder) && Directory.Exists(i.Folder)) Directory.Delete(i.Folder, true);
     }
+    /// Uninstall for any version listed: one installed here is deleted; Roblox's own runs Roblox's
+    /// uninstaller (or, if it has none, its version folder goes); on a Mac the app goes to the Bin.
+    /// Returns what happened, for the message.
+    public static string UninstallInstalled(Installed i) {
+        if (i.Ours) { Delete(i); return "Uninstalled"; }
+        if (OperatingSystem.IsMacOS()) {
+            var p = Process.Start(new ProcessStartInfo("osascript", ["-e", $"tell application \"Finder\" to delete POSIX file \"{i.Exe}\""]) { UseShellExecute = false });
+            p?.WaitForExit(15000);
+            if (Directory.Exists(i.Exe)) throw new Exception("macOS didn't let it be moved to the Bin");
+            return "Moved to the Bin";
+        }
+        var want = i.Kind == "Studio" ? "studio" : "player";
+        var app = i.Source == "Roblox" ? Apps().FirstOrDefault(a => a.Name.ToLowerInvariant() is var n && n.Contains("roblox") && n.Contains(want) && a.Uninstall != "") : null;
+        if (app != null) { Uninstall(app); return "Roblox's uninstaller is open"; }
+        if (Directory.Exists(i.Folder)) Directory.Delete(i.Folder, true); // (in use: throws, and the message says so)
+        return "Uninstalled";
+    }
     public static void Uninstall(App a) {
         if (a.Uninstall == "") return;
         var cmd = a.Uninstall.Trim(); string exe, args;

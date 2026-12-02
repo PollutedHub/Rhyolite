@@ -48,6 +48,7 @@ public sealed class MainWindow : Window {
         AppTheme.Changed += () => RenderAll();
         ApplyAppTheme();
         RenderAll();
+        Pad.Start();
         // what you're doing, for Discord Rich Presence
         new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => { var (a, d) = Activity(); Discord.SetApp(a, d); }).Start();
     }
@@ -138,6 +139,19 @@ public sealed class MainWindow : Window {
         toast.Bg("Main"); toast.Edge("Out"); toast.Child = U.T("", 13, wrap: true);
         toast.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) } };
         root.Children.Add(toast);
+        root.Children.Add(Pad.Layer);
+    }
+    public Panel RootPanel => root;
+    public Grid AppGrid => app;
+    /// LB / RB on a controller: the previous / next tab (Settings' own tabs while it's open)
+    public void CycleTab(int d) {
+        if (Settings.IsOpen) {
+            string[] ids = ["games", "groups", "launched", "options"];
+            int i = Array.IndexOf(ids, Settings.Tab); Settings.Tab = ids[((i < 0 ? 0 : i) + d + ids.Length) % ids.Length]; Settings.Render(); return;
+        }
+        var names = S.Layout?.Arr("tabs").OfType<JsonObject>().Select(t => t.Str("name")).ToList() ?? new();
+        if (S.View != "ui" || names.Count == 0) return;
+        int j = names.IndexOf(S.Tab ?? ""); S.Tab = names[((j < 0 ? 0 : j) + d + names.Count) % names.Count]; S.Search = ""; search.Text = ""; RenderAll();
     }
     void Drag(Control c) => c.PointerPressed += (_, e) => {
         if (e.Source == c && e.GetCurrentPoint(c).Properties.IsLeftButtonPressed) { if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; else BeginMoveDrag(e); }

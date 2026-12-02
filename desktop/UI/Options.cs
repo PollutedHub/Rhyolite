@@ -297,9 +297,35 @@ public static class Options {
             row.Children.Add(b);
         }
         m.Children.Add(row);
-        m.Children.Add(H("Controller")); m.Children.Add(U.T("Controller support comes in stage 6 of the new app.", 12, .5));
+        m.Children.Add(H("Controller"));
+        var po = Pad.Opts();
+        var cards = new WrapPanel();
+        foreach (var (id, label, desc) in new[] { ("cursor", "Cursor", "LB + RB pointer"), ("square", "Square", "D-pad highlight") }) {
+            bool on = po.mode == id;
+            var card = U.Box(U.V(3, U.T(label, 13, bold: true), U.T(desc, 12, .6)), on ? "Main" : "Bg", on ? "Acc" : "Out", 12, 12); card.Width = 170; card.Margin = new Thickness(0, 0, 8, 8);
+            if (!on) card.Hover();
+            card.Click(() => { var o = (JsonObject)Data.Options.Obj("pad").DeepClone(); o["mode"] = id; o["speed"] = po.speed; Data.Options["pad"] = o; Data.Save(); Settings.Render(); });
+            cards.Children.Add(card);
+        }
+        m.Children.Add(cards);
+        var speed = new Slider { Minimum = .5, Maximum = 2, Value = po.speed, TickFrequency = .1, IsSnapToTickEnabled = true, Width = 220, VerticalAlignment = VerticalAlignment.Center };
+        IDisposable? st = null;
+        speed.ValueChanged += (_, e) => { var o = (JsonObject)Data.Options.Obj("pad").DeepClone(); o["speed"] = Math.Round(e.NewValue, 1); o["mode"] = Pad.Opts().mode; Data.Options["pad"] = o; st?.Dispose(); st = DispatcherTimer.RunOnce(Data.Save, TimeSpan.FromMilliseconds(300)); };
+        m.Children.Add(U.H(10, U.T("Cursor speed", 13), speed));
+        var conn = U.T(Pad.Name != "" ? "Connected: " + Pad.Name : "No controller found. Plug one in and press a button.", 12, .6);
+        DispatcherTimer? ct = null;
+        ct = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => { if (conn.GetVisualRoot() == null) { ct!.Stop(); return; } conn.Text = Pad.Name != "" ? "Connected: " + Pad.Name : "No controller found. Plug one in and press a button."; });
+        ct.Start();
+        m.Children.Add(conn);
+        var help = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var (keys, what) in new[] { ("D-Pad", "move"), ("A", "select"), ("B", "back"), ("LB RB", "tabs"), ("LB+RB", "cursor"), ("Start", "settings"), ("R-Stick", "scroll") }) {
+            var k = U.Box(U.T(keys, 11, bold: true), "Main", "Out", 6); k.Padding = new Thickness(6, 2);
+            var pair = U.H(6, k, U.T(what, 12, .7)); pair.Margin = new Thickness(0, 0, 14, 6); help.Children.Add(pair);
+        }
+        m.Children.Add(help);
         m.Children.Add(H("Updates"));
-        m.Children.Add(U.T("RhyoliteLoader v" + Rhyolite.App.Version + " · updates come in stage 6 of the new app", 13, .8));
+        var upText = U.T("RhyoliteLoader v" + Rhyolite.App.Version + " · updates install when you press Update (the bell shows them)", 13, .8, wrap: true); upText.VerticalAlignment = VerticalAlignment.Center;
+        m.Children.Add(U.Row(10, upText.Star(), U.Btn("Check for updates", () => _ = Rhyolite.Core.Update.Check(true), height: 32)));
         return m;
     }
     public static Dictionary<string, string> Custom() {

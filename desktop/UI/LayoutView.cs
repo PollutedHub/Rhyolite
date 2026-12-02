@@ -132,7 +132,7 @@ public static class LayoutView {
             _ => null,
         };
     }
-    static string Show(string? key) => key is null or "" ? "None" : KeyShow.TryGetValue(key, out var s) ? s : key;
+    static string Show(string? key) => key is null or "" ? "None" : key.StartsWith("Button") || key.StartsWith("DPad") ? Rhyolite.Core.Gamepad.ShowName(key) : KeyShow.TryGetValue(key, out var s) ? s : key;
 
     static Control KeyPicker(JsonObject ad, bool pad = false) {
         var k = ad.Str("k");
@@ -142,7 +142,18 @@ public static class LayoutView {
         void ShowKey(JsonNode? x) { label.Text = Show(x.Str("key")); label.Fg("Font"); ToolTip.SetTip(b, x.Str("mode") is { Length: > 0 } m ? $"Mode: {m} (right-click to change)" : null); }
         ShowKey(Val(k)); S.Watch(k, ShowKey);
         b.Click(() => {
-            if (pad) { W.Toast("Controller binds come with controller support in a later stage"); return; }
+            if (pad) {
+                // hold one button and press another for a combo; Esc clears it
+                label.Text = "Press a button..."; label.Fg("Acc"); b.Edge("Acc");
+                void Done(string? name) {
+                    b.Edge("Out");
+                    if (name == null) { ShowKey(Val(k)); return; }
+                    var x = (JsonObject)Cur().DeepClone(); x["key"] = name; ShowKey(x); W.Set(k, x);
+                }
+                Pad.Capture(name => Done(name));
+                W.ListenKey(name => { Pad.CancelCapture(); Done(name == "None" ? "None" : null); });
+                return;
+            }
             label.Text = "..."; label.Fg("Acc"); b.Edge("Acc");
             W.ListenKey(name => {
                 b.Edge("Out");
@@ -215,7 +226,7 @@ public static class LayoutView {
         bar.PointerMoved += (_, ev) => { if (dragging) From(ev.GetPosition(bar).X); };
         bar.PointerReleased += (_, _) => dragging = false;
         bar.PointerCaptureLost += (_, _) => dragging = false;
-        bar.Focusable = true;
+        bar.Focusable = true; bar.Classes.Add("padbar");
         bar.KeyDown += (_, ev) => {
             int d = ev.Key == Key.Right ? 1 : ev.Key == Key.Left ? -1 : 0; if (d == 0) return; ev.Handled = true;
             var v = Math.Clamp(Math.Round(Cur() + d * step, round), min, max); Draw(v); W.Set(k, v);

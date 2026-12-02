@@ -52,8 +52,12 @@ public static class U {
         return b;
     }
     public static T Click<T>(this T c, Action f) where T : Control {
-        c.Hand();
-        c.PointerReleased += (s, e) => { if (e.InitialPressMouseButton == MouseButton.Left && c.IsPointerOver) { e.Handled = true; f(); } };
+        c.Hand(); c.Classes.Add("pad"); // reachable with a controller's D-pad
+        c.PointerReleased += (s, e) => {
+            // a controller's pointer has no hover: it counts if it's let go over the control
+            bool over = c.IsPointerOver || (Pad.Owns(e.Pointer) && new Rect(c.Bounds.Size).Contains(e.GetPosition(c)));
+            if (e.InitialPressMouseButton == MouseButton.Left && over) { e.Handled = true; f(); }
+        };
         c.PointerPressed += (s, e) => { if (e.GetCurrentPoint(c).Properties.IsLeftButtonPressed) e.Handled = true; };
         return c;
     }
@@ -130,6 +134,7 @@ public sealed class SwitchView : Border {
 public static class Menu {
     static Popup? open;
     public static void Close() { if (open != null) { open.IsOpen = false; open = null; } }
+    public static Control? OpenChild => open?.IsOpen == true ? open.Child : null;
     /// pick returns the new selection for multi-select menus (they stay open), null closes it
     public static void Show(Control anchor, IList<string> values, ICollection<string> selected, Func<string, ICollection<string>?> pick, bool multi = false) {
         Close();

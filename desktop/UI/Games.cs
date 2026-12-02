@@ -17,6 +17,8 @@ public static class Games {
     static GameInfo? view; static bool viewLoading;
 
     public static string? Viewing => view?.Name;
+    /// back from a game's page to the list (false: nothing to go back from)
+    public static bool Back() { if (Settings.Tab != "games" || (view == null && !viewLoading)) return false; view = null; viewLoading = false; Settings.Render(); return true; }
     public static string FmtNum(long n) => n >= 1_000_000 ? $"{n / 1e6:0.0}M" : n >= 1000 ? $"{n / 1e3:0.0}K" : n.ToString();
     static string Like(GameInfo g) => g.Up + g.Down > 0 ? Math.Round(g.Up * 100.0 / (g.Up + g.Down)) + "%" : "—";
 

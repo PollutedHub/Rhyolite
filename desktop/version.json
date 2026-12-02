@@ -3,8 +3,8 @@
   "notes": "Per-process GPU % in Launched/Instances, a GPU preference (power saving / high performance) in Game settings, and a fixed taskbar/Task Manager icon",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bd3549ea4ffa-RhyoliteLoader.exe", "sha256": "bd3549ea4ffa0f9cfb76d27a7582dd508974b76a7f1134cbec4a249fbe49e57d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-edfcc99eeec8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "edfcc99eeec824a327ea744118fb57ef850046004ca9498e59a6587c647b7ddd", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cf7e8adb4663-RhyoliteLoader-macOS-Intel.zip", "sha256": "cf7e8adb46636a6030709d7122d1a3f4d1ccd6b29255a7edf3a611f979035ccd", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9160529e8b3d13f3d4f43691ed6ea0d7043cde7/desktop/dist/u-bd3549ea4ffa-RhyoliteLoader.exe", "sha256": "bd3549ea4ffa0f9cfb76d27a7582dd508974b76a7f1134cbec4a249fbe49e57d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9160529e8b3d13f3d4f43691ed6ea0d7043cde7/desktop/dist/u-edfcc99eeec8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "edfcc99eeec824a327ea744118fb57ef850046004ca9498e59a6587c647b7ddd", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9160529e8b3d13f3d4f43691ed6ea0d7043cde7/desktop/dist/u-cf7e8adb4663-RhyoliteLoader-macOS-Intel.zip", "sha256": "cf7e8adb46636a6030709d7122d1a3f4d1ccd6b29255a7edf3a611f979035ccd", "kind": "zip" }
   }
 }

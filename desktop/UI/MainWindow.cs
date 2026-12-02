@@ -307,7 +307,10 @@ public sealed class MainWindow : Window {
     static string OffLoadName(JsonObject l) {
         var title = l.Str("title");
         if (Prefs.Data.Obj("offloadNames")[title] is JsonValue v && v.TryGetValue<string>(out var n) && n != "") return n;
-        var i = title.IndexOf(" · "); return U.Clean(i >= 0 ? title[(i + 3)..] : title);
+        // the UI's own name is its ScreenGui's, often "Hub_SomeStyle" (XT_LiquidGlass): the part before the _ is the hub
+        var i = title.IndexOf(" · "); var name = U.Clean(i >= 0 ? title[(i + 3)..] : title);
+        var u = name.IndexOf('_'); if (u >= 2) name = name[..u];
+        return name;
     }
     Border OffLoadTab(JsonObject l) {
         long id = l.Long("id");

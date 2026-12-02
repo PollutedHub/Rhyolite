@@ -3,8 +3,8 @@
   "notes": "Load UI puts any UI into a hidden Rhyolite in Roblox and shows it here",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0bb0651731df-RhyoliteLoader.exe", "sha256": "0bb0651731df67190474f77e77765c2ada42dd6a79fd30387cba01f3924e8d03", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-44f2faacd9a8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44f2faacd9a86b202b16af14b4667e3d1ed1ce2f9ce4d814f94538106217002c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ec2a7bbaeac3-RhyoliteLoader-macOS-Intel.zip", "sha256": "ec2a7bbaeac35e06c506ccef6e76ffbab5c41d4d91c09fd63155bc06b0ab2044", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3136ee24bb2b45b65ff220874372a0aa5fd4ba11/desktop/dist/u-0bb0651731df-RhyoliteLoader.exe", "sha256": "0bb0651731df67190474f77e77765c2ada42dd6a79fd30387cba01f3924e8d03", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3136ee24bb2b45b65ff220874372a0aa5fd4ba11/desktop/dist/u-44f2faacd9a8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44f2faacd9a86b202b16af14b4667e3d1ed1ce2f9ce4d814f94538106217002c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3136ee24bb2b45b65ff220874372a0aa5fd4ba11/desktop/dist/u-ec2a7bbaeac3-RhyoliteLoader-macOS-Intel.zip", "sha256": "ec2a7bbaeac35e06c506ccef6e76ffbab5c41d4d91c09fd63155bc06b0ab2044", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "OffLoad: smoother, text shrinks to fit instead of being cut off",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2558c03b69be-RhyoliteLoader.exe", "sha256": "2558c03b69be9e583219406e12febbf5d18adf1d963f84021c65edca68fe30b0", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1081e0ee0899-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "1081e0ee08991c66b1f4c39f48d32b68fa43314906c660ef562f9af73262f129", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-271339bd97c0-RhyoliteLoader-macOS-Intel.zip", "sha256": "271339bd97c0bdadba59c8fe6b943737d0cafa0ad09b99f1b687b3a31465db67", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9eecf322a938856270f14da8ed7b3d4ca5b61b1/desktop/dist/u-2558c03b69be-RhyoliteLoader.exe", "sha256": "2558c03b69be9e583219406e12febbf5d18adf1d963f84021c65edca68fe30b0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9eecf322a938856270f14da8ed7b3d4ca5b61b1/desktop/dist/u-1081e0ee0899-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "1081e0ee08991c66b1f4c39f48d32b68fa43314906c660ef562f9af73262f129", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9eecf322a938856270f14da8ed7b3d4ca5b61b1/desktop/dist/u-271339bd97c0-RhyoliteLoader-macOS-Intel.zip", "sha256": "271339bd97c0bdadba59c8fe6b943737d0cafa0ad09b99f1b687b3a31465db67", "kind": "zip" }
   }
 }

@@ -248,6 +248,7 @@ public sealed class MirrorView : Panel {
         stage.PointerPressed += (_, e) => {
             if (editing != null) return;
             var id = IdOf(e.Source);
+            { var (bx, by) = At(e); if (NodeOf(id)?.Bool("box") != true && BoxAt(bx, by) is int b0) id = b0; } // (see below)
             if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) { var q = In("inspect"); q.Remove("ev"); q["type"] = "inspect"; q["id"] = id; Send(q); MainWindow.I!.Toast("Inspecting..."); e.Handled = true; return; }
             var (x, y) = At(e);
             // a see-through text box (no fill, nothing typed yet) isn't what the pointer lands on: the click

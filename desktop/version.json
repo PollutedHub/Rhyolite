@@ -1,10 +1,10 @@
 {
-  "version": "2.0.25",
-  "notes": "OffLoad: see-through text boxes can be typed in",
+  "version": "2.0.26",
+  "notes": "OffLoad: Ctrl+click on a see-through text box inspects the box",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/96b721390039c925e987a415e2e8617682a5a28a/desktop/dist/u-48b861d6ba3c-RhyoliteLoader.exe", "sha256": "48b861d6ba3ce39575b820c90e34ba0c1379b483fe2e3b7e003a7bc607d9b9c1", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/96b721390039c925e987a415e2e8617682a5a28a/desktop/dist/u-aff1b354fd69-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "aff1b354fd6961cc36f3528cb2d2804d31525effeba1659413a60c16d407590d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/96b721390039c925e987a415e2e8617682a5a28a/desktop/dist/u-6e7580f3a1ea-RhyoliteLoader-macOS-Intel.zip", "sha256": "6e7580f3a1eaebd4660cb76892acfdd38276bf83032725fa8ed8863f61e34b78", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-95f94f0eb279-RhyoliteLoader.exe", "sha256": "95f94f0eb279333d29ffe85b047ae37f64cb7cef61171d493a1ee9436957ba48", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2a0cbbe9e803-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2a0cbbe9e803013c5b3138bcde74d08432801188fb0f13b3fed1abc2af17f3d4", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2cbf810eebce-RhyoliteLoader-macOS-Intel.zip", "sha256": "2cbf810eebced2d168e52b18fb392459fd98d743630fb02af5ed6169fdde1f50", "kind": "zip" }
   }
 }

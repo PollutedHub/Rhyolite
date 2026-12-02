@@ -15,12 +15,15 @@ public static class J {
         if (jv.TryGetValue<long>(out var l)) return l;
         if (jv.TryGetValue<double>(out var d)) return (long)d;
         if (jv.TryGetValue<string>(out var s) && long.TryParse(s, out l)) return l;
+        // values made in code (an int, a float...) don't convert by themselves
+        if (jv.GetValueKind() == JsonValueKind.Number && double.TryParse(jv.ToJsonString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) return (long)d;
         return def;
     }
     public static double Num(this JsonNode? n, string key, double def = 0) {
         if (n is not JsonObject o || !o.TryGetPropertyValue(key, out var v) || v is not JsonValue jv) return def;
         if (jv.TryGetValue<double>(out var d)) return d;
         if (jv.TryGetValue<string>(out var s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) return d;
+        if (jv.GetValueKind() == JsonValueKind.Number && double.TryParse(jv.ToJsonString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d)) return d;
         return def;
     }
     public static bool Bool(this JsonNode? n, string key, bool def = false) {

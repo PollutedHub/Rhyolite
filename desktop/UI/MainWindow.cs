@@ -245,10 +245,11 @@ public sealed class MainWindow : Window {
         S.Updaters.Clear(); Menu.Close();
         if (S.View != "robloxes") Instances.Leave();
         if (S.View != "editor") Editor.Closed();
+        if (S.View != "builder") Builder.Closed();
         content.Child = S.View switch {
             "robloxes" when OperatingSystem.IsWindows() || S.F("dock") => Instances.Render(),
             "robloxes" => Placeholder("Instances", "layout-grid", "Docking Roblox windows into the app works on Windows."),
-            "builder" => Placeholder("UI Builder", "layout-template", "The UI Builder comes in stage 5 of the new app."),
+            "builder" => Builder.Render(),
             "editor" => Editor.Render(),
             "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),

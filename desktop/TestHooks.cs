@@ -26,6 +26,10 @@ static class TestHooks {
                                 Dispatcher.UIThread.RunJobs();
                                 var f = w.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/shot.png"); return f == null ? "no frame" : "saved";
                             }
+                            case "/builderexport": {
+                                var stj = q["layout"] is { Length: > 0 } lp ? (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(lp))! : Core.UiBuild.Fresh();
+                                return Core.UiBuild.Export(stj, q["target"] ?? "rhyolite");
+                            }
                             case "/shotcover": {
                                 Dispatcher.UIThread.RunJobs();
                                 var f = LoadingWindow.I?.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/cover.png"); return f == null ? "no cover" : "saved";

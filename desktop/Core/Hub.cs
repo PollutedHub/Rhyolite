@@ -119,6 +119,15 @@ public sealed class Hub {
     readonly Dictionary<string, JsonNode?> values = new();
     int nextId;
     public bool LanOn;
+    /// every few seconds each bridge hears from the app; one that stops hearing it (the app closed or
+    /// updated, and its connection didn't notice) reconnects by itself and sends its UIs again
+    readonly Timer pinger;
+    public Hub() {
+        pinger = new Timer(_ => {
+            List<IConn> all; lock (mu) all = devices.Keys.ToList();
+            foreach (var c in all) try { c.Send("{\"type\":\"ping\"}"); } catch { }
+        }, null, 3000, 3000);
+    }
 
     /// messages for the window (raw JSON); raised on a background thread
     public event Action<string>? ToUI;

@@ -1,10 +1,10 @@
 {
-  "version": "2.0.26",
-  "notes": "OffLoad: Ctrl+click on a see-through text box inspects the box",
+  "version": "2.0.27",
+  "notes": "Bridges reconnect by themselves after the app restarts or updates",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a8bceb0084abe70cdf4a78d257f2357ff21579f/desktop/dist/u-95f94f0eb279-RhyoliteLoader.exe", "sha256": "95f94f0eb279333d29ffe85b047ae37f64cb7cef61171d493a1ee9436957ba48", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a8bceb0084abe70cdf4a78d257f2357ff21579f/desktop/dist/u-2a0cbbe9e803-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2a0cbbe9e803013c5b3138bcde74d08432801188fb0f13b3fed1abc2af17f3d4", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a8bceb0084abe70cdf4a78d257f2357ff21579f/desktop/dist/u-2cbf810eebce-RhyoliteLoader-macOS-Intel.zip", "sha256": "2cbf810eebced2d168e52b18fb392459fd98d743630fb02af5ed6169fdde1f50", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c1850f3e504f-RhyoliteLoader.exe", "sha256": "c1850f3e504f0baba9d07aa45c9a7da6850c229cc8ef4462d20b3b0adf6b574f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-72d07303ceeb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "72d07303ceeb473c306e10247188737e4141949c461bde131fc0a4505863180b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1edc99f1958f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1edc99f1958fd391567af7399535d37b1304aa2dbeb94b5c8fe174301c1a26ba", "kind": "zip" }
   }
 }

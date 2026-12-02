@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.28" }
+local Bridge = { Running = true, Version = "1.29" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -2808,6 +2808,8 @@ end
 
 -- everything the app needs, sent on connecting (and when the app switches to this device)
 local function Greet()
+    Bridge.LastHeard = os.clock()
+    Bridge.Pinged = false
     local Player = Players.LocalPlayer
     local Hello = {
         type = "hello",
@@ -2849,6 +2851,11 @@ local function OnMessage(Raw)
         return
     end
     local Type = Data.type
+    Bridge.LastHeard = os.clock()
+    if Type == "ping" then
+        Bridge.Pinged = true -- this app checks in, so going quiet means it's gone
+        return
+    end
     if Type == "run" and typeof(Data.source) == "string" then
         task.spawn(Run, Data.source)
     elseif Type == "set" then
@@ -3129,6 +3136,15 @@ task.spawn(function()
                 print("[Rhyolite Bridge] Waiting for RhyoliteLoader.exe to open...")
             end
             task.wait(2)
+        elseif Bridge.Pinged and os.clock() - (Bridge.LastHeard or os.clock()) > 9 then
+            -- the app went quiet (closed, restarted or updated) without the connection noticing: start
+            -- again, so the UIs and OffLoads show up again when it's back
+            local Old = Socket
+            Socket = nil
+            Bridge.Pinged = false
+            pcall(function()
+                Old:Close()
+            end)
         else
             if os.clock() - (Bridge.LastScan or 0) > 0.5 then
                 Bridge.LastScan = os.clock()

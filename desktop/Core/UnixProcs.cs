@@ -54,12 +54,12 @@ public sealed class UnixProcs : IProcs {
         } catch { return null; }
     }
 
-    /// a Mac Roblox player: "RobloxPlayer", or "Roblox" inside an .app (not the menu bar helper,
-    /// installer, crash handler, Studio or updater)
+    /// a Mac Roblox player (not the installer, crash handler, Studio or updater).
+    /// Only "RobloxPlayer" is a game: "Roblox" is Roblox's own app (sign-in / home screen, and the menu
+    /// bar helper keeps reopening it), which was showing up as an instance that never went away.
     public static bool IsMacRoblox(string path) {
         var b = Path.GetFileName(path);
-        if (b != "RobloxPlayer" && b != "Roblox") return false;
-        if (b == "Roblox" && path.Contains('/') && !path.Contains(".app/Contents/MacOS/")) return false;
+        if (b != "RobloxPlayer") return false;
         var lower = path.ToLowerInvariant();
         foreach (var skip in new[] { "menubar", "installer", "crash", "studio", "updater" })
             if (b.ToLowerInvariant().Contains(skip) || lower.Contains(skip + ".app")) return false;

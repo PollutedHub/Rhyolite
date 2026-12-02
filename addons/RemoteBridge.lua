@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.26" }
+local Bridge = { Running = true, Version = "1.27" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -874,7 +874,22 @@ local function SendMouse(Point, Down, Move)
     end)
 end
 
+-- a signal by name, or nil when that kind of object doesn't have it (a Frame has no MouseButton1Click:
+-- just reading it throws, which used to stop the whole click)
+local function SignalOf(Inst, Name)
+    local Ok, Signal = pcall(function()
+        return Inst[Name]
+    end)
+    if Ok and typeof(Signal) == "RBXScriptSignal" then
+        return Signal
+    end
+    return nil
+end
+
 local function HasConnections(Signal)
+    if not Signal then
+        return false
+    end
     if not getconnections then
         return nil -- unknown
     end
@@ -882,63 +897,102 @@ local function HasConnections(Signal)
     return Ok and Connections ~= nil and #Connections > 0
 end
 
+-- what an InputBegan / InputEnded handler expects to be given (most check it's a left click)
+local function FakeInput(State, Point)
+    return {
+        UserInputType = Enum.UserInputType.MouseButton1,
+        UserInputState = State,
+        KeyCode = Enum.KeyCode.Unknown,
+        Position = Vector3.new(Point and Point.X or 0, Point and Point.Y or 0, 0),
+        Delta = Vector3.zero,
+    }
+end
+
 -- fires a button's own click handlers (works with Roblox in the background and the UI hidden)
--- toggles especially are often a plain Frame with its own InputBegan/InputEnded listeners rather than
--- a real GuiButton, so those get tried too — InputBegan can't be faked with a real InputObject here,
--- but firesignal doesn't need one: it just re-runs the connected function with whatever's already there
-local function FireButton(Button)
-    if not firesignal then
+-- toggles are often a plain Frame with its own InputBegan / InputEnded listeners, not a GuiButton
+local function FireButton(Button, Point)
+    if not firesignal or not Button then
         return false
     end
-    for _, Signal in { Button.MouseButton1Click, Button.Activated } do
-        if HasConnections(Signal) ~= false then
-            pcall(firesignal, Signal)
-            return true
+    for _, Name in { "MouseButton1Click", "Activated" } do
+        local Signal = SignalOf(Button, Name)
+        if Signal and HasConnections(Signal) ~= false then
+            if pcall(firesignal, Signal) then
+                return true
+            end
         end
     end
-    if HasConnections(Button.MouseButton1Down) then
-        pcall(firesignal, Button.MouseButton1Down)
-        pcall(firesignal, Button.MouseButton1Up)
+    local Down = SignalOf(Button, "MouseButton1Down")
+    if HasConnections(Down) then
+        pcall(firesignal, Down, Point and Point.X or 0, Point and Point.Y or 0)
+        local Up = SignalOf(Button, "MouseButton1Up")
+        if Up then
+            pcall(firesignal, Up, Point and Point.X or 0, Point and Point.Y or 0)
+        end
         return true
     end
-    if Button:IsA("GuiObject") and HasConnections(Button.InputBegan) then
-        pcall(firesignal, Button.InputBegan)
-        pcall(firesignal, Button.InputEnded)
+    local Began = SignalOf(Button, "InputBegan")
+    if HasConnections(Began) then
+        pcall(firesignal, Began, FakeInput(Enum.UserInputState.Begin, Point))
+        local Ended = SignalOf(Button, "InputEnded")
+        if Ended then
+            pcall(firesignal, Ended, FakeInput(Enum.UserInputState.End, Point))
+        end
         return true
     end
     return false
 end
 
--- the button that a click on Inst belongs to — a real GuiButton (TextButton/ImageButton) if one's an
--- ancestor, otherwise the nearest GuiObject that actually has its own click/press handlers (most
--- custom toggle switches are a plain Frame or ImageLabel wired up by hand, not a GuiButton at all)
-local function ButtonFor(Inst, Stop)
+-- the button that a click on Inst belongs to: a real GuiButton (TextButton / ImageButton) if one's an
+-- ancestor, otherwise the nearest GuiObject that has its own click / press handlers
+local function Big(Node, Window)
+    if not Window then
+        return false
+    end
+    local Ok, Size, Whole = pcall(function()
+        return Node.AbsoluteSize, Window.AbsoluteSize
+    end)
+    return not Ok or (Size.X >= Whole.X * 0.6 and Size.Y >= Whole.Y * 0.4)
+end
+
+local function ButtonFor(Inst, Stop, Window)
+    local Ok0, IsBox = pcall(function()
+        return Inst:IsA("TextBox")
+    end)
+    if Ok0 and IsBox then
+        return nil -- typed into from the app; clicking it does nothing here
+    end
     local Node = Inst
     while Node and Node ~= Stop do
-        if Node:IsA("GuiButton") then
+        local Ok, IsButton = pcall(function()
+            return Node:IsA("GuiButton")
+        end)
+        if Ok and IsButton then
             return Node
         end
-        if Node:IsA("GuiObject") and (HasConnections(Node.MouseButton1Click) or HasConnections(Node.Activated)
-            or HasConnections(Node.MouseButton1Down) or HasConnections(Node.InputBegan)) then
+        -- (not a big panel or the window itself: those listen for dragging, not clicks)
+        if (HasConnections(SignalOf(Node, "MouseButton1Down")) or HasConnections(SignalOf(Node, "InputBegan"))) and not Big(Node, Window) then
             return Node
         end
-        Node = Node.Parent
+        local OkP, Parent = pcall(function()
+            return Node.Parent
+        end)
+        Node = OkP and Parent or nil
     end
     return nil
 end
 
--- sliders / drag areas track the press itself (usually via their own MouseButton1Down, continuing
--- through UserInputService while held), so they still need a real on-screen mouse. A toggle that's
--- just a plain Frame wired to InputBegan/InputEnded isn't dragging anything — one fired press/release
--- pair is all it wants, and FireButton already does exactly that, so InputBegan alone doesn't count here
+-- sliders / drag areas track the press itself (their own MouseButton1Down, then UserInputService while
+-- held), so they need a real on-screen mouse; plain buttons and toggles are just fired
 local function NeedsMouse(Button)
     if not Button then
         return true
     end
-    if HasConnections(Button.MouseButton1Down) then
+    if HasConnections(SignalOf(Button, "MouseButton1Down")) then
         return true
     end
-    return HasConnections(Button.MouseButton1Click) == false and HasConnections(Button.Activated) == false and HasConnections(Button.InputBegan) == false
+    return HasConnections(SignalOf(Button, "MouseButton1Click")) == false and HasConnections(SignalOf(Button, "Activated")) == false
+        and HasConnections(SignalOf(Button, "InputBegan")) == false
 end
 
 local function MirrorInput(Data)
@@ -981,6 +1035,14 @@ local function MirrorInput(Data)
         return
     end
 
+    -- a text box is typed into in the app (sent as "text"), so pressing it here does nothing
+    local OkBox, IsBox = pcall(function()
+        return Inst and Inst:IsA("TextBox")
+    end)
+    if OkBox and IsBox then
+        return
+    end
+
     local Scale = MirrorScale(Main)
     local Point = Main.AbsolutePosition + Vector2.new(tonumber(Data.x) or 0, tonumber(Data.y) or 0) * Scale
     -- the loaded UI's ScreenGui may not leave room for the top bar; mouse events want our space
@@ -991,7 +1053,7 @@ local function MirrorInput(Data)
         end
     end
 
-    local Button = Inst and ButtonFor(Inst, Main.Parent)
+    local Button = Inst and ButtonFor(Inst, Main.Parent, Main)
 
     if Data.ev == "down" then
         -- plain buttons / toggles: pressed directly when you let go
@@ -1017,14 +1079,19 @@ local function MirrorInput(Data)
         end
         local Target = Entry.Pressing or Button
         Entry.Pressing = nil
-        if Data.click and Target and FireButton(Target) then
-            return
+        if Data.click and Target then
+            local Ok, Fired = pcall(FireButton, Target, Point)
+            if Ok and Fired then
+                return
+            end
         end
-        if Data.click and Target and MirrorOnScreen(Entry) and VirtualInputManager then
-            SendMouse(Point, true)
-            task.wait(0.03)
-            SendMouse(Point, false)
-            return
+        -- nothing to fire (or it wouldn't take): a real click where it sits, when it's on screen
+        if Data.click and MirrorOnScreen(Entry) and VirtualInputManager then
+            if SendMouse(Point, true) then
+                task.wait(0.03)
+                SendMouse(Point, false)
+                return
+            end
         end
         if Data.click then
             Send({ type = "hint", text = "Open this UI's OffLoad tab in Roblox (or pop it out) to use this part" })

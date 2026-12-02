@@ -8,6 +8,9 @@ namespace Rhyolite.Core;
 /// game's volume down instead. Kept on while it's open (Roblox can start new sounds streams later).
 public static class Mute {
     static readonly HashSet<uint> muted = new();
+    /// what went wrong the last time Windows couldn't mute (shown to the user)
+    public static string LastWindows = "";
+    public static event Action<string>? Problem;
     static Timer? keep;
     public static bool IsMuted(uint pid) { lock (muted) return muted.Contains(pid); }
 
@@ -19,7 +22,8 @@ public static class Mute {
     }
     static void Apply(uint pid, long userId, bool on) {
         bool done = false;
-        try { done = OperatingSystem.IsWindows() ? Windows(pid, on) : OperatingSystem.IsLinux() && Pulse(pid, on); } catch { }
+        try { done = OperatingSystem.IsWindows() ? Windows(pid, on) : OperatingSystem.IsLinux() && Pulse(pid, on); } catch (Exception e) { LastWindows = "Mute failed: " + e.Message; }
+        if (OperatingSystem.IsWindows() && !done && LastWindows != "") Problem?.Invoke(LastWindows);
         // the bridge too (turns that game's own volume down), so it goes quiet even if Windows' mixer didn't take
         if (userId != 0) Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
         keep ??= new Timer(_ => Reapply(), null, 5000, 5000);
@@ -66,7 +70,10 @@ public static class Mute {
             try { hr = ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); } finally { Release(vol); } // SetMute
             return hr >= 0;
         });
-        try { File.AppendAllText(Paths.File("mute.log"), $"{DateTime.Now:HH:mm:ss} pid {pid} {(on ? "mute" : "unmute")}: {(ok ? "done" : "no session")} (sessions from {string.Join(",", seen.Distinct())})\n"); } catch { }
+        string Name(uint id) { try { return id == 0 ? "system" : Process.GetProcessById((int)id).ProcessName + " " + id; } catch { return id.ToString(); } }
+        var list = string.Join(", ", seen.Distinct().Select(Name));
+        LastWindows = ok ? "" : $"Windows has no sound from this Roblox ({pid}). Sound now: {(list == "" ? "nothing" : list)}";
+        try { File.AppendAllText(Paths.File("mute.log"), $"{DateTime.Now:HH:mm:ss} pid {pid} {(on ? "mute" : "unmute")}: {(ok ? "done" : "no session")} (sessions: {list})\n"); } catch { }
         return ok;
     }
     /// Roblox may play its sound from a helper process it started

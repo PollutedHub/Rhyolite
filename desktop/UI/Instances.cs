@@ -115,6 +115,7 @@ public static class Instances {
             var pid = p.Pid; var uid = p.UserId;
             Border? mb = null;
             void Look() { bool m = Mute.IsMuted(pid); mb!.Child = Icons.Make(m ? "volume-x" : "volume-2", 15, m ? "Risky" : "Font"); mb.Child.HorizontalAlignment = HorizontalAlignment.Center; ToolTip.SetTip(mb, m ? "Unmute" : "Mute"); }
+            if (!muteHooked) { muteHooked = true; Mute.Problem += t => Avalonia.Threading.Dispatcher.UIThread.Post(() => W.Toast(t)); }
             mb = IconBtn("volume-2", "Mute", () => { Mute.Toggle(pid, procs.FirstOrDefault(q => q.Pid == pid)?.UserId is long u and not 0 ? u : uid); Look(); });
             mb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(mb, head.ColumnDefinitions.Count - 1); head.Children.Add(mb);
             Look();
@@ -228,5 +229,6 @@ public static class Instances {
         popup.PointerPressed += (_, e) => { if (e.Source == popup) ClosePopup(); };
         W.AddOverlay(popup);
     }
+    static bool muteHooked;
     static void ClosePopup() { if (popup != null) { (popup.Parent as Panel)?.Children.Remove(popup); popup = null; } }
 }

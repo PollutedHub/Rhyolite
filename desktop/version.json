@@ -1,10 +1,10 @@
 {
-  "version": "2.0.7",
-  "notes": "Slimmer scroll bars, Limits text wraps instead of running off the edge",
+  "version": "2.0.8",
+  "notes": "Mute works through the bridge too, Launched shows the game for long-running Robloxes, no gaps between cards",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0b5eab2e2fdde48a421e1b620b6bd93d7db33e83/desktop/dist/u-ec5fda4303f0-RhyoliteLoader.exe", "sha256": "ec5fda4303f01e33a7f51a703aa26fcca2f1e602fdc857b79ef559f4260b53f5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0b5eab2e2fdde48a421e1b620b6bd93d7db33e83/desktop/dist/u-8739d44fda5c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8739d44fda5cf99f11fd45cc24be3d74e3537818052f5bf4b5aaaa15c4c9bc9c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0b5eab2e2fdde48a421e1b620b6bd93d7db33e83/desktop/dist/u-73c811bb8a92-RhyoliteLoader-macOS-Intel.zip", "sha256": "73c811bb8a9231b0a7d1f4a3c2b719ce0fe2b83a31da44613a84d64240a279ed", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-afbbddec3f9b-RhyoliteLoader.exe", "sha256": "afbbddec3f9b1a32ab1b3ff87cc5f49361f6c3c199d602d2f5b57f586c0fab19", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-db05bcd288aa-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "db05bcd288aa79bf14196e50569bc223ffba555457379dd95baa1270a566c30c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cd50c35dd02b-RhyoliteLoader-macOS-Intel.zip", "sha256": "cd50c35dd02b710146f9275e833a00989ca22b4c556dfacd333db41a8bc5311c", "kind": "zip" }
   }
 }

@@ -12,7 +12,7 @@ public static class Accounts {
     static readonly object mu = new();
     static readonly Dictionary<uint, long> pidUsers = new();
     static readonly Dictionary<uint, string> pidLogs = new();
-    static readonly Dictionary<uint, (long place, DateTime at)> pidPlaces = new();
+    static readonly Dictionary<uint, (long place, DateTime at, long read)> pidPlaces = new();
     static readonly Dictionary<uint, DateTime> pidChecked = new();
     static readonly Regex UserIdRe = new(@"(?i)(?:""userId""\s*:\s*|userid[:= ]+)(\d{3,})");
     static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})");
@@ -107,20 +107,32 @@ public static class Accounts {
     /// the place this Roblox is in now: the last one its log says it joined (so teleports count)
     public static long PlaceFor(uint pid) {
         if (Procs.Fake) return FakeProcs.PlaceOf(pid);
-        string path; lock (mu) {
+        string path; long place = 0, read = 0;
+        lock (mu) {
             path = pidLogs.GetValueOrDefault(pid, "");
             if (path == "") return 0;
-            if (pidPlaces.TryGetValue(pid, out var c) && DateTime.UtcNow - c.at < TimeSpan.FromSeconds(8)) return c.place;
+            if (pidPlaces.TryGetValue(pid, out var c)) {
+                if (DateTime.UtcNow - c.at < TimeSpan.FromSeconds(8)) return c.place;
+                place = c.place; read = c.read;
+            }
         }
-        long place = 0;
+        // reads on from where it got to last time, so the join line is found even in a log hours long
         try {
             using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            long start = Math.Max(0, f.Length - (4 << 20)); f.Seek(start, SeekOrigin.Begin);
-            var buf = new byte[f.Length - start]; int n = f.Read(buf);
-            var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
-            if (all.Count > 0) long.TryParse(all[^1].Groups[1].Value, out place);
+            if (read > f.Length) { read = 0; place = 0; }
+            long from = Math.Max(0, read - 512); // a little overlap so a line cut in half last time still matches
+            var buf = new byte[4 << 20];
+            while (from < f.Length) {
+                f.Seek(from, SeekOrigin.Begin);
+                int n = f.Read(buf, 0, buf.Length); if (n <= 0) break;
+                var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
+                if (all.Count > 0 && long.TryParse(all[^1].Groups[1].Value, out var pl)) place = pl;
+                read = from + n;
+                if (read >= f.Length) break;
+                from = read - 512;
+            }
         } catch { }
-        lock (mu) pidPlaces[pid] = (place, DateTime.UtcNow);
+        lock (mu) pidPlaces[pid] = (place, DateTime.UtcNow, read);
         return place;
     }
 

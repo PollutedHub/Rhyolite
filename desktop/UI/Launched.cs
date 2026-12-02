@@ -359,20 +359,26 @@ public sealed class CardGrid : Panel {
     readonly double min, gap;
     public CardGrid(double min, double gap) { this.min = min; this.gap = gap; }
     int Cols(double w) => Math.Max(1, (int)((w + gap) / (min + gap)));
+    // each card goes under the shortest column so far, so a short card doesn't leave a gap under it
+    List<Rect> Place(double w) {
+        int cols = Cols(w); double cw = (w - gap * (cols - 1)) / cols;
+        var colY = new double[cols]; var outp = new List<Rect>();
+        foreach (var c in Children) {
+            int col = 0; for (int k = 1; k < cols; k++) if (colY[k] < colY[col] - 0.5) col = k;
+            outp.Add(new Rect(col * (cw + gap), colY[col], cw, c.DesiredSize.Height));
+            colY[col] += c.DesiredSize.Height + gap;
+        }
+        return outp;
+    }
     protected override Size MeasureOverride(Size avail) {
         double w = double.IsInfinity(avail.Width) ? min : avail.Width; int cols = Cols(w); double cw = (w - gap * (cols - 1)) / cols;
-        double y = 0, rowH = 0; int i = 0;
-        foreach (var c in Children) { c.Measure(new Size(cw, double.PositiveInfinity)); rowH = Math.Max(rowH, c.DesiredSize.Height); if (++i % cols == 0) { y += rowH + gap; rowH = 0; } }
-        return new Size(w, y + rowH);
+        foreach (var c in Children) c.Measure(new Size(cw, double.PositiveInfinity));
+        var r = Place(w);
+        return new Size(w, r.Count == 0 ? 0 : r.Max(x => x.Bottom));
     }
     protected override Size ArrangeOverride(Size size) {
-        int cols = Cols(size.Width); double cw = (size.Width - gap * (cols - 1)) / cols;
-        double y = 0, rowH = 0; int i = 0;
-        foreach (var c in Children) {
-            int col = i % cols;
-            if (col == 0 && i > 0) { y += rowH + gap; rowH = 0; }
-            c.Arrange(new Rect(col * (cw + gap), y, cw, c.DesiredSize.Height)); rowH = Math.Max(rowH, c.DesiredSize.Height); i++;
-        }
+        var r = Place(size.Width);
+        for (int i = 0; i < Children.Count; i++) Children[i].Arrange(r[i]);
         return size;
     }
 }

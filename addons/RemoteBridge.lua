@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.25" }
+local Bridge = { Running = true, Version = "1.26" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1848,6 +1848,15 @@ local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 -- CpuLean: the limiter's FPS is at its lowest and still over: 3D off and lowest graphics too
 -- RamSaver: RhyoliteLoader's RAM saver level (macOS / Linux, where RAM can't be capped), 0-4
 local Headless = { On = false, No3D = false, CpuFps = 0, CpuLean = false, RamSaver = 0, UserFps = 0 }
+-- a Roblox that closed while muted by the app: put its volume back (a new Roblox starts unmuted)
+pcall(function()
+    if isfile and readfile and isfile("rhyolite_mute_restore.txt") then
+        local Before = tonumber(readfile("rhyolite_mute_restore.txt"))
+        local Settings = UserSettings():GetService("UserGameSettings")
+        if Before and Before > 0 and Settings.MasterVolume == 0 then Settings.MasterVolume = Before end
+        if delfile then delfile("rhyolite_mute_restore.txt") end
+    end
+end)
 
 -- your graphics settings with the RAM saver on top (your saved settings aren't changed)
 local SaverLevels = {
@@ -2743,8 +2752,11 @@ local function OnMessage(Raw)
             if Data.on == true then
                 if Settings.MasterVolume > 0 then Bridge.VolumeBeforeMute = Settings.MasterVolume end
                 Settings.MasterVolume = 0
+                -- Roblox saves this setting: remember the old volume so it comes back next time even if Roblox closes muted
+                if writefile then pcall(writefile, "rhyolite_mute_restore.txt", tostring(Bridge.VolumeBeforeMute or 1)) end
             else
                 Settings.MasterVolume = Bridge.VolumeBeforeMute or 1
+                if delfile and isfile and isfile("rhyolite_mute_restore.txt") then pcall(delfile, "rhyolite_mute_restore.txt") end
             end
         end)
     elseif Type == "no3d" then

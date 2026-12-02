@@ -38,6 +38,15 @@ public sealed class WinProcs : IProcs {
     /// RobloxPlayerBeta.exe processes that are really running. A Roblox that closed can stay in
     /// Windows' list while some program still holds on to it (an executor, a crash handler): no
     /// threads, ~1 MB, 0% CPU, and closing it does nothing. Those aren't listed.
+    public static uint ParentPid(uint pid) {
+        var snap = CreateToolhelp32Snapshot(0x2, 0);
+        if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return 0;
+        try {
+            var e = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
+            for (bool ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e)) if (e.Pid == pid) return e.ParentPid;
+        } finally { CloseHandle(snap); }
+        return 0;
+    }
     static List<(uint pid, uint threads)> Pids() {
         var outp = new List<(uint, uint)>();
         var snap = CreateToolhelp32Snapshot(0x2, 0);

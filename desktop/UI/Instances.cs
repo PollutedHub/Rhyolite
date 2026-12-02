@@ -115,7 +115,7 @@ public static class Instances {
             var pid = p.Pid; var uid = p.UserId;
             Border? mb = null;
             void Look() { bool m = Mute.IsMuted(pid); mb!.Child = Icons.Make(m ? "volume-x" : "volume-2", 15, m ? "Risky" : "Font"); mb.Child.HorizontalAlignment = HorizontalAlignment.Center; ToolTip.SetTip(mb, m ? "Unmute" : "Mute"); }
-            mb = IconBtn("volume-2", "Mute", () => { Mute.Toggle(pid, uid); Look(); });
+            mb = IconBtn("volume-2", "Mute", () => { Mute.Toggle(pid, procs.FirstOrDefault(q => q.Pid == pid)?.UserId is long u and not 0 ? u : uid); Look(); });
             mb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(mb, head.ColumnDefinitions.Count - 1); head.Children.Add(mb);
             Look();
         }

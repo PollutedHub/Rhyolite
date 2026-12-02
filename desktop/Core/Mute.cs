@@ -20,8 +20,8 @@ public static class Mute {
     static void Apply(uint pid, long userId, bool on) {
         bool done = false;
         try { done = OperatingSystem.IsWindows() ? Windows(pid, on) : OperatingSystem.IsLinux() && Pulse(pid, on); } catch { }
-        if (!done || !OperatingSystem.IsWindows()) // the bridge too, where the system can't (or as well, off Windows)
-            if (userId != 0) Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
+        // the bridge too (turns that game's own volume down), so it goes quiet even if Windows' mixer didn't take
+        if (userId != 0) Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
         keep ??= new Timer(_ => Reapply(), null, 5000, 5000);
     }
     static void Reapply() {
@@ -56,13 +56,24 @@ public static class Mute {
     static unsafe void Release(IntPtr o) { if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, uint>)Fn(o, 2))(o); }
     static unsafe IntPtr QI(IntPtr o, Guid iid) { IntPtr r; return ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Fn(o, 0))(o, &iid, &r) == 0 ? r : IntPtr.Zero; }
 
-    static unsafe bool Windows(uint pid, bool on) =>
-        Sessions((spid, ctl) => {
-            if (spid != pid) return false;
+    static unsafe bool Windows(uint pid, bool on) {
+        var seen = new List<uint>();
+        bool ok = Sessions((spid, ctl) => {
+            seen.Add(spid);
+            if (spid != pid && !ChildOf(spid, pid)) return false;
             var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
-            try { ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); } finally { Release(vol); } // SetMute
-            return true;
+            int hr;
+            try { hr = ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); } finally { Release(vol); } // SetMute
+            return hr >= 0;
         });
+        try { File.AppendAllText(Paths.File("mute.log"), $"{DateTime.Now:HH:mm:ss} pid {pid} {(on ? "mute" : "unmute")}: {(ok ? "done" : "no session")} (sessions from {string.Join(",", seen.Distinct())})\n"); } catch { }
+        return ok;
+    }
+    /// Roblox may play its sound from a helper process it started
+    static bool ChildOf(uint child, uint parent) {
+        if (child == 0) return false;
+        try { return WinProcs.ParentPid(child) == parent; } catch { return false; }
+    }
 
     /// a music app's own volume (0-1; -1 when it has no audio session), matched by its app id
     static bool Matches(uint pid, string appId) {

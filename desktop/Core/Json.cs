@@ -29,6 +29,7 @@ public static class J {
     public static bool Bool(this JsonNode? n, string key, bool def = false) {
         if (n is not JsonObject o || !o.TryGetPropertyValue(key, out var v) || v is not JsonValue jv) return def;
         if (jv.TryGetValue<bool>(out var b)) return b;
+        if (jv.TryGetValue<double>(out var d)) return d != 0; // the bridge marks flags as 1 (shorter than true)
         return def;
     }
     public static bool Truthy(JsonNode? v) => v switch {

@@ -113,7 +113,19 @@ public sealed class MainWindow : Window {
         showSw = new SwitchView();
         showPill = U.Pill(U.H(8, U.T("In game", 13), showSw), () => { S.Shown = !S.Shown; showSw.On = S.Shown; Send(new JsonObject { ["type"] = "showInGame", ["shown"] = S.Shown }); }, "Show or hide the UI inside Roblox");
         Add(4, showPill);
-        Add(5, U.Pill(U.H(7, Icons.Make("download", 16, "Font"), U.T("Load UI")), () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, "Load another UI"));
+        var loadLabel = U.T("Load UI");
+        Add(5, U.Pill(U.H(7, Icons.Make("download", 16, "Font"), loadLabel), () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, "Load another UI"));
+        // a narrower window: the pills drop their words (icons stay, the words are in the tooltips) so the
+        // search box keeps room instead of ending up under the UI picker
+        void Fit() {
+            bool tight = top.Bounds.Width < 940, tighter = top.Bounds.Width < 760;
+            loadLabel.IsVisible = !tight;
+            connText.IsVisible = !tight;
+            if (showPill.Child is StackPanel sp && sp.Children.Count > 0) sp.Children[0].IsVisible = !tight;
+            libs.MaxWidth = tighter ? 110 : tight ? 150 : 220;
+        }
+        top.SizeChanged += (_, _) => Fit();
+        top.ColumnDefinitions[0].MinWidth = 110;
         Add(6, U.Pill(Icons.Make("settings", 16, "Font"), () => Settings.Open(), "Settings: games, groups, launch Roblox"));
         connPill = U.Pill(U.H(8, dot, connText), () => { if (!S.Game) { Toast("Roblox isn't connected yet"); return; } S.View = S.View == "player" ? Back() : "player"; RenderAll(); }, "Player options (walk speed, jump power, noclip)");
         Add(7, connPill);

@@ -49,8 +49,7 @@ public static class AccountsSettings {
             Switch("Recover Roblox", "If Roblox crashes, or stops responding for a long time, close it and start that account again in the game it was in", s.Recover, on => { s.Recover = on; Save(); redraw(); }),
         };
         if (s.Recover) rows.Add(Row("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", Num(s.RecoverAfter, 10, 600, v => { s.RecoverAfter = (int)v; Save(); })));
-        rows.Add(Switch("Unlock window size", "Sets each launched Roblox window to the size below, any size, past Roblox's own minimum", s.UnlockSize, on => { s.UnlockSize = on; Save(); redraw(); }));
-        if (s.UnlockSize) rows.Add(Row("Window size (width × height)", "Applied once a few seconds after Roblox opens", U.H(6, Num(s.WinW, 100, 8000, v => { s.WinW = (int)v; Save(); }, 70), U.T("×", 13), Num(s.WinH, 100, 8000, v => { s.WinH = (int)v; Save(); }, 70))));
+        rows.Add(Switch("Unlock window size", "Drag Roblox's window as small as you like: Roblox's own minimum size no longer stops it", s.UnlockSize, on => { s.UnlockSize = on; Save(); }));
         page.Children.Add(Card(rows.ToArray()));
 
         /* quality (the same launch settings Roblox gets from Settings) */

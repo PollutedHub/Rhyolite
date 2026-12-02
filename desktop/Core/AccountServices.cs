@@ -16,7 +16,6 @@ public static class AccountServices {
     sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); }
     static readonly object mu = new();
     static readonly Dictionary<long, Track> tracked = new();
-    static readonly HashSet<uint> sized = new();
     static readonly Dictionary<long, DateTime> refreshTried = new();
     static DateTime crashSeen;
     static bool started;
@@ -27,6 +26,7 @@ public static class AccountServices {
         if (started) return; started = true;
         AccountStore.Saved += () => { if (AccountSettings.Get() is { AutoBackup: true, BackupMode: "change" }) ChangedSoon(); };
         _ = Task.Run(async () => { while (true) { try { await Watch(); } catch { } await Task.Delay(4000); } });
+        if (OperatingSystem.IsWindows()) new Thread(ResizeLoop) { IsBackground = true, Name = "RobloxResize" }.Start();
         _ = Task.Run(async () => { await Task.Delay(20000); while (true) { try { await RefreshLoop(); } catch { } await Task.Delay(TimeSpan.FromMinutes(5)); } });
         _ = Task.Run(async () => { await Task.Delay(60000); while (true) { try { if (AccountSettings.Get() is { AutoBackup: true, BackupMode: "timer" }) Backup(); } catch { } await Task.Delay(TimeSpan.FromMinutes(10)); } });
     }
@@ -57,18 +57,9 @@ public static class AccountServices {
     static async Task Watch() {
         var s = AccountSettings.Get();
         List<Track> list; lock (mu) list = tracked.Values.ToList();
-        bool sizing = s.UnlockSize && OperatingSystem.IsWindows() && s.WinW >= 100 && s.WinH >= 100;
-        if (!s.Recover && !sizing) return;
+        if (!s.Recover) return;
         if (OperatingSystem.IsWindows() && Process.GetProcessesByName("RobloxCrashHandler").Length > 0) crashSeen = DateTime.UtcNow;
         var procs = Manager.List();
-        if (sizing) foreach (var p in procs) {
-            if (sized.Contains(p.Pid) || !p.HasWindow) continue;
-            var h = Win32.RobloxWindow(p.Pid); if (h == IntPtr.Zero || IsZoomed(h)) continue;
-            if (DateTime.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(p.Started).UtcDateTime < TimeSpan.FromSeconds(8)) continue; // let it open first
-            sized.Add(p.Pid);
-            SetWindowPos(h, IntPtr.Zero, 0, 0, s.WinW, s.WinH, 0x0002 | 0x0004 | 0x0010); // no move, no z-order, no activate
-        }
-        if (!s.Recover) return;
         foreach (var t in list) {
             var p = procs.FirstOrDefault(x => x.UserId == t.UserId);
             if (p != null) {
@@ -96,6 +87,51 @@ public static class AccountServices {
         await Task.Delay(3000);
         try { await AccountLauncher.Start(a, t.Place, t.Job); Notify("Roblox recovered", $"{name}'s Roblox {why} and was started again."); }
         catch (Exception e) { Notify("Couldn't recover Roblox", $"{name}: {e.Message}"); lock (mu) tracked.Remove(t.UserId); }
+    }
+
+    /* ---------- drag Roblox's window as small as you like ---------- */
+    [DllImport("user32")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32")] static extern bool GetCursorPos(out Pt p);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
+    static HashSet<uint> robloxPids = new(); static DateTime pidsAt;
+    static bool IsRoblox(IntPtr h) {
+        if (Win32.ClassOf(h) != "WINDOWSCLIENT") return false;
+        if ((DateTime.UtcNow - pidsAt).TotalSeconds > 2) { try { robloxPids = Procs.Os.List().Select(r => r.Pid).ToHashSet(); } catch { } pidsAt = DateTime.UtcNow; }
+        return robloxPids.Contains(Win32.Pid(h));
+    }
+    /// Roblox stops the window at its own minimum size while it is dragged. While the left button is held on its edge,
+    /// this follows the mouse itself, so the window can go as small as wanted. (Only active with "Unlock window size" on.)
+    static void ResizeLoop() {
+        bool down = false; IntPtr hw = IntPtr.Zero; Win32.Rect start = default; Pt c0 = default; int hit = 0;
+        while (true) {
+            try {
+                if (!AccountSettings.Get().UnlockSize) { down = false; hw = IntPtr.Zero; Thread.Sleep(500); continue; }
+                bool left = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+                if (left && !down) {
+                    down = true; hw = IntPtr.Zero;
+                    var fg = GetForegroundWindow();
+                    if (fg != IntPtr.Zero && IsRoblox(fg)) {
+                        GetCursorPos(out c0);
+                        hit = (int)SendMessageW(fg, 0x0084, IntPtr.Zero, (IntPtr)(((c0.Y & 0xFFFF) << 16) | (c0.X & 0xFFFF))); // what is under the mouse: 10..17 are the window's edges
+                        if (hit is >= 10 and <= 17) { hw = fg; Win32.GetWindowRect(hw, out start); }
+                    }
+                } else if (!left) { down = false; hw = IntPtr.Zero; }
+                if (down && hw != IntPtr.Zero) {
+                    GetCursorPos(out var c); int dx = c.X - c0.X, dy = c.Y - c0.Y;
+                    int L = start.L, T = start.T, R = start.R, B = start.B; const int minW = 80, minH = 30;
+                    if (hit is 10 or 13 or 16) L = Math.Min(start.L + dx, R - minW);
+                    if (hit is 11 or 14 or 17) R = Math.Max(start.R + dx, L + minW);
+                    if (hit is 12 or 13 or 14) T = Math.Min(start.T + dy, B - minH);
+                    if (hit is 15 or 16 or 17) B = Math.Max(start.B + dy, T + minH);
+                    Win32.GetWindowRect(hw, out var now);
+                    // only when Roblox is holding it bigger than the mouse says: in normal sizes Windows does it itself
+                    if (now.R - now.L > R - L + 1 || now.B - now.T > B - T + 1) SetWindowPos(hw, IntPtr.Zero, L, T, R - L, B - T, 0x0004 | 0x0010);
+                    Thread.Sleep(6);
+                } else Thread.Sleep(25);
+            } catch { Thread.Sleep(200); }
+        }
     }
 
     /* ---------- cookie refresh ---------- */

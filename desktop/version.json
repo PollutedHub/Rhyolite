@@ -1,10 +1,10 @@
 {
-  "version": "2.0.15",
-  "notes": "Account settings: launch delay, quality, recover, password lock, multi Roblox, cookie refresh, backups, import/export",
+  "version": "2.0.16",
+  "notes": "Executors: search, full-width grid, hide Detected tag; Update button for old Roblox; Unlock window size drags freely",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ab2ab8ff57df63f53bbefef67e8bed8560081ec/desktop/dist/u-92a258de3214-RhyoliteLoader.exe", "sha256": "92a258de32143dcf3ec81c3e3ce92b1bad539fa4049487bd00b802140d6cc14f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ab2ab8ff57df63f53bbefef67e8bed8560081ec/desktop/dist/u-44b94a9791c2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44b94a9791c255f524cfebbbff4b3561eeff933125f90aab669681989497076d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ab2ab8ff57df63f53bbefef67e8bed8560081ec/desktop/dist/u-09127aa18666-RhyoliteLoader-macOS-Intel.zip", "sha256": "09127aa18666ffc3034bdfbed5adedd345b039fff98f6bc1e0018d1d7c00a678", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4af83d094d32-RhyoliteLoader.exe", "sha256": "4af83d094d32d290a628e4add2482de22e7110284546d770fa87a7e922a139d4", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2b47a4acf285-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2b47a4acf285626122343d55608bbdd118b41368b09b55a884055bb49c307708", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-55ff2687fbf6-RhyoliteLoader-macOS-Intel.zip", "sha256": "55ff2687fbf6762975f072e78519fe68ae964e26d7d1f701fc456bceb8cebfaf", "kind": "zip" }
   }
 }

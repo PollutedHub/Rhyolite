@@ -1,0 +1,56 @@
+using System.Net;
+using System.Text;
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Rhyolite.UI;
+namespace Rhyolite;
+
+/// Test mode only: drives the screen-less window over http://127.0.0.1:47830
+///   /shot?path=...      save a screenshot     /click?x=&y=[&button=right]     /type?text=...
+///   /key?name=Enter     /eval?what=view|tab   (answers with a bit of state)
+static class TestHooks {
+    public static void Attach(MainWindow? w) {
+        if (w == null) return;
+        w.Show();
+        var l = new HttpListener(); l.Prefixes.Add("http://127.0.0.1:47830/"); l.Start();
+        _ = Task.Run(async () => {
+            while (true) {
+                var c = await l.GetContextAsync();
+                var q = c.Request.QueryString; string reply = "ok";
+                try {
+                    reply = await Dispatcher.UIThread.InvokeAsync(() => {
+                        switch (c.Request.Url!.AbsolutePath) {
+                            case "/shot": {
+                                Dispatcher.UIThread.RunJobs();
+                                var f = w.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/shot.png"); return f == null ? "no frame" : "saved";
+                            }
+                            case "/click": {
+                                var p = new Point(double.Parse(q["x"]!), double.Parse(q["y"]!));
+                                var btn = q["button"] == "right" ? MouseButton.Right : MouseButton.Left;
+                                w.MouseMove(p); w.MouseDown(p, btn); w.MouseUp(p, btn); Dispatcher.UIThread.RunJobs(); return "clicked";
+                            }
+                            case "/drag": {
+                                var a = new Point(double.Parse(q["x"]!), double.Parse(q["y"]!)); var b = new Point(double.Parse(q["x2"]!), double.Parse(q["y2"]!));
+                                w.MouseMove(a); w.MouseDown(a, MouseButton.Left);
+                                for (int i = 1; i <= 8; i++) w.MouseMove(a + (b - a) * (i / 8.0));
+                                w.MouseUp(b, MouseButton.Left); Dispatcher.UIThread.RunJobs(); return "dragged";
+                            }
+                            case "/type": w.KeyTextInput(q["text"] ?? ""); Dispatcher.UIThread.RunJobs(); return "typed";
+                            case "/key": {
+                                var k = Enum.Parse<Key>(q["name"] ?? "Enter");
+                                var mods = q["ctrl"] == "1" ? RawInputModifiers.Control : RawInputModifiers.None;
+                                w.KeyPress(k, mods, PhysicalKey.None, null); w.KeyRelease(k, mods, PhysicalKey.None, null); Dispatcher.UIThread.RunJobs(); return "pressed";
+                            }
+                            case "/eval": return q["what"] switch { "view" => w.S.View, "tab" => w.S.Tab ?? "", "values" => System.Text.Json.JsonSerializer.Serialize(w.S.Values.ToDictionary(kv => kv.Key, kv => kv.Value?.ToJsonString())), _ => "?" };
+                            case "/size": w.Width = double.Parse(q["w"]!); w.Height = double.Parse(q["h"]!); return "sized";
+                        }
+                        return "unknown";
+                    });
+                } catch (Exception ex) { reply = "error: " + ex.Message; }
+                var buf = Encoding.UTF8.GetBytes(reply); c.Response.OutputStream.Write(buf); c.Response.Close();
+            }
+        });
+    }
+}

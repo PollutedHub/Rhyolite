@@ -1,0 +1,309 @@
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Rhyolite.Core;
+namespace Rhyolite.UI;
+
+public sealed class MainWindow : Window {
+    public static MainWindow? I;
+    public const string BridgeLine = "loadstring(game:HttpGet(\"https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua\"))()";
+    public readonly State S = new();
+    readonly Panel root = new();
+    readonly Grid app = new();
+    readonly StackPanel sideTabs = new() { Spacing = 2 };
+    readonly Border content = new() { Padding = new Thickness(8) };
+    readonly TextBlock title = U.T("RhyoliteLoader", 16);
+    readonly TextBlock connText = U.T("Waiting for Roblox", 13);
+    readonly Border dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4) };
+    readonly TextBlock footInfo = U.T("not connected", 11, .6);
+    readonly TextBlock verText = U.T("", 11, .6);
+    readonly TextBox search = new() { Watermark = "Search", Height = 32, MinHeight = 32, CornerRadius = new CornerRadius(999), Padding = new Thickness(34, 6, 10, 6), VerticalContentAlignment = VerticalAlignment.Center };
+    readonly ComboBox libs = new() { Height = 32, MinWidth = 140, IsVisible = false };
+    readonly Border toast = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 40), Padding = new Thickness(14, 8), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
+    Border? showPill; SwitchView? showSw; Border? connPill;
+    bool fillingLibs;
+
+    public MainWindow() {
+        I = this;
+        Title = "RhyoliteLoader"; Width = 1100; Height = 760; MinWidth = 720; MinHeight = 480;
+        Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+        FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+        FontSize = 13;
+        this.Bind(BackgroundProperty, U.Res("Bg"));
+        this.Bind(ForegroundProperty, U.Res("Font"));
+        // the app draws its own title area on Windows and macOS (the window buttons stay the system's)
+        if (!Paths.IsLinux) { ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48; }
+        Build();
+        Content = root;
+        KeyDown += OnKey;
+        Hub.Instance.ToUI += m => Dispatcher.UIThread.Post(() => { var o = J.Parse(m); if (o != null) Handle(o); });
+        foreach (var m in Hub.Instance.Snapshot(App.Version, App.Features())) { var o = J.Parse(m); if (o != null) Handle(o); }
+        Core.Server.Refused += (t, why) => Dispatcher.UIThread.Post(() => Toast(t + " · " + why));
+        AppTheme.Changed += () => RenderAll();
+        ApplyAppTheme();
+        RenderAll();
+    }
+
+    /* ---------- shell ---------- */
+    void Build() {
+        app.ColumnDefinitions = new ColumnDefinitions("230,*");
+        app.RowDefinitions = new RowDefinitions("48,*,24");
+        // title (logo + name)
+        var ttl = U.H(10, U.Logo(26), title); ttl.Margin = new Thickness(Paths.IsMac ? 78 : 26, 0, 0, 0);
+        var ttlBox = new Border { Child = ttl, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 1, 1) }; ttlBox.Edge("Out");
+        Drag(ttlBox); app.Children.Add(ttlBox);
+        // top bar
+        var top = new Grid { Margin = new Thickness(10, 8, Paths.IsWindows && ExtendClientAreaToDecorationsHint ? 150 : 10, 8) };
+        top.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto,Auto,Auto");
+        var srch = new Panel { Children = { search, Icons.Make("search", 16, "Font").Margin(12, 0, 0, 0) } };
+        ((Control)srch.Children[1]).HorizontalAlignment = HorizontalAlignment.Left; ((Control)srch.Children[1]).IsHitTestVisible = false; srch.Children[1].Opacity = .7;
+        search.TextChanged += (_, _) => { S.Search = (search.Text ?? "").Trim(); RenderSide(); RenderContent(); };
+        top.Children.Add(srch);
+        libs.SelectionChanged += (_, _) => { if (!fillingLibs && libs.SelectedItem is ComboBoxItem it && it.Tag is long id) Send(new JsonObject { ["type"] = "select", ["id"] = id }); };
+        libs.Margin = new Thickness(8, 0, 0, 0); Grid.SetColumn(libs, 1); top.Children.Add(libs);
+        void Add(int col, Control c) { c.Margin = new Thickness(8, 0, 0, 0); Grid.SetColumn(c, col); top.Children.Add(c); }
+        Add(2, U.Pill(Icons.Make("bell", 16, "Font"), () => Toast("Notifications come in a later stage"), "Notifications"));
+        Add(3, U.Pill(Icons.Make("file-code", 16, "Font"), () => { S.View = S.View == "editor" ? Back() : "editor"; RenderAll(); }, "Script editor: write Luau and execute it on a linked device"));
+        showSw = new SwitchView();
+        showPill = U.Pill(U.H(8, U.T("In game", 13), showSw), () => { S.Shown = !S.Shown; showSw.On = S.Shown; Send(new JsonObject { ["type"] = "showInGame", ["shown"] = S.Shown }); }, "Show or hide the UI inside Roblox");
+        Add(4, showPill);
+        Add(5, U.Pill(U.H(7, Icons.Make("download", 16, "Font"), U.T("Load UI")), () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, "Load another UI"));
+        Add(6, U.Pill(Icons.Make("settings", 16, "Font"), () => Toast("Settings come in a later stage"), "Settings: games, groups, launch Roblox"));
+        connPill = U.Pill(U.H(8, dot, connText), () => { if (!S.Game) { Toast("Roblox isn't connected yet"); return; } S.View = S.View == "player" ? Back() : "player"; RenderAll(); }, "Player options (walk speed, jump power, noclip)");
+        Add(7, connPill);
+        var topBox = new Border { Child = top, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 1) }; topBox.Edge("Out");
+        Drag(topBox);
+        Grid.SetColumn(topBox, 1); app.Children.Add(topBox);
+        // sidebar
+        var load = U.Btn("Load UI", () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, height: 36, icon: "plus");
+        load.Margin = new Thickness(6);
+        var side = new DockPanel();
+        DockPanel.SetDock(load, Dock.Bottom); side.Children.Add(load);
+        side.Children.Add(new ScrollViewer { Content = sideTabs, Padding = new Thickness(0, 6) });
+        var sideBox = new Border { Child = side, BorderThickness = new Thickness(0, 0, 1, 0) }; sideBox.Edge("Out");
+        Grid.SetRow(sideBox, 1); app.Children.Add(sideBox);
+        // content
+        Grid.SetRow(content, 1); Grid.SetColumn(content, 1); app.Children.Add(content);
+        // footer
+        var upd = U.T("check for updates", 11, .6); upd.TextDecorations = TextDecorations.Underline; upd.Click(() => Toast("Updates come in a later stage"));
+        var foot = U.H(6, U.H(0, U.T("RhyoliteLoader ", 11, .6), verText), U.T("·", 11, .6), upd, U.T("·", 11, .6), footInfo);
+        foot.HorizontalAlignment = HorizontalAlignment.Center;
+        var footBox = new Border { Child = foot, BorderThickness = new Thickness(0, 1, 0, 0) }; footBox.Edge("Out");
+        Grid.SetRow(footBox, 2); Grid.SetColumnSpan(footBox, 2); app.Children.Add(footBox);
+        root.Children.Add(app);
+        toast.Bg("Main"); toast.Edge("Out"); toast.Child = U.T("", 13, wrap: true);
+        toast.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) } };
+        root.Children.Add(toast);
+    }
+    void Drag(Control c) => c.PointerPressed += (_, e) => {
+        if (e.Source == c && e.GetCurrentPoint(c).Properties.IsLeftButtonPressed) { if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; else BeginMoveDrag(e); }
+    };
+
+    bool HasUI => S.Layout != null;
+    string Back() => HasUI ? "ui" : "loader";
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder")) S.View = v; }
+
+    /* ---------- talking to the hub ---------- */
+    public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
+    // "p:" keys belong to the Player page, "g:" to graphics, everything else to the loaded UI
+    public void SendSet(string k, JsonNode? v) {
+        if (k.StartsWith("p:")) Send(new JsonObject { ["type"] = "player", ["key"] = k[2..], ["value"] = v?.DeepClone() });
+        else if (k.StartsWith("g:")) Send(new JsonObject { ["type"] = "gfx", ["key"] = k[2..], ["value"] = v?.DeepClone() });
+        else Send(new JsonObject { ["type"] = "set", ["k"] = k, ["v"] = v?.DeepClone() });
+    }
+    public void Set(string k, JsonNode? v) { S.Values[k] = v?.DeepClone(); SendSet(k, v); }
+
+    void Handle(JsonObject m) {
+        switch (m.Str("type")) {
+            case "game":
+                S.Game = m.Bool("connected");
+                if (!S.Game) { S.Layout = null; S.Libs = new(); AutoView("loader"); RenderAll(); }
+                UpdateConn(); break;
+            case "hello": S.Player = m.Str("player"); S.Bridge = m.Str("bridge"); S.UserId = m.Long("userId"); UpdateConn(); break;
+            case "libs":
+                S.Libs = (JsonArray)m.Arr("libs").DeepClone(); S.Selected = m.Long("selected");
+                FillLibs();
+                if (S.Libs.Count == 0) { S.Layout = null; AutoView("loader"); RenderAll(); }
+                UpdateConn(); break;
+            case "layout": {
+                bool first = S.Layout == null || S.Mode != "layout";
+                S.Mode = "layout";
+                S.Layout = (JsonObject)m.Obj("layout").DeepClone();
+                S.Values = m.Obj("values").ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone());
+                SetShown(m.Bool("shown", true));
+                if (S.Layout["theme"] is JsonObject th) { S.UiTheme = (JsonObject)th.DeepClone(); ApplyAppTheme(); }
+                if (first || S.RunKind == "busy") AutoView("ui");
+                RenderAll(); UpdateConn(); break;
+            }
+            case "values":
+                foreach (var (k, v) in m.Obj("values")) { S.Values[k] = v?.DeepClone(); if (S.Updaters.TryGetValue(k, out var l)) foreach (var f in l.ToList()) f(v); }
+                break;
+            case "shown": SetShown(m.Bool("shown")); break;
+            case "playerState":
+                foreach (var (k, v) in m.Obj("values")) { S.Values[k] = v?.DeepClone(); if (S.Updaters.TryGetValue(k, out var l)) foreach (var f in l.ToList()) f(v); }
+                break;
+            case "hint": Toast(m.Str("text")); break;
+            case "version": S.Version = m.Str("version"); verText.Text = "v" + S.Version; S.Features = m.Obj("features").DeepClone() as JsonObject ?? new(); break;
+            case "alert": Toast(m.Str("title") + (m.Str("text") is { Length: > 0 } t ? " · " + t : "")); break;
+            case "devices": S.Devices = Hub.Instance.Devices; S.LanOn = m.Bool("lan"); break;
+            case "run":
+                SetRun(m.Bool("ok") ? (m.Bool("pending") ? "busy" : "ok") : "err", m.Str("text"));
+                if (m.Bool("ok") && !m.Bool("pending") && S.View != "editor") { AutoView("ui"); RenderAll(); }
+                break;
+            case "error": Toast(m.Str("text")); SetRun("err", m.Str("text")); break;
+        }
+    }
+
+    void FillLibs() {
+        fillingLibs = true;
+        libs.Items.Clear();
+        foreach (var l in S.Libs.OfType<JsonObject>()) {
+            var it = new ComboBoxItem { Content = U.Clean(l.Str("title")), Tag = l.Long("id") };
+            libs.Items.Add(it);
+            if (l.Long("id") == S.Selected) libs.SelectedItem = it;
+        }
+        fillingLibs = false;
+    }
+    void SetShown(bool v) { S.Shown = v; if (showSw != null) showSw.On = v; }
+    void SetRun(string kind, string text) { S.RunKind = kind; S.RunText = text; if (S.View == "loader") RenderContent(); }
+
+    void UpdateConn() {
+        dot.Background = new SolidColorBrush(Color.Parse(S.Game ? "#3ad46a" : "#e05050"));
+        connText.Text = S.Game ? (S.Player is { Length: > 0 } ? "@" + S.Player : "Connected") : "Waiting for Roblox";
+        footInfo.Text = S.Game ? "connected to Roblox" + (S.Bridge is { Length: > 0 } ? " · bridge " + S.Bridge : " · old bridge, run it again") : "run the bridge line in your executor";
+        libs.IsVisible = S.Game && S.Libs.Count >= 2;
+        if (showPill != null) showPill.IsVisible = S.Game && S.Layout != null;
+        if (S.View == "loader") RenderContent();
+    }
+
+    /* ---------- theme ---------- */
+    public void ApplyAppTheme() {
+        var choice = Prefs.Get("theme", "auto");
+        var p = AppTheme.All.TryGetValue(choice, out var x) ? x : AppTheme.All["auto"];
+        if (choice == "auto" && S.UiTheme is { } t)
+            p = new Palette("Match loaded UI", "#" + t.Str("background", "0f0f0f"), "#" + t.Str("main", "191919"), "#" + t.Str("accent", "7d55ff"), "#" + t.Str("outline", "282828"), "#" + t.Str("font", "ffffff"));
+        if (p != AppTheme.Current || Application.Current!.Resources.Count == 0) AppTheme.Apply(p);
+    }
+
+    /* ---------- rendering ---------- */
+    public void RenderAll() { RenderSide(); RenderContent(); }
+
+    Border SideTab(string icon, string text, bool on, Action click) {
+        var b = new Border { MinHeight = 38, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(AppTheme.R), Margin = new Thickness(on ? 0 : 5, 0), Opacity = on ? 1 : .5, Background = Brushes.Transparent };
+        b.Child = U.H(10, Icons.Make(icon, 16), U.T(text, 13));
+        if (on) b.Bg("Main");
+        b.PointerEntered += (_, _) => { if (!on) { b.Opacity = .8; b.Margin = new Thickness(2, 0); b.Bg("MainHalf"); } };
+        b.PointerExited += (_, _) => { if (!on) { b.Opacity = .5; b.Margin = new Thickness(5, 0); b.Background = Brushes.Transparent; } };
+        b.Click(click);
+        return b;
+    }
+
+    void RenderSide() {
+        sideTabs.Children.Clear();
+        if (S.F("dock") || Paths.IsWindows) sideTabs.Children.Add(SideTab("layout-grid", "Instances", S.View == "robloxes", () => { S.View = "robloxes"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
+        title.Text = S.Layout != null ? U.Clean(S.Layout.Str("title")) : "RhyoliteLoader";
+        Title = S.Layout != null ? U.Clean(S.Layout.Str("title")) + " · RhyoliteLoader" : "RhyoliteLoader";
+        if (S.View == "player") sideTabs.Children.Add(SideTab("user", "Player", true, () => { }));
+        if (S.Layout == null) return;
+        var tabs = S.Layout.Arr("tabs").OfType<JsonObject>().ToList();
+        if (!tabs.Any(t => t.Str("name") == S.Tab)) S.Tab = tabs.FirstOrDefault()?.Str("name");
+        foreach (var t in tabs) {
+            var name = t.Str("name");
+            sideTabs.Children.Add(SideTab(t.Str("icon"), U.Clean(name), S.View == "ui" && name == S.Tab && S.Search == "", () => { S.Tab = name; S.View = "ui"; S.Search = ""; search.Text = ""; RenderAll(); }));
+        }
+    }
+
+    public void RenderContent() {
+        S.Updaters.Clear(); Menu.Close();
+        content.Child = S.View switch {
+            "robloxes" => Placeholder("Instances", "layout-grid", "Your Roblox windows, docked here, come in stage 4 of the new app."),
+            "builder" => Placeholder("UI Builder", "layout-template", "The UI Builder comes in stage 5 of the new app."),
+            "editor" => Placeholder("Script editor", "file-code", "The script editor comes in stage 5 of the new app."),
+            "player" => Placeholder("Player", "user", "Player settings come in stage 3 of the new app."),
+            _ when S.View == "loader" || S.Layout == null => LoaderView(),
+            _ => LayoutView.Render(),
+        };
+    }
+
+    Control Placeholder(string name, string icon, string text) {
+        var p = U.V(10, Icons.Make(icon, 40), U.T(name, 18, bold: true), U.T(text, 13, .6, wrap: true));
+        p.HorizontalAlignment = HorizontalAlignment.Center; p.VerticalAlignment = VerticalAlignment.Center; p.MaxWidth = 420;
+        foreach (var c in p.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
+        return p;
+    }
+
+    Control LoaderView() {
+        var hero = U.V(6, U.Logo(64), U.T("RhyoliteLoader", 22, bold: true), U.T("Rhyolite UIs on your desktop", 13, .6));
+        foreach (var c in hero.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
+        hero.Margin = new Thickness(0, 18, 0, 14);
+        var ta = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, Watermark = "loadstring(game:HttpGet(\"...\"))()", Text = Prefs.Get("lastSource"), CornerRadius = new CornerRadius(8), FontFamily = FontFamily };
+        ta.TextChanged += (_, _) => Prefs.Set("lastSource", ta.Text ?? "");
+        void Go() {
+            var src = (ta.Text ?? "").Trim();
+            if (src == "") { Toast("Paste a loadstring first"); return; }
+            if (!S.Game) { SetRun("err", "Roblox isn't connected yet: run the bridge line below in your executor."); return; }
+            Prefs.Set("lastSource", src); SetRun("busy", "Sending to Roblox..."); Send(new JsonObject { ["type"] = "run", ["source"] = src });
+        }
+        ta.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; Go(); } };
+        var go = U.Btn("Load", Go, height: 34); go.HorizontalAlignment = HorizontalAlignment.Left; go.MinWidth = 90;
+        var fill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left }; fill.Bg(S.RunKind == "err" ? "Risky" : "Acc");
+        var prog = U.Box(fill, "Main", "Out", 3, border: 0); prog.Height = 4; prog.ClipToBounds = true;
+        prog.SizeChanged += (_, _) => fill.Width = prog.Bounds.Width * (S.RunKind == "busy" ? .6 : S.RunKind is "ok" or "err" ? 1 : 0);
+        var status = U.T(S.RunText, 13, .8, fg: S.RunKind == "err" ? "Risky" : "Font", wrap: true);
+        var body = U.V(10, U.T("Paste a loadstring for a Rhyolite (or Obsidian) UI. It runs in Roblox through your executor, and its UI shows up here.", 13, 1, wrap: true), ta, go, prog, status);
+        var step = U.V(8, U.T(S.Game ? "Roblox is connected." : "Connect Roblox: run this once in your executor (it reconnects by itself):", 13, 1, wrap: true));
+        if (!S.Game) {
+            var code = new SelectableTextBlock { Text = BridgeLine, TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var copy = U.Btn("Copy", () => { _ = Clipboard?.SetTextAsync(BridgeLine); Toast("Copied"); }, height: 30);
+            step.Children.Add(U.Box(U.Row(10, code.Star(), copy), "Main", "Out", 8, 10));
+        }
+        foreach (var tip in new[] { "Put the line in your executor's autoexec folder to have it run every time.", "UIs you load in the executor yourself show up here too.", "Close this window to quit RhyoliteLoader." })
+            step.Children.Add(U.H(8, U.T("•", 13, .6), U.T(tip, 13, .8, wrap: true)));
+        body.Children.Add(step.Margin(0, 6, 0, 0));
+        if (S.Layout != null) body.Children.Add(U.Btn("Back to " + U.Clean(S.Layout.Str("title")), () => { S.View = "ui"; RenderAll(); }));
+        var head = U.H(8, Icons.Make("download", 16), U.T("Load a UI", 15));
+        var headBox = new Border { Child = head, Height = 40, Padding = new Thickness(14, 0), BorderThickness = new Thickness(0, 0, 0, 1) }; headBox.Edge("Out");
+        var card = U.Box(new StackPanel { Children = { headBox, new Border { Child = body, Padding = new Thickness(14) } } });
+        card.MaxWidth = 720; card.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var col = U.V(0, hero, card); col.MaxWidth = 720;
+        return U.Scroll(col);
+    }
+
+    /* ---------- bits ---------- */
+    DispatcherTimer? toastTimer;
+    public void Toast(string text) {
+        ((TextBlock)toast.Child!).Text = text; toast.IsVisible = true; toast.Opacity = 1;
+        toastTimer?.Stop();
+        toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2600) };
+        toastTimer.Tick += (_, _) => { toastTimer!.Stop(); toast.Opacity = 0; DispatcherTimer.RunOnce(() => { if (toast.Opacity == 0) toast.IsVisible = false; }, TimeSpan.FromMilliseconds(200)); };
+        toastTimer.Start();
+    }
+    public void Overlay(Popup pop) { root.Children.Add(pop); pop.Closed += (_, _) => root.Children.Remove(pop); pop.IsOpen = true; }
+
+    Action<string?>? keyListener;
+    /// the next key press (or mouse button) is a keybind: name, "None" for Escape, null if cancelled
+    public void ListenKey(Action<string?> done) {
+        keyListener = done;
+        AddHandler(PointerPressedEvent, MouseBind, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+    void MouseBind(object? s, PointerPressedEventArgs e) {
+        if (keyListener == null) return;
+        var p = e.GetCurrentPoint(this).Properties;
+        var f = keyListener; keyListener = null; RemoveHandler(PointerPressedEvent, MouseBind);
+        e.Handled = true;
+        f(p.IsLeftButtonPressed ? "MB1" : p.IsRightButtonPressed ? "MB2" : null);
+    }
+    void OnKey(object? s, KeyEventArgs e) {
+        if (keyListener != null) {
+            e.Handled = true;
+            var f = keyListener; keyListener = null; RemoveHandler(PointerPressedEvent, MouseBind);
+            f(e.Key == Key.Escape ? "None" : LayoutView.KeyName(e));
+        }
+    }
+}

@@ -13,6 +13,65 @@ public static class AppIcon {
         try { return OperatingSystem.IsWindows() ? FromExe(p) : OperatingSystem.IsMacOS() ? FromApp(p) : null; } catch { return null; }
     }));
 
+    /* ---------- Roblox's / Studio's own icon, even when they aren't installed ---------- */
+    // read from Roblox's installer: just its resources part (about 300 KB), then kept in the app's folder
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(60), DefaultRequestHeaders = { { "User-Agent", "RhyoliteLoader" } } };
+    static readonly ConcurrentDictionary<string, Task<Bitmap?>> official = new();
+    public static Task<Bitmap?> Official(string kind) => official.GetOrAdd(kind, k => Task.Run(async () => {
+        var file = Rhyolite.Core.Paths.File($"icon-{k.ToLowerInvariant()}.png");
+        try { if (File.Exists(file)) return new Bitmap(file); } catch { }
+        try {
+            var png = await FromInstaller(k == "Studio" ? "WindowsStudio64" : "WindowsPlayer", k == "Studio" ? "RobloxStudioInstaller.exe" : "RobloxPlayerInstaller.exe");
+            if (png == null) { official.TryRemove(k, out _); return null; }
+            File.WriteAllBytes(file, png);
+            return new Bitmap(new MemoryStream(png));
+        } catch { official.TryRemove(k, out _); return null; }
+    }));
+    static async Task<byte[]> Range(string url, long from, long to) {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(from, to);
+        using var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+        r.EnsureSuccessStatusCode();
+        if (r.StatusCode == System.Net.HttpStatusCode.PartialContent) return await r.Content.ReadAsByteArrayAsync();
+        // the server sent the whole file: read up to the part wanted
+        await using var s = await r.Content.ReadAsStreamAsync();
+        var buf = new byte[to + 1]; int got = 0, n;
+        while (got < buf.Length && (n = await s.ReadAsync(buf.AsMemory(got))) > 0) got += n;
+        return buf[(int)from..got];
+    }
+    static async Task<byte[]?> FromInstaller(string channel, string file) {
+        var ver = System.Text.Json.Nodes.JsonNode.Parse(await http.GetStringAsync($"https://clientsettings.roblox.com/v2/client-version/{channel}"))?["clientVersionUpload"]?.GetValue<string>();
+        if (ver == null) return null;
+        var url = $"{Rhyolite.Core.Installer.Cdn}/{ver}-{file}";
+        var h = await Range(url, 0, 4095);
+        int pe = BitConverter.ToInt32(h, 0x3c), n = BitConverter.ToUInt16(h, pe + 6), opt = BitConverter.ToUInt16(h, pe + 20), sh = pe + 24 + opt;
+        for (int i = 0; i < n; i++) {
+            int o = sh + i * 40;
+            if (System.Text.Encoding.ASCII.GetString(h, o, 5) != ".rsrc") continue;
+            uint va = BitConverter.ToUInt32(h, o + 12), size = BitConverter.ToUInt32(h, o + 16), raw = BitConverter.ToUInt32(h, o + 20);
+            if (size > 4 << 20) return null;
+            var d = await Range(url, raw, raw + size - 1);
+            (uint id, uint off)[] Entries(uint at) { int nn = BitConverter.ToUInt16(d, (int)at + 12) + BitConverter.ToUInt16(d, (int)at + 14); return Enumerable.Range(0, nn).Select(k => (BitConverter.ToUInt32(d, (int)at + 16 + k * 8), BitConverter.ToUInt32(d, (int)at + 20 + k * 8))).ToArray(); }
+            byte[] Leaf(uint at) {
+                while (true) {
+                    var e = Entries(at)[0];
+                    if ((e.off & 0x80000000) != 0) { at = e.off & 0x7fffffff; continue; }
+                    uint rva = BitConverter.ToUInt32(d, (int)e.off), sz = BitConverter.ToUInt32(d, (int)e.off + 4);
+                    return d[(int)(rva - va)..(int)(rva - va + sz)];
+                }
+            }
+            var types = Entries(0).ToDictionary(e => e.id, e => e.off & 0x7fffffff);
+            if (!types.TryGetValue(3, out var iconDir) || !types.TryGetValue(14, out var groupDir)) return null;
+            var icons = Entries(iconDir).ToDictionary(e => e.id, e => e.off & 0x7fffffff);
+            var grp = Leaf(groupDir);
+            int count = BitConverter.ToUInt16(grp, 4); int bestW = -1; uint bestId = 0;
+            for (int k = 0; k < count; k++) { int w = grp[6 + k * 14]; if (w == 0) w = 256; uint id = BitConverter.ToUInt16(grp, 6 + k * 14 + 12); if (w > bestW) { bestW = w; bestId = id; } }
+            var img = Leaf(icons[bestId]);
+            return img.Length > 8 && img[0] == 0x89 && img[1] == (byte)'P' ? img : null; // the big one is a PNG
+        }
+        return null;
+    }
+
     /* ---------- Windows ---------- */
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern uint PrivateExtractIconsW(string file, int index, int cx, int cy, IntPtr[] icons, uint[]? ids, uint n, uint flags);
     [DllImport("user32")] static extern bool DestroyIcon(IntPtr h);

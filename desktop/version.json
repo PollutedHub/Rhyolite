@@ -1,10 +1,10 @@
 {
-  "version": "2.0.4",
-  "notes": "Roblox and Studio show their real icons, downloads show speed and time left",
+  "version": "2.0.5",
+  "notes": "Roblox and Studio always show their own icons",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b22262eb18e685ab34f79a6ba12fae4fa3136560/desktop/dist/u-503eca35d7a1-RhyoliteLoader.exe", "sha256": "503eca35d7a1809adb2329906f5033a585dfc1a17f3a120ff401fcf8503119b4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b22262eb18e685ab34f79a6ba12fae4fa3136560/desktop/dist/u-e01d0574ce5c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e01d0574ce5c6430ae06a39fdf9693687382c14e4bda2bb11f5aa8efedd6aea6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b22262eb18e685ab34f79a6ba12fae4fa3136560/desktop/dist/u-b033ad0a6618-RhyoliteLoader-macOS-Intel.zip", "sha256": "b033ad0a66186e0cd01613f0d169ced116bb30b9bbd1a279c3bdd4a361cdeb85", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7b359d0c17af-RhyoliteLoader.exe", "sha256": "7b359d0c17afb4d1b0c77e4158b61f97e3a8311e62cf8f858f211f7ec77477dd", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-eb5fe71ed395-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "eb5fe71ed395b42e7d88b2eee71437846101be31f8f7f699aefa6fe63654e2da", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3a5a0a8c7c83-RhyoliteLoader-macOS-Intel.zip", "sha256": "3a5a0a8c7c838061c928bcc41a8cb49de6f90e831b5c6f0edf18da7fa4e4d793", "kind": "zip" }
   }
 }

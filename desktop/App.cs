@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Styling;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Themes.Fluent;
@@ -24,6 +26,9 @@ public class App : Application {
         Styles.Add(new FluentTheme());
         Styles.Add(new StyleInclude(new Uri("avares://RhyoliteLoader/")) { Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml") });
         RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+        // pop-ups (tooltips, menus) are their own windows: give them the app's font too
+        var mono = new Avalonia.Media.FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+        Styles.Add(new Avalonia.Styling.Style(x => x.OfType<ToolTip>()) { Setters = { new Avalonia.Styling.Setter(TemplatedControl.FontFamilyProperty, mono), new Avalonia.Styling.Setter(TemplatedControl.FontSizeProperty, 12.0) } });
         AppTheme.Apply(AppTheme.All["auto"]);
     }
 
@@ -33,6 +38,7 @@ public class App : Application {
                 // another RhyoliteLoader is already running
                 d.MainWindow = new Window { Title = "RhyoliteLoader", Width = 420, Height = 140, Content = new TextBlock { Text = "RhyoliteLoader is already running.", Margin = new Thickness(20) } };
             } else {
+                Core.Manager.Start();
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => Core.Server.Stop();
             }

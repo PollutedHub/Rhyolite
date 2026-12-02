@@ -73,7 +73,7 @@ public sealed class MainWindow : Window {
         showPill = U.Pill(U.H(8, U.T("In game", 13), showSw), () => { S.Shown = !S.Shown; showSw.On = S.Shown; Send(new JsonObject { ["type"] = "showInGame", ["shown"] = S.Shown }); }, "Show or hide the UI inside Roblox");
         Add(4, showPill);
         Add(5, U.Pill(U.H(7, Icons.Make("download", 16, "Font"), U.T("Load UI")), () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, "Load another UI"));
-        Add(6, U.Pill(Icons.Make("settings", 16, "Font"), () => Toast("Settings come in a later stage"), "Settings: games, groups, launch Roblox"));
+        Add(6, U.Pill(Icons.Make("settings", 16, "Font"), () => Settings.Open(), "Settings: games, groups, launch Roblox"));
         connPill = U.Pill(U.H(8, dot, connText), () => { if (!S.Game) { Toast("Roblox isn't connected yet"); return; } S.View = S.View == "player" ? Back() : "player"; RenderAll(); }, "Player options (walk speed, jump power, noclip)");
         Add(7, connPill);
         var topBox = new Border { Child = top, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 1) }; topBox.Edge("Out");
@@ -284,6 +284,8 @@ public sealed class MainWindow : Window {
         toastTimer.Tick += (_, _) => { toastTimer!.Stop(); toast.Opacity = 0; DispatcherTimer.RunOnce(() => { if (toast.Opacity == 0) toast.IsVisible = false; }, TimeSpan.FromMilliseconds(200)); };
         toastTimer.Start();
     }
+    /// a full-window layer above the app (under the toast)
+    public void AddOverlay(Control c) { root.Children.Insert(root.Children.IndexOf(toast), c); }
     public void Overlay(Popup pop) { root.Children.Add(pop); pop.Closed += (_, _) => root.Children.Remove(pop); pop.IsOpen = true; }
 
     Action<string?>? keyListener;

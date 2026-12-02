@@ -237,5 +237,10 @@ public sealed class Hub {
         return n;
     }
     public void Post(string msg) => Broadcast(msg);
+    /// every bridge on this PC whose account is `user` (its connection, so callers can remember what each was sent)
+    public void EachLocal(long user, Action<IConn> f) {
+        List<IConn> list; lock (mu) list = devices.Where(kv => !kv.Value.Remote && kv.Value.UserId == user).Select(kv => kv.Key).ToList();
+        foreach (var c in list) f(c);
+    }
     public void SetLan(bool on) { lock (mu) { LanOn = on; BroadcastDevices(); } }
 }

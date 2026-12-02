@@ -1,0 +1,103 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Headers;
+using System.Text.Json.Nodes;
+namespace Rhyolite.Core;
+
+public sealed class GameInfo {
+    public long PlaceId { get; set; }
+    public long UniverseId { get; set; }
+    public string Name { get; set; } = "";
+    public long Playing { get; set; }
+    public long Up { get; set; }
+    public long Down { get; set; }
+    public string Icon { get; set; } = "";
+    public string Creator { get; set; } = "";
+}
+
+/// Roblox's public web APIs (names, games, icons, avatars). Lookups for the lists run in the
+/// background and are cached, so nothing waits on Roblox.
+public static class RobloxWeb {
+    public static readonly HttpClient Http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(12) };
+    static RobloxWeb() { Http.DefaultRequestHeaders.UserAgent.ParseAdd("RhyoliteLoader/" + App.Version); Http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json")); }
+
+    public static async Task<JsonNode?> Get(string url, CancellationToken ct = default) {
+        using var r = await Http.GetAsync(url, ct);
+        if (!r.IsSuccessStatusCode) throw new HttpRequestException(url + ": " + (int)r.StatusCode);
+        return JsonNode.Parse(await r.Content.ReadAsStringAsync(ct));
+    }
+
+    static readonly ConcurrentDictionary<long, (string name, string display)> names = new();
+    static readonly ConcurrentDictionary<long, bool> nameAsked = new();
+    /// cached; "" until it has been looked up
+    public static (string name, string display) UserName(long id) {
+        if (id == 0) return ("", "");
+        if (names.TryGetValue(id, out var n)) return n;
+        if (nameAsked.TryAdd(id, true)) Task.Run(async () => {
+            try { var b = await Get($"https://users.roblox.com/v1/users/{id}"); if (b.Str("name") is { Length: > 0 } nm) { names[id] = (nm, b.Str("displayName")); return; } } catch { }
+            await Task.Delay(30000); nameAsked.TryRemove(id, out _);
+        });
+        return ("", "");
+    }
+
+    static readonly ConcurrentDictionary<long, GameInfo> games = new();
+    static readonly ConcurrentDictionary<long, bool> gameAsked = new();
+    /// game name and icon for a place; null until looked up
+    public static GameInfo? PlaceInfo(long place) {
+        if (place == 0) return null;
+        if (games.TryGetValue(place, out var g)) return g;
+        if (gameAsked.TryAdd(place, true)) Task.Run(async () => {
+            try { if (await GameByPlace(place) is { } x) { games[place] = x; return; } } catch { }
+            await Task.Delay(30000); gameAsked.TryRemove(place, out _);
+        });
+        return null;
+    }
+
+    public static async Task<long> PlaceToUniverse(long place) => (await Get($"https://apis.roblox.com/universes/v1/places/{place}/universe")).Long("universeId");
+
+    public static async Task<Dictionary<long, GameInfo>> GameDetails(IEnumerable<long> universes) {
+        var outp = new Dictionary<long, GameInfo>();
+        var ids = universes.Distinct().ToList(); if (ids.Count == 0) return outp;
+        var b = await Get("https://games.roblox.com/v1/games?universeIds=" + string.Join(",", ids));
+        foreach (var d in b.Arr("data").OfType<JsonObject>())
+            outp[d.Long("id")] = new GameInfo { UniverseId = d.Long("id"), PlaceId = d.Long("rootPlaceId"), Name = d.Str("name"), Playing = d.Long("playing"), Creator = d.Obj("creator").Str("name") };
+        try {
+            var v = await Get("https://games.roblox.com/v1/games/votes?universeIds=" + string.Join(",", ids));
+            foreach (var d in v.Arr("data").OfType<JsonObject>()) if (outp.TryGetValue(d.Long("id"), out var g)) { g.Up = d.Long("upVotes"); g.Down = d.Long("downVotes"); }
+        } catch { }
+        return outp;
+    }
+
+    public static async Task<Dictionary<long, string>> Icons(IEnumerable<long> universes) {
+        var outp = new Dictionary<long, string>();
+        var ids = universes.Distinct().ToList(); if (ids.Count == 0) return outp;
+        try {
+            var b = await Get("https://thumbnails.roblox.com/v1/games/icons?universeIds=" + string.Join(",", ids) + "&size=256x256&format=Png&returnPolicy=PlaceHolder");
+            foreach (var d in b.Arr("data").OfType<JsonObject>()) if (d.Str("state") == "Completed" && d.Str("imageUrl") != "") outp[d.Long("targetId")] = d.Str("imageUrl");
+        } catch { }
+        return outp;
+    }
+
+    public static async Task<GameInfo?> GameByPlace(long place) {
+        var uni = await PlaceToUniverse(place);
+        if (uni == 0) return null;
+        var g = (await GameDetails([uni])).GetValueOrDefault(uni) ?? new GameInfo { PlaceId = place, UniverseId = uni, Name = "Place " + place };
+        if (g.PlaceId == 0) g.PlaceId = place;
+        g.Icon = (await Icons([uni])).GetValueOrDefault(uni, "");
+        return g;
+    }
+
+    /* ---------- images (avatars, game icons), cached ---------- */
+    static readonly ConcurrentDictionary<string, Task<byte[]?>> images = new();
+    static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" && u.Host.EndsWith(".rbxcdn.com");
+    public static Task<byte[]?> Image(string url) => !SafeImage(url) ? Task.FromResult<byte[]?>(null) : images.GetOrAdd(url, async u => {
+        try { return await Http.GetByteArrayAsync(u); } catch { images.TryRemove(u, out Task<byte[]?>? _); return null; }
+    });
+    public static Task<byte[]?> Avatar(long user) => images.GetOrAdd("avatar:" + user, async _ => {
+        try {
+            var b = await Get($"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={user}&size=150x150&format=Png&isCircular=false");
+            var url = b.Arr("data").OfType<JsonObject>().FirstOrDefault()?.Str("imageUrl") ?? "";
+            if (!SafeImage(url)) { images.TryRemove("avatar:" + user, out Task<byte[]?>? _); return null; }
+            return await Http.GetByteArrayAsync(url);
+        } catch { images.TryRemove("avatar:" + user, out Task<byte[]?>? _); return null; }
+    });
+}

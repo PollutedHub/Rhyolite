@@ -7,6 +7,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 namespace Rhyolite.Core;
 
+sealed class QuietLifetime : Microsoft.Extensions.Hosting.IHostLifetime {
+    public Task WaitForStartAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
+}
+
 /// The local server Roblox's bridge connects to (ws://127.0.0.1:47821/game, or the web-request
 /// fallback under /bridge/). Same addresses and rules as the Go version, so the bridge line is unchanged.
 public static class Server {
@@ -22,6 +27,8 @@ public static class Server {
     public static bool Start() {
         var b = WebApplication.CreateSlimBuilder();
         b.Logging.ClearProviders();
+        // the window decides when the app quits (the web server's own Ctrl+C / quit handling would swallow it)
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Microsoft.Extensions.Hosting.IHostLifetime, QuietLifetime>(b.Services);
         b.WebHost.UseKestrel(o => { o.ListenLocalhost(Port); o.Limits.MaxRequestBodySize = 32 << 20; });
         app = b.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });

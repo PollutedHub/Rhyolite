@@ -99,6 +99,8 @@ public sealed class MainWindow : Window {
         foot.HorizontalAlignment = HorizontalAlignment.Center;
         var footBox = new Border { Child = foot, BorderThickness = new Thickness(0, 1, 0, 0) }; footBox.Edge("Out");
         Grid.SetRow(footBox, 2); Grid.SetColumnSpan(footBox, 2); app.Children.Add(footBox);
+        app.Bind(Panel.BackgroundProperty, U.Res("Bg"));
+        root.Children.Add(Fx.Layer);
         root.Children.Add(app);
         toast.Bg("Main"); toast.Edge("Out"); toast.Child = U.T("", 13, wrap: true);
         toast.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) } };
@@ -205,6 +207,7 @@ public sealed class MainWindow : Window {
         if (choice == "auto" && S.UiTheme is { } t)
             p = new Palette("Match loaded UI", "#" + t.Str("background", "0f0f0f"), "#" + t.Str("main", "191919"), "#" + t.Str("accent", "7d55ff"), "#" + t.Str("outline", "282828"), "#" + t.Str("font", "ffffff"));
         if (p != AppTheme.Current || Application.Current!.Resources.Count == 0) AppTheme.Apply(p);
+        Fx.Apply(p.Fx, this);
     }
 
     /* ---------- rendering ---------- */

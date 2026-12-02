@@ -3,8 +3,8 @@
   "notes": "Mute shows why if Windows can't mute a Roblox",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1ab2ff050a42-RhyoliteLoader.exe", "sha256": "1ab2ff050a42dc7a875a22b8ed229317292fac9879c9d25e2a2dd8afccf5f1fc", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4a7880b09322-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4a7880b09322c7e09089e4c9bf2d501f9eef10b62ced0b2659fe8ec6d7f92cb5", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-90f0b45d6668-RhyoliteLoader-macOS-Intel.zip", "sha256": "90f0b45d66686d14435f728957f1f50fb1032e9786e6bf0fcc051ca24c591c17", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6d53b430644e13e27cb184e49cad3bb4f171bda/desktop/dist/u-1ab2ff050a42-RhyoliteLoader.exe", "sha256": "1ab2ff050a42dc7a875a22b8ed229317292fac9879c9d25e2a2dd8afccf5f1fc", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6d53b430644e13e27cb184e49cad3bb4f171bda/desktop/dist/u-4a7880b09322-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4a7880b09322c7e09089e4c9bf2d501f9eef10b62ced0b2659fe8ec6d7f92cb5", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6d53b430644e13e27cb184e49cad3bb4f171bda/desktop/dist/u-90f0b45d6668-RhyoliteLoader-macOS-Intel.zip", "sha256": "90f0b45d66686d14435f728957f1f50fb1032e9786e6bf0fcc051ca24c591c17", "kind": "zip" }
   }
 }

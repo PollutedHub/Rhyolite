@@ -24,8 +24,8 @@ public static class Mute {
         bool done = false;
         try { done = OperatingSystem.IsWindows() ? Windows(pid, on) : OperatingSystem.IsLinux() && Pulse(pid, on); } catch (Exception e) { LastWindows = "Mute failed: " + e.Message; }
         if (OperatingSystem.IsWindows() && !done && LastWindows != "") Problem?.Invoke(LastWindows);
-        // the bridge too (turns that game's own volume down), so it goes quiet even if Windows' mixer didn't take
-        if (userId != 0) Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
+        // the bridge only where the system couldn't (it turns the game's own volume setting down)
+        if ((!done || !on || !OperatingSystem.IsWindows()) && userId != 0) // unmute always goes to the bridge too, in case it muted the game before Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
         keep ??= new Timer(_ => Reapply(), null, 5000, 5000);
     }
     static void Reapply() {
@@ -58,22 +58,50 @@ public static class Mute {
     [DllImport("ole32")] static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, uint ctx, ref Guid iid, out IntPtr ppv);
     static unsafe IntPtr Fn(IntPtr o, int i) => (*(IntPtr**)o)[i];
     static unsafe void Release(IntPtr o) { if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, uint>)Fn(o, 2))(o); }
-    static unsafe IntPtr QI(IntPtr o, Guid iid) { IntPtr r; return ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Fn(o, 0))(o, &iid, &r) == 0 ? r : IntPtr.Zero; }
+    static IntPtr QI(IntPtr o, Guid iid) => QI(o, iid, out _);
+    static unsafe IntPtr QI(IntPtr o, Guid iid, out int hr) { IntPtr r = IntPtr.Zero; if (o == IntPtr.Zero) { hr = -1; return r; } hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Fn(o, 0))(o, &iid, &r); return hr == 0 ? r : IntPtr.Zero; }
 
+    static readonly Dictionary<uint, float> volBefore = new();
     static unsafe bool Windows(uint pid, bool on) {
-        var seen = new List<uint>();
-        bool ok = Sessions((spid, ctl) => {
+        var seen = new List<uint>(); var why = new List<string>();
+        bool ok = Sessions((spid, ctl, ctl2) => {
             seen.Add(spid);
             if (spid != pid && !ChildOf(spid, pid)) return false;
-            var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
-            int hr;
-            try { hr = ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); } finally { Release(vol); } // SetMute
-            return hr >= 0;
+            // 1) mute the session (what the volume mixer's speaker does)
+            foreach (var o in new[] { ctl, ctl2 }) {
+                var vol = QI(o, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5"), out var qhr);
+                if (vol == IntPtr.Zero) { why.Add($"no volume 0x{qhr:X8}"); continue; }
+                try {
+                    int hr = ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); // SetMute
+                    if (hr < 0) { why.Add($"mute 0x{hr:X8}"); }
+                    // 2) and its volume to 0 (put back on unmute), in case the mute flag gets ignored
+                    float cur = 1; ((delegate* unmanaged[Stdcall]<IntPtr, float*, int>)Fn(vol, 4))(vol, &cur);
+                    float to;
+                    lock (volBefore) {
+                        if (on) { if (cur > 0.001f) volBefore[pid] = cur; to = 0; }
+                        else to = volBefore.Remove(pid, out var b0) ? b0 : (cur < 0.001f ? 1 : cur);
+                    }
+                    int hr2 = ((delegate* unmanaged[Stdcall]<IntPtr, float, IntPtr, int>)Fn(vol, 3))(vol, to, IntPtr.Zero); // SetMasterVolume
+                    if (hr2 < 0) why.Add($"volume 0x{hr2:X8}");
+                    if (hr >= 0 || hr2 >= 0) return true;
+                } finally { Release(vol); }
+            }
+            // 3) every channel's volume to 0
+            var ch = QI(ctl, new Guid("1C158861-B533-4B30-B1CF-E853E51C59B8"), out var chr);
+            if (ch == IntPtr.Zero) { why.Add($"no channels 0x{chr:X8}"); return false; }
+            try {
+                uint n = 0; ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Fn(ch, 3))(ch, &n);
+                bool any = false;
+                for (uint i = 0; i < n; i++) if (((delegate* unmanaged[Stdcall]<IntPtr, uint, float, IntPtr, int>)Fn(ch, 4))(ch, i, on ? 0f : 1f, IntPtr.Zero) >= 0) any = true;
+                if (!any) why.Add("channels failed");
+                return any;
+            } finally { Release(ch); }
         });
         string Name(uint id) { try { return id == 0 ? "system" : Process.GetProcessById((int)id).ProcessName + " " + id; } catch { return id.ToString(); } }
         var list = string.Join(", ", seen.Distinct().Select(Name));
-        LastWindows = ok ? "" : $"Windows has no sound from this Roblox ({pid}). Sound now: {(list == "" ? "nothing" : list)}";
-        try { File.AppendAllText(Paths.File("mute.log"), $"{DateTime.Now:HH:mm:ss} pid {pid} {(on ? "mute" : "unmute")}: {(ok ? "done" : "no session")} (sessions: {list})\n"); } catch { }
+        LastWindows = ok ? "" : seen.Contains(pid) ? $"Windows wouldn't mute this Roblox ({pid}): {string.Join(", ", why.Distinct())}"
+            : $"Windows has no sound from this Roblox ({pid}). Sound now: {(list == "" ? "nothing" : list)}";
+        try { File.AppendAllText(Paths.File("mute.log"), $"{DateTime.Now:HH:mm:ss} pid {pid} {(on ? "mute" : "unmute")}: {(ok ? "done" : "failed " + string.Join(", ", why))} (sessions: {list})\n"); } catch { }
         return ok;
     }
     /// Roblox may play its sound from a helper process it started
@@ -90,7 +118,7 @@ public static class Mute {
         if (!OperatingSystem.IsWindows() || appId == "") return -1;
         double v = -1;
         try {
-            Sessions((pid, ctl) => {
+            Sessions((pid, ctl, _) => {
                 if (v >= 0 || !Matches(pid, appId)) return false;
                 var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
                 try { float f; if (((delegate* unmanaged[Stdcall]<IntPtr, float*, int>)Fn(vol, 4))(vol, &f) == 0) v = f; } finally { Release(vol); }
@@ -102,7 +130,7 @@ public static class Mute {
     public static unsafe void SetAppVolume(string appId, double level) {
         if (!OperatingSystem.IsWindows() || appId == "") return;
         try {
-            Sessions((pid, ctl) => {
+            Sessions((pid, ctl, _) => {
                 if (!Matches(pid, appId)) return false;
                 var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
                 try { ((delegate* unmanaged[Stdcall]<IntPtr, float, IntPtr, int>)Fn(vol, 3))(vol, (float)Math.Clamp(level, 0, 1), IntPtr.Zero); } finally { Release(vol); }
@@ -112,7 +140,7 @@ public static class Mute {
     }
 
     /// every app's audio session on every output; each: (its process, the session) -> whether it was used
-    static unsafe bool Sessions(Func<uint, IntPtr, bool> each) {
+    static unsafe bool Sessions(Func<uint, IntPtr, IntPtr, bool> each) {
         CoInitializeEx(IntPtr.Zero, 0);
         var clsid = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"); var iidEnum = new Guid("A95664D2-9614-4F35-A746-DE8DB63617E6");
         if (CoCreateInstance(ref clsid, IntPtr.Zero, 0x17, ref iidEnum, out var en) != 0) return false;
@@ -134,7 +162,7 @@ public static class Mute {
                             if (((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr*, int>)Fn(sessions, 4))(sessions, k, &ctl) != 0) continue;
                             ctl2 = QI(ctl, new Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d")); if (ctl2 == IntPtr.Zero) continue;
                             uint spid; ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Fn(ctl2, 14))(ctl2, &spid); // GetProcessId
-                            if (each(spid, ctl)) found = true;
+                            if (each(spid, ctl, ctl2)) found = true;
                         } finally { Release(ctl2); Release(ctl); }
                     }
                 } finally { Release(sessions); Release(mgr); Release(dev); }

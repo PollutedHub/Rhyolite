@@ -258,7 +258,12 @@ public static class Launched {
             }, TimeSpan.FromMilliseconds(250));
         }
         var panel = new StackPanel { Spacing = 8 };
-        Grid Lbl(string name, TextBlock value) { var g = U.Row(0, U.T(name, 12, .8).Star(), value); value.Opacity = .8; value.FontSize = 12; return g; }
+        Grid Lbl(string name, TextBlock value) {
+            // long status text wraps on the right instead of running past the edge
+            var n = U.T(name, 12, .8); n.Margin = new Thickness(0, 0, 10, 0);
+            value.Opacity = .8; value.FontSize = 12; value.TextWrapping = TextWrapping.Wrap; value.TextAlignment = TextAlignment.Right;
+            return U.Row(0, n, value.Star());
+        }
         Control Sub(string t) => U.T(t, 11, .5, bold: true).Margin(0, 4, 0, 0);
         // RAM
         if (S.F("ramLimit")) {

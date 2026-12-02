@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.6";
+    public const string Version = "2.0.7";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -31,6 +31,7 @@ public class App : Application {
         // pop-ups (tooltips, menus) are their own windows: give them the app's font too
         var mono = new Avalonia.Media.FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
         Styles.Add(new Avalonia.Styling.Style(x => x.OfType<ToolTip>()) { Setters = { new Avalonia.Styling.Setter(TemplatedControl.FontFamilyProperty, mono), new Avalonia.Styling.Setter(TemplatedControl.FontSizeProperty, 12.0) } });
+        Resources[typeof(ScrollBar)] = UI.ThinScroll.Theme(); // slim scroll bars everywhere
         AppTheme.Apply(AppTheme.All["auto"]);
     }
 

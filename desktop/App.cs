@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.37";
+    public const string Version = "2.0.38";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -60,6 +60,7 @@ public class App : Application {
                 Core.Update.Start();
                 Core.AccountServices.Start();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
+                Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };

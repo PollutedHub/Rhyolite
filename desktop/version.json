@@ -1,10 +1,10 @@
 {
-  "version": "2.0.37",
-  "notes": "Account picker for Load UI and the editor, version picker on launch, Uninstall, smoother OffLoad, Instances fit small windows",
+  "version": "2.0.38",
+  "notes": "Multi Roblox: launch more accounts with Roblox already open",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/91f9b5a7cfb1796df2e36169f02c79c4cd21f344/desktop/dist/u-27ee049f0f47-RhyoliteLoader.exe", "sha256": "27ee049f0f477035d3d7752ae45db98827584557463d1705b67f5b6d29bbad23", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/91f9b5a7cfb1796df2e36169f02c79c4cd21f344/desktop/dist/u-6631a475e7d2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6631a475e7d2459b340a5e3633661206c1abed04c9e12d17bdd3058a4d45b621", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/91f9b5a7cfb1796df2e36169f02c79c4cd21f344/desktop/dist/u-2cd65a61b466-RhyoliteLoader-macOS-Intel.zip", "sha256": "2cd65a61b466bb2cdfb889331558da4dbdec5e1662aeccb289a52d514b028fea", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7201e8d7b73a-RhyoliteLoader.exe", "sha256": "7201e8d7b73a2cb46ce460407f0636215d2600b9adb0a4ad2df01e49d042662f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4d900081af5e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4d900081af5ef0fe34c3acb9fcc27fbb0916d4056db87d97d816d4fc1f5aca5f", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-84b3bdadf990-RhyoliteLoader-macOS-Intel.zip", "sha256": "84b3bdadf9902ee0a4233ddb900edeae3e5563c2fe1541d323b56cca4bd3011f", "kind": "zip" }
   }
 }

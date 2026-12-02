@@ -333,13 +333,12 @@ public static class AccountLauncher {
     }
 
     /* ---------- start Roblox as a saved account ---------- */
-    static Mutex? singleton;
     /// Roblox only lets one copy run because of a named mutex. Holding it here lets several accounts run at once (Windows).
+    /// (works with Roblox already open too: its hold on the mutex is closed first, see MultiRoblox)
     public static void AllowMultiple() {
         if (!OperatingSystem.IsWindows()) return;
-        if (!AccountSettings.Get().Multi) { try { singleton?.Dispose(); } catch { } singleton = null; return; }
-        if (singleton != null) return;
-        try { singleton = new Mutex(true, "ROBLOX_singletonMutex"); } catch { }
+        if (!AccountSettings.Get().Multi) { MultiRoblox.Release(); return; }
+        MultiRoblox.Ensure();
     }
 
     /// Starts Roblox signed in as this account: in `place`, or at Roblox's main menu when place is 0.

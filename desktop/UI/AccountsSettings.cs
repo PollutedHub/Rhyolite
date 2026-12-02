@@ -45,7 +45,7 @@ public static class AccountsSettings {
         page.Children.Add(Head("Launching"));
         var rows = new List<Control> {
             Row("Delay between launches", "How long to wait after starting an account before the next one, when starting several (seconds)", Num(s.LaunchDelay, 0, 120, v => { s.LaunchDelay = v; Save(); })),
-            Switch("Multi Roblox", "Lets Roblox open more than once, so accounts can run at the same time. Close Roblox before the first launch.", s.Multi, on => { s.Multi = on; Save(); AccountLauncher.AllowMultiple(); }),
+            Switch("Multi Roblox", "Lets Roblox open more than once, so accounts can run at the same time (also with Roblox already open).", s.Multi, on => { s.Multi = on; Save(); Task.Run(AccountLauncher.AllowMultiple); }),
         };
         // crash/hang detection and the forced window resize both read and move real OS windows: built on
         // Windows APIs only so far. Hidden rather than left as switches that would quietly do nothing.

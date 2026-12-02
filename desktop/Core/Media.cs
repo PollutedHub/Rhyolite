@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 namespace Rhyolite.Core;
 
@@ -66,14 +67,88 @@ public static class Media {
             double.TryParse(l.Length > 6 ? l[6] : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dur);
             var now = new Now(app == "Music" ? "Apple Music" : app, l[1], l[2], l[0] == "playing", double.TryParse(l[3], out var v) ? v / 100 : -1, l.Length > 4 ? l[4] : "", null,
                 l.Length > 5 ? pos : -1, l.Length > 6 && dur > 0 ? dur : -1);
-            if (best == null || (now.Playing && !best.Playing)) { best = now; macApp = app; }
+            if (best == null || (now.Playing && !best.Playing)) { best = now; macApp = app; browserApp = ""; }
+        }
+        // only bother checking browser tabs if the native apps found nothing playing — they're the more
+        // reliable source when they've got something
+        if (best == null || !best.Playing) {
+            var web = BrowserGet();
+            if (web != null && (best == null || web.Playing)) { best = web; macApp = ""; }
         }
         return best == null ? null : best with { Art = ArtFromUrl(best.ArtKey) };
     }
     static void MacDo(string what, double value) {
-        if (macApp == "") return;
-        var cmd = what switch { "toggle" => "playpause", "next" => "next track", "prev" => "previous track", "volume" => $"set sound volume to {(int)Math.Round(value * 100)}", "seek" => $"set player position to {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}", _ => "" };
-        if (cmd != "") Run("osascript", "-e", $"tell application \"{macApp}\" to {cmd}");
+        if (macApp != "") {
+            var cmd = what switch { "toggle" => "playpause", "next" => "next track", "prev" => "previous track", "volume" => $"set sound volume to {(int)Math.Round(value * 100)}", "seek" => $"set player position to {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}", _ => "" };
+            if (cmd != "") Run("osascript", "-e", $"tell application \"{macApp}\" to {cmd}");
+            return;
+        }
+        if (browserApp != "") BrowserDo(what);
+    }
+
+    /* ---------- macOS: Spotify's own web player (open.spotify.com) running in a browser tab ----------
+     * Safari and Chrome/Edge/Brave each need a one-time setting turned on for this to work at all:
+     *   Safari: Develop menu -> Allow JavaScript from Apple Events
+     *   Chrome/Edge/Brave: View menu -> Developer -> Allow JavaScript from Apple Events
+     * If that's off, the script below just finds nothing and Get() falls through to null, same as if
+     * no browser tab were open — there's no way to detect "it's off" versus "nothing's playing" from here.
+     * Reads navigator.mediaSession, the same official Web API Spotify's player already sets for title/
+     * artist/artwork, so that part is solid. There's no public API for playback *position* from outside
+     * the page, so a browser-sourced track never gets Position/Duration (stays -1, same as "unknown" —
+     * the seek bar just doesn't show). Control (play/pause/skip) clicks Spotify's own player buttons by
+     * their data-testid, which is how their web player has identified those buttons for years, but it's
+     * still their DOM, not a contract — if Spotify renames them this stops working until updated.
+     */
+    static string browserApp = ""; // which browser owns the matched tab, for BrowserDo; "" = none/native-app
+    static readonly (string App, bool Chrome)[] Browsers = { ("Safari", false), ("Google Chrome", true), ("Microsoft Edge", true), ("Brave Browser", true) };
+
+    static Now? BrowserGet() {
+        const string readJs = "(function(){var m=navigator.mediaSession;if(!m||!m.metadata)return \"\";var md=m.metadata;" +
+            "var art=(md.artwork&&md.artwork.length)?md.artwork[md.artwork.length-1].src:\"\";" +
+            "return JSON.stringify({t:md.title||\"\",a:md.artist||\"\",art:art,st:m.playbackState||\"none\"});})()";
+        foreach (var (app, chrome) in Browsers) {
+            var o = RunInSpotifyTab(app, chrome, readJs);
+            if (o is null or "" or "missing value") continue;
+            try {
+                var j = System.Text.Json.JsonDocument.Parse(o).RootElement;
+                var st = j.GetProperty("st").GetString() ?? "none";
+                var title = j.GetProperty("t").GetString() ?? "";
+                if (st == "none" || title == "") continue;
+                browserApp = app;
+                var artUrl = j.GetProperty("art").GetString() ?? "";
+                return new Now($"Spotify ({app.Replace("Google ", "").Replace(" Browser", "")})", title, j.GetProperty("a").GetString() ?? "", st == "playing", -1, artUrl, null);
+            } catch { continue; }
+        }
+        return null;
+    }
+    static void BrowserDo(string what) {
+        if (browserApp == "" || what is not ("toggle" or "next" or "prev")) return;
+        var chrome = Browsers.FirstOrDefault(b => b.App == browserApp).Chrome;
+        var sel = what switch { "toggle" => "control-button-playpause", "next" => "control-button-skip-forward", _ => "control-button-skip-back" };
+        RunInSpotifyTab(browserApp, chrome, $"(function(){{var b=document.querySelector('[data-testid=\"{sel}\"]');if(b)b.click();}})()");
+    }
+    // finds the first tab across all windows of `app` whose URL is on open.spotify.com and runs `js` in it,
+    // returning whatever it evaluates to (Safari: "do JavaScript ... in t"; Chrome family: "execute t javascript ...")
+    static string? RunInSpotifyTab(string app, bool chrome, string js) {
+        var escaped = js.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        var runCmd = chrome ? $"execute t javascript \"{escaped}\"" : $"do JavaScript \"{escaped}\" in t";
+        var script =
+            $"if application \"{app}\" is running then\n" +
+            $"tell application \"{app}\"\n" +
+            "repeat with w in windows\n" +
+            "repeat with t in tabs of w\n" +
+            "try\n" +
+            "if (URL of t) contains \"open.spotify.com\" then\n" +
+            $"return {runCmd}\n" +
+            "end if\n" +
+            "end try\n" +
+            "end repeat\n" +
+            "end repeat\n" +
+            "end tell\n" +
+            "end if\n" +
+            "return \"\"";
+        var (code, o) = Run("osascript", "-e", script);
+        return code == 0 ? o : null;
     }
 
     /* ---------- Linux: MPRIS (playerctl) ---------- */

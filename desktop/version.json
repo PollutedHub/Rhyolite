@@ -3,8 +3,8 @@
   "notes": "Installation tab (install Roblox / Studio, executors), mute button, smoother animations, docking fixes",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fcc947754d1b-RhyoliteLoader.exe", "sha256": "fcc947754d1b7b9cfc6a282653d2db3bba7a7bff7c120505d7369e052d1de011", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5d2f95f2cb76-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5d2f95f2cb763ba8a10c8bb0ba4ce21a582ba5f3e64e34211f99e861a63ef7d9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ad133d2742a6-RhyoliteLoader-macOS-Intel.zip", "sha256": "ad133d2742a611a1c788b660d42cd3d3551c750453b082e9f0f49054cc213558", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/00537a0a58c0c1c2e96aa14075e85b0c58f55035/desktop/dist/u-fcc947754d1b-RhyoliteLoader.exe", "sha256": "fcc947754d1b7b9cfc6a282653d2db3bba7a7bff7c120505d7369e052d1de011", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/00537a0a58c0c1c2e96aa14075e85b0c58f55035/desktop/dist/u-5d2f95f2cb76-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5d2f95f2cb763ba8a10c8bb0ba4ce21a582ba5f3e64e34211f99e861a63ef7d9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/00537a0a58c0c1c2e96aa14075e85b0c58f55035/desktop/dist/u-ad133d2742a6-RhyoliteLoader-macOS-Intel.zip", "sha256": "ad133d2742a611a1c788b660d42cd3d3551c750453b082e9f0f49054cc213558", "kind": "zip" }
   }
 }

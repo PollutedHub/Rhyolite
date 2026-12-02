@@ -3,8 +3,8 @@
   "notes": "Account settings: launch delay, quality, recover, password lock, multi Roblox, cookie refresh, backups, import/export",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-92a258de3214-RhyoliteLoader.exe", "sha256": "92a258de32143dcf3ec81c3e3ce92b1bad539fa4049487bd00b802140d6cc14f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-44b94a9791c2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44b94a9791c255f524cfebbbff4b3561eeff933125f90aab669681989497076d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-09127aa18666-RhyoliteLoader-macOS-Intel.zip", "sha256": "09127aa18666ffc3034bdfbed5adedd345b039fff98f6bc1e0018d1d7c00a678", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ab2ab8ff57df63f53bbefef67e8bed8560081ec/desktop/dist/u-92a258de3214-RhyoliteLoader.exe", "sha256": "92a258de32143dcf3ec81c3e3ce92b1bad539fa4049487bd00b802140d6cc14f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ab2ab8ff57df63f53bbefef67e8bed8560081ec/desktop/dist/u-44b94a9791c2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44b94a9791c255f524cfebbbff4b3561eeff933125f90aab669681989497076d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ab2ab8ff57df63f53bbefef67e8bed8560081ec/desktop/dist/u-09127aa18666-RhyoliteLoader-macOS-Intel.zip", "sha256": "09127aa18666ffc3034bdfbed5adedd345b039fff98f6bc1e0018d1d7c00a678", "kind": "zip" }
   }
 }

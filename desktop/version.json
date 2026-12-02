@@ -3,8 +3,8 @@
   "notes": "Multi Roblox: launching one more no longer closes the others",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-18eae1ef0ce1-RhyoliteLoader.exe", "sha256": "18eae1ef0ce1dd65c29701fee9ab98cdbbcea777492417ee3bbffce62f303d0e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d008a3460dcf-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d008a3460dcf3f6310a77063415243739f0e366d6b9df2edc9f0570377e95c62", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8f88464f5a8c-RhyoliteLoader-macOS-Intel.zip", "sha256": "8f88464f5a8ca82af34c827ec0f0f5816b4ade6e23d6dd13725627b024feb826", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0f5e63fd5c6b87f5d32df4bbe3165abd8cb71983/desktop/dist/u-18eae1ef0ce1-RhyoliteLoader.exe", "sha256": "18eae1ef0ce1dd65c29701fee9ab98cdbbcea777492417ee3bbffce62f303d0e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0f5e63fd5c6b87f5d32df4bbe3165abd8cb71983/desktop/dist/u-d008a3460dcf-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d008a3460dcf3f6310a77063415243739f0e366d6b9df2edc9f0570377e95c62", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0f5e63fd5c6b87f5d32df4bbe3165abd8cb71983/desktop/dist/u-8f88464f5a8c-RhyoliteLoader-macOS-Intel.zip", "sha256": "8f88464f5a8ca82af34c827ec0f0f5816b4ade6e23d6dd13725627b024feb826", "kind": "zip" }
   }
 }

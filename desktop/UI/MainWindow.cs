@@ -65,6 +65,7 @@ public sealed class MainWindow : Window {
             case "editor": return ("Writing a script", Editor.Activity());
             case "robloxes": return ("Managing Instances", "");
             case "builder": return ("Building a UI", U.Clean(Builder.Activity()));
+            case "install": return (Installation.Activity(), "");
         }
         if (S.View == "loader" || !HasUI) return ("Using Rhyolite", "");
         if (S.Mode == "mirror" && S.Mirror != null) return ("Using Rhyolite", U.Clean(S.Mirror.Title));
@@ -159,7 +160,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -274,6 +275,7 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Clear();
         if (S.F("dock")) sideTabs.Children.Add(SideTab("layout-grid", "Instances", S.View == "robloxes", () => { S.View = "robloxes"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
         title.Text = uiTitle != "" ? uiTitle : "RhyoliteLoader";
         Title = uiTitle != "" ? uiTitle + " · RhyoliteLoader" : "RhyoliteLoader";
@@ -291,21 +293,25 @@ public sealed class MainWindow : Window {
         }
     }
 
+    string shownView = "";
     public void RenderContent() {
         S.Updaters.Clear(); Menu.Close();
         if (S.View != "robloxes") Instances.Leave();
         if (S.View != "editor") Editor.Closed();
         if (S.View != "builder") Builder.Closed();
+        bool newView = S.View != shownView; shownView = S.View;
         content.Child = S.View switch {
             "robloxes" when OperatingSystem.IsWindows() || S.F("dock") => Instances.Render(),
             "robloxes" => Placeholder("Instances", "layout-grid", "Docking Roblox windows into the app works on Windows."),
             "builder" => Builder.Render(),
+            "install" => Installation.Render(),
             "editor" => Editor.Render(),
             "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),
             _ when S.Mode == "mirror" && S.Mirror != null => MirrorPage(),
             _ => LayoutView.Render(),
         };
+        if (newView && content.Child is Control cc) Anim.In(cc, 6); // a new page fades in
     }
 
     /// the Player page: settings for your character in Roblox (through the bridge, "p:" keys)
@@ -392,7 +398,9 @@ public sealed class MainWindow : Window {
     /* ---------- bits ---------- */
     DispatcherTimer? toastTimer;
     public void Toast(string text) {
-        ((TextBlock)toast.Child!).Text = text; toast.IsVisible = true; toast.Opacity = 1;
+        bool was = toast.IsVisible && toast.Opacity > 0;
+        ((TextBlock)toast.Child!).Text = text; toast.IsVisible = true;
+        if (!was) Anim.In(toast, 10); else toast.Opacity = 1;
         toastTimer?.Stop();
         toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2600) };
         toastTimer.Tick += (_, _) => { toastTimer!.Stop(); toast.Opacity = 0; DispatcherTimer.RunOnce(() => { if (toast.Opacity == 0) toast.IsVisible = false; }, TimeSpan.FromMilliseconds(200)); };

@@ -89,7 +89,7 @@ public static class RobloxWeb {
 
     /* ---------- images (avatars, game icons), cached ---------- */
     static readonly ConcurrentDictionary<string, Task<byte[]?>> images = new();
-    static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" && u.Host.EndsWith(".rbxcdn.com");
+    static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" && (u.Host.EndsWith(".rbxcdn.com") || u.Host == "cdn.weao.gg");
     public static Task<byte[]?> Image(string url) => !SafeImage(url) ? Task.FromResult<byte[]?>(null) : images.GetOrAdd(url, async u => {
         try { return await Http.GetByteArrayAsync(u); } catch { images.TryRemove(u, out Task<byte[]?>? _); return null; }
     });

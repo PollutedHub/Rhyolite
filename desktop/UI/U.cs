@@ -1,3 +1,5 @@
+using Avalonia.VisualTree;
+using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -174,6 +176,35 @@ public static class Menu {
             pop.Closed += (_, _) => { root.Children.Remove(pop); if (open == pop) open = null; };
         }
         open = pop; pop.IsOpen = true;
+        if (pop.Child is Control pc) Anim.In(pc, -4, 1, 120);
     }
     static void Dispatcher(Action a) => Avalonia.Threading.Dispatcher.UIThread.Post(a, Avalonia.Threading.DispatcherPriority.Background);
+}
+
+/// short, smooth fades and slides for things appearing / going away
+public static class Anim {
+    static readonly Avalonia.Animation.Easings.Easing ease = new Avalonia.Animation.Easings.CubicEaseOut();
+    static void Setup(Control c, int ms) {
+        var d = TimeSpan.FromMilliseconds(ms);
+        c.Transitions = new Avalonia.Animation.Transitions {
+            new Avalonia.Animation.DoubleTransition { Property = Visual.OpacityProperty, Duration = d, Easing = ease },
+            new Avalonia.Animation.TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = d, Easing = ease },
+        };
+    }
+    static Avalonia.Media.Transformation.TransformOperations Ops(double dy, double scale) =>
+        Avalonia.Media.Transformation.TransformOperations.Parse(FormattableString.Invariant($"translateY({dy}px) scale({scale})"));
+    /// fades in (and slides up dy / grows from scale) as it appears
+    public static void In(Control c, double dy = 8, double scale = 1, int ms = 180) {
+        Setup(c, ms);
+        c.Opacity = 0; c.RenderTransform = Ops(dy, scale);
+        void Go() => Dispatcher.UIThread.Post(() => { c.Opacity = 1; c.RenderTransform = Ops(0, 1); }, DispatcherPriority.Background);
+        if (c.GetVisualRoot() != null) Go();
+        else { EventHandler<VisualTreeAttachmentEventArgs>? h = null; h = (_, _) => { c.AttachedToVisualTree -= h; Go(); }; c.AttachedToVisualTree += h; }
+    }
+    /// fades out, then done()
+    public static void Out(Control c, Action done, double dy = 8, double scale = 1, int ms = 140) {
+        Setup(c, ms);
+        c.Opacity = 0; c.RenderTransform = Ops(dy, scale);
+        DispatcherTimer.RunOnce(() => { if (c.Opacity == 0) done(); }, TimeSpan.FromMilliseconds(ms));
+    }
 }

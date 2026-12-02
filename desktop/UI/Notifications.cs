@@ -103,6 +103,7 @@ public static class Notifications {
             }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         }
         panel.IsVisible = !panel.IsVisible;
+        if (panel.IsVisible) Anim.In(panel, -6, .98);
         if (panel.IsVisible) {
             Refresh();
             Avalonia.Threading.DispatcherTimer.RunOnce(() => { foreach (var n in Items.OfType<JsonObject>()) n["unread"] = false; Prefs.Save(); Badge.IsVisible = Update?.Str("state") == "available"; }, TimeSpan.FromMilliseconds(1500));

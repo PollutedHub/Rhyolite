@@ -17,10 +17,17 @@ public static class Settings {
     public static void Open(string? tab = null) {
         if (tab != null) Tab = tab;
         if (overlay == null) Build();
-        overlay!.IsVisible = true;
+        bool was = overlay!.IsVisible;
+        overlay.IsVisible = true;
         Render();
+        if (!was) Anim.In(overlay, 0, .985);
     }
-    public static void Close() { if (overlay != null) { overlay.IsVisible = false; main!.Content = null; } }
+    public static void Close() {
+        if (overlay == null || !overlay.IsVisible) return;
+        IsClosing = true;
+        Anim.Out(overlay, () => { overlay.IsVisible = false; main!.Content = null; IsClosing = false; }, 0, .985);
+    }
+    public static bool IsClosing { get; private set; }
 
     static void Build() {
         main = new ContentControl();

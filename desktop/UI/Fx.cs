@@ -156,7 +156,8 @@ sealed class SirMemeView : Canvas {
             img.Opacity = op;
             double ih = img.Source is Bitmap bb ? width * bb.PixelSize.Height / bb.PixelSize.Width : width;
             SetLeft(img, left * W); SetTop(img, H + 70 - ih);
-            img.RenderTransform = new TransformGroup { Children = { new RotateTransform(rot), new TranslateTransform(tx, ty) } };
+            if (img.RenderTransform is TransformGroup { Children: [RotateTransform r, TranslateTransform t] }) { r.Angle = rot; t.X = tx; t.Y = ty; }
+            else img.RenderTransform = new TransformGroup { Children = { new RotateTransform(rot), new TranslateTransform(tx, ty) } };
         }
     }
 }

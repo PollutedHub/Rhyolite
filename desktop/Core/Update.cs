@@ -66,6 +66,7 @@ public static class Update {
     static JsonObject? Mine(JsonObject m) => m.Obj("downloads")[Rid] is JsonObject d && d.Str("url") != "" && d.Str("sha256").Length == 64 ? d : null;
 
     public static void Start() {
+        FixMacBundle();
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_NO_UPDATE") is { Length: > 0 }) return;
         CleanupOld();
         _ = Task.Run(async () => { await Task.Delay(3000); while (true) { await Check(false); await Task.Delay(TimeSpan.FromMinutes(10)); } });
@@ -112,6 +113,7 @@ public static class Update {
 
     /// run as "<new program> --apply-update <program> <pid>": waits for the old copy to close, puts the new
     /// files in place and starts the new version
+    [System.Runtime.InteropServices.DllImport("shell32")] static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
     public static void Apply(string target, int pid) {
         try { using var p = Process.GetProcessById(pid); p.WaitForExit(30000); } catch { }
         Thread.Sleep(300);
@@ -120,6 +122,7 @@ public static class Update {
         foreach (var name in Listed(target)) { var f = Path.Combine(dir, name); try { if (File.Exists(f + ".new")) File.Move(f + ".new", f, true); } catch { } }
         try { File.Delete(ListFile(target)); } catch { }
         if (!OperatingSystem.IsWindows()) try { File.SetUnixFileMode(target, File.GetUnixFileMode(self)); } catch { }
+        else try { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); } catch { } // Windows shows the new icon (Explorer, Task Manager)
         Process.Start(new ProcessStartInfo(target, "--after-update") { UseShellExecute = false });
     }
 
@@ -166,6 +169,18 @@ public static class Update {
             while (tar.GetNextEntry() is { } entry) if (entry.EntryType is TarEntryType.RegularFile or TarEntryType.V7RegularFile && entry.DataStream != null) Put(entry.DataStream, entry.Name.TrimStart('.', '/'));
         }
         if (!found) throw new Exception("the download didn't have the app in it");
+    }
+    /// coming from the old (Go) app, the .app's Info.plist still says "no Dock icon": the new app has a
+    /// normal window, so that line goes
+    static void FixMacBundle() {
+        if (!OperatingSystem.IsMacOS() || Environment.ProcessPath is not { } exe) return;
+        try {
+            var plist = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(exe)!, "..", "Info.plist"));
+            if (!File.Exists(plist)) return;
+            var t = File.ReadAllText(plist);
+            var n = System.Text.RegularExpressions.Regex.Replace(t, @"\s*<key>LSUIElement</key>\s*<(true|false)\s*/>", "");
+            if (n != t) File.WriteAllText(plist, n);
+        } catch { }
     }
     /// removes what's left over from the last update
     static void CleanupOld() {

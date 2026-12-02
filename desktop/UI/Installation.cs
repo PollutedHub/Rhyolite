@@ -1,0 +1,343 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Rhyolite.Core;
+namespace Rhyolite.UI;
+
+/// Installation: install Roblox / Roblox Studio (any version, on any drive), see installed versions (and
+/// whether they're the latest or what executors need), the Roblox apps installed (Bloxstrap, Fishstrap...),
+/// and the Executors list from WEAO.
+public static class Installation {
+    static MainWindow W => MainWindow.I!;
+    static string tab = "install";
+    static Weao.Versions? versions; static string studioLatest = ""; static List<JsonObject> exploits = new();
+    static List<Installer.Installed> installed = new(); static List<Installer.App> apps = new();
+    static DateTime loadedAt; static bool loading;
+    static readonly Dictionary<string, string> chosen = new(); // kind -> version
+    static string? drive;
+    sealed class Job { public double Pct; public string Text = ""; public CancellationTokenSource Stop = new(); public string Error = ""; public ProgressBar? Bar; public TextBlock? Label; }
+    static readonly Dictionary<string, Job> jobs = new();
+    // executor filters
+    static string fPlatform = OperatingSystem.IsMacOS() ? "Mac" : "Windows", fPrice = "all", fType = "all"; static bool fUpdated;
+    static Panel? host; static string confirmKey = ""; static DateTime confirmAt;
+
+    static bool Mac => OperatingSystem.IsMacOS();
+    static bool CanInstall => !OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_INSTALL") is { Length: > 0 };
+    public static string Activity() => tab == "executors" ? "Looking at executors" : jobs.Count > 0 ? "Installing Roblox" : "Managing Roblox installs";
+
+    public static Control Render() {
+        host = new Panel();
+        Draw();
+        if ((DateTime.UtcNow - loadedAt).TotalSeconds > 60) Load();
+        return host;
+    }
+    static void Load() {
+        if (loading) return; loading = true;
+        Task.Run(async () => {
+            var v = await Weao.RobloxVersions(Mac); var ex = await Weao.Exploits(); var st = await Installer.StudioLatest();
+            List<Installer.Installed> inst; List<Installer.App> ap;
+            try { inst = Installer.Find(); } catch { inst = new(); }
+            try { ap = Installer.Apps(); } catch { ap = new(); }
+            Dispatcher.UIThread.Post(() => {
+                versions = v ?? versions; exploits = ex.Count > 0 ? ex : exploits; if (st != "") studioLatest = st;
+                installed = inst; apps = ap; loadedAt = DateTime.UtcNow; loading = false;
+                Draw();
+            });
+        });
+    }
+    static void Redraw() { if (host?.GetVisualRoot() != null) Draw(); }
+
+    static void Draw() {
+        if (host == null) return;
+        var keep = (host.Children.FirstOrDefault() as DockPanel)?.Children.OfType<ScrollViewer>().FirstOrDefault()?.Offset;
+        var head = U.Row(10, U.T("Installation", 18, bold: true),
+            Launched.Seg([("install", "Roblox", "Install Roblox and Roblox Studio"), ("executors", "Executors", "Executors and what they support (from WEAO)")], tab, v => { tab = v; Draw(); }),
+            new Panel().Star(),
+            U.Btn("Refresh", () => { loadedAt = default; Load(); }, height: 30, icon: "refresh-cw"));
+        head.Margin = new Thickness(0, 0, 0, 12);
+        var body = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 8, 20) };
+        if (tab == "executors") Executors(body); else Installs(body);
+        var scroll = U.Scroll(body);
+        var dock = new DockPanel(); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head); dock.Children.Add(scroll);
+        host.Children.Clear(); host.Children.Add(dock);
+        if (keep is { } k) Dispatcher.UIThread.Post(() => scroll.Offset = k, DispatcherPriority.Loaded);
+    }
+
+    static TextBlock Section(string t) { var x = U.T(t.ToUpperInvariant(), 11, .5, bold: true); x.LetterSpacing = .8; x.Margin = new Thickness(2, 12, 0, 4); return x; }
+    static Border Chip(string text, string fg = "Font", string bg = "Main", string? tip = null, bool mono = false) {
+        var t = U.T(text, 11, 1, fg: fg); if (mono) t.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+        var b = U.Box(t, bg, "Out", 6); b.Padding = new Thickness(8, 3); b.VerticalAlignment = VerticalAlignment.Center; return b.Tip(tip);
+    }
+    static Border Good(string t, string? tip = null) { var b = Chip(t, "Font", "Main", tip); ((TextBlock)b.Child!).Foreground = new SolidColorBrush(Color.Parse("#3ad46a")); return b; }
+    static Border Warn(string t, string? tip = null) { var b = Chip(t, "Font", "Main", tip); ((TextBlock)b.Child!).Foreground = new SolidColorBrush(Color.Parse("#ffb347")); return b; }
+    static Border Card(Control c, double pad = 14) { var b = U.Box(c, "Main", "Out", 12, pad); return b; }
+    /// a second click within 3 s confirms
+    static bool Confirm(string key, string ask) {
+        if (confirmKey == key && (DateTime.UtcNow - confirmAt).TotalSeconds < 3) { confirmKey = ""; return true; }
+        confirmKey = key; confirmAt = DateTime.UtcNow; W.Toast(ask); return false;
+    }
+
+    /* ---------- versions: what a version is, for the player ---------- */
+    static string ExPlatform => Mac ? "Mac" : "Windows";
+    static List<JsonObject> SupportFor(string version) => exploits.Where(e => Weao.PlatformOf(e) == ExPlatform && e.Str("rbxversion") == version && e.Bool("updateStatus")).ToList();
+    static IEnumerable<Control> VersionChips(string kind, string version, string number = "") {
+        if (kind == "Studio") {
+            if (version != "" && version == studioLatest) yield return Good("Latest");
+            else if (version != "" && studioLatest != "") yield return Warn("Older");
+            yield break;
+        }
+        if (versions == null) yield break;
+        bool latest = version != "" ? version == versions.Current : number != "" && number == versions.CurrentNumber;
+        if (latest) yield return Good("Latest");
+        else if (version != "" && version == versions.Future) yield return Chip("Next (not out yet)");
+        else if (version != "" && version == versions.Past) yield return Warn("Previous");
+        else if (version != "" || number != "") yield return Warn("Older", "An update is needed to play on the newest servers");
+        var sup = SupportFor(version);
+        if (sup.Count > 0) yield return Good("Supported", "Executors updated for this version: " + string.Join(", ", sup.Select(e => e.Str("title"))));
+        else if (version != "" && exploits.Count > 0) yield return Chip("No executors yet", tip: "No updated executor lists this version");
+    }
+    /// what the executors need, compared with the newest Roblox
+    static Control? DowngradeNote() {
+        if (versions == null || exploits.Count == 0) return null;
+        var mine = exploits.Where(e => Weao.PlatformOf(e) == ExPlatform).ToList();
+        int onLatest = mine.Count(e => e.Bool("updateStatus") && e.Str("rbxversion") == versions.Current);
+        var older = mine.Where(e => e.Str("rbxversion") != "" && e.Str("rbxversion") != versions.Current).GroupBy(e => e.Str("rbxversion")).OrderByDescending(g => g.Count()).FirstOrDefault();
+        if (older == null) return null;
+        var line = U.T($"{onLatest} executor{(onLatest == 1 ? " is" : "s are")} updated for the newest Roblox. {older.Count()} still need {older.Key} (a downgrade): {string.Join(", ", older.Take(5).Select(e => e.Str("title")))}{(older.Count() > 5 ? "…" : "")}", 12, .8, wrap: true);
+        var pick = U.Btn("Pick that version", () => { chosen["Player"] = older.Key; Draw(); }, height: 30);
+        return Card(U.Row(10, Icons.Make("circle-alert", 18, "Acc"), line.Star(), pick), 12);
+    }
+
+    /* ---------- the Roblox page ---------- */
+    static void Installs(StackPanel p) {
+        if (versions == null && loading) p.Children.Add(U.T("Loading versions…", 13, .5));
+        if (!CanInstall) p.Children.Add(Card(U.T("On Linux, Roblox runs through Sober (install it from Flathub). Installed versions and the executors list still show here.", 13, .8, wrap: true)));
+        p.Children.Add(Section("Download"));
+        if (CanInstall) {
+            if (DowngradeNote() is { } dn) p.Children.Add(dn);
+            p.Children.Add(DownloadCard("Player"));
+            p.Children.Add(DownloadCard("Studio"));
+        }
+        // installed versions, by where they came from
+        p.Children.Add(Section("Installed versions"));
+        if (installed.Count == 0) p.Children.Add(U.T(loading ? "Looking…" : "None found", 13, .5));
+        var def = Installer.DefaultExe();
+        foreach (var g in installed.GroupBy(i => i.Source)) {
+            var rows = new StackPanel { Spacing = 0 };
+            var label = U.T(g.Key.ToUpperInvariant(), 11, .5, bold: true); label.Margin = new Thickness(0, 0, 0, 6);
+            rows.Children.Add(label);
+            bool first = true;
+            foreach (var i in g) {
+                if (!first) rows.Children.Add(U.Line().Margin(0, 6, 0, 6)); first = false;
+                rows.Children.Add(InstalledRow(i, def));
+            }
+            p.Children.Add(Card(rows, 12));
+        }
+        // the apps themselves
+        p.Children.Add(Section("Applications"));
+        if (apps.Count == 0) p.Children.Add(U.T(loading ? "Looking…" : OperatingSystem.IsWindows() ? "No Roblox apps found" : "None found", 13, .5));
+        else {
+            var list = new StackPanel();
+            bool first = true;
+            foreach (var a in apps) {
+                if (!first) list.Children.Add(U.Line().Margin(0, 6, 0, 6)); first = false;
+                var name = U.V(1, U.T(a.Name, 13, bold: true), U.T(string.Join(" · ", new[] { a.Publisher, a.Version }.Where(x => x != "")), 11, .5));
+                var r = U.Row(8, Icons.Make(a.Name.Contains("strap", StringComparison.OrdinalIgnoreCase) ? "package" : "gamepad-2", 18, "Acc"), name.Star());
+                if (a.Folder != "" && Directory.Exists(a.Folder)) Add(r, Icon("folder-open", "Open its folder", () => Installer.OpenFolder(a.Folder)));
+                if (a.Uninstall != "") Add(r, Icon("trash-2", "Uninstall", () => { if (Confirm("un" + a.Name, $"Click the bin again to uninstall {a.Name}")) { try { Installer.Uninstall(a); W.Toast($"{a.Name}'s uninstaller opened"); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } } }, risky: true));
+                list.Children.Add(r);
+            }
+            p.Children.Add(Card(list, 12));
+        }
+    }
+    static void Add(Grid row, Control c) { row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); c.Margin = new Thickness(6, 0, 0, 0); Grid.SetColumn(c, row.ColumnDefinitions.Count - 1); row.Children.Add(c); }
+    static Border Icon(string icon, string tip, Action a, bool risky = false) {
+        var b = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Child = Icons.Make(icon, 15, risky ? "Risky" : "Font"), Opacity = .75 };
+        b.Child.HorizontalAlignment = HorizontalAlignment.Center;
+        b.PointerEntered += (_, _) => { b.Opacity = 1; b.Bg("MainHalf"); }; b.PointerExited += (_, _) => { b.Opacity = .75; b.Background = Brushes.Transparent; };
+        return b.Click(a).Tip(tip);
+    }
+
+    static Control InstalledRow(Installer.Installed i, string def) {
+        bool isDefault = def != "" && def.Equals(i.Exe, StringComparison.OrdinalIgnoreCase);
+        var title = U.H(8, U.T(i.Kind == "Studio" ? "Roblox Studio" : "Roblox", 14, bold: true));
+        foreach (var c in VersionChips(i.Kind, i.Version, i.Number)) title.Children.Add(c);
+        if (isDefault) title.Children.Add(Chip("Opens Roblox links", "Acc", tip: "roblox:// links (joining games from the website or this app) open this version"));
+        var ver = U.T(i.Version != "" ? i.Version : i.Number, 11, .55); ver.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+        var r = U.Row(10, Icons.Make(i.Kind == "Studio" ? "hammer" : "gamepad-2", 18, "Acc"), U.V(3, title, ver).Star(),
+            U.Btn("Launch", () => { try { Installer.Launch(i); W.Toast("Starting " + (i.Kind == "Studio" ? "Roblox Studio" : "Roblox")); } catch (Exception e) { W.Toast("Couldn't start it: " + e.Message); } }, primary: true, height: 32, icon: "play"));
+        Border? more = null;
+        more = Icon("ellipsis-vertical", "More", () => {
+            var items = new List<string>();
+            if (OperatingSystem.IsWindows() && i.Kind == "Player" && !isDefault) items.Add("Use for Roblox links");
+            items.Add("Open folder");
+            if (i.Ours) items.Add("Delete");
+            Menu.Show(more!, items, Array.Empty<string>(), pick => {
+                switch (pick) {
+                    case "Use for Roblox links": try { Installer.MakeDefault(i); W.Toast("Roblox links now open " + i.Version); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } Redraw(); break;
+                    case "Open folder": Installer.OpenFolder(i.Folder); break;
+                    case "Delete":
+                        if (Confirm("del" + i.Folder, "Choose Delete again to remove " + i.Version + " from this computer")) {
+                            Task.Run(() => { try { Installer.Delete(i); Dispatcher.UIThread.Post(() => { W.Toast("Deleted"); loadedAt = default; Load(); }); } catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast("Couldn't delete it: " + e.Message)); } });
+                        }
+                        break;
+                }
+                return null;
+            });
+        });
+        Add(r, more);
+        return r;
+    }
+
+    static Control DownloadCard(string kind) {
+        bool studio = kind == "Studio";
+        // versions to pick from
+        var opts = new List<(string label, string version)>();
+        if (studio) { if (studioLatest != "") opts.Add(("Latest · " + studioLatest, studioLatest)); }
+        else if (versions != null) {
+            if (versions.Current != "") opts.Add(("Latest · " + versions.Current, versions.Current));
+            if (versions.Past != "" && versions.Past != versions.Current) opts.Add(("Previous · " + versions.Past, versions.Past));
+            if (versions.Future != "" && versions.Future != versions.Current && versions.Future != versions.Past) opts.Add(("Next · " + versions.Future, versions.Future));
+            foreach (var g in exploits.Where(e => Weao.PlatformOf(e) == ExPlatform && e.Str("rbxversion").StartsWith("version-")).GroupBy(e => e.Str("rbxversion")))
+                if (opts.All(o => o.version != g.Key)) opts.Add((g.Key + " · " + string.Join(", ", g.Take(3).Select(e => e.Str("title"))), g.Key));
+        }
+        if (!chosen.TryGetValue(kind, out var version) || version == "") version = opts.FirstOrDefault().version ?? "";
+        chosen[kind] = version;
+
+        var verText = U.T(version == "" ? "Pick a version" : version, 12); verText.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+        var verChip = U.Box(U.H(6, verText, Icons.Make("chevron-down", 14, "Font")), "Bg", "Out", 8); verChip.Padding = new Thickness(10, 4); verChip.Hover();
+        verChip.Click(() => Menu.Show(verChip, opts.Select(o => o.label).Append("Type a version…").ToList(), opts.Where(o => o.version == version).Select(o => o.label).ToList(), pick => {
+            if (pick == "Type a version…") { custom[kind] = true; Draw(); return null; }
+            chosen[kind] = opts.First(o => o.label == pick).version; custom[kind] = false; Draw(); return null;
+        }));
+        var row2 = U.H(8, verChip); row2.VerticalAlignment = VerticalAlignment.Center;
+        foreach (var c in VersionChips(kind, version)) row2.Children.Add(c);
+
+        // where it goes
+        var drives = Installer.Drives();
+        drive ??= drives.FirstOrDefault()?.Root;
+        var d = drives.FirstOrDefault(x => x.Root == drive) ?? drives.FirstOrDefault();
+        var driveText = U.T(d == null ? "Choose a drive" : DriveName(d), 12);
+        var driveChip = U.Box(U.H(6, Icons.Make("hard-drive", 14, "Acc"), driveText, Icons.Make("chevron-down", 14, "Font")), "Bg", "Out", 8); driveChip.Padding = new Thickness(10, 4); driveChip.Hover();
+        driveChip.Click(() => Menu.Show(driveChip, drives.Select(DriveName).ToList(), d == null ? Array.Empty<string>() : [DriveName(d)], pick => { drive = drives.First(x => DriveName(x) == pick).Root; Draw(); return null; }));
+        ToolTip.SetTip(driveChip, d == null ? "" : "Installs to " + Installer.FolderFor(d.Root, kind, version == "" ? "version-…" : version));
+
+        var info = new StackPanel { Spacing = 8 };
+        info.Children.Add(U.V(1, U.T(studio ? "Roblox Studio" : "Roblox", 18, bold: true), U.T(studio ? "Build games" : "Play games", 12, .55)));
+        info.Children.Add(row2);
+        if (custom.GetValueOrDefault(kind)) {
+            var box = new TextBox { Text = version, Watermark = "version-0123456789abcdef", Width = 260, FontSize = 12, FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono"), HorizontalAlignment = HorizontalAlignment.Left };
+            box.TextChanged += (_, _) => chosen[kind] = (box.Text ?? "").Trim();
+            box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { custom[kind] = false; Draw(); } };
+            info.Children.Add(box);
+        }
+        info.Children.Add(driveChip.Margin(0, 0, 0, 0)); driveChip.HorizontalAlignment = HorizontalAlignment.Left;
+
+        Control action;
+        if (jobs.TryGetValue(kind, out var job)) {
+            job.Bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = job.Pct, Width = 200, Height = 6 }; job.Bar.Bind(ProgressBar.ForegroundProperty, U.Res("Acc"));
+            job.Label = U.T(job.Text, 11, .7); job.Label.MaxWidth = 220; job.Label.TextTrimming = TextTrimming.CharacterEllipsis;
+            action = U.V(6, job.Bar, job.Label, U.Btn("Cancel", () => job.Stop.Cancel(), height: 28));
+        } else {
+            var already = installed.Any(i => i.Kind == kind && i.Version == version);
+            action = U.Btn(already ? "Reinstall" : "Install", () => Start(kind, chosen[kind], d), primary: !already, height: 36, icon: "download");
+        }
+        var icon = U.Box(Icons.Make(studio ? "hammer" : "gamepad-2", 30, "Acc"), "Bg", "Out", 14); icon.Width = icon.Height = 64; ((Control)icon.Child!).HorizontalAlignment = HorizontalAlignment.Center;
+        action.VerticalAlignment = VerticalAlignment.Center;
+        return Card(U.Row(14, icon, info.Star(), action), 16);
+    }
+    static readonly Dictionary<string, bool> custom = new();
+    static string DriveName(Installer.Drive d) {
+        var name = OperatingSystem.IsWindows() ? d.Root.TrimEnd('\\') : d.Root == "/" ? (OperatingSystem.IsMacOS() ? "This Mac" : "This computer") : Path.GetFileName(d.Root.TrimEnd('/'));
+        if (OperatingSystem.IsWindows() && d.Label != "") name += " " + d.Label;
+        return $"{name} · {Installer.FormatSize(d.Free)} free";
+    }
+
+    static void Start(string kind, string version, Installer.Drive? d) {
+        if (d == null) { W.Toast("Choose a drive first"); return; }
+        if (version == "") { W.Toast("Pick a version first"); return; }
+        if (jobs.ContainsKey(kind)) return;
+        var job = new Job { Text = "Starting…" }; jobs[kind] = job; Draw();
+        var folder = Installer.FolderFor(d.Root, kind, version);
+        DateTime last = default;
+        Task.Run(async () => {
+            try {
+                await Installer.Install(kind, version, folder, (pct, text) => {
+                    job.Pct = pct; job.Text = text;
+                    if ((DateTime.UtcNow - last).TotalMilliseconds < 100 && pct < 1) return; last = DateTime.UtcNow;
+                    Dispatcher.UIThread.Post(() => { if (job.Bar != null) job.Bar.Value = job.Pct; if (job.Label != null) job.Label.Text = job.Text; });
+                }, job.Stop.Token);
+                Dispatcher.UIThread.Post(() => { jobs.Remove(kind); W.Toast((kind == "Studio" ? "Roblox Studio " : "Roblox ") + version + " installed"); loadedAt = default; Load(); Redraw(); });
+            } catch (Exception e) {
+                if (job.Stop.IsCancellationRequested) try { if (Directory.Exists(folder) && !Installer.Find().Any(i => i.Folder == folder)) Directory.Delete(folder, true); } catch { }
+                Dispatcher.UIThread.Post(() => { jobs.Remove(kind); W.Toast(job.Stop.IsCancellationRequested ? "Install cancelled" : "Install failed: " + e.Message); Redraw(); });
+            }
+        });
+    }
+
+    /* ---------- executors (WEAO) ---------- */
+    static void Executors(StackPanel p) {
+        var filters = new StackPanel { Spacing = 6 };
+        filters.Children.Add(Launched.Seg([("all", "All", ""), ("Windows", "Windows", ""), ("Mac", "Mac", ""), ("Android", "Android", ""), ("iOS", "iOS", "")], fPlatform, v => { fPlatform = v; Draw(); }));
+        filters.Children.Add(U.H(16,
+            Launched.Seg([("all", "Any price", ""), ("free", "Free", "No key system"), ("key", "Free with key", "Free, with a key system"), ("paid", "Paid", "")], fPrice, v => { fPrice = v; Draw(); }),
+            Launched.Seg([("all", "Any type", ""), ("internal", "Internal", "Injects into Roblox"), ("external", "External", "Reads Roblox from outside")], fType, v => { fType = v; Draw(); }),
+            Launched.Seg([("all", "Updated or not", ""), ("updated", "Updated only", "Works on its Roblox version now")], fUpdated ? "updated" : "all", v => { fUpdated = v == "updated"; Draw(); })));
+        p.Children.Add(filters);
+        if (exploits.Count == 0) { p.Children.Add(U.T(loading ? "Loading executors…" : "Couldn't load the list (WEAO). Try Refresh.", 13, .5)); return; }
+        var list = exploits.Where(e => fPlatform == "all" || Weao.PlatformOf(e) == fPlatform)
+            .Where(e => fPrice switch { "free" => e.Bool("free") && !e.Bool("keysystem"), "key" => e.Bool("free") && e.Bool("keysystem"), "paid" => !e.Bool("free"), _ => true })
+            .Where(e => fType switch { "internal" => !Weao.External(e), "external" => Weao.External(e), _ => true })
+            .Where(e => !fUpdated || e.Bool("updateStatus"))
+            .OrderByDescending(e => e.Bool("updateStatus")).ThenBy(e => e.Long("index", 999)).ToList();
+        var count = U.T($"{list.Count} executor{(list.Count == 1 ? "" : "s")}" + (versions != null && fPlatform == ExPlatform ? $" · newest Roblox: {versions.Current}" : ""), 12, .5); count.Margin = new Thickness(2, 4, 0, 2);
+        p.Children.Add(count);
+        var grid = new WrapPanel();
+        foreach (var e in list) grid.Children.Add(ExecutorCard(e));
+        p.Children.Add(grid);
+    }
+    static Control ExecutorCard(JsonObject e) {
+        var logo = e.Obj("slug").Str("logo");
+        Control pic = logo != "" ? Launched.RemoteImage(RobloxWeb.Image(logo), 40, 10) : LetterIcon(e.Str("title"));
+        var title = U.V(1, U.T(e.Str("title"), 15, bold: true), U.T(string.Join(" · ", new[] { e.Str("version") is { Length: > 0 } v0 ? (char.IsDigit(v0[0]) ? "v" + v0 : v0) : "", e.Str("platform"), Weao.External(e) ? "External" : "Internal" }.Where(x => x != "")), 11, .55));
+        var chips = new WrapPanel();
+        void C(Control c) { c.Margin = new Thickness(0, 0, 5, 5); chips.Children.Add(c); }
+        C(e.Bool("updateStatus") ? Good("Updated") : Warn("Not updated", "Doesn't work on the newest Roblox yet"));
+        C(e.Bool("free") ? (e.Bool("keysystem") ? Chip("Free · key system") : Good("Free")) : Chip(e.Str("cost") != "" ? e.Str("cost") : "Paid"));
+        if (e.Bool("detected")) C(Warn("Detected", "Hyperion detects it: use an alt account"));
+        if (e["suncPercentage"] != null) C(Chip($"sUNC {e.Long("suncPercentage")}%"));
+        if (e["uncPercentage"] != null) C(Chip($"UNC {e.Long("uncPercentage")}%"));
+        if (e.Bool("decompiler")) C(Chip("Decompiler"));
+        if (e.Bool("multiInject")) C(Chip("Multi-instance"));
+        if (e.Bool("beta")) C(Chip("Beta"));
+        var rv = e.Str("rbxversion");
+        var support = U.T(rv == "" ? "" : versions != null && Weao.PlatformOf(e) == ExPlatform ? (rv == versions.Current ? "Works on the newest Roblox" : $"Needs Roblox {rv} (downgrade)") : "For Roblox " + rv, 12, .75, wrap: true);
+        var date = U.T(e.Str("updatedDate") != "" ? "Updated " + e.Str("updatedDate") : "", 11, .45);
+        var links = U.H(6);
+        void L(string label, string url, string icon, bool primary = false) { if (url.StartsWith("http")) links.Children.Add(U.Btn(label, () => OpenUrl(url), primary: primary, height: 28, icon: icon)); }
+        L("Website", e.Str("websitelink"), "globe");
+        L("Discord", e.Str("discordlink"), "message-circle");
+        if (!e.Bool("free")) L("Buy", e.Str("purchaselink"), "shopping-cart", true);
+        if (rv.StartsWith("version-") && Weao.PlatformOf(e) == ExPlatform && versions != null && rv != versions.Current)
+            links.Children.Add(U.Btn("Get this Roblox", () => { chosen["Player"] = rv; tab = "install"; Draw(); }, height: 28, icon: "download", tip: "Pick " + rv + " to install"));
+        var col = U.V(8, U.Row(10, pic, title.Star()), chips, support, date, links);
+        var card = Card(col, 14); card.Width = 340; card.Margin = new Thickness(0, 0, 10, 10);
+        return card;
+    }
+    static Control LetterIcon(string name) {
+        var b = U.Box(U.T(name.Length > 0 ? name[..1].ToUpperInvariant() : "?", 18, bold: true, fg: "Acc"), "Bg", "Out", 10); b.Width = b.Height = 40;
+        ((Control)b.Child!).HorizontalAlignment = HorizontalAlignment.Center; ((Control)b.Child!).VerticalAlignment = VerticalAlignment.Center; return b;
+    }
+    public static void OpenUrl(string url) {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("https" or "http")) return;
+        try {
+            if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            else Process.Start(OperatingSystem.IsMacOS() ? "open" : "xdg-open", [u.AbsoluteUri])?.Dispose();
+        } catch { }
+    }
+}

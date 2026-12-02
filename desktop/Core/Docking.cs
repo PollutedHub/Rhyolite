@@ -147,6 +147,9 @@ public static class Docking {
         if (app == IntPtr.Zero || !IsWindow(app)) return;
         bool parked = l.Parked || IsIconic(app) || !IsWindowVisible(app);
         var o = new Pt(); ClientToScreen(app, ref o);
+        // while the window is being dragged, its own messages place the Roblox windows; using the same
+        // position here stops the two from fighting (the windows jumping back and forth)
+        lock (mu) if (moving) o = movingAt;
         var want = l.Slots.ToDictionary(s => s.Pid);
         if (l.Hold) lock (mu) foreach (var pid in docked.Keys) want[pid] = new Slot(pid, 0, 0, 0, 0, Hide: true);
         var gone = new List<Docked>();
@@ -201,7 +204,9 @@ public static class Docking {
 
     /// the app's window is moving: its Roblox windows go with it in the same moment (called from the
     /// window's own messages, with where its client area is about to be)
+    static bool moving; static Pt movingAt;
     public static void Follow(int clientX, int clientY) {
+        lock (mu) movingAt = new Pt { X = clientX, Y = clientY };
         lock (mu) foreach (var d in docked.Values) {
             if (d.Offset is not { } o) continue;
             int x = clientX + o.x, y = clientY + o.y;
@@ -217,5 +222,7 @@ public static class Docking {
             GetWindowRect(hwnd, out var wr); var o = new Pt(); ClientToScreen(hwnd, ref o);
             Follow(nr.L + (o.X - wr.L), nr.T + (o.Y - wr.T));
         } else if (msg == 0x0047) { var o = new Pt(); ClientToScreen(hwnd, ref o); Follow(o.X, o.Y); }
+        else if (msg == 0x0231) { var o = new Pt(); ClientToScreen(hwnd, ref o); lock (mu) { moving = true; movingAt = o; } } // started dragging / resizing
+        else if (msg == 0x0232) { lock (mu) moving = false; wake.Set(); }
     }
 }

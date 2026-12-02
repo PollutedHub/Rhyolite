@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.2";
+    public const string Version = "2.0.3";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -62,7 +62,7 @@ public class App : Application {
                 d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
                 // docked Roblox windows move with the app in the same moment
-                if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(d.MainWindow, (IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (msg is 0x0216 or 0x0047) Docking.OnAppMessage(hwnd, msg, lp); return IntPtr.Zero; });
+                if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(d.MainWindow, (IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (msg is 0x0216 or 0x0047 or 0x0231 or 0x0232) Docking.OnAppMessage(hwnd, msg, lp); return IntPtr.Zero; });
                 Core.Update.Restart += () => Dispatcher.UIThread.Post(() => d.Shutdown());
                 Core.Server.ShowRequested += () => Dispatcher.UIThread.Post(() => { var w = d.MainWindow; if (w == null) return; if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Show(); w.Activate(); });
             }

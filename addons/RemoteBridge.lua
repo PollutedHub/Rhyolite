@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.24" }
+local Bridge = { Running = true, Version = "1.25" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -2730,6 +2730,17 @@ local function OnMessage(Raw)
         Headless.CpuFps = math.max(math.floor(tonumber(Data.fps) or 0), 0)
         Headless.CpuLean = Data.lean == true
         pcall(ApplyGfx)
+    elseif Type == "mute" then
+        -- the app's speaker button (on Mac / Linux, where it can't mute one Roblox by itself)
+        pcall(function()
+            local Settings = UserSettings():GetService("UserGameSettings")
+            if Data.on == true then
+                if Settings.MasterVolume > 0 then Bridge.VolumeBeforeMute = Settings.MasterVolume end
+                Settings.MasterVolume = 0
+            else
+                Settings.MasterVolume = Bridge.VolumeBeforeMute or 1
+            end
+        end)
     elseif Type == "no3d" then
         Headless.No3D = Data.on == true
         GfxApplied.render3d = nil -- applies on the next settings pass

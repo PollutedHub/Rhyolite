@@ -108,6 +108,14 @@ public static class Instances {
         void Btn(string icon, string tip, Action a) { var b = IconBtn(icon, tip, a); b.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(b, head.ColumnDefinitions.Count - 1); head.Children.Add(b); }
         if (focus != 0) Btn("minimize-2", "Show all", () => { focus = 0; Draw(); });
         else if (procs.Count > 1) Btn("maximize-2", "Make this one big", () => { focus = p.Pid; Draw(); });
+        {   // speaker: mute / unmute this Roblox
+            var pid = p.Pid; var uid = p.UserId;
+            Border? mb = null;
+            void Look() { bool m = Mute.IsMuted(pid); mb!.Child = Icons.Make(m ? "volume-x" : "volume-2", 15, m ? "Risky" : "Font"); mb.Child.HorizontalAlignment = HorizontalAlignment.Center; ToolTip.SetTip(mb, m ? "Unmute" : "Mute"); }
+            mb = IconBtn("volume-2", "Mute", () => { Mute.Toggle(pid, uid); Look(); });
+            mb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(mb, head.ColumnDefinitions.Count - 1); head.Children.Add(mb);
+            Look();
+        }
         if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
         Btn("external-link", "Back to the desktop", () => { outside.Add(p.Pid); Draw(); W.Toast("Moved back to your desktop"); });
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");

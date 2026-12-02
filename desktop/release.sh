@@ -18,9 +18,10 @@ RAW="https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desk
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-pub() { # rid -> $TMP/<rid>/
-  dotnet publish -c Release -r "$1" --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-    -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$TMP/$1" >/dev/null
+pub() { # rid [more options] -> $TMP/<rid>/
+  R="$1"; shift
+  dotnet publish -c Release -r "$R" --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+    -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$TMP/$R" "$@" >/dev/null
 }
 
 # Windows: the program's icon and name (Task Manager, Explorer) go into the host first, since the SDK
@@ -41,7 +42,7 @@ if [ "$LINUX" = 1 ]; then linux x64 x64; linux arm64 ARM64; fi
 
 # macOS: RhyoliteLoader.app, signed ad hoc (macOS won't run an unsigned arm64 program)
 mac() { # arch name
-  pub "osx-$1"
+  pub "osx-$1" -p:IncludeAllContentForSelfExtract=true # one file (the libraries inside it too)
   APP="$TMP/mac-$1/RhyoliteLoader.app"
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp "$TMP/osx-$1/"* "$APP/Contents/MacOS/"

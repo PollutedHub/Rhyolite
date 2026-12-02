@@ -1,10 +1,10 @@
 {
-  "version": "2.0.22",
-  "notes": "Music player now also detects Spotify's web player (open.spotify.com) running in Safari/Chrome/Edge/Brave on Mac, not just the Spotify app",
+  "version": "2.0.23",
+  "notes": "Fixed a phantom Roblox instance on Mac (its own tiny launcher stub was being counted as a real game, so killing it just respawned); OffLoad tab clicks now always tell you something instead of silently doing nothing",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/76014781b45d7702275bd287bdbe482dbe3dba96/desktop/dist/u-50f7ef5478a0-RhyoliteLoader.exe", "sha256": "50f7ef5478a0682c78b9fa57c423da756d1b52ff3e2e43adbc959ac461cec293", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/76014781b45d7702275bd287bdbe482dbe3dba96/desktop/dist/u-8c6fe8380ccc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8c6fe8380ccc9dadf08f7795bd516ec21ae9157b01dce72caa6a3fe9f5288f1d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/76014781b45d7702275bd287bdbe482dbe3dba96/desktop/dist/u-98ded07d2a7a-RhyoliteLoader-macOS-Intel.zip", "sha256": "98ded07d2a7a88217f7524ca9ca6a1699b4f710a1a3cc264262152e89ffb9071", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-06e4d73c0667-RhyoliteLoader.exe", "sha256": "06e4d73c06679e2001e54911e92f5f0f4d13c39a093cd04c499aebe19fe22e34", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cf00e1a23e5e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "cf00e1a23e5e0d8dec9344fbc641ee5cf6b221b7c8189631712178c1f6f0d260", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6fa5146204a1-RhyoliteLoader-macOS-Intel.zip", "sha256": "6fa5146204a18fbeba5b0e09e2aef3f62848008a15d8870f8ca315c772ca3b51", "kind": "zip" }
   }
 }

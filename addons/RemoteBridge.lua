@@ -883,6 +883,9 @@ local function HasConnections(Signal)
 end
 
 -- fires a button's own click handlers (works with Roblox in the background and the UI hidden)
+-- toggles especially are often a plain Frame with its own InputBegan/InputEnded listeners rather than
+-- a real GuiButton, so those get tried too — InputBegan can't be faked with a real InputObject here,
+-- but firesignal doesn't need one: it just re-runs the connected function with whatever's already there
 local function FireButton(Button)
     if not firesignal then
         return false
@@ -898,14 +901,25 @@ local function FireButton(Button)
         pcall(firesignal, Button.MouseButton1Up)
         return true
     end
+    if Button:IsA("GuiObject") and HasConnections(Button.InputBegan) then
+        pcall(firesignal, Button.InputBegan)
+        pcall(firesignal, Button.InputEnded)
+        return true
+    end
     return false
 end
 
--- the button that a click on Inst belongs to
+-- the button that a click on Inst belongs to — a real GuiButton (TextButton/ImageButton) if one's an
+-- ancestor, otherwise the nearest GuiObject that actually has its own click/press handlers (most
+-- custom toggle switches are a plain Frame or ImageLabel wired up by hand, not a GuiButton at all)
 local function ButtonFor(Inst, Stop)
     local Node = Inst
     while Node and Node ~= Stop do
         if Node:IsA("GuiButton") then
+            return Node
+        end
+        if Node:IsA("GuiObject") and (HasConnections(Node.MouseButton1Click) or HasConnections(Node.Activated)
+            or HasConnections(Node.MouseButton1Down) or HasConnections(Node.InputBegan)) then
             return Node
         end
         Node = Node.Parent
@@ -913,15 +927,18 @@ local function ButtonFor(Inst, Stop)
     return nil
 end
 
--- sliders / drag areas listen for the press itself, so they need the virtual mouse
+-- sliders / drag areas track the press itself (usually via their own MouseButton1Down, continuing
+-- through UserInputService while held), so they still need a real on-screen mouse. A toggle that's
+-- just a plain Frame wired to InputBegan/InputEnded isn't dragging anything — one fired press/release
+-- pair is all it wants, and FireButton already does exactly that, so InputBegan alone doesn't count here
 local function NeedsMouse(Button)
     if not Button then
         return true
     end
-    if HasConnections(Button.MouseButton1Down) or HasConnections(Button.InputBegan) then
+    if HasConnections(Button.MouseButton1Down) then
         return true
     end
-    return HasConnections(Button.MouseButton1Click) == false and HasConnections(Button.Activated) == false
+    return HasConnections(Button.MouseButton1Click) == false and HasConnections(Button.Activated) == false and HasConnections(Button.InputBegan) == false
 end
 
 local function MirrorInput(Data)

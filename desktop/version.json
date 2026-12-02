@@ -1,10 +1,10 @@
 {
-  "version": "2.0.18",
-  "notes": "Fix GPU% stuck at 0 (PDH query wasn't retrying after a setup failure); Accounts settings: Recover/Unlock window size are now clearly Windows-only rather than silent on Mac",
+  "version": "2.0.19",
+  "notes": "Real Multi Roblox on macOS (private app copy + lock release), honest Windows-only gating kept for crash recovery and free resize",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d1bdfc52ce7d249c7fe46b3635049dfe568d5eee/desktop/dist/u-6955f5f1aa74-RhyoliteLoader.exe", "sha256": "6955f5f1aa7439487d612fbfef826e445391c227ea9b27eb1b2b3b447cb4f69b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d1bdfc52ce7d249c7fe46b3635049dfe568d5eee/desktop/dist/u-4e8fe204c422-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4e8fe204c422101f655aad563515144638b189600263b3bb19d8f536e97130ad", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d1bdfc52ce7d249c7fe46b3635049dfe568d5eee/desktop/dist/u-6f3512e95c96-RhyoliteLoader-macOS-Intel.zip", "sha256": "6f3512e95c964a6f6286f407970d475f22554bc6557320d056f61cc697825687", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b86f63625b1d241b4c2c2fe3002e7ede1e7db4/desktop/dist/u-ff0d71ef8f49-RhyoliteLoader.exe", "sha256": "ff0d71ef8f491faa47a736fb959b434a2bd3cb4078b27b3e472ff37c37c5ed41", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b86f63625b1d241b4c2c2fe3002e7ede1e7db4/desktop/dist/u-d9c9339b703c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d9c9339b703c4fea72288a504acca94f4116d2071ce0625df8291560a777e9de", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b86f63625b1d241b4c2c2fe3002e7ede1e7db4/desktop/dist/u-2e3887093871-RhyoliteLoader-macOS-Intel.zip", "sha256": "2e3887093871bd69ab0204098452816daea6ee85c4a8a2bce2ff3142604715f9", "kind": "zip" }
   }
 }

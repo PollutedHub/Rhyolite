@@ -166,7 +166,28 @@ public static class Launched {
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     /// the limiter and auto clear for one Roblox (the Instances page shows them in a pop-up)
-    public static Control Limits(Proc p) { var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p); return U.V(10, auto, panel); }
+    public static Control Limits(Proc p) { var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p); return U.V(10, FpsBox(p), auto, panel); }
+
+    /// a live FPS cap (through the bridge, changes straight away while playing)
+    static readonly Dictionary<uint, int> fpsCaps = new();
+    static Control FpsBox(Proc p) {
+        int[] STEPS = [0, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 144, 165, 240];
+        int cur = fpsCaps.GetValueOrDefault(p.Pid);
+        int idx = Math.Max(0, Array.IndexOf(STEPS, cur));
+        string Text(int v) => v == 0 ? "No cap" : v + " FPS";
+        var val = U.T(Text(cur), 13, .8);
+        bool bridge = Manager.HasBridge(p.Pid);
+        var s = Range(0, STEPS.Length - 1, 1, idx, v => val.Text = Text(STEPS[(int)v]), v => {
+            int fps = STEPS[(int)v]; fpsCaps[p.Pid] = fps;
+            if (p.UserId == 0 || Hub.Instance.SendToUser(p.UserId, System.Text.Json.JsonSerializer.Serialize(new { type = "fpscap", fps })) == 0) W.Toast("Run the bridge in that Roblox to cap its FPS");
+        });
+        var head = U.Row(8, U.T("FPS cap", 13, bold: true).Star(), val);
+        var box = U.V(10, head, s);
+        if (!bridge) box.Children.Add(U.T("Needs the bridge in that Roblox", 11, .55));
+        else if (p.Fps > 0) box.Children.Add(U.T("Now " + p.Fps + " FPS", 11, .55));
+        var b = U.Box(box, "Main", "Out", 12, 12);
+        return b;
+    }
 
     /// a slider that calls input while dragging and change when let go
     public static Slider Range(double min, double max, double step, double value, Action<double> input, Action<double> change) {

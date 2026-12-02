@@ -1,10 +1,10 @@
 {
-  "version": "2.0.5",
-  "notes": "Roblox and Studio always show their own icons",
+  "version": "2.0.6",
+  "notes": "Music player above Load UI, live FPS cap in Limits, Limits fits the window, allowed fast flags in Game settings",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ddc7469cf8ab6bfeeb850bdc937e3b99be26f5ae/desktop/dist/u-7b359d0c17af-RhyoliteLoader.exe", "sha256": "7b359d0c17afb4d1b0c77e4158b61f97e3a8311e62cf8f858f211f7ec77477dd", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ddc7469cf8ab6bfeeb850bdc937e3b99be26f5ae/desktop/dist/u-eb5fe71ed395-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "eb5fe71ed395b42e7d88b2eee71437846101be31f8f7f699aefa6fe63654e2da", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ddc7469cf8ab6bfeeb850bdc937e3b99be26f5ae/desktop/dist/u-3a5a0a8c7c83-RhyoliteLoader-macOS-Intel.zip", "sha256": "3a5a0a8c7c838061c928bcc41a8cb49de6f90e831b5c6f0edf18da7fa4e4d793", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d206699e74c7-RhyoliteLoader.exe", "sha256": "d206699e74c76db6010e8440873750a72b071ee06f0885fda7975565c8cfc421", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-563fa19e089b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "563fa19e089bf43ffca484f376d2910eda01b9051e54ab288e5c57e0b37e5d79", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-414e522c2fe6-RhyoliteLoader-macOS-Intel.zip", "sha256": "414e522c2fe6da0fa57a8c5f2c2930458717cb2e641067dbc2c0bae07bbbea81", "kind": "zip" }
   }
 }

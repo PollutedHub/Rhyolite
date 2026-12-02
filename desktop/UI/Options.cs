@@ -78,6 +78,10 @@ public static class Options {
             box.Children.Add(SwitchRow("No grass", "", st.NoGrass, v => { st.NoGrass = v; Save(); }));
             box.Children.Add(SwitchRow("Low detail models", "", st.LowMesh, v => { st.LowMesh = v; Save(); }));
             box.Children.Add(SwitchRow("Plain grey sky", "", st.GraySky, v => { st.GraySky = v; Save(); }));
+            box.Children.Add(H("Fast flags")); box.Children.Add(U.T("Only flags on Roblox's allowed list (the graphics options above are too). Roblox ignores any others.", 12, .5, wrap: true));
+            box.Children.Add(SwitchRow("Grass doesn't move", "FIntGrassMovementReducedMotionFactor", st.StillGrass, v => { st.StillGrass = v; Save(); }));
+            box.Children.Add(SwitchRow("Freeze lighting updates (less CPU)", "DFFlagDebugPauseVoxelizer", st.PauseVoxels, v => { st.PauseVoxels = v; Save(); }));
+            box.Children.Add(SwitchRow("Ignore display scaling (sharper)", "DFFlagDisableDPIScale", st.NoDpiScale, v => { st.NoDpiScale = v; Save(); }));
             if (S.F("headless")) {
                 box.Children.Add(H("Headless client"));
                 box.Children.Add(SwitchRow("Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.Headless, v => { st.Headless = v; Save(v ? "Games you launch now run headless" : "Saved"); }));

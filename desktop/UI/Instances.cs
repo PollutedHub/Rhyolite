@@ -101,8 +101,11 @@ public static class Instances {
         TextBlock nm = U.T("", 13, bold: true), st = U.T("", 11), sub = U.T("", 11, .5), l1 = U.T("", 11, .8), l2 = U.T("", 11, .6);
         l1.HorizontalAlignment = l2.HorizontalAlignment = HorizontalAlignment.Right;
         var stBox = U.Box(st, "Bg", "Out", 999); stBox.Padding = new Thickness(7, 0);
-        var info = U.V(1, U.H(6, nm, stBox), sub).Star();
-        var live = U.V(1, l1, l2);
+        // the name shrinks (…) instead of running into the stats; the Idle / Active tag sits with the CPU
+        nm.TextTrimming = sub.TextTrimming = TextTrimming.CharacterEllipsis; stBox.VerticalAlignment = VerticalAlignment.Center;
+        var info = U.V(1, nm, sub).Star(); info.ClipToBounds = true;
+        var top = U.H(6, stBox, l1); top.HorizontalAlignment = HorizontalAlignment.Right;
+        var live = U.V(1, top, l2);
         var head = U.Row(8, av, info, live);
         head.Height = Head - Pad; head.Margin = new Thickness(Pad, Pad, Pad, 0);
         void Btn(string icon, string tip, Action a) { var b = IconBtn(icon, tip, a); b.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(b, head.ColumnDefinitions.Count - 1); head.Children.Add(b); }
@@ -215,8 +218,12 @@ public static class Instances {
         ClosePopup();
         var done = U.Btn("Done", ClosePopup, height: 30);
         var hd = U.Row(10, U.T("Limits · " + U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox"), 15, bold: true).Star(), done);
-        var box = U.Box(U.V(12, hd, U.Scroll(Launched.Limits(p))), "Bg", "Out", 16, 16);
-        box.Width = 480; box.MaxHeight = 640; box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
+        // header on top, the rest scrolls (it never goes past the window)
+        var dock = new DockPanel(); DockPanel.SetDock(hd, Dock.Top); hd.Margin = new Thickness(0, 0, 0, 12);
+        var body = Launched.Limits(p); body.Margin = new Thickness(0, 0, 14, 0); // room for the scroll bar
+        dock.Children.Add(hd); dock.Children.Add(U.Scroll(body));
+        var box = U.Box(dock, "Bg", "Out", 16, 16);
+        box.Width = 480; box.MaxHeight = Math.Min(680, Math.Max(300, W.Bounds.Height - 80)); box.Margin = new Thickness(0, 20); box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
         popup = new Border { Background = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), Child = box };
         popup.PointerPressed += (_, e) => { if (e.Source == popup) ClosePopup(); };
         W.AddOverlay(popup);

@@ -22,6 +22,9 @@ public sealed class LaunchSettings {
     [JsonPropertyName("graySky")] public bool GraySky { get; set; }
     [JsonPropertyName("lowMesh")] public bool LowMesh { get; set; }
     [JsonPropertyName("fps")] public int Fps { get; set; }
+    [JsonPropertyName("noDpiScale")] public bool NoDpiScale { get; set; }
+    [JsonPropertyName("pauseVoxels")] public bool PauseVoxels { get; set; }
+    [JsonPropertyName("stillGrass")] public bool StillGrass { get; set; }
     public LaunchSettings Copy() => (LaunchSettings)MemberwiseClone();
 }
 
@@ -36,7 +39,8 @@ public static class Launch {
         "FFlagDebugGraphicsPreferD3D11", "FFlagDebugGraphicsPreferVulkan", "FFlagDebugGraphicsPreferOpenGL", "FFlagDebugGraphicsDisableDirect3D11",
         "FFlagHandleAltEnterFullscreenManually", "DFIntDebugFRMQualityLevelOverride", "DFFlagTextureQualityOverrideEnabled", "DFIntTextureQualityOverride",
         "FIntDebugForceMSAASamples", "FIntFRMMinGrassDistance", "FIntFRMMaxGrassDistance", "FFlagDebugSkyGray",
-        "DFIntCSGLevelOfDetailSwitchingDistance", "DFIntCSGLevelOfDetailSwitchingDistanceL12", "DFIntCSGLevelOfDetailSwitchingDistanceL23", "DFIntCSGLevelOfDetailSwitchingDistanceL34"];
+        "DFIntCSGLevelOfDetailSwitchingDistance", "DFIntCSGLevelOfDetailSwitchingDistanceL12", "DFIntCSGLevelOfDetailSwitchingDistanceL23", "DFIntCSGLevelOfDetailSwitchingDistanceL34",
+        "DFFlagDisableDPIScale", "DFFlagDebugPauseVoxelizer", "FIntGrassMovementReducedMotionFactor"];
 
     public static LaunchSettings Load() {
         LaunchSettings? s = null;
@@ -68,6 +72,9 @@ public static class Launch {
         if (s.Msaa is 1 or 2 or 4 or 8) f["FIntDebugForceMSAASamples"] = s.Msaa.ToString();
         if (s.NoGrass) { f["FIntFRMMinGrassDistance"] = "0"; f["FIntFRMMaxGrassDistance"] = "0"; }
         if (s.GraySky) f["FFlagDebugSkyGray"] = "True";
+        if (s.NoDpiScale) f["DFFlagDisableDPIScale"] = "True";
+        if (s.PauseVoxels) f["DFFlagDebugPauseVoxelizer"] = "True";
+        if (s.StillGrass) f["FIntGrassMovementReducedMotionFactor"] = "0";
         if (s.LowMesh) foreach (var k in new[] { "", "L12", "L23", "L34" }) f["DFIntCSGLevelOfDetailSwitchingDistance" + k] = "0";
         return f;
     }

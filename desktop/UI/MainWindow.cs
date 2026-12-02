@@ -123,6 +123,7 @@ public sealed class MainWindow : Window {
         load.Margin = new Thickness(6);
         var side = new DockPanel();
         DockPanel.SetDock(load, Dock.Bottom); side.Children.Add(load);
+        var music = MusicPlayer.Build(); DockPanel.SetDock(music, Dock.Bottom); side.Children.Add(music);
         side.Children.Add(new ScrollViewer { Content = sideTabs, Padding = new Thickness(0, 6) });
         sideBox = new Border { Child = side, BorderThickness = new Thickness(0, 0, 1, 0) }; sideBox.Edge("Out");
         Grid.SetRow(sideBox, 1); app.Children.Add(sideBox);

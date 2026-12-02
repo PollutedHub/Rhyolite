@@ -56,7 +56,45 @@ public static class Mute {
     static unsafe void Release(IntPtr o) { if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, uint>)Fn(o, 2))(o); }
     static unsafe IntPtr QI(IntPtr o, Guid iid) { IntPtr r; return ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Fn(o, 0))(o, &iid, &r) == 0 ? r : IntPtr.Zero; }
 
-    static unsafe bool Windows(uint pid, bool on) {
+    static unsafe bool Windows(uint pid, bool on) =>
+        Sessions((spid, ctl) => {
+            if (spid != pid) return false;
+            var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
+            try { ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); } finally { Release(vol); } // SetMute
+            return true;
+        });
+
+    /// a music app's own volume (0-1; -1 when it has no audio session), matched by its app id
+    static bool Matches(uint pid, string appId) {
+        try { var n = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); var a = appId.ToLowerInvariant(); return n.Length >= 3 && (a.Contains(n) || a.Replace(".exe", "") == n); } catch { return false; }
+    }
+    public static unsafe double AppVolume(string appId) {
+        if (!OperatingSystem.IsWindows() || appId == "") return -1;
+        double v = -1;
+        try {
+            Sessions((pid, ctl) => {
+                if (v >= 0 || !Matches(pid, appId)) return false;
+                var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
+                try { float f; if (((delegate* unmanaged[Stdcall]<IntPtr, float*, int>)Fn(vol, 4))(vol, &f) == 0) v = f; } finally { Release(vol); }
+                return true;
+            });
+        } catch { }
+        return v;
+    }
+    public static unsafe void SetAppVolume(string appId, double level) {
+        if (!OperatingSystem.IsWindows() || appId == "") return;
+        try {
+            Sessions((pid, ctl) => {
+                if (!Matches(pid, appId)) return false;
+                var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
+                try { ((delegate* unmanaged[Stdcall]<IntPtr, float, IntPtr, int>)Fn(vol, 3))(vol, (float)Math.Clamp(level, 0, 1), IntPtr.Zero); } finally { Release(vol); }
+                return true;
+            });
+        } catch { }
+    }
+
+    /// every app's audio session on every output; each: (its process, the session) -> whether it was used
+    static unsafe bool Sessions(Func<uint, IntPtr, bool> each) {
         CoInitializeEx(IntPtr.Zero, 0);
         var clsid = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"); var iidEnum = new Guid("A95664D2-9614-4F35-A746-DE8DB63617E6");
         if (CoCreateInstance(ref clsid, IntPtr.Zero, 0x17, ref iidEnum, out var en) != 0) return false;
@@ -73,16 +111,13 @@ public static class Mute {
                     if (((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Fn(mgr, 5))(mgr, &sessions) != 0) continue; // GetSessionEnumerator
                     int n; ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(sessions, 3))(sessions, &n);
                     for (int k = 0; k < n; k++) {
-                        IntPtr ctl = IntPtr.Zero, ctl2 = IntPtr.Zero, vol = IntPtr.Zero;
+                        IntPtr ctl = IntPtr.Zero, ctl2 = IntPtr.Zero;
                         try {
                             if (((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr*, int>)Fn(sessions, 4))(sessions, k, &ctl) != 0) continue;
                             ctl2 = QI(ctl, new Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d")); if (ctl2 == IntPtr.Zero) continue;
                             uint spid; ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Fn(ctl2, 14))(ctl2, &spid); // GetProcessId
-                            if (spid != pid) continue;
-                            vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) continue;
-                            ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr, int>)Fn(vol, 5))(vol, on ? 1 : 0, IntPtr.Zero); // SetMute
-                            found = true;
-                        } finally { Release(vol); Release(ctl2); Release(ctl); }
+                            if (each(spid, ctl)) found = true;
+                        } finally { Release(ctl2); Release(ctl); }
                     }
                 } finally { Release(sessions); Release(mgr); Release(dev); }
             }

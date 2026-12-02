@@ -1,0 +1,188 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+namespace Rhyolite.Core;
+
+/// The music playing on this computer (Spotify, Apple Music, Deezer, a browser...): what it is, and
+/// play / pause, next, previous and its volume.
+/// Windows: the system's media controls (the same ones the volume pop-up shows), volume through that app's
+/// audio session. macOS: Spotify and Music through AppleScript. Linux: MPRIS through playerctl.
+public static class Media {
+    public sealed record Now(string App, string Title, string Artist, bool Playing, double Volume, string ArtKey, byte[]? Art);
+    static readonly SemaphoreSlim gate = new(1, 1);
+    static string artKey = ""; static byte[]? art;
+
+    public static async Task<Now?> Get() {
+        await gate.WaitAsync();
+        try { return await Task.Run(() => OperatingSystem.IsWindows() ? Win.Get() : OperatingSystem.IsMacOS() ? MacGet() : OperatingSystem.IsLinux() ? LinuxGet() : null); }
+        catch { return null; } finally { gate.Release(); }
+    }
+    public static Task Do(string what, double volume = 0) => Task.Run(async () => {
+        await gate.WaitAsync();
+        try { if (OperatingSystem.IsWindows()) Win.Do(what, volume); else if (OperatingSystem.IsMacOS()) MacDo(what, volume); else if (OperatingSystem.IsLinux()) LinuxDo(what, volume); }
+        catch { } finally { gate.Release(); }
+    });
+
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    static byte[]? ArtFromUrl(string url) {
+        if (url == "") return null;
+        if (url == artKey) return art;
+        byte[]? b = null;
+        try {
+            if (url.StartsWith("file://")) b = File.ReadAllBytes(new Uri(url).LocalPath);
+            else if (url.StartsWith("https://")) b = http.GetByteArrayAsync(url).GetAwaiter().GetResult();
+        } catch { }
+        if (b != null && b.Length > 8 << 20) b = null;
+        artKey = url; art = b; return b;
+    }
+
+    static (int code, string output) Run(string exe, params string[] args) {
+        try {
+            var psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi)!;
+            var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(4000);
+            return (p.ExitCode, o.TrimEnd('\n', '\r'));
+        } catch { return (-1, ""); }
+    }
+
+    /* ---------- macOS: Spotify / Music ---------- */
+    static string macApp = "";
+    static Now? MacGet() {
+        Now? best = null;
+        foreach (var app in new[] { "Spotify", "Music" }) {
+            // "is running" doesn't open the app
+            var script = $"if application \"{app}\" is running then\ntell application \"{app}\"\nif player state is stopped then return \"stopped\"\n" +
+                (app == "Spotify" ? "return (player state as string) & linefeed & name of current track & linefeed & artist of current track & linefeed & sound volume & linefeed & artwork url of current track"
+                                  : "return (player state as string) & linefeed & name of current track & linefeed & artist of current track & linefeed & sound volume & linefeed & \"\"") +
+                "\nend tell\nend if";
+            var (code, o) = Run("osascript", "-e", script);
+            if (code != 0 || o == "" || o == "stopped") continue;
+            var l = o.Split('\n');
+            if (l.Length < 4) continue;
+            var now = new Now(app == "Music" ? "Apple Music" : app, l[1], l[2], l[0] == "playing", double.TryParse(l[3], out var v) ? v / 100 : -1, l.Length > 4 ? l[4] : "", null);
+            if (best == null || (now.Playing && !best.Playing)) { best = now; macApp = app; }
+        }
+        return best == null ? null : best with { Art = ArtFromUrl(best.ArtKey) };
+    }
+    static void MacDo(string what, double volume) {
+        if (macApp == "") return;
+        var cmd = what switch { "toggle" => "playpause", "next" => "next track", "prev" => "previous track", "volume" => $"set sound volume to {(int)Math.Round(volume * 100)}", _ => "" };
+        if (cmd != "") Run("osascript", "-e", $"tell application \"{macApp}\" to {cmd}");
+    }
+
+    /* ---------- Linux: MPRIS (playerctl) ---------- */
+    static Now? LinuxGet() {
+        var (code, o) = Run("playerctl", "metadata", "--format", "{{status}}\n{{title}}\n{{artist}}\n{{volume}}\n{{mpris:artUrl}}\n{{playerName}}");
+        if (code != 0) return null;
+        var l = o.Split('\n'); if (l.Length < 6 || l[0] is "Stopped" or "") return null;
+        var name = l[5].Length > 0 ? char.ToUpperInvariant(l[5][0]) + l[5][1..] : "Music";
+        return new Now(name, l[1], l[2], l[0] == "Playing", double.TryParse(l[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : -1, l[4], ArtFromUrl(l[4]));
+    }
+    static void LinuxDo(string what, double volume) {
+        switch (what) {
+            case "toggle": Run("playerctl", "play-pause"); break;
+            case "next": Run("playerctl", "next"); break;
+            case "prev": Run("playerctl", "previous"); break;
+            case "volume": Run("playerctl", "volume", volume.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); break;
+        }
+    }
+    public static bool LinuxReady => !OperatingSystem.IsLinux() || (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').Any(d => File.Exists(Path.Combine(d, "playerctl")));
+
+    /* ---------- Windows: the system media controls (WinRT, called directly) ---------- */
+    static class Win {
+        [DllImport("combase")] static extern int RoInitialize(int type);
+        [DllImport("combase")] static extern int RoGetActivationFactory(IntPtr classId, ref Guid iid, out IntPtr factory);
+        [DllImport("combase", CharSet = CharSet.Unicode)] static extern int WindowsCreateString(string s, int len, out IntPtr h);
+        [DllImport("combase")] static extern int WindowsDeleteString(IntPtr h);
+        [DllImport("combase")] static extern IntPtr WindowsGetStringRawBuffer(IntPtr h, out uint len);
+        [DllImport("shcore")] static extern int CreateStreamOverRandomAccessStream(IntPtr ras, ref Guid iid, out IntPtr stream);
+        static unsafe IntPtr Fn(IntPtr o, int i) => (*(IntPtr**)o)[i];
+        static unsafe void Release(IntPtr o) { if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, uint>)Fn(o, 2))(o); }
+        static unsafe IntPtr QI(IntPtr o, Guid iid) { IntPtr r; return ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Fn(o, 0))(o, &iid, &r) == 0 ? r : IntPtr.Zero; }
+        static unsafe IntPtr Get(IntPtr o, int slot) { IntPtr r = IntPtr.Zero; return o != IntPtr.Zero && ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Fn(o, slot))(o, &r) == 0 ? r : IntPtr.Zero; }
+        static string Str(IntPtr o, int slot) {
+            var h = Get(o, slot); if (h == IntPtr.Zero) return "";
+            try { var p = WindowsGetStringRawBuffer(h, out var n); return Marshal.PtrToStringUni(p, (int)n); } finally { WindowsDeleteString(h); }
+        }
+        static readonly Guid IAsyncInfo = new("00000036-0000-0000-C000-000000000046");
+        /// waits for a WinRT async call and gives its result (slot 8 of IAsyncOperation<T>: GetResults)
+        static unsafe IntPtr Await(IntPtr op, bool result = true) {
+            if (op == IntPtr.Zero) return IntPtr.Zero;
+            var info = QI(op, IAsyncInfo);
+            try {
+                int status = 0;
+                for (int i = 0; i < 300 && info != IntPtr.Zero; i++) {
+                    ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(info, 7))(info, &status);
+                    if (status != 0) break;
+                    Thread.Sleep(10);
+                }
+                if (status != 1 || !result) return IntPtr.Zero;
+                return Get(op, 8);
+            } finally { Release(info); Release(op); }
+        }
+        static IntPtr manager; static bool inited;
+        static IntPtr Manager() {
+            if (manager != IntPtr.Zero) return manager;
+            if (!inited) { RoInitialize(1); inited = true; }
+            const string cls = "Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager";
+            WindowsCreateString(cls, cls.Length, out var h);
+            try {
+                var iid = new Guid("2050C4EE-11A0-57DE-AED7-C97C70338245");
+                if (RoGetActivationFactory(h, ref iid, out var statics) != 0) return IntPtr.Zero;
+                try { manager = Await(Get(statics, 6)); } finally { Release(statics); }
+            } finally { WindowsDeleteString(h); }
+            return manager;
+        }
+        static IntPtr Session() => Get(Manager(), 6); // GetCurrentSession (null when nothing plays)
+
+        public static Now? Get() {
+            RoInitialize(1);
+            var s = Session(); if (s == IntPtr.Zero) return null;
+            try {
+                var aumid = Str(s, 6);
+                var props = Await(Get(s, 7));
+                string title = "", artist = ""; IntPtr thumb = IntPtr.Zero;
+                if (props != IntPtr.Zero) { title = Str(props, 6); artist = Str(props, 9); thumb = Get(props, 15); Release(props); }
+                bool playing = false;
+                var pb = Get(s, 9);
+                if (pb != IntPtr.Zero) { unsafe { int st = 0; ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(pb, 7))(pb, &st); playing = st == 4; } Release(pb); }
+                // the cover: only read again when the song changes
+                var key = aumid + "|" + title + "|" + artist;
+                byte[]? cover = key == artKey ? art : null;
+                if (key != artKey && thumb != IntPtr.Zero) { cover = ReadStream(Await(Get(thumb, 6))); artKey = key; art = cover; }
+                Release(thumb);
+                if (title == "" && artist == "") return null;
+                return new Now(AppName(aumid), title, artist, playing, Mute.AppVolume(aumid), key, cover);
+            } finally { Release(s); }
+        }
+        static unsafe byte[]? ReadStream(IntPtr ras) {
+            if (ras == IntPtr.Zero) return null;
+            try {
+                var iid = new Guid("0000000C-0000-0000-C000-000000000046");
+                if (CreateStreamOverRandomAccessStream(ras, ref iid, out var st) != 0) return null;
+                try {
+                    using var ms = new MemoryStream(); var buf = new byte[65536];
+                    while (ms.Length < 8 << 20) {
+                        uint got = 0;
+                        fixed (byte* p = buf) ((delegate* unmanaged[Stdcall]<IntPtr, byte*, uint, uint*, int>)Fn(st, 3))(st, p, (uint)buf.Length, &got);
+                        if (got == 0) break;
+                        ms.Write(buf, 0, (int)got);
+                    }
+                    return ms.Length > 0 ? ms.ToArray() : null;
+                } finally { Release(st); }
+            } finally { Release(ras); }
+        }
+        static string AppName(string aumid) {
+            var a = aumid.ToLowerInvariant();
+            return a.Contains("spotify") ? "Spotify" : a.Contains("applemusic") || a.Contains("itunes") ? "Apple Music" : a.Contains("deezer") ? "Deezer" : a.Contains("chrome") ? "Chrome"
+                : a.Contains("msedge") ? "Edge" : a.Contains("firefox") ? "Firefox" : a.Contains("zunemusic") || a.Contains("media") ? "Media Player" : aumid.Split('!')[0].Split('.')[0].Replace(".exe", "");
+        }
+        public static void Do(string what, double volume) {
+            RoInitialize(1);
+            if (what == "volume") { var s0 = Session(); if (s0 != IntPtr.Zero) { var id = Str(s0, 6); Release(s0); Mute.SetAppVolume(id, volume); } return; }
+            int slot = what switch { "toggle" => 20, "next" => 16, "prev" => 17, _ => 0 };
+            var s = Session(); if (s == IntPtr.Zero || slot == 0) { Release(s); return; }
+            try { Await(Get(s, slot), result: false); } finally { Release(s); }
+        }
+    }
+}

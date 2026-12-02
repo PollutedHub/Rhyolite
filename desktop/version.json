@@ -1,10 +1,10 @@
 {
-  "version": "2.0.21",
-  "notes": "Add Roblox sign-in works with Safari on Mac now too (via safaridriver), not just Chrome/Edge/Brave",
+  "version": "2.0.22",
+  "notes": "Music player now also detects Spotify's web player (open.spotify.com) running in Safari/Chrome/Edge/Brave on Mac, not just the Spotify app",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db491c58e5c086ed2e21833ee7d90bdd13d368e9/desktop/dist/u-3481375589fa-RhyoliteLoader.exe", "sha256": "3481375589fa420820553e7af531b406764f87cdf11f2379a78d98035c2ec86a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db491c58e5c086ed2e21833ee7d90bdd13d368e9/desktop/dist/u-5413582eba4e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5413582eba4e336010bda3ea680a5fb9b34fe178e67db90da31982ada78302df", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db491c58e5c086ed2e21833ee7d90bdd13d368e9/desktop/dist/u-d4eb4c52809f-RhyoliteLoader-macOS-Intel.zip", "sha256": "d4eb4c52809f0cd00432a0debe9166023c127548cf5b254cdb06e18a3424fa6e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-50f7ef5478a0-RhyoliteLoader.exe", "sha256": "50f7ef5478a0682c78b9fa57c423da756d1b52ff3e2e43adbc959ac461cec293", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8c6fe8380ccc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8c6fe8380ccc9dadf08f7795bd516ec21ae9157b01dce72caa6a3fe9f5288f1d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-98ded07d2a7a-RhyoliteLoader-macOS-Intel.zip", "sha256": "98ded07d2a7a88217f7524ca9ca6a1699b4f710a1a3cc264262152e89ffb9071", "kind": "zip" }
   }
 }

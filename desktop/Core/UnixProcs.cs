@@ -71,6 +71,11 @@ public sealed class UnixProcs : IProcs {
         double total = 0; foreach (var p in s.Split(':')) total = total * 60 + double.Parse(p, System.Globalization.CultureInfo.InvariantCulture);
         return days * 86400 + total;
     }
+    // a real running game session, not Roblox's own tiny launcher/bootstrapper stub (it's also just
+    // called "Roblox", sits around to relaunch fast, and on some versions respawns itself if killed
+    // — exactly like Windows' own "closed but still held onto" zombie, so it gets the same treatment:
+    // not listed at all. An actual client, even idle at the home screen, uses well over this much RAM.
+    const ulong MinRealRss = 25UL << 20;
     static List<RawProc> MacList() {
         var list = new List<RawProc>();
         try {
@@ -82,7 +87,9 @@ public sealed class UnixProcs : IProcs {
                 if (f.Length < 5) continue;
                 var comm = string.Join(' ', f.Skip(4));
                 if (!IsMacRoblox(comm)) continue;
-                list.Add(new RawProc(uint.Parse(f[0]), now - (long)(PsDuration(f[1]) * 1000), ulong.Parse(f[2]) * 1024, (ulong)(PsDuration(f[3]) * 10_000_000)));
+                var rss = ulong.Parse(f[2]) * 1024;
+                if (rss < MinRealRss) continue;
+                list.Add(new RawProc(uint.Parse(f[0]), now - (long)(PsDuration(f[1]) * 1000), rss, (ulong)(PsDuration(f[3]) * 10_000_000)));
             }
         } catch { }
         return list;

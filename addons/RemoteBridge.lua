@@ -2732,7 +2732,12 @@ local function OnMessage(Raw)
         pcall(Inspect, Data)
     elseif Type == "mirrorInput" then
         NoteMirrorInput()
-        pcall(MirrorInput, Data)
+        -- a click that fails partway (a locked / tamper-protected third-party UI, usually) used to just
+        -- do nothing with no clue why; now it always says something back instead of going silent
+        local Ok = pcall(MirrorInput, Data)
+        if not Ok and Data.click then
+            Send({ type = "hint", text = "Couldn't interact with that part" })
+        end
     elseif Type == "headless" then
         pcall(SetHeadless, Data.on == true)
     elseif Type == "ramsaver" then

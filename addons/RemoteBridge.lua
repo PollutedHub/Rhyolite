@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.30" }
+local Bridge = { Running = true, Version = "1.31" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1480,7 +1480,8 @@ end
 -- Snapshots that take long are spaced out, so the game keeps its frame rate.
 local function SyncMirror(Entry)
     local Now = os.clock()
-    local Wait = math.max(0.1, (Entry.Cost or 0) * 6)
+    -- up to ~30 a second while it's cheap; a slow snapshot waits a few times its own cost so the game keeps its frame rate
+    local Wait = math.max(1 / 30, (Entry.Cost or 0) * 4)
     local Due = Now - (Entry.LastSent or 0) >= Wait
     if not Due and MirrorBurst[1] and Now >= MirrorBurst[1] and Now - (Entry.LastSent or 0) >= math.max(0.03, (Entry.Cost or 0) * 2) then
         Due = true

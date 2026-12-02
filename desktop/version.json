@@ -1,10 +1,10 @@
 {
-  "version": "2.0.30",
-  "notes": "OffLoad: clicks reach clear overlay buttons (toggles, tabs, dropdowns)",
+  "version": "2.0.31",
+  "notes": "OffLoad: smoother, text shrinks to fit instead of being cut off",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a95a5c97fd0f23519c32b51e93192cb7ef8e32e3/desktop/dist/u-de7cb3b8f3ab-RhyoliteLoader.exe", "sha256": "de7cb3b8f3ab3e5370b101054ff3af1ba9323dea4991d82928c0fd7c464eacdd", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a95a5c97fd0f23519c32b51e93192cb7ef8e32e3/desktop/dist/u-cf012e51a6b3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "cf012e51a6b356c021aa81bda8203ee7f1548e1d65e2dfba5bfb33c453d19d78", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a95a5c97fd0f23519c32b51e93192cb7ef8e32e3/desktop/dist/u-b70c86605dde-RhyoliteLoader-macOS-Intel.zip", "sha256": "b70c86605dde9ff4a9f0234097e4f443eea88e69161a959adb2a31a93c6f2973", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2558c03b69be-RhyoliteLoader.exe", "sha256": "2558c03b69be9e583219406e12febbf5d18adf1d963f84021c65edca68fe30b0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1081e0ee0899-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "1081e0ee08991c66b1f4c39f48d32b68fa43314906c660ef562f9af73262f129", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-271339bd97c0-RhyoliteLoader-macOS-Intel.zip", "sha256": "271339bd97c0bdadba59c8fe6b943737d0cafa0ad09b99f1b687b3a31465db67", "kind": "zip" }
   }
 }

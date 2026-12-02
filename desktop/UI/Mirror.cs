@@ -163,7 +163,12 @@ public static class Mirrors {
                 TextAlignment = n.Str("ax") switch { "Left" => TextAlignment.Left, "Right" => TextAlignment.Right, _ => TextAlignment.Center },
                 IsHitTestVisible = false,
             };
-            var holder = new Border { Child = tb, Padding = new Thickness(1, 0), IsHitTestVisible = false };
+            // the app's font is a little wider than Roblox's: a line that doesn't fit is shrunk to fit its
+            // box instead of being cut off
+            Control body = tb;
+            if (tb.TextWrapping == TextWrapping.NoWrap && tb.TextTrimming == TextTrimming.None)
+                body = new Viewbox { Child = tb, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = tb.HorizontalAlignment, VerticalAlignment = tb.VerticalAlignment, IsHitTestVisible = false };
+            var holder = new Border { Child = body, Padding = new Thickness(1, 0), IsHitTestVisible = false };
             if (n["pd"] is JsonArray pd && pd.Count >= 4) holder.Padding = new Thickness(pd[0]!.GetValue<double>(), pd[1]!.GetValue<double>(), pd[2]!.GetValue<double>(), pd[3]!.GetValue<double>());
             d.Children.Add(holder);
         }
@@ -180,7 +185,7 @@ public sealed class MirrorView : Panel {
     readonly Dictionary<int, Control> drawn = new();
     HashSet<int>? dirty; int drawnFull = -1, orderSeen = -1; bool queued;
     public bool Gone;
-    double scale = 1;
+    double scale = 1, shownScale = -1;
 
     public MirrorView(string entry, string mode) {
         Entry = entry; this.mode = mode;
@@ -207,9 +212,10 @@ public sealed class MirrorView : Panel {
             drawn.TryGetValue(id, out var old);
             if (!m.Nodes.TryGetValue(id, out var n)) { if (old != null) { stage.Children.Remove(old); drawn.Remove(id); } continue; }
             var c = Mirrors.Node(n, m);
-            c.ZIndex = m.Index.GetValueOrDefault(id);
-            if (old != null) stage.Children[stage.Children.IndexOf(old)] = c; else stage.Children.Add(c);
-            drawn[id] = c;
+            // each part sits in its own slot, so an update swaps the slot's content (no searching the whole list)
+            if (old is Canvas slot) { slot.Children.Clear(); slot.Children.Add(c); }
+            else { slot = new Canvas(); slot.Children.Add(c); stage.Children.Add(slot); drawn[id] = slot; }
+            slot.ZIndex = m.Index.GetValueOrDefault(id);
         }
         if (all || orderSeen != m.OrderVersion) { orderSeen = m.OrderVersion; foreach (var (id, c) in drawn) c.ZIndex = m.Index.GetValueOrDefault(id); }
         Fit();
@@ -219,7 +225,8 @@ public sealed class MirrorView : Panel {
         if (mode == "fill") scale = Math.Clamp(Math.Min((Bounds.Width - 24) / m.W, (Bounds.Height - 30) / m.H), .2, 2);
         else scale = Math.Clamp((Bounds.Width > 0 ? Bounds.Width : m.W) / m.W, .2, 1.5);
         if (double.IsNaN(scale) || scale <= 0) scale = 1;
-        scaler.LayoutTransform = new ScaleTransform(scale, scale);
+        // (a new transform re-lays-out every part, so only when the size really changed)
+        if (Math.Abs(scale - shownScale) > 0.0001) { shownScale = scale; scaler.LayoutTransform = new ScaleTransform(scale, scale); }
         if (mode != "fill") Height = m.H * scale;
     }
 

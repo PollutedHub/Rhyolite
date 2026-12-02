@@ -3,8 +3,8 @@
   "notes": "Executors: search, full-width grid, hide Detected tag; Update button for old Roblox; Unlock window size drags freely",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4af83d094d32-RhyoliteLoader.exe", "sha256": "4af83d094d32d290a628e4add2482de22e7110284546d770fa87a7e922a139d4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2b47a4acf285-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2b47a4acf285626122343d55608bbdd118b41368b09b55a884055bb49c307708", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-55ff2687fbf6-RhyoliteLoader-macOS-Intel.zip", "sha256": "55ff2687fbf6762975f072e78519fe68ae964e26d7d1f701fc456bceb8cebfaf", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f2be5bda10228788352db8d2ea3bb8df0e7cbb69/desktop/dist/u-4af83d094d32-RhyoliteLoader.exe", "sha256": "4af83d094d32d290a628e4add2482de22e7110284546d770fa87a7e922a139d4", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f2be5bda10228788352db8d2ea3bb8df0e7cbb69/desktop/dist/u-2b47a4acf285-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2b47a4acf285626122343d55608bbdd118b41368b09b55a884055bb49c307708", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f2be5bda10228788352db8d2ea3bb8df0e7cbb69/desktop/dist/u-55ff2687fbf6-RhyoliteLoader-macOS-Intel.zip", "sha256": "55ff2687fbf6762975f072e78519fe68ae964e26d7d1f701fc456bceb8cebfaf", "kind": "zip" }
   }
 }

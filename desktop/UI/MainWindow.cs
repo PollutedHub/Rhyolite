@@ -165,7 +165,8 @@ public sealed class MainWindow : Window {
             case "hint": Toast(m.Str("text")); break;
             case "version": S.Version = m.Str("version"); verText.Text = "v" + S.Version; S.Features = m.Obj("features").DeepClone() as JsonObject ?? new(); break;
             case "alert": Notifications.Alert(m); break;
-            case "devices": S.Devices = Hub.Instance.Devices; S.LanOn = m.Bool("lan"); break;
+            case "devices": S.Devices = Hub.Instance.Devices; S.LanOn = m.Bool("lan"); Editor.DevicesChanged(); break;
+            case "exec": case "check": case "output": Editor.OnMessage(m); break;
             case "run":
                 SetRun(m.Bool("ok") ? (m.Bool("pending") ? "busy" : "ok") : "err", m.Str("text"));
                 if (m.Bool("ok") && !m.Bool("pending") && S.View != "editor") { AutoView("ui"); RenderAll(); }
@@ -243,11 +244,12 @@ public sealed class MainWindow : Window {
     public void RenderContent() {
         S.Updaters.Clear(); Menu.Close();
         if (S.View != "robloxes") Instances.Leave();
+        if (S.View != "editor") Editor.Closed();
         content.Child = S.View switch {
             "robloxes" when OperatingSystem.IsWindows() || S.F("dock") => Instances.Render(),
             "robloxes" => Placeholder("Instances", "layout-grid", "Docking Roblox windows into the app works on Windows."),
             "builder" => Placeholder("UI Builder", "layout-template", "The UI Builder comes in stage 5 of the new app."),
-            "editor" => Placeholder("Script editor", "file-code", "The script editor comes in stage 5 of the new app."),
+            "editor" => Editor.Render(),
             "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),
             _ when S.Mode == "mirror" && S.Mirror != null => MirrorPage(),

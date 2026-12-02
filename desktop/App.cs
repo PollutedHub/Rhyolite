@@ -25,6 +25,7 @@ public class App : Application {
     public override void Initialize() {
         Styles.Add(new FluentTheme());
         Styles.Add(new StyleInclude(new Uri("avares://RhyoliteLoader/")) { Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml") });
+        Styles.Add(new StyleInclude(new Uri("avares://RhyoliteLoader/")) { Source = new Uri("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml") });
         RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
         // pop-ups (tooltips, menus) are their own windows: give them the app's font too
         var mono = new Avalonia.Media.FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");

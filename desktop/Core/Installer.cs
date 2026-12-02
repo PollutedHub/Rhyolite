@@ -232,6 +232,7 @@ public static class Installer {
         pkgs = pkgs.Where(p => Target(p.name) != null).ToList();
         long total = Math.Max(1, pkgs.Sum(p => p.packed)), done = 0;
         var tmp = Path.Combine(folder, ".download"); Directory.CreateDirectory(tmp);
+        var speed = new Speed(total);
         try {
             using var gate = new SemaphoreSlim(4);
             var tasks = pkgs.Select(async p => {
@@ -248,7 +249,7 @@ public static class Installer {
                                 while ((n = await src.ReadAsync(buf, stop)) > 0) {
                                     await f.WriteAsync(buf.AsMemory(0, n), stop); md5.TransformBlock(buf, 0, n, null, 0); mine += n;
                                     var all = Interlocked.Add(ref done, n);
-                                    progress(.9 * all / total, $"Downloading {FormatSize(all)} of {FormatSize(total)}");
+                                    progress(.9 * all / total, speed.Text(all));
                                 }
                             }
                             md5.TransformFinalBlock([], 0, 0);
@@ -289,10 +290,10 @@ public static class Installer {
         try {
             using (var r = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stop)) {
                 if (!r.IsSuccessStatusCode) throw new Exception("Roblox doesn't have that version for Mac (" + (int)r.StatusCode + ")");
-                long total = r.Content.Headers.ContentLength ?? 1, done = 0;
+                long total = r.Content.Headers.ContentLength ?? 1, done = 0; var speed = new Speed(total);
                 await using var src = await r.Content.ReadAsStreamAsync(stop); await using var f = File.Create(zip);
                 var buf = new byte[1 << 16]; int n;
-                while ((n = await src.ReadAsync(buf, stop)) > 0) { await f.WriteAsync(buf.AsMemory(0, n), stop); done += n; progress(.9 * done / total, $"Downloading {FormatSize(done)} of {FormatSize(total)}"); }
+                while ((n = await src.ReadAsync(buf, stop)) > 0) { await f.WriteAsync(buf.AsMemory(0, n), stop); done += n; progress(.9 * done / total, speed.Text(done)); }
             }
             progress(.92, "Unpacking...");
             // ditto keeps the app's links and permissions (a plain unzip breaks Mac apps)
@@ -304,6 +305,25 @@ public static class Installer {
         Process.Start("xattr", ["-dr", "com.apple.quarantine", app])?.WaitForExit(5000);
         progress(1, "Installed");
         return new Installed(kind, version, folder, app, "Rhyolite", PlistVersion(app));
+    }
+
+    /// download speed and time left, smoothed over the last few seconds
+    sealed class Speed(long total) {
+        readonly Queue<(DateTime at, long done)> samples = new();
+        public string Text(long done) {
+            var now = DateTime.UtcNow;
+            lock (samples) {
+                samples.Enqueue((now, done));
+                while (samples.Count > 2 && (now - samples.Peek().at).TotalSeconds > 3) samples.Dequeue();
+                var (t0, d0) = samples.Peek(); double secs = (now - t0).TotalSeconds;
+                if (secs < .3) return $"Downloading {FormatSize(done)} of {FormatSize(total)}";
+                double rate = (done - d0) / secs; // bytes a second
+                string sp = rate >= 1 << 20 ? $"{rate / (1 << 20):0.0} MB/s" : $"{rate / 1024:0} KB/s";
+                string left = rate > 0 ? Left((total - done) / rate) : "";
+                return $"{FormatSize(done)} of {FormatSize(total)} · {sp}{(left != "" ? " · " + left : "")}";
+            }
+        }
+        static string Left(double s) => s >= 3600 ? $"{(int)(s / 3600)}h {(int)(s % 3600 / 60)}m left" : s >= 60 ? $"{(int)(s / 60)}m {(int)(s % 60)}s left" : $"{Math.Max(1, (int)s)}s left";
     }
 
     public static string FormatSize(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.0} GB" : $"{b / (double)(1 << 20):0} MB";

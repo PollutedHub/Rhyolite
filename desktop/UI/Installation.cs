@@ -147,13 +147,27 @@ public static class Installation {
             foreach (var a in apps) {
                 if (!first) list.Children.Add(U.Line().Margin(0, 6, 0, 6)); first = false;
                 var name = U.V(1, U.T(a.Name, 13, bold: true), U.T(string.Join(" · ", new[] { a.Publisher, a.Version }.Where(x => x != "")), 11, .5));
-                var r = U.Row(8, Icons.Make(a.Name.Contains("strap", StringComparison.OrdinalIgnoreCase) ? "package" : "gamepad-2", 18, "Acc"), name.Star());
+                var r = U.Row(10, ProgIcon(a.Exe, a.Name.Contains("strap", StringComparison.OrdinalIgnoreCase) ? "package" : "gamepad-2", 28), name.Star());
                 if (a.Folder != "" && Directory.Exists(a.Folder)) Add(r, Icon("folder-open", "Open its folder", () => Installer.OpenFolder(a.Folder)));
                 if (a.Uninstall != "") Add(r, Icon("trash-2", "Uninstall", () => { if (Confirm("un" + a.Name, $"Click the bin again to uninstall {a.Name}")) { try { Installer.Uninstall(a); W.Toast($"{a.Name}'s uninstaller opened"); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } } }, risky: true));
                 list.Children.Add(r);
             }
             p.Children.Add(Card(list, 12));
         }
+    }
+    /// the program's own icon (once it's installed somewhere), else a plain one
+    static Control ProgIcon(string? exe, string fallback, double size) {
+        var holder = new Panel { Width = size, Height = size };
+        holder.Children.Add(Icons.Make(fallback, size * .6, "Acc").Margin(size * .2, size * .2, 0, 0));
+        if (!string.IsNullOrEmpty(exe)) AppIcon.Of(exe).ContinueWith(t => { if (t.Result is { } bmp) Dispatcher.UIThread.Post(() => { holder.Children.Clear(); holder.Children.Add(new Image { Source = bmp, Width = size, Height = size }); }); });
+        return holder;
+    }
+    /// where to read Roblox's / Studio's icon from on this computer
+    static string? IconSource(string kind) {
+        var i = installed.FirstOrDefault(x => x.Kind == kind)?.Exe;
+        if (i != null) return i;
+        var app = apps.FirstOrDefault(a => kind == "Studio" ? a.Name.Contains("Studio", StringComparison.OrdinalIgnoreCase) : a.Name.Contains("Roblox", StringComparison.OrdinalIgnoreCase) && !a.Name.Contains("Studio", StringComparison.OrdinalIgnoreCase));
+        return app?.Exe is { Length: > 0 } e && (File.Exists(e) || Directory.Exists(e)) ? e : null;
     }
     static void Add(Grid row, Control c) { row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); c.Margin = new Thickness(6, 0, 0, 0); Grid.SetColumn(c, row.ColumnDefinitions.Count - 1); row.Children.Add(c); }
     static Border Icon(string icon, string tip, Action a, bool risky = false) {
@@ -169,7 +183,7 @@ public static class Installation {
         foreach (var c in VersionChips(i.Kind, i.Version, i.Number)) title.Children.Add(c);
         if (isDefault) title.Children.Add(Chip("Opens Roblox links", "Acc", tip: "roblox:// links (joining games from the website or this app) open this version"));
         var ver = U.T(i.Version != "" ? i.Version : i.Number, 11, .55); ver.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
-        var r = U.Row(10, Icons.Make(i.Kind == "Studio" ? "hammer" : "gamepad-2", 18, "Acc"), U.V(3, title, ver).Star(),
+        var r = U.Row(10, ProgIcon(i.Exe, i.Kind == "Studio" ? "hammer" : "gamepad-2", 30), U.V(3, title, ver).Star(),
             U.Btn("Launch", () => { try { Installer.Launch(i); W.Toast("Starting " + (i.Kind == "Studio" ? "Roblox Studio" : "Roblox")); } catch (Exception e) { W.Toast("Couldn't start it: " + e.Message); } }, primary: true, height: 32, icon: "play"));
         Border? more = null;
         more = Icon("ellipsis-vertical", "More", () => {
@@ -241,13 +255,13 @@ public static class Installation {
         Control action;
         if (jobs.TryGetValue(kind, out var job)) {
             job.Bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = job.Pct, Width = 200, Height = 6 }; job.Bar.Bind(ProgressBar.ForegroundProperty, U.Res("Acc"));
-            job.Label = U.T(job.Text, 11, .7); job.Label.MaxWidth = 220; job.Label.TextTrimming = TextTrimming.CharacterEllipsis;
+            job.Label = U.T(job.Text, 11, .7); job.Label.MaxWidth = 260; job.Label.TextTrimming = TextTrimming.CharacterEllipsis;
             action = U.V(6, job.Bar, job.Label, U.Btn("Cancel", () => job.Stop.Cancel(), height: 28));
         } else {
             var already = installed.Any(i => i.Kind == kind && i.Version == version);
             action = U.Btn(already ? "Reinstall" : "Install", () => Start(kind, chosen[kind], d), primary: !already, height: 36, icon: "download");
         }
-        var icon = U.Box(Icons.Make(studio ? "hammer" : "gamepad-2", 30, "Acc"), "Bg", "Out", 14); icon.Width = icon.Height = 64; ((Control)icon.Child!).HorizontalAlignment = HorizontalAlignment.Center;
+        var icon = U.Box(ProgIcon(IconSource(kind), studio ? "hammer" : "gamepad-2", 44), "Bg", "Out", 14); icon.Width = icon.Height = 64; ((Control)icon.Child!).HorizontalAlignment = HorizontalAlignment.Center; ((Control)icon.Child!).VerticalAlignment = VerticalAlignment.Center;
         action.VerticalAlignment = VerticalAlignment.Center;
         return Card(U.Row(14, icon, info.Star(), action), 16);
     }

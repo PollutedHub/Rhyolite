@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.31" }
+local Bridge = { Running = true, Version = "1.32" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -503,7 +503,8 @@ local function Scan()
 
     local Guis = {}
     for _, Lib in Candidates do
-        if typeof(Lib) == "table" and Lib.Window and Lib.Tabs and not Lib.Unloaded then
+        -- (the bridge's own hidden Rhyolite isn't a UI of its own: only the UIs offloaded into it are shown)
+        if typeof(Lib) == "table" and Lib.Window and Lib.Tabs and not Lib.Unloaded and not Lib.IsRhyoliteHost then
             if typeof(Lib.ScreenGui) == "Instance" then
                 Guis[Lib.ScreenGui] = true
             end
@@ -1549,6 +1550,13 @@ local function Sync()
     end
     if Selected.Kind == "mirror" then
         SyncMirror(Selected)
+        -- whether it's open in Roblox (the app's In game switch)
+        local Lib = Selected.Lib
+        local Shown = Lib and Lib.Toggled == true and Lib.ActiveTab == Selected.State.Tab
+        if Bridge.LastShown ~= Shown then
+            Bridge.LastShown = Shown
+            Send({ type = "shown", shown = Shown == true })
+        end
         return
     end
     -- UIs in the selected Rhyolite UI's OffLoad tabs are shown inside its groupboxes in the app too
@@ -1646,6 +1654,75 @@ local function Press(Key, Sub)
     if Target and not Target.Disabled and typeof(Target.Func) == "function" then
         task.spawn(pcall, Target.Func)
     end
+end
+
+--// The bridge's own Rhyolite, hidden: UIs loaded from the app go into its OffLoad tabs, so they show
+--// in the app without loading a Rhyolite UI yourself, and stay hidden in Roblox until opened from the app \\--
+local LibraryURL = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/Library.lua"
+local function EnsureHost()
+    if Bridge.Host and not Bridge.Host.Unloaded then
+        return Bridge.Host
+    end
+    if Bridge.HostLoading then
+        local Started = os.clock()
+        repeat
+            task.wait(0.1)
+        until not Bridge.HostLoading or os.clock() - Started > 30
+        return Bridge.Host
+    end
+    Bridge.HostLoading = true
+    local Ok, Err = pcall(function()
+        local Env = getgenv and getgenv() or _G
+        local PreviousLibrary = Env.Library -- (the library sets this; a script's own UI keeps it)
+        local Lib = loadstring(game:HttpGet(LibraryURL))()
+        Env.Library = PreviousLibrary
+        Lib.IsRhyoliteHost = true
+        Lib:CreateWindow({
+            Title = "Rhyolite",
+            Footer = "UIs loaded from the app",
+            AutoShow = false,
+            Loading = false,
+            Notch = false,
+            Chatbox = false,
+            GamepadSupport = false,
+            ShowMobileButtons = false,
+            ShowCustomCursor = false,
+            ToggleKeybind = false, -- only the app opens it
+        })
+        Bridge.Host = Lib
+    end)
+    Bridge.HostLoading = false
+    if not Ok then
+        warn("[Rhyolite Bridge] Couldn't start the hidden Rhyolite for OffLoad: " .. tostring(Err))
+    end
+    return Bridge.Host
+end
+
+-- a loadstring from the app's Load UI: into an OffLoad tab of the hidden Rhyolite
+local function OffLoad(Source)
+    Send({ type = "run", ok = true, pending = true, text = "Getting Rhyolite ready..." })
+    local Host = EnsureHost()
+    if not Host then
+        return Send({ type = "run", ok = false, text = "Couldn't start Rhyolite in Roblox (see the executor's console)" })
+    end
+    local Before = #Libs
+    local Ok, Err = pcall(function()
+        Host:LoadExternalUI(Source)
+    end)
+    if not Ok then
+        return Send({ type = "run", ok = false, text = "Couldn't load it: " .. tostring(Err) })
+    end
+    Send({ type = "run", ok = true, pending = true, text = "Running in Roblox..." })
+    local Started = os.clock()
+    while os.clock() - Started < 40 and Bridge.Running do
+        Scan()
+        if #Libs > Before then
+            Sync()
+            return Send({ type = "run", ok = true, text = "Loaded" })
+        end
+        task.wait(0.25)
+    end
+    Send({ type = "run", ok = false, text = "No UI showed up (the OffLoad tab in Roblox may say why)" })
 end
 
 local function Run(Source)
@@ -2858,6 +2935,9 @@ end
 
 -- everything the app needs, sent on connecting (and when the app switches to this device)
 local function Greet()
+    if not Bridge.Host and not Bridge.HostLoading then
+        task.spawn(EnsureHost)
+    end
     Bridge.LastHeard = os.clock()
     Bridge.Pinged = false
     local Player = Players.LocalPlayer
@@ -2908,6 +2988,8 @@ local function OnMessage(Raw)
     end
     if Type == "run" and typeof(Data.source) == "string" then
         task.spawn(Run, Data.source)
+    elseif Type == "offload" and typeof(Data.source) == "string" then
+        task.spawn(OffLoad, Data.source)
     elseif Type == "set" then
         pcall(Apply, Data.k, Data.v)
     elseif Type == "press" then
@@ -2980,6 +3062,10 @@ local function OnMessage(Raw)
     elseif Type == "showInGame" and Selected and Selected.Lib then
         pcall(function()
             Selected.Lib:Toggle(Data.shown == true)
+            -- an offloaded UI: its own OffLoad tab opens with it
+            if Data.shown == true and Selected.Kind == "mirror" and Selected.State.Tab then
+                Selected.State.Tab:Show()
+            end
         end)
     end
 end

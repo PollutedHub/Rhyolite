@@ -11001,8 +11001,8 @@ end
 function Library:CreateWindow(WindowInfo)
     WindowInfo = Library:Validate(WindowInfo, Templates.Window)
 
-    --// Loading screen (runs before the main UI is built) \\--
-    do
+    --// Loading screen (runs before the main UI is built; WindowInfo.Loading = false skips it) \\--
+    if WindowInfo.Loading ~= false then
         local Loading = Library:CreateLoading({
             Title = "Polluted",
             Icon = 125303123867736,
@@ -15514,7 +15514,9 @@ end
         Env.RhyoliteLibraries = Env.RhyoliteLibraries or {}
         table.insert(Env.RhyoliteLibraries, Library)
     end)
-    Library:AddNotch() -- shows the minimised pill even if you never add toggles
+    if WindowInfo.Notch ~= false then
+        Library:AddNotch() -- shows the minimised pill even if you never add toggles
+    end
     return Window
 end
 

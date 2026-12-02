@@ -258,7 +258,7 @@ public sealed class MainWindow : Window {
         connText.Text = S.Game ? (S.Player is { Length: > 0 } ? "@" + S.Player : "Connected") : "Waiting for Roblox";
         footInfo.Text = S.Game ? "connected to Roblox" + (S.Bridge is { Length: > 0 } ? " · bridge " + S.Bridge : " · old bridge, run it again") : "run the bridge line in your executor";
         libs.IsVisible = S.Game && S.Libs.Count >= 2;
-        if (showPill != null) showPill.IsVisible = S.Game && S.Layout != null && S.Mode != "mirror";
+        if (showPill != null) showPill.IsVisible = S.Game && (S.Layout != null || S.Mode == "mirror");
         if (S.View == "loader") RenderContent();
     }
 
@@ -415,7 +415,11 @@ public sealed class MainWindow : Window {
             var src = (ta.Text ?? "").Trim();
             if (src == "") { Toast("Paste a loadstring first"); return; }
             if (!S.Game) { SetRun("err", "Roblox isn't connected yet: run the bridge line below in your executor."); return; }
-            Prefs.Set("lastSource", src); SetRun("busy", "Sending to Roblox..."); Send(new JsonObject { ["type"] = "run", ["source"] = src });
+            Prefs.Set("lastSource", src); SetRun("busy", "Sending to Roblox...");
+            // bridges from 1.32 load it into their own hidden Rhyolite (an OffLoad tab): any UI shows here,
+            // and stays hidden in Roblox until you open it from the app
+            bool offload = Version.TryParse(S.Bridge ?? "", out var bv) && bv >= new Version(1, 32);
+            Send(new JsonObject { ["type"] = offload ? "offload" : "run", ["source"] = src });
         }
         ta.KeyDown += (_, e) => { if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; Go(); } };
         var go = U.Btn("Load", Go, height: 34); go.HorizontalAlignment = HorizontalAlignment.Left; go.MinWidth = 90;
@@ -423,7 +427,7 @@ public sealed class MainWindow : Window {
         var prog = U.Box(fill, "Main", "Out", 3, border: 0); prog.Height = 4; prog.ClipToBounds = true;
         prog.SizeChanged += (_, _) => fill.Width = prog.Bounds.Width * (S.RunKind == "busy" ? .6 : S.RunKind is "ok" or "err" ? 1 : 0);
         var status = U.T(S.RunText, 13, .8, fg: S.RunKind == "err" ? "Risky" : "Font", wrap: true);
-        var body = U.V(10, U.T("Paste a loadstring for a Rhyolite (or Obsidian) UI. It runs in Roblox through your executor, and its UI shows up here.", 13, 1, wrap: true), ta, go, prog, status);
+        var body = U.V(10, U.T("Paste any UI's loadstring. It runs in Roblox through your executor and shows up here; in Roblox it stays hidden until you turn on In game.", 13, 1, wrap: true), ta, go, prog, status);
         var step = U.V(8, U.T(S.Game ? "Roblox is connected." : "Connect Roblox: run this once in your executor (it reconnects by itself):", 13, 1, wrap: true));
         if (!S.Game) {
             var code = new SelectableTextBlock { Text = BridgeLine, TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };

@@ -231,29 +231,29 @@ public sealed class MirrorView : Panel {
     int? IdOf(object? src) { for (var c = src as Control; c != null && c != stage; c = c.Parent as Control) if (c.Tag is int i) return i; return null; }
     JsonObject? NodeOf(int? id) => id is int i && Mirrors.All.TryGetValue(Entry, out var m) && m.Nodes.TryGetValue(i, out var n) ? n : null;
 
+    /// the button or text box under the pointer, top-most first. Clear ones (an invisible button laid over
+    /// a toggle row, a text box with no fill) draw nothing, so the pointer lands on whatever is behind them;
+    /// this finds them by where they are instead
     int? BoxAt(double x, double y) {
         if (!Mirrors.All.TryGetValue(Entry, out var m)) return null;
-        int? best = null; double area = double.MaxValue;
-        foreach (var (i, n) in m.Nodes) {
-            if (!n.Bool("box")) continue;
+        for (int k = m.Order.Count - 1; k >= 0; k--) {
+            if (!m.Nodes.TryGetValue(m.Order[k], out var n) || !(n.Bool("bn") || n.Bool("box"))) continue;
             double nx = n.Num("x"), ny = n.Num("y"), nw = n.Num("w"), nh = n.Num("h");
             if (n["c"] is JsonArray c && c.Count == 4) { nx = (double)c[0]!; ny = (double)c[1]!; nw = (double)c[2]!; nh = (double)c[3]!; }
-            if (x < nx || y < ny || x > nx + nw || y > ny + nh || nw * nh >= area) continue;
-            best = i; area = nw * nh;
+            if (x >= nx && y >= ny && x <= nx + nw && y <= ny + nh) return m.Order[k];
         }
-        return best;
+        return null;
     }
 
     void Input() {
         stage.PointerPressed += (_, e) => {
             if (editing != null) return;
             var id = IdOf(e.Source);
-            { var (bx, by) = At(e); if (NodeOf(id)?.Bool("box") != true && BoxAt(bx, by) is int b0) id = b0; } // (see below)
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) { var q = In("inspect"); q.Remove("ev"); q["type"] = "inspect"; q["id"] = id; Send(q); MainWindow.I!.Toast("Inspecting..."); e.Handled = true; return; }
+            { var (bx, by) = At(e); if (BoxAt(bx, by) is int b0) id = b0; } // the button / text box under the pointer
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) { var q = In("inspect"); q.Remove("ev"); q["type"] = "inspect"; q["id"] = id; var (ix, iy) = At(e); q["x"] = ix; q["y"] = iy; Send(q); MainWindow.I!.Toast("Inspecting..."); e.Handled = true; return; }
             var (x, y) = At(e);
             // a see-through text box (no fill, nothing typed yet) isn't what the pointer lands on: the click
             // goes to the frame behind it, so look for a text box under the pointer
-            if (NodeOf(id)?.Bool("box") != true && BoxAt(x, y) is int b) id = b;
             down = (x, y, id, NodeOf(id)?.Bool("box") == true);
             e.Pointer.Capture(stage);
             var o = In("down"); o["x"] = x; o["y"] = y; o["id"] = id; Send(o); e.Handled = true;

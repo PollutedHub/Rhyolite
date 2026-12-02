@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.29" }
+local Bridge = { Running = true, Version = "1.30" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -1044,6 +1044,48 @@ local function NeedsMouse(Button)
         and HasConnections(SignalOf(Button, "InputBegan")) == false
 end
 
+-- the top-most button that sits under a point (the live view's own units, from the window's corner):
+-- for clicks that land on a row whose button is a clear overlay next to it, not above it
+local function ButtonAt(Main, X, Y, Scale)
+    local Origin = Main.AbsolutePosition
+    local Best, BestZ = nil, -math.huge
+    local Ok, All = pcall(function()
+        return Main:GetDescendants()
+    end)
+    if not Ok then
+        return nil
+    end
+    for Index, Inst in All do
+        local IsButton = false
+        pcall(function()
+            IsButton = Inst:IsA("GuiButton")
+        end)
+        if IsButton then
+            local Hit = false
+            pcall(function()
+                local P, S = (Inst.AbsolutePosition - Origin) / Scale, Inst.AbsoluteSize / Scale
+                if X >= P.X and Y >= P.Y and X <= P.X + S.X and Y <= P.Y + S.Y and S.X > 0 and S.Y > 0 then
+                    local Node, Shown = Inst, true
+                    while Node and Node ~= Main.Parent do
+                        if Node:IsA("GuiObject") and not Node.Visible then
+                            Shown = false
+                            break
+                        end
+                        Node = Node.Parent
+                    end
+                    Hit = Shown
+                end
+            end)
+            -- later in the tree and higher ZIndex draw on top
+            local Z = (Inst.ZIndex or 0) * 100000 + Index
+            if Hit and Z > BestZ then
+                Best, BestZ = Inst, Z
+            end
+        end
+    end
+    return Best
+end
+
 local function MirrorInput(Data)
     local Entry = Selected
     if Data.e then
@@ -1103,6 +1145,9 @@ local function MirrorInput(Data)
     end
 
     local Button = Inst and ButtonFor(Inst, Main.Parent, Main)
+    if not Button and (Data.ev == "down" or Data.ev == "up") then
+        Button = ButtonAt(Main, tonumber(Data.x) or 0, tonumber(Data.y) or 0, Scale)
+    end
 
     if Data.ev == "down" then
         -- plain buttons / toggles: pressed directly when you let go
@@ -2772,7 +2817,11 @@ local function Inspect(Data)
     local Lines = { "Rhyolite bridge " .. Bridge.Version .. " · " .. tostring(Entry.State.Title) .. " · clicked: " .. Inst:GetFullName() }
     pcall(function()
         local Main = MirrorRoot(Entry.State)
-        for _, Line in ClickReport(ButtonFor(Inst, Main and Main.Parent, Main)) do
+        local Target = ButtonFor(Inst, Main and Main.Parent, Main)
+        if not Target and Main and Data.x then
+            Target = ButtonAt(Main, tonumber(Data.x) or 0, tonumber(Data.y) or 0, MirrorScale(Main))
+        end
+        for _, Line in ClickReport(Target) do
             table.insert(Lines, Line)
         end
         table.insert(Lines, "  on screen in Roblox: " .. tostring(MirrorOnScreen(Entry)))

@@ -25,7 +25,8 @@ public static class Mute {
         try { done = OperatingSystem.IsWindows() ? Windows(pid, on) : OperatingSystem.IsLinux() && Pulse(pid, on); } catch (Exception e) { LastWindows = "Mute failed: " + e.Message; }
         if (OperatingSystem.IsWindows() && !done && LastWindows != "") Problem?.Invoke(LastWindows);
         // the bridge only where the system couldn't (it turns the game's own volume setting down)
-        if ((!done || !on || !OperatingSystem.IsWindows()) && userId != 0) // unmute always goes to the bridge too, in case it muted the game before Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
+        // unmute always goes to the bridge too, in case it muted the game before
+        if ((!done || !on || !OperatingSystem.IsWindows()) && userId != 0) Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "mute", on }));
         keep ??= new Timer(_ => Reapply(), null, 5000, 5000);
     }
     static void Reapply() {

@@ -3,8 +3,8 @@
   "notes": "OffLoads get their own sidebar tabs (rename by double-click); the app name stays Rhyolite",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2926fd1de567-RhyoliteLoader.exe", "sha256": "2926fd1de5676c14f8aadf6b139be86724d09d06b91b5592e168fdc524eb1dff", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e3f4a16508f6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e3f4a16508f62401a9f8e0222198df0ffebbbd040705b869ac68919537c1b16b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-81b919ca5225-RhyoliteLoader-macOS-Intel.zip", "sha256": "81b919ca52257fe11f8e12cc0a3be26d9aab0ca6387f7df399d1107cd1d99162", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c90bbb00163aa6392db394b4d1b5175483ef4bea/desktop/dist/u-2926fd1de567-RhyoliteLoader.exe", "sha256": "2926fd1de5676c14f8aadf6b139be86724d09d06b91b5592e168fdc524eb1dff", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c90bbb00163aa6392db394b4d1b5175483ef4bea/desktop/dist/u-e3f4a16508f6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e3f4a16508f62401a9f8e0222198df0ffebbbd040705b869ac68919537c1b16b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/c90bbb00163aa6392db394b4d1b5175483ef4bea/desktop/dist/u-81b919ca5225-RhyoliteLoader-macOS-Intel.zip", "sha256": "81b919ca52257fe11f8e12cc0a3be26d9aab0ca6387f7df399d1107cd1d99162", "kind": "zip" }
   }
 }

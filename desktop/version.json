@@ -3,8 +3,8 @@
   "notes": "Bridges reconnect by themselves after the app restarts or updates",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c1850f3e504f-RhyoliteLoader.exe", "sha256": "c1850f3e504f0baba9d07aa45c9a7da6850c229cc8ef4462d20b3b0adf6b574f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-72d07303ceeb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "72d07303ceeb473c306e10247188737e4141949c461bde131fc0a4505863180b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1edc99f1958f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1edc99f1958fd391567af7399535d37b1304aa2dbeb94b5c8fe174301c1a26ba", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1c044f5efbcd13f8445ee5496b70a730cdb8b793/desktop/dist/u-c1850f3e504f-RhyoliteLoader.exe", "sha256": "c1850f3e504f0baba9d07aa45c9a7da6850c229cc8ef4462d20b3b0adf6b574f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1c044f5efbcd13f8445ee5496b70a730cdb8b793/desktop/dist/u-72d07303ceeb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "72d07303ceeb473c306e10247188737e4141949c461bde131fc0a4505863180b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1c044f5efbcd13f8445ee5496b70a730cdb8b793/desktop/dist/u-1edc99f1958f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1edc99f1958fd391567af7399535d37b1304aa2dbeb94b5c8fe174301c1a26ba", "kind": "zip" }
   }
 }

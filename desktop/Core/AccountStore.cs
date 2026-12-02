@@ -1,0 +1,250 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+namespace Rhyolite.Core;
+
+/// One Roblox account saved in the account launcher. The login (the .ROBLOSECURITY cookie) is stored
+/// encrypted: with Windows' own DPAPI on Windows, with a key file only this user can read elsewhere.
+public sealed class SavedAccount {
+    public long UserId { get; set; }
+    public string Name { get; set; } = "";
+    public string Display { get; set; } = "";
+    public string Secret { get; set; } = "";
+    public DateTime Added { get; set; }
+    public DateTime LastUsed { get; set; }
+}
+
+/// Saved accounts for the launcher (launcher_accounts.json in Rhyolite's own folder).
+public static class AccountStore {
+    static readonly object mu = new();
+    static List<SavedAccount>? list;
+    static string FilePath => Paths.File("launcher_accounts.json");
+
+    public static List<SavedAccount> All() {
+        lock (mu) {
+            if (list == null) {
+                try { list = JsonSerializer.Deserialize<List<SavedAccount>>(File.ReadAllText(FilePath)); } catch { }
+                list ??= new();
+            }
+            return list.OrderByDescending(a => a.LastUsed > a.Added ? a.LastUsed : a.Added).ToList();
+        }
+    }
+    static void Save() { try { File.WriteAllText(FilePath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
+
+    /// adds the account, or refreshes the login of one that is already saved
+    public static SavedAccount Put(long id, string name, string display, string cookie) {
+        lock (mu) {
+            All();
+            var a = list!.FirstOrDefault(x => x.UserId == id);
+            if (a == null) { a = new SavedAccount { UserId = id, Added = DateTime.UtcNow }; list!.Add(a); }
+            a.Name = name; a.Display = display; a.Secret = Vault.Protect(cookie);
+            Save(); return a;
+        }
+    }
+    public static void Remove(long id) { lock (mu) { All(); list!.RemoveAll(x => x.UserId == id); Save(); } }
+    public static void Used(long id) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null) { a.LastUsed = DateTime.UtcNow; Save(); } } }
+    public static string? Cookie(SavedAccount a) => Vault.Unprotect(a.Secret);
+}
+
+/// Keeps a login secret safe on disk.
+static class Vault {
+    [StructLayout(LayoutKind.Sequential)] struct Blob { public int Size; public IntPtr Data; }
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CryptProtectData(ref Blob input, string? desc, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CryptUnprotectData(ref Blob input, IntPtr desc, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr mem);
+
+    static byte[] Dpapi(byte[] data, bool protect) {
+        var inp = new Blob { Size = data.Length, Data = Marshal.AllocHGlobal(Math.Max(1, data.Length)) };
+        try {
+            Marshal.Copy(data, 0, inp.Data, data.Length);
+            bool ok = protect ? CryptProtectData(ref inp, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, out var o) : CryptUnprotectData(ref inp, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, out o);
+            if (!ok) throw new CryptographicException("DPAPI failed");
+            try { var outp = new byte[o.Size]; Marshal.Copy(o.Data, outp, 0, o.Size); return outp; } finally { LocalFree(o.Data); }
+        } finally { Marshal.FreeHGlobal(inp.Data); }
+    }
+
+    static byte[] Key() {
+        var path = Paths.File("launcher.key");
+        try { var k = File.ReadAllBytes(path); if (k.Length == 32) return k; } catch { }
+        var key = RandomNumberGenerator.GetBytes(32);
+        File.WriteAllBytes(path, key);
+        try { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
+        return key;
+    }
+
+    public static string Protect(string secret) {
+        var data = Encoding.UTF8.GetBytes(secret);
+        if (OperatingSystem.IsWindows()) return "w" + Convert.ToBase64String(Dpapi(data, true));
+        var nonce = RandomNumberGenerator.GetBytes(12); var tag = new byte[16]; var cipher = new byte[data.Length];
+        using (var g = new AesGcm(Key(), 16)) g.Encrypt(nonce, data, cipher, tag);
+        return "k" + Convert.ToBase64String(nonce.Concat(tag).Concat(cipher).ToArray());
+    }
+    public static string? Unprotect(string text) {
+        try {
+            if (text.Length < 2) return null;
+            var raw = Convert.FromBase64String(text[1..]);
+            if (text[0] == 'w' && OperatingSystem.IsWindows()) return Encoding.UTF8.GetString(Dpapi(raw, false));
+            if (text[0] == 'k') {
+                var cipher = raw[28..]; var plain = new byte[cipher.Length];
+                using var g = new AesGcm(Key(), 16); g.Decrypt(raw[..12], cipher, raw[12..28], plain);
+                return Encoding.UTF8.GetString(plain);
+            }
+        } catch { }
+        return null;
+    }
+}
+
+/// Signing in to Roblox and starting it as a saved account.
+public static class AccountLauncher {
+    static readonly HttpClient Api = new(new SocketsHttpHandler { UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(15) };
+    const string CookieName = ".ROBLOSECURITY";
+
+    static HttpRequestMessage Req(HttpMethod m, string url, string cookie) {
+        var r = new HttpRequestMessage(m, url);
+        r.Headers.TryAddWithoutValidation("Cookie", CookieName + "=" + cookie);
+        r.Headers.UserAgent.ParseAdd("RhyoliteLoader/" + App.Version);
+        return r;
+    }
+    /// the cookie on its own, whether it was pasted with its name or not
+    public static string CleanCookie(string text) {
+        text = (text ?? "").Trim().Trim('"');
+        int i = text.IndexOf(CookieName + "=", StringComparison.OrdinalIgnoreCase);
+        if (i >= 0) { text = text[(i + CookieName.Length + 1)..]; int e = text.IndexOf(';'); if (e >= 0) text = text[..e]; }
+        return text.Trim();
+    }
+
+    /// who a login belongs to; null when Roblox doesn't accept it
+    public static async Task<(long id, string name, string display)?> Who(string cookie, CancellationToken ct = default) {
+        if (cookie.Length < 20) return null;
+        try {
+            using var res = await Api.SendAsync(Req(HttpMethod.Get, "https://users.roblox.com/v1/users/authenticated", cookie), ct);
+            if (!res.IsSuccessStatusCode) return null;
+            var b = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
+            long id = b.Long("id"); return id == 0 ? null : (id, b.Str("name"), b.Str("displayName"));
+        } catch { return null; }
+    }
+
+    /// Saves an account from a cookie that was pasted in
+    public static async Task<SavedAccount> AddCookie(string text) {
+        var cookie = CleanCookie(text);
+        var who = await Who(cookie) ?? throw new Exception("Roblox didn't accept that cookie");
+        return AccountStore.Put(who.id, who.name, who.display, cookie);
+    }
+
+    /* ---------- sign in: a clean browser window opens on Roblox's own login page ---------- */
+    static string? FindBrowser() {
+        var found = new List<string>();
+        if (OperatingSystem.IsWindows()) {
+            foreach (var env in new[] { "ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA" }) {
+                if (Environment.GetEnvironmentVariable(env) is not { Length: > 0 } b) continue;
+                found.Add(Path.Combine(b, "Microsoft", "Edge", "Application", "msedge.exe"));
+                found.Add(Path.Combine(b, "Google", "Chrome", "Application", "chrome.exe"));
+                found.Add(Path.Combine(b, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"));
+            }
+        } else if (OperatingSystem.IsMacOS()) {
+            foreach (var d in new[] { "/Applications", Path.Combine(Paths.Home, "Applications") }) {
+                found.Add(Path.Combine(d, "Google Chrome.app", "Contents", "MacOS", "Google Chrome"));
+                found.Add(Path.Combine(d, "Microsoft Edge.app", "Contents", "MacOS", "Microsoft Edge"));
+                found.Add(Path.Combine(d, "Brave Browser.app", "Contents", "MacOS", "Brave Browser"));
+                found.Add(Path.Combine(d, "Chromium.app", "Contents", "MacOS", "Chromium"));
+            }
+        } else {
+            foreach (var n in new[] { "google-chrome", "google-chrome-stable", "microsoft-edge", "brave-browser", "chromium", "chromium-browser" })
+                foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)) found.Add(Path.Combine(dir, n));
+        }
+        return found.FirstOrDefault(File.Exists);
+    }
+    public static bool HasBrowser => FindBrowser() != null;
+
+    static int FreePort() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); int p = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop(); return p; }
+
+    /// asks the browser for its cookies over its debugging port
+    static async Task<string?> RobloxCookie(int port, CancellationToken ct) {
+        var ver = JsonNode.Parse(await Api.GetStringAsync($"http://127.0.0.1:{port}/json/version", ct));
+        var url = ver.Str("webSocketDebuggerUrl"); if (url == "") return null;
+        using var ws = new ClientWebSocket();
+        await ws.ConnectAsync(new Uri(url), ct);
+        await ws.SendAsync(Encoding.UTF8.GetBytes("{\"id\":1,\"method\":\"Storage.getCookies\"}"), WebSocketMessageType.Text, true, ct);
+        var buf = new byte[1 << 16];
+        while (true) {
+            using var ms = new MemoryStream(); WebSocketReceiveResult r;
+            do { r = await ws.ReceiveAsync(buf, ct); ms.Write(buf, 0, r.Count); } while (!r.EndOfMessage);
+            if (r.MessageType == WebSocketMessageType.Close) return null;
+            if (JsonNode.Parse(ms.ToArray()) is not JsonObject o || o.Long("id") != 1) continue;
+            foreach (var c in o.Obj("result").Arr("cookies").OfType<JsonObject>())
+                if (c.Str("name") == CookieName && c.Str("domain").Contains("roblox.com")) return c.Str("value");
+            return null;
+        }
+    }
+
+    /// Opens a clean browser window (its own empty profile) on Roblox's login page, waits until the
+    /// person has signed in there (password, 2-step, captcha: all done by Roblox itself), saves the
+    /// account and closes the window again.
+    public static async Task<SavedAccount> SignIn(Action<string> status, CancellationToken ct) {
+        var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge or Brave found. Use \"Paste cookie\" instead");
+        int port = FreePort();
+        var dir = Path.Combine(Path.GetTempPath(), "rhyolite-signin-" + Guid.NewGuid().ToString("N")[..8]);
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+        foreach (var a in new[] { "--remote-debugging-port=" + port, "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window", "https://www.roblox.com/login" }) psi.ArgumentList.Add(a);
+        using var proc = Process.Start(psi) ?? throw new Exception("Couldn't open the browser");
+        try {
+            status("Sign in to Roblox in the window that opened");
+            var until = DateTime.UtcNow.AddMinutes(10); int fails = 0;
+            while (DateTime.UtcNow < until) {
+                ct.ThrowIfCancellationRequested();
+                string? cookie = null;
+                try { cookie = await RobloxCookie(port, ct); fails = 0; }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch { if (proc.HasExited && ++fails >= 3) throw new Exception("The sign-in window was closed"); }
+                if (cookie != null && await Who(cookie, ct) is { } who) {
+                    status("Saving…");
+                    return AccountStore.Put(who.id, who.name, who.display, cookie);
+                }
+                await Task.Delay(1500, ct);
+            }
+            throw new Exception("Sign-in timed out");
+        } finally {
+            try { if (!proc.HasExited) proc.Kill(true); } catch { }
+            _ = Task.Run(async () => { for (int i = 0; i < 5; i++) { await Task.Delay(1500); try { Directory.Delete(dir, true); return; } catch { } } });
+        }
+    }
+
+    /* ---------- start Roblox as a saved account ---------- */
+    /// Starts Roblox in `place` signed in as this account
+    public static async Task Start(SavedAccount acc, long place, string job = "") {
+        if (place == 0) throw new Exception("Enter a place ID first");
+        var cookie = AccountStore.Cookie(acc) ?? throw new Exception("Couldn't read this account's saved login, add it again");
+        if (await Who(cookie) == null) throw new Exception("Roblox ended this login (signed out or password changed), add the account again");
+        // the ticket needs a CSRF token: Roblox hands one out with its first refusal
+        string csrf;
+        using (var first = await Api.SendAsync(Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie)))
+            csrf = first.Headers.TryGetValues("x-csrf-token", out var v) ? v.First() : throw new Exception("Roblox didn't answer the sign-in request");
+        var req = Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie);
+        req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
+        req.Headers.TryAddWithoutValidation("Referer", "https://www.roblox.com/games/" + place);
+        req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+        string ticket;
+        using (var res = await Api.SendAsync(req))
+            ticket = res.Headers.TryGetValues("rbx-authentication-ticket", out var t) ? t.First() : throw new Exception("Roblox wouldn't give a sign-in ticket (" + (int)res.StatusCode + ")");
+
+        long tracker = Random.Shared.NextInt64(100000000000, 130000000000);
+        var launcher = "https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame" + (job != "" ? "Job&gameId=" + Uri.EscapeDataString(job) : "") +
+            $"&browserTrackerId={tracker}&placeId={place}&isPlayTogetherGame=false&joinAttemptId={Guid.NewGuid()}&joinAttemptOrigin=PlayButton";
+        var uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}+placelauncherurl:{Uri.EscapeDataString(launcher)}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
+
+        Launch.Apply();
+        ProcessStartInfo psi;
+        if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(uri) { UseShellExecute = true };
+        else if (OperatingSystem.IsMacOS()) psi = new ProcessStartInfo("open", [uri]);
+        else if (Launch.SoberInstalled) psi = new ProcessStartInfo("flatpak", ["run", Launch.SoberId, "--", uri]);
+        else psi = new ProcessStartInfo("xdg-open", [uri]);
+        Process.Start(psi)?.Dispose();
+        AccountStore.Used(acc.UserId);
+    }
+}

@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.27" }
+local Bridge = { Running = true, Version = "1.28" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -908,43 +908,90 @@ local function FakeInput(State, Point)
     }
 end
 
--- fires a button's own click handlers (works with Roblox in the background and the UI hidden)
--- toggles are often a plain Frame with its own InputBegan / InputEnded listeners, not a GuiButton
-local function FireButton(Button, Point)
-    if not firesignal or not Button then
+-- runs a signal's handlers: straight through each connection's own function where the executor lets us
+-- see them (the surest way), else its firesignal; true if something was run
+local function Fire(Signal, ...)
+    if not Signal then
         return false
     end
-    for _, Name in { "MouseButton1Click", "Activated" } do
-        local Signal = SignalOf(Button, Name)
-        if Signal and HasConnections(Signal) ~= false then
-            if pcall(firesignal, Signal) then
+    if getconnections then
+        local Ok, List = pcall(getconnections, Signal)
+        if Ok and List and #List > 0 then
+            local Ran = false
+            for _, Connection in List do
+                local Fn = nil
+                pcall(function()
+                    Fn = Connection.Function
+                end)
+                if type(Fn) == "function" then
+                    task.spawn(Fn, ...)
+                    Ran = true
+                elseif pcall(function()
+                    Connection:Fire(...)
+                end) then
+                    Ran = true
+                end
+            end
+            if Ran then
                 return true
             end
         end
     end
-    local Down = SignalOf(Button, "MouseButton1Down")
-    if HasConnections(Down) then
-        pcall(firesignal, Down, Point and Point.X or 0, Point and Point.Y or 0)
-        local Up = SignalOf(Button, "MouseButton1Up")
-        if Up then
-            pcall(firesignal, Up, Point and Point.X or 0, Point and Point.Y or 0)
-        end
-        return true
-    end
-    local Began = SignalOf(Button, "InputBegan")
-    if HasConnections(Began) then
-        pcall(firesignal, Began, FakeInput(Enum.UserInputState.Begin, Point))
-        local Ended = SignalOf(Button, "InputEnded")
-        if Ended then
-            pcall(firesignal, Ended, FakeInput(Enum.UserInputState.End, Point))
-        end
-        return true
+    if firesignal then
+        return (pcall(firesignal, Signal, ...))
     end
     return false
 end
 
--- the button that a click on Inst belongs to: a real GuiButton (TextButton / ImageButton) if one's an
--- ancestor, otherwise the nearest GuiObject that has its own click / press handlers
+-- fires a button's own click handlers (works with Roblox in the background and the UI hidden)
+-- toggles are often a plain Frame with its own InputBegan / InputEnded listeners, not a GuiButton
+local function FireButton(Button, Point)
+    if not Button or not (firesignal or getconnections) then
+        return false
+    end
+    local X, Y = Point and Point.X or 0, Point and Point.Y or 0
+    for _, Name in { "MouseButton1Click", "Activated" } do
+        local Signal = SignalOf(Button, Name)
+        if Signal and HasConnections(Signal) ~= false and Fire(Signal) then
+            return true, Name
+        end
+    end
+    local Down = SignalOf(Button, "MouseButton1Down")
+    if HasConnections(Down) then
+        Fire(Down, X, Y)
+        Fire(SignalOf(Button, "MouseButton1Up"), X, Y)
+        return true, "MouseButton1Down"
+    end
+    local Began = SignalOf(Button, "InputBegan")
+    if HasConnections(Began) then
+        Fire(Began, FakeInput(Enum.UserInputState.Begin, Point))
+        Fire(SignalOf(Button, "InputEnded"), FakeInput(Enum.UserInputState.End, Point))
+        return true, "InputBegan"
+    end
+    return false
+end
+
+-- for Ctrl+click: how a click on this part would be handled
+local function ClickReport(Button)
+    local function Count(Name)
+        local Signal = Button and SignalOf(Button, Name)
+        if not Signal then
+            return "-"
+        end
+        if not getconnections then
+            return "?"
+        end
+        local Ok, List = pcall(getconnections, Signal)
+        return Ok and List and tostring(#List) or "?"
+    end
+    local Lines = {
+        "Click goes to: " .. (Button and (Button.ClassName .. " " .. Button:GetFullName()) or "nothing (no button found above it)"),
+        "  handlers: MouseButton1Click=" .. Count("MouseButton1Click") .. " Activated=" .. Count("Activated") .. " MouseButton1Down=" .. Count("MouseButton1Down") .. " InputBegan=" .. Count("InputBegan"),
+        "  executor: firesignal=" .. tostring(firesignal ~= nil) .. " getconnections=" .. tostring(getconnections ~= nil) .. " VirtualInputManager=" .. tostring(VirtualInputManager ~= nil),
+    }
+    return Lines
+end
+
 local function Big(Node, Window)
     if not Window then
         return false
@@ -988,8 +1035,9 @@ local function NeedsMouse(Button)
     if not Button then
         return true
     end
+    local Clicks = HasConnections(SignalOf(Button, "MouseButton1Click")) or HasConnections(SignalOf(Button, "Activated"))
     if HasConnections(SignalOf(Button, "MouseButton1Down")) then
-        return true
+        return not Clicks -- a press effect plus a click handler is still just a button
     end
     return HasConnections(SignalOf(Button, "MouseButton1Click")) == false and HasConnections(SignalOf(Button, "Activated")) == false
         and HasConnections(SignalOf(Button, "InputBegan")) == false
@@ -2721,6 +2769,13 @@ local function Inspect(Data)
     end
     local Start = Inst.Parent and Inst.Parent ~= Entry.State.Main.Parent and Inst.Parent or Inst
     local Lines = { "Rhyolite bridge " .. Bridge.Version .. " · " .. tostring(Entry.State.Title) .. " · clicked: " .. Inst:GetFullName() }
+    pcall(function()
+        local Main = MirrorRoot(Entry.State)
+        for _, Line in ClickReport(ButtonFor(Inst, Main and Main.Parent, Main)) do
+            table.insert(Lines, Line)
+        end
+        table.insert(Lines, "  on screen in Roblox: " .. tostring(MirrorOnScreen(Entry)))
+    end)
     Describe(Start, 3, Lines, "")
     Send({ type = "inspect", text = table.concat(Lines, "\n") })
 end

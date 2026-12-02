@@ -10738,7 +10738,8 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 Disconnect()
                 State.Main = nil
                 -- gone soon after loading: the script probably rebuilt it; find the new one
-                if os.clock() - EmbeddedAt < 20 and Attempts < 4 and not Library.Unloaded then
+                -- (a loading screen or key system first, then the real window: up to two minutes later)
+                if os.clock() - EmbeddedAt < 120 and Attempts < 6 and not Library.Unloaded then
                     Dead[Main] = true
                     pcall(function()
                         Clip:Destroy()
@@ -10788,6 +10789,43 @@ function Library:LoadExternalUI(Source: string, Options: { [string]: any }?)
                 end)
             end
         end))
+
+        -- A loading screen or key system often goes first: it's hidden (or its ScreenGui closed) once the
+        -- real window opens. Then the real one is offloaded instead of keeping an empty, hidden one.
+        task.spawn(function()
+            while State.Main == Main and os.clock() - EmbeddedAt < 120 and not Library.Unloaded do
+                task.wait(0.5)
+                if State.Main ~= Main then
+                    break
+                end
+                local Hidden = false
+                pcall(function()
+                    Hidden = not Main.Visible or not Gui.Parent or (Gui:IsA("ScreenGui") and not Gui.Enabled)
+                        or (Main:IsA("CanvasGroup") and Main.GroupTransparency > 0.95)
+                end)
+                if Hidden then
+                    local Newer
+                    for Candidate in ListScreenGuis() do
+                        if not Before[Candidate] and Candidate ~= Library.ScreenGui then
+                            local Found = FindMainFrame(Candidate)
+                            if Found and Found ~= Main and not Dead[Found] and not Found:IsDescendantOf(Canvas)
+                                and Found.AbsoluteSize.X >= 200 and Found.AbsoluteSize.Y >= 150 then -- a window, not a notification
+                                Newer = Found
+                                break
+                            end
+                        end
+                    end
+                    if Newer then
+                        -- the old one was only a step on the way: let it go, which finds the new one (above)
+                        Dead[Main] = true
+                        pcall(function()
+                            Main:Destroy()
+                        end)
+                        break
+                    end
+                end
+            end
+        end)
 
         State.Refit = Refit
         FitButton:SetVisible(true)

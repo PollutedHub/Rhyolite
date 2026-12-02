@@ -16,6 +16,7 @@ public static class Games {
     static List<GameInfo>? games; static string? gamesError; static string query = "";
     static GameInfo? view; static bool viewLoading;
 
+    public static string? Viewing => view?.Name;
     public static string FmtNum(long n) => n >= 1_000_000 ? $"{n / 1e6:0.0}M" : n >= 1000 ? $"{n / 1e3:0.0}K" : n.ToString();
     static string Like(GameInfo g) => g.Up + g.Down > 0 ? Math.Round(g.Up * 100.0 / (g.Up + g.Down)) + "%" : "—";
 

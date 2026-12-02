@@ -37,11 +37,18 @@ public static class Server {
         app.MapPost("/bridge/send", (Func<HttpContext, Task>)SendBatch);
         app.MapGet("/bridge/poll", (Func<HttpContext, Task>)Poll);
         app.MapGet("/asset/{id}", (Func<HttpContext, Task>)ServeAsset);
+        app.MapPost("/studio", (Func<HttpContext, Task>)Discord.ServeStudio); // the Rhyolite Presence plugin in Roblox Studio
+        // opening the app again while it's running: look for an update too, and show the window that's open
+        app.MapPost("/check-update", (HttpContext c) => { if (Guard(c)) { _ = Update.Check(true); c.Response.StatusCode = 204; } });
+        app.MapPost("/show", (HttpContext c) => { if (Guard(c)) { ShowRequested?.Invoke(); c.Response.StatusCode = 204; } });
         try { app.StartAsync().GetAwaiter().GetResult(); return true; }
         catch { return false; }
     }
     public static void Stop() { try { app?.StopAsync().Wait(2000); } catch { } }
 
+    public static event Action? ShowRequested;
+    /// actions need the header, which browsers can't add to a cross-site request (a web page can't fire them)
+    static bool Guard(HttpContext c) { bool ok = c.Request.Headers["X-Rhyolite"] == "1" && OriginOK(c); if (!ok) c.Response.StatusCode = 403; return ok; }
     static bool OriginOK(HttpContext c) {
         var origin = c.Request.Headers.Origin.ToString().Trim().ToLowerInvariant();
         // executors' WebSockets send no Origin (some send their own); web pages always send an http(s) one or "null"

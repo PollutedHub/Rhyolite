@@ -48,6 +48,39 @@ public sealed class MainWindow : Window {
         AppTheme.Changed += () => RenderAll();
         ApplyAppTheme();
         RenderAll();
+        // what you're doing, for Discord Rich Presence
+        new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => { var (a, d) = Activity(); Discord.SetApp(a, d); }).Start();
+    }
+
+    (string, string) Activity() {
+        if (Settings.IsOpen) return Settings.Tab switch {
+            "games" => Games.Viewing is { } g ? ("Looking at a game", U.Clean(g)) : ("Browsing Games", ""),
+            "groups" => ("Managing Groups", ""),
+            "launched" => ("Checking Launched", ""),
+            _ => ("Changing Settings", ""),
+        };
+        switch (S.View) {
+            case "player": return ("Changing player settings", "");
+            case "editor": return ("Writing a script", Editor.Activity());
+            case "robloxes": return ("Managing Instances", "");
+            case "builder": return ("Building a UI", U.Clean(Builder.Activity()));
+        }
+        if (S.View == "loader" || !HasUI) return ("Using Rhyolite", "");
+        if (S.Mode == "mirror" && S.Mirror != null) return ("Using Rhyolite", U.Clean(S.Mirror.Title));
+        var tab = S.Tab ?? "";
+        if (tab.StartsWith("offload", StringComparison.OrdinalIgnoreCase) && S.Layout != null) {
+            // the UI loaded into that OffLoad tab
+            var t = S.Layout.Arr("tabs").OfType<JsonObject>().FirstOrDefault(x => x.Str("name") == tab);
+            var name = "";
+            foreach (var b in t.Arr("boxes").OfType<JsonObject>()) {
+                if (b["embed"] is not { } e) continue;
+                var id = e.ToJsonString().Trim('"');
+                var lib = S.Libs.OfType<JsonObject>().FirstOrDefault(l => l["id"]?.ToJsonString().Trim('"') == id);
+                if (lib != null) { name = U.Clean(lib.Str("title")); break; }
+            }
+            return ("Editing " + tab, name);
+        }
+        return ("Using Rhyolite", S.Layout != null ? U.Clean(S.Layout.Str("title")) + (tab != "" ? " · " + tab : "") : "");
     }
 
     /* ---------- shell ---------- */
@@ -94,7 +127,7 @@ public sealed class MainWindow : Window {
         // content
         Grid.SetRow(content, 1); Grid.SetColumn(content, 1); app.Children.Add(content);
         // footer
-        var upd = U.T("check for updates", 11, .6); upd.TextDecorations = TextDecorations.Underline; upd.Click(() => Toast("Updates come in a later stage"));
+        var upd = U.T("check for updates", 11, .6); upd.TextDecorations = TextDecorations.Underline; upd.Click(() => _ = Core.Update.Check(true)); upd.Hand();
         var foot = U.H(6, U.H(0, U.T("RhyoliteLoader ", 11, .6), verText), U.T("·", 11, .6), upd, U.T("·", 11, .6), footInfo);
         foot.HorizontalAlignment = HorizontalAlignment.Center;
         var footBox = new Border { Child = foot, BorderThickness = new Thickness(0, 1, 0, 0) }; footBox.Edge("Out");

@@ -18,7 +18,45 @@ public static class Notifications {
     public static Control? PanelIfOpen => panel?.IsVisible == true ? panel : null;
     static JsonArray Items => Prefs.Data["notifs"] as JsonArray ?? (JsonArray)(Prefs.Data["notifs"] = new JsonArray());
 
-    public static void Init() { Badge.Bg("Acc"); Refresh(); }
+    public static void Init() {
+        Badge.Bg("Acc");
+        DrawUpdate = DrawUpdateRow;
+        Core.Update.Changed += m => Avalonia.Threading.Dispatcher.UIThread.Post(() => OnUpdate(m));
+        if (Core.Update.Last is { } last) Update = last;
+        Refresh();
+    }
+    static void OnUpdate(JsonObject m) {
+        var st = m.Str("state");
+        if (st == "current") { W.Toast($"You're on the latest version (v{m.Str("current")})"); return; }
+        if (st == "available" && (Update == null || Update.Str("version") != m.Str("version") || Update.Str("state") != "available")) W.Toast($"Update v{m.Str("version")} available, see notifications");
+        if (st == "failed" && m.Str("version") == "") { W.Toast("Update check failed: " + m.Str("text")); return; }
+        Update = m; Refresh();
+    }
+    static void DrawUpdateRow(Control c) {
+        var u = Update; var p = (StackPanel)c;
+        if (u == null || u.Str("version") == "" || u.Str("state") is not ("available" or "downloading" or "restarting" or "failed")) return;
+        var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4) }; dot.Bg("Acc");
+        p.Spacing = 6;
+        p.Children.Add(U.H(6, dot, U.T($"Update v{u.Str("version")} available", 13, bold: true)));
+        if (u.Str("notes") != "") p.Children.Add(U.T(U.Clean(u.Str("notes")), 12, .7, wrap: true));
+        Control Bar(double pct) {
+            var fill = new Border { CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left }; fill.Bg("Acc");
+            var bar = U.Box(fill, "Main", "Out", 4); bar.Height = 8; bar.ClipToBounds = true;
+            bar.SizeChanged += (_, _) => fill.Width = Math.Max(0, (bar.Bounds.Width - 2) * pct / 100);
+            return bar;
+        }
+        switch (u.Str("state")) {
+            case "available":
+                p.Children.Add(U.Btn("Update", () => { var x = (JsonObject)u.DeepClone(); x["state"] = "downloading"; x["progress"] = 0; Update = x; Refresh(); _ = Core.Update.Install(); }, primary: true, height: 34));
+                break;
+            case "downloading": p.Children.Add(Bar(u.Long("progress"))); p.Children.Add(U.T($"Downloading... {u.Long("progress")}%", 12, .7)); break;
+            case "restarting": p.Children.Add(Bar(100)); p.Children.Add(U.T("Installed, restarting...", 12, .7)); break;
+            case "failed":
+                p.Children.Add(U.T("Update failed: " + U.Clean(u.Str("text", "unknown error")), 12, .7, wrap: true));
+                p.Children.Add(U.Btn("Try again", () => _ = Core.Update.Install(), height: 30));
+                break;
+        }
+    }
 
     public static void Notify(string title, string text, bool unread = true) {
         Items.Insert(0, new JsonObject { ["title"] = title, ["text"] = text, ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["unread"] = unread });

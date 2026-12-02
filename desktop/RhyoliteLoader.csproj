@@ -27,5 +27,6 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <EmbeddedResource Include="../loader/plugin/RhyolitePresence.lua" LogicalName="RhyolitePresence.lua" />
   </ItemGroup>
 </Project>

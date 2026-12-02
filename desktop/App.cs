@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -35,18 +36,33 @@ public class App : Application {
 
     public override void OnFrameworkInitializationCompleted() {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d) {
-            if (!Core.Server.Start()) {
-                // another RhyoliteLoader is already running
-                d.MainWindow = new Window { Title = "RhyoliteLoader", Width = 420, Height = 140, Content = new TextBlock { Text = "RhyoliteLoader is already running.", Margin = new Thickness(20) } };
+            var args = Environment.GetCommandLineArgs();
+            bool started = Core.Server.Start();
+            // after an update the old version is still closing: wait for the port
+            for (int i = 0; !started && args.Contains("--after-update") && i < 60; i++) { Thread.Sleep(250); started = Core.Server.Start(); }
+            if (!started) {
+                // already running: ask it to look for an update too, and show its window
+                try {
+                    using var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+                    foreach (var path in new[] { "check-update", "show" }) {
+                        using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, $"http://127.0.0.1:{Core.Server.Port}/{path}");
+                        req.Headers.Add("X-Rhyolite", "1"); h.Send(req);
+                    }
+                } catch { }
+                Environment.Exit(0);
             } else {
                 Core.Manager.Start();
                 Core.Lan.StartFromSaved();
                 Core.Alerts.Start();
                 Core.Loading.Start(); LoadingWindow.Hook();
+                Core.Discord.Start();
+                Core.Update.Start();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
+                Core.Update.Restart += () => Dispatcher.UIThread.Post(() => d.Shutdown());
+                Core.Server.ShowRequested += () => Dispatcher.UIThread.Post(() => { var w = d.MainWindow; if (w == null) return; if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Show(); w.Activate(); });
             }
             if (Program.Testing) TestHooks.Attach((MainWindow?)(d.MainWindow as MainWindow));
         }

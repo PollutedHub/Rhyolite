@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -213,10 +214,51 @@ public static class Options {
     }
     static Control Warn(string t) { var w = U.T(t, 12, wrap: true); w.Foreground = new SolidColorBrush(Color.Parse("#ffb347")); return w; }
 
+    /* ---------- Discord Rich Presence ---------- */
+    static Control DiscordBox() {
+        var box = new StackPanel { Spacing = 4 };
+        void Draw() {
+            box.Children.Clear();
+            var st = Discord.Load();
+            void Save() { Discord.Save(st); Draw(); }
+            box.Children.Add(SwitchRow("Show what I'm doing on Discord", "", st.Enabled, v => { st.Enabled = v; Save(); }));
+            if (!st.Enabled) return;
+            var status = U.T(Discord.Status == "Off" ? "Starting..." : Discord.Status, 12, wrap: true);
+            var statusBox = U.Box(status, "Main", "Out", 10, 8); statusBox.Margin = new Thickness(0, 0, 0, 6); statusBox.MaxWidth = 620; statusBox.HorizontalAlignment = HorizontalAlignment.Left;
+            ToolTip.SetTip(statusBox, "Nothing on your profile? In Discord: User Settings > Activity Privacy > Share my activity");
+            void Colour() => status.Foreground = new SolidColorBrush(Color.Parse(Discord.Status.StartsWith("Connected") ? "#3ad46a" : "#ffb347"));
+            Colour();
+            DispatcherTimer? t = null;
+            t = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => { if (statusBox.GetVisualRoot() == null) { t!.Stop(); return; } status.Text = Discord.Status; Colour(); });
+            t.Start();
+            box.Children.Add(statusBox);
+            box.Children.Add(SwitchRow("Roblox games", "", st.ShowGame, v => { st.ShowGame = v; Save(); }));
+            box.Children.Add(SwitchRow("\"View game\" button", "", st.ShowButton, v => { st.ShowButton = v; Save(); }));
+            box.Children.Add(SwitchRow("Roblox Studio", "", st.ShowStudio, v => { st.ShowStudio = v; Save(); }));
+            box.Children.Add(SwitchRow("Script names", "", st.ShowScripts, v => { st.ShowScripts = v; Save(); }));
+            box.Children.Add(SwitchRow("Instance names", "", st.ShowInstances, v => { st.ShowInstances = v; Save(); }));
+            box.Children.Add(SwitchRow("What I'm doing in RhyoliteLoader", "", st.ShowApp, v => { st.ShowApp = v; Save(); }));
+            box.Children.Add(SwitchRow("Executor", "", st.ShowExecutor, v => { st.ShowExecutor = v; Save(); }));
+            // Studio plugin
+            bool inst = Discord.PluginInstalled;
+            var row = U.H(8, U.Btn(inst ? "Reinstall Studio plugin" : "Install Studio plugin", () => {
+                var err = Discord.InstallPlugin(false);
+                W.Toast(err ?? "Installed. Restart Roblox Studio (allow it to talk to 127.0.0.1 when asked)"); Draw();
+            }, height: 32));
+            if (inst) row.Children.Add(U.Btn("Remove plugin", () => { Discord.InstallPlugin(true); W.Toast("Plugin removed"); Draw(); }, height: 32));
+            var studio = Discord.StudioText;
+            var note = U.T(studio != "" ? studio : inst ? "Installed" : "For Roblox Studio", 12, .5); note.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(note); row.Margin = new Thickness(0, 4, 0, 10);
+            box.Children.Add(row);
+        }
+        Draw();
+        return box;
+    }
+
     /* ---------- app settings ---------- */
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
-        m.Children.Add(H("Discord Rich Presence")); m.Children.Add(U.T("Comes in stage 6 of the new app.", 12, .5));
+        m.Children.Add(H("Discord Rich Presence")); m.Children.Add(DiscordBox());
         m.Children.Add(H("Notifications"));
         JsonObject Al() { if (Data.Options["alerts"] is not JsonObject a) Data.Options["alerts"] = a = new JsonObject(); return a; }
         void SetAl(string k, bool v) { Al()[k] = v; Data.Save(); }

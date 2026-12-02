@@ -1,0 +1,97 @@
+#!/bin/sh
+# Builds RhyoliteLoader (the C# app) for every system and writes desktop/version.json for its updater.
+#   dist/RhyoliteLoader.exe                     Windows (x64)
+#   dist/RhyoliteLoader-macOS-AppleSilicon.zip  macOS on M1 / M2 / M3 / M4 (RhyoliteLoader.app)
+#   dist/RhyoliteLoader-macOS-Intel.zip         macOS on Intel Macs
+#   dist/RhyoliteLoader-Linux-x64.tar.gz        Linux on PCs (any distro)
+#   dist/RhyoliteLoader-Linux-ARM64.tar.gz      Linux on ARM
+# Usage: ./release.sh 2.0.1 "what changed"   (set Version in App.cs to the same number first)
+# Then commit, run ./pin.sh, commit and push again.
+set -e
+cd "$(dirname "$0")"
+VERSION="$1"
+NOTES="${2:-}"
+grep -q "Version = \"$VERSION\"" App.cs || { echo "App.cs Version isn't $VERSION"; exit 1; }
+export PATH="$PATH:$HOME/.dotnet" DOTNET_CLI_TELEMETRY_OPTOUT=1
+mkdir -p dist
+RAW="https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+pub() { # rid -> $TMP/<rid>/
+  dotnet publish -c Release -r "$1" --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+    -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$TMP/$1" >/dev/null
+}
+
+pub win-x64
+cp "$TMP/win-x64/RhyoliteLoader.exe" dist/RhyoliteLoader.exe
+
+# Linux: the program (and any libraries next to it) in a .tar.gz
+linux() { # arch name
+  pub "linux-$1"
+  tar -C "$TMP/linux-$1" -czf "dist/RhyoliteLoader-Linux-$2.tar.gz" --owner=0 --group=0 .
+}
+linux x64 x64
+linux arm64 ARM64
+
+# macOS: RhyoliteLoader.app, signed ad hoc (macOS won't run an unsigned arm64 program)
+mac() { # arch name
+  pub "osx-$1"
+  APP="$TMP/mac-$1/RhyoliteLoader.app"
+  mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+  cp "$TMP/osx-$1/"* "$APP/Contents/MacOS/"
+  python3 macos/adhoc_sign.py "$APP/Contents/MacOS/RhyoliteLoader" RhyoliteLoader
+  sed "s/__VERSION__/$VERSION/g" macos/Info.plist > "$APP/Contents/Info.plist"
+  cp macos/RhyoliteLoader.icns "$APP/Contents/Resources/RhyoliteLoader.icns"
+  python3 - "$TMP/mac-$1" "dist/RhyoliteLoader-macOS-$2.zip" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for dirpath, dirs, files in sorted(os.walk(root)):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, root)
+            info = zipfile.ZipInfo(rel, (2026, 1, 1, 0, 0, 0))
+            mode = 0o755 if os.access(path, os.X_OK) else 0o644
+            info.external_attr = (0o100000 | mode) << 16  # keep it runnable
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(path, "rb") as f:
+                z.writestr(info, f.read())
+PY
+}
+mac arm64 AppleSilicon
+mac x64 Intel
+
+sum() { sha256sum "dist/$1" | cut -d' ' -f1; }
+# The updater downloads copies named after their contents (GitHub caches files for a few minutes, so a
+# fixed name can still give the previous version right after a release; a new name never can).
+rm -f dist/u-*
+pin() { # file -> its pinned copy's name
+  H=$(sum "$1" | cut -c1-12)
+  N="u-$H-$1"
+  cp "dist/$1" "dist/$N"
+  echo "$N"
+}
+EXE=$(pin RhyoliteLoader.exe)
+MA=$(pin RhyoliteLoader-macOS-AppleSilicon.zip)
+MI=$(pin RhyoliteLoader-macOS-Intel.zip)
+LX=$(pin RhyoliteLoader-Linux-x64.tar.gz)
+LA=$(pin RhyoliteLoader-Linux-ARM64.tar.gz)
+DISCORD=$(cat ../loader/discord-app-id.txt 2>/dev/null | tr -dc '0-9')
+cat > version.json <<JSON
+{
+  "version": "$VERSION",
+  "notes": "$NOTES",
+  "discordAppId": "$DISCORD",
+  "downloads": {
+    "win-x64": { "url": "$RAW/$EXE", "sha256": "$(sum $EXE)", "kind": "exe" },
+    "osx-arm64": { "url": "$RAW/$MA", "sha256": "$(sum $MA)", "kind": "zip" },
+    "osx-x64": { "url": "$RAW/$MI", "sha256": "$(sum $MI)", "kind": "zip" },
+    "linux-x64": { "url": "$RAW/$LX", "sha256": "$(sum $LX)", "kind": "tar.gz" },
+    "linux-arm64": { "url": "$RAW/$LA", "sha256": "$(sum $LA)", "kind": "tar.gz" }
+  }
+}
+JSON
+echo "Built $VERSION"
+ls -la dist

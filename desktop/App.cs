@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.14";
+    public const string Version = "2.0.15";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -58,6 +58,7 @@ public class App : Application {
                 Core.Loading.Start(); LoadingWindow.Hook();
                 Core.Discord.Start();
                 Core.Update.Start();
+                Core.AccountServices.Start();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };

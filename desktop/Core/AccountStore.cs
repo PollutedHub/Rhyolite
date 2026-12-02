@@ -21,6 +21,7 @@ public sealed class SavedAccount {
     public string Group { get; set; } = "";
     /// Roblox ended this login (cookie expired): the account has to be signed in again
     public bool Expired { get; set; }
+    public DateTime Refreshed { get; set; }
 }
 
 /// Why starting Roblox as an account failed. The code is shown with the message.
@@ -44,7 +45,12 @@ public static class AccountStore {
             return list.OrderBy(a => a.Added).ToList();
         }
     }
-    static void Save() { try { File.WriteAllText(FilePath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
+    public static string File_ => FilePath;
+    /// raised after the accounts were written to disk (the backups listen)
+    public static event Action? Saved;
+    static void Save() { try { File.WriteAllText(FilePath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true })); } catch { } try { Saved?.Invoke(); } catch { } }
+    /// read the file again (after a backup was restored)
+    public static void Reload() { lock (mu) list = null; }
 
     /// adds the account, or refreshes the login of one that is already saved
     public static SavedAccount Put(long id, string name, string display, string cookie) {
@@ -52,7 +58,7 @@ public static class AccountStore {
             All();
             var a = list!.FirstOrDefault(x => x.UserId == id);
             if (a == null) { a = new SavedAccount { UserId = id, Added = DateTime.UtcNow }; list!.Add(a); }
-            a.Name = name; a.Display = display; a.Secret = Vault.Protect(cookie); a.Expired = false;
+            a.Name = name; a.Display = display; a.Secret = Vault.Protect(cookie); a.Expired = false; a.Refreshed = DateTime.UtcNow;
             Save(); return a;
         }
     }
@@ -232,8 +238,10 @@ public static class AccountLauncher {
     /* ---------- start Roblox as a saved account ---------- */
     static Mutex? singleton;
     /// Roblox only lets one copy run because of a named mutex. Holding it here lets several accounts run at once (Windows).
-    static void AllowMultiple() {
-        if (!OperatingSystem.IsWindows() || singleton != null) return;
+    public static void AllowMultiple() {
+        if (!OperatingSystem.IsWindows()) return;
+        if (!AccountSettings.Get().Multi) { try { singleton?.Dispose(); } catch { } singleton = null; return; }
+        if (singleton != null) return;
         try { singleton = new Mutex(true, "ROBLOX_singletonMutex"); } catch { }
     }
 
@@ -286,5 +294,45 @@ public static class AccountLauncher {
         else psi = new ProcessStartInfo("xdg-open", [uri]);
         Process.Start(psi)?.Dispose();
         AccountStore.Used(acc.UserId);
+        AccountServices.Launched(acc, place, job);
+    }
+
+    /// A fresh sign-in ticket for the account (a one-time key for Roblox to start with)
+    static async Task<string> Ticket(string cookie, string referer) {
+        string csrf;
+        using (var first = await Api.SendAsync(Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie)))
+            csrf = first.Headers.TryGetValues("x-csrf-token", out var v) ? v.First() : throw new Exception("no token");
+        var req = Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie);
+        req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf); req.Headers.TryAddWithoutValidation("Referer", referer);
+        req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var res = await Api.SendAsync(req);
+        return res.Headers.TryGetValues("rbx-authentication-ticket", out var t) ? t.First() : throw new Exception("no ticket");
+    }
+
+    /// Gets the account a new login cookie from Roblox and saves it, so the saved login keeps being fresh.
+    /// Only replaces the old one when the new one is checked to be the same account. Returns false when it didn't work.
+    public static async Task<bool> Refresh(SavedAccount a) {
+        try {
+            var cookie = AccountStore.Cookie(a); if (cookie == null) return false;
+            var (st, who) = await Check(cookie);
+            if (who == null) { if (st == 401) AccountStore.SetExpired(a.UserId, true); return false; }
+            var ticket = await Ticket(cookie, "https://www.roblox.com/home");
+            string csrf;
+            using (var r0 = await Api.SendAsync(new HttpRequestMessage(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/redeem") { Content = new StringContent("{}", Encoding.UTF8, "application/json") }))
+                csrf = r0.Headers.TryGetValues("x-csrf-token", out var v) ? v.First() : "";
+            var req = new HttpRequestMessage(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/redeem");
+            req.Headers.UserAgent.ParseAdd("RhyoliteLoader/" + App.Version);
+            req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf); req.Headers.TryAddWithoutValidation("RBXAuthenticationNegotiation", "1");
+            req.Content = new StringContent(new JsonObject { ["authenticationTicket"] = ticket }.ToJsonString(), Encoding.UTF8, "application/json");
+            using var res = await Api.SendAsync(req);
+            if (!res.Headers.TryGetValues("Set-Cookie", out var set)) return false;
+            foreach (var line in set) {
+                int i = line.IndexOf(CookieName + "=", StringComparison.Ordinal); if (i < 0) continue;
+                var fresh = CleanCookie(line[i..]); if (fresh.Length < 100 || fresh == cookie) continue;
+                var (st2, who2) = await Check(fresh);
+                if (who2 is { } w && w.id == a.UserId) { AccountStore.Put(w.id, w.name, w.display, fresh); return true; }
+            }
+        } catch { }
+        return false;
     }
 }

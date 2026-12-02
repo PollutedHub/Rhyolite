@@ -21,6 +21,10 @@ public static class AccountsPage {
     static string customPlace = Prefs.Get("accountsCustomPlace");
     static string removeKey = ""; static DateTime removeAt;
     static DateTime checkedAt; static readonly HashSet<long> starting = new();
+    static bool inSettings;
+    /// the password was entered this time the app has been open
+    public static bool Unlocked;
+    static (string title, Func<string, bool> check, Action done)? asking;
 
     public static string Activity() => "Managing accounts";
 
@@ -73,6 +77,8 @@ public static class AccountsPage {
     /* ---------- drawing ---------- */
     static void Draw() {
         if (host == null) return;
+        if (AccountSettings.Get().LockOn && !Unlocked) { host.Children.Clear(); host.Children.Add(LockScreen("Accounts are locked", p => { if (!AccountSettings.Get().CheckPin(p)) return false; Unlocked = true; Draw(); CheckLogins(); return true; })); return; }
+        if (inSettings) { DrawSettings(); return; }
         var keep = (host.Children.FirstOrDefault() as DockPanel)?.Children.OfType<ScrollViewer>().FirstOrDefault()?.Offset;
         var all = AccountStore.All();
         if (group != "" && !Groups().Contains(group)) group = "";
@@ -83,7 +89,11 @@ public static class AccountsPage {
         var gameChip = U.Box(U.H(6, Icons.Make("gamepad-2", 14, "Acc"), gameText, Icons.Make("chevron-down", 14, "Font")), "Main", "Out", 8); gameChip.Padding = new Thickness(10, 0); gameChip.Height = 30; gameChip.Hover();
         gameChip.Click(() => PickGame(gameChip)).Tip("Which game the accounts join. Main menu opens Roblox without a game");
         var launchAll = U.Btn(group == "" ? "Launch all" : "Launch group", () => LaunchMany(shown), primary: true, height: 30, icon: "play", tip: "Start every account shown here, one after another");
-        var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), gameChip, shown.Count > 1 ? launchAll : null);
+        var gear = U.Box(Icons.Make("settings", 16, "Font"), "Main", "Out", 8); gear.Width = gear.Height = 30; gear.Child!.HorizontalAlignment = HorizontalAlignment.Center; gear.Hover();
+        gear.Click(() => { inSettings = true; Draw(); }).Tip("Account settings");
+        Border? lockBtn = null;
+        if (AccountSettings.Get().LockOn) { lockBtn = U.Box(Icons.Make("lock", 15, "Font"), "Main", "Out", 8); lockBtn.Width = lockBtn.Height = 30; lockBtn.Child!.HorizontalAlignment = HorizontalAlignment.Center; lockBtn.Hover(); lockBtn.Click(() => { Unlocked = false; Draw(); }).Tip("Lock the Accounts tab"); }
+        var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), gameChip, shown.Count > 1 ? launchAll : null, lockBtn, gear);
         head.Margin = new Thickness(0, 0, 0, 10);
 
         // groups
@@ -234,19 +244,86 @@ public static class AccountsPage {
     }
 
     /* ---------- sign in ---------- */
-    static void SignIn() {
-        if (signing != null) return;
-        if (!AccountLauncher.HasBrowser) { W.Toast("No Chrome, Edge or Brave found. Use \"or paste a cookie\""); return; }
-        signing = new CancellationTokenSource(); status = "Opening the sign-in window…"; var cts = signing; Draw();
-        Task.Run(async () => {
-            try {
-                var acc = await AccountLauncher.SignIn(s => Dispatcher.UIThread.Post(() => { status = s; if (statusText != null) statusText.Text = s; }), cts.Token);
-                if (group != "" && acc.Group == "") AccountStore.SetGroup(acc.UserId, group);
-                Dispatcher.UIThread.Post(() => W.Toast("Saved " + Name(acc)));
-            } catch (OperationCanceledException) { }
-            catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast(e.Message)); }
-            Dispatcher.UIThread.Post(() => { signing = null; Redraw(); });
-        });
+    static void SignIn() { _ = DoSignIn(""); }
+    /// opens the sign-in window; label is shown while waiting (used by import)
+    static async Task<SavedAccount?> DoSignIn(string label) {
+        if (signing != null) return null;
+        if (!AccountLauncher.HasBrowser) { W.Toast("No Chrome, Edge or Brave found. Use \"or paste a cookie\""); return null; }
+        var cts = signing = new CancellationTokenSource(); status = label != "" ? label : "Opening the sign-in window…"; Redraw();
+        SavedAccount? acc = null;
+        try {
+            acc = await Task.Run(() => AccountLauncher.SignIn(x => Dispatcher.UIThread.Post(() => { status = label != "" ? label + " · " + x : x; if (statusText != null) statusText.Text = status; }), cts.Token));
+            if (group != "" && acc.Group == "") AccountStore.SetGroup(acc.UserId, group);
+            W.Toast("Saved " + Name(acc));
+        } catch (OperationCanceledException) { acc = null; }
+        catch (Exception e) { W.Toast(e.Message); acc = null; }
+        signing = null; Redraw();
+        return acc;
+    }
+
+    /* ---------- import ---------- */
+    /// accounts with a cookie are saved straight away; the others are signed in one by one in the sign-in window
+    public static async void Import(List<AccountServices.Entry> entries) {
+        int ok = 0; var manual = new List<AccountServices.Entry>();
+        foreach (var e in entries) {
+            if (e.Cookie != "") {
+                try { var acc = await AccountLauncher.AddCookie(e.Cookie); if (e.Group != "") AccountStore.SetGroup(acc.UserId, e.Group); ok++; continue; } catch { }
+            }
+            if (e.Username != "" || e.Password != "") manual.Add(e);
+        }
+        W.Toast($"Imported {ok} account{(ok == 1 ? "" : "s")}" + (manual.Count > 0 ? $", {manual.Count} need signing in" : ""));
+        Redraw();
+        for (int i = 0; i < manual.Count; i++) {
+            var e = manual[i];
+            if (e.Password != "") { try { await (TopLevel.GetTopLevel(host)?.Clipboard?.SetTextAsync(e.Password) ?? Task.CompletedTask); } catch { } }
+            W.Toast($"Sign in as {e.Username} in the window that opened" + (e.Password != "" ? " (password copied)" : ""));
+            var acc = await DoSignIn($"Sign in as {e.Username} ({i + 1} of {manual.Count})");
+            if (acc == null) break; // cancelled
+            if (e.Group != "") AccountStore.SetGroup(acc.UserId, e.Group);
+            if (e.Username != "" && !acc.Name.Equals(e.Username, StringComparison.OrdinalIgnoreCase)) W.Toast($"Signed in as {acc.Name}, not {e.Username}. Saved anyway");
+        }
+        try { await (TopLevel.GetTopLevel(host)?.Clipboard?.ClearAsync() ?? Task.CompletedTask); } catch { }
+        Redraw();
+    }
+
+    /* ---------- password ---------- */
+    static Control LockScreen(string title, Func<string, bool> check, bool forgot = true) {
+        var box = new TextBox { PasswordChar = '•', Watermark = "Password", Width = 240, Height = 38, MinHeight = 38, MaxLength = 32, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        void Try() { if (!check(box.Text ?? "")) { box.Text = ""; W.Toast("Wrong password"); } }
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Try(); };
+        var col = U.V(12, Icons.Make("lock", 30, "Acc"), U.T(title, 16, bold: true), box, U.Btn("Unlock", Try, primary: true, height: 34));
+        foreach (var c in col.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
+        if (forgot) { var f = U.T("Forgot the password?", 11, .55); f.Hand(); f.HorizontalAlignment = HorizontalAlignment.Center; f.Click(() => ForgotPassword(Redraw)); col.Children.Add(f); }
+        col.HorizontalAlignment = HorizontalAlignment.Center; col.VerticalAlignment = VerticalAlignment.Center;
+        Dispatcher.UIThread.Post(() => box.Focus(), DispatcherPriority.Loaded);
+        return col;
+    }
+    /// shows a password box on the settings page (used to turn the lock off)
+    public static void AskPassword(string title, Func<string, bool> check, Action done) { asking = (title, check, done); Draw(); }
+
+    /// Signing in to one of the saved accounts on Roblox proves it's the owner: the lock is removed and a new one can be set.
+    public static async void ForgotPassword(Action after) {
+        var had = AccountStore.All().Select(a => a.UserId).ToHashSet();
+        if (had.Count == 0) { AccountSettings.Get().ClearPin(); Unlocked = true; W.Toast("Lock removed. Set a new password in settings"); Draw(); return; }
+        W.Toast("Sign in to one of your saved accounts to reset the password");
+        bool wasLocked = true; Unlocked = true; // the sign-in tile has to be on screen
+        var acc = await DoSignIn("Sign in to a saved account to reset the password");
+        if (acc != null && had.Contains(acc.UserId)) { AccountSettings.Get().ClearPin(); W.Toast("Confirmed. The lock is off: set a new password in settings"); }
+        else { Unlocked = !wasLocked; W.Toast(acc == null ? "Reset cancelled" : "That account isn't saved here, so the password stays"); }
+        Draw(); after();
+    }
+
+    static void DrawSettings() {
+        var back = U.Btn("Back", () => { inSettings = false; asking = null; Draw(); }, height: 30, icon: "chevron-left");
+        var head = U.Row(10, back, U.T("Account settings", 18, bold: true));
+        head.Margin = new Thickness(0, 0, 0, 10);
+        var body = new StackPanel { Spacing = 8 };
+        if (asking is { } a) {
+            body.Children.Add(U.Box(LockScreen(a.title, p => { if (!a.check(p)) return false; asking = null; a.done(); return true; }, false), "Main", "Out", 12, 16));
+        }
+        body.Children.Add(AccountsSettings.Render(() => { inSettings = false; Draw(); }, () => Draw()));
+        var dock = new DockPanel(); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head); dock.Children.Add(U.Scroll(body));
+        host!.Children.Clear(); host.Children.Add(dock);
     }
 
     /* ---------- launching ---------- */
@@ -276,7 +353,7 @@ public static class AccountsPage {
         var todo = list.Where(a => !a.Expired && !starting.Contains(a.UserId)).ToList();
         if (todo.Count == 0) { W.Toast(list.Count > 0 ? "Those accounts need signing in again" : "No accounts to start"); return; }
         W.Toast($"Starting {todo.Count} account{(todo.Count == 1 ? "" : "s")}…");
-        Task.Run(async () => { foreach (var a in todo) { await Run(a); await Task.Delay(3500); } });
+        Task.Run(async () => { foreach (var a in todo) { await Run(a); if (a != todo[^1]) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000)); } });
     }
 
     /// finds logins Roblox has ended, so the account shows it before a launch fails

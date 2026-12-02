@@ -1,10 +1,10 @@
 {
-  "version": "2.0.14",
-  "notes": "Accounts is now its own tab: groups, pick a game or main menu, launch several accounts at once, expired-login alerts",
+  "version": "2.0.15",
+  "notes": "Account settings: launch delay, quality, recover, password lock, multi Roblox, cookie refresh, backups, import/export",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/75b8b4e966645188ec146da0f416f5c85a367d82/desktop/dist/u-ef292bf25452-RhyoliteLoader.exe", "sha256": "ef292bf25452cb4c98bc1707ecf43f1f6ec392e8a3406f5e540145b1489dda9a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/75b8b4e966645188ec146da0f416f5c85a367d82/desktop/dist/u-257bdc0681a0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "257bdc0681a0ced5d104522da4bed30ab5ac65145865e5094bf36632c6f920f9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/75b8b4e966645188ec146da0f416f5c85a367d82/desktop/dist/u-fc35029ebf94-RhyoliteLoader-macOS-Intel.zip", "sha256": "fc35029ebf945c46f72a2d42b317c7c41901139193088725133a06657a0ed2da", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-92a258de3214-RhyoliteLoader.exe", "sha256": "92a258de32143dcf3ec81c3e3ce92b1bad539fa4049487bd00b802140d6cc14f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-44b94a9791c2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44b94a9791c255f524cfebbbff4b3561eeff933125f90aab669681989497076d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-09127aa18666-RhyoliteLoader-macOS-Intel.zip", "sha256": "09127aa18666ffc3034bdfbed5adedd345b039fff98f6bc1e0018d1d7c00a678", "kind": "zip" }
   }
 }

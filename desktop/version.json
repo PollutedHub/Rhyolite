@@ -3,8 +3,8 @@
   "notes": "Mute: also turns that Roblox's Windows volume to 0, more detail when it can't",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-39821ba45305-RhyoliteLoader.exe", "sha256": "39821ba453054fc7a9499431b23a9b95ec35747854c4d8a69d9dd98f42e19f87", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0db2b8ddc0ed-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0db2b8ddc0ed587c74b6c38f2bda827e954bcd9dcc68e9d4ac329016270465ce", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b39330c50e73-RhyoliteLoader-macOS-Intel.zip", "sha256": "b39330c50e735ddd476b4e4e98381878c42bd8180cd4a203c9a7ea68d9ea9475", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/34496d042e499da914c0f24ef5adb24397a92d6f/desktop/dist/u-39821ba45305-RhyoliteLoader.exe", "sha256": "39821ba453054fc7a9499431b23a9b95ec35747854c4d8a69d9dd98f42e19f87", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/34496d042e499da914c0f24ef5adb24397a92d6f/desktop/dist/u-0db2b8ddc0ed-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0db2b8ddc0ed587c74b6c38f2bda827e954bcd9dcc68e9d4ac329016270465ce", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/34496d042e499da914c0f24ef5adb24397a92d6f/desktop/dist/u-b39330c50e73-RhyoliteLoader-macOS-Intel.zip", "sha256": "b39330c50e735ddd476b4e4e98381878c42bd8180cd4a203c9a7ea68d9ea9475", "kind": "zip" }
   }
 }

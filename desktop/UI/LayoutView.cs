@@ -52,7 +52,11 @@ public static class LayoutView {
         head.Edge("Out");
         head.Child = U.Row(8, U.T(name, 15).Star(), arrow);
         var body = new StackPanel { Spacing = 8, Margin = new Thickness(7), IsVisible = !closed };
-        if (b["embed"] != null) body.Children.Add(U.T("Live view of this UI comes in a later stage of the new app", 12, .5, wrap: true));
+        if (b["embed"] is { } embed) {
+            var entry = embed.ToJsonString().Trim('"');
+            body.Children.Add(new MirrorView(entry, "width"));
+            if (!Mirrors.All.ContainsKey(entry)) body.Children.Add(U.T("Loading live view...", 12, .5));
+        }
         foreach (var e in b.Arr("elements").OfType<JsonObject>()) { var n = Element(e); if (n != null) body.Children.Add(n); }
         if (b.Arr("elements").Count == 0 && b["embed"] == null) body.Children.Add(U.T("Empty", 13, .5));
         head.Click(() => {

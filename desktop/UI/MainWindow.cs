@@ -26,6 +26,7 @@ public sealed class MainWindow : Window {
     readonly ComboBox libs = new() { Height = 32, MinWidth = 140, IsVisible = false };
     readonly Border toast = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 40), Padding = new Thickness(14, 8), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
     Border? showPill; SwitchView? showSw; Border? connPill;
+    Border ttlBox = null!, sideBox = null!;
     bool fillingLibs;
 
     public MainWindow() {
@@ -55,7 +56,7 @@ public sealed class MainWindow : Window {
         app.RowDefinitions = new RowDefinitions("48,*,24");
         // title (logo + name)
         var ttl = U.H(10, U.Logo(26), title); ttl.Margin = new Thickness(Paths.IsMac ? 78 : 26, 0, 0, 0);
-        var ttlBox = new Border { Child = ttl, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 1, 1) }; ttlBox.Edge("Out");
+        ttlBox = new Border { Child = ttl, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 1, 1) }; ttlBox.Edge("Out");
         Drag(ttlBox); app.Children.Add(ttlBox);
         // top bar
         var top = new Grid { Margin = new Thickness(10, 8, Paths.IsWindows && ExtendClientAreaToDecorationsHint ? 150 : 10, 8) };
@@ -85,7 +86,7 @@ public sealed class MainWindow : Window {
         var side = new DockPanel();
         DockPanel.SetDock(load, Dock.Bottom); side.Children.Add(load);
         side.Children.Add(new ScrollViewer { Content = sideTabs, Padding = new Thickness(0, 6) });
-        var sideBox = new Border { Child = side, BorderThickness = new Thickness(0, 0, 1, 0) }; sideBox.Edge("Out");
+        sideBox = new Border { Child = side, BorderThickness = new Thickness(0, 0, 1, 0) }; sideBox.Edge("Out");
         Grid.SetRow(sideBox, 1); app.Children.Add(sideBox);
         // content
         Grid.SetRow(content, 1); Grid.SetColumn(content, 1); app.Children.Add(content);
@@ -104,7 +105,7 @@ public sealed class MainWindow : Window {
         if (e.Source == c && e.GetCurrentPoint(c).Properties.IsLeftButtonPressed) { if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; else BeginMoveDrag(e); }
     };
 
-    bool HasUI => S.Layout != null;
+    bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
     public void AutoView(string v) { if (S.View is not ("robloxes" or "builder")) S.View = v; }
 
@@ -122,12 +123,14 @@ public sealed class MainWindow : Window {
         switch (m.Str("type")) {
             case "game":
                 S.Game = m.Bool("connected");
-                if (!S.Game) { S.Layout = null; S.Libs = new(); AutoView("loader"); RenderAll(); }
+                if (!S.Game) { S.Layout = null; S.Libs = new(); S.Mirror = null; S.Mode = "layout"; Mirrors.Clear(); AutoView("loader"); RenderAll(); }
                 UpdateConn(); break;
             case "hello": S.Player = m.Str("player"); S.Bridge = m.Str("bridge"); S.UserId = m.Long("userId"); UpdateConn(); break;
             case "libs":
                 S.Libs = (JsonArray)m.Arr("libs").DeepClone(); S.Selected = m.Long("selected");
                 FillLibs();
+                { var sel = S.Libs.OfType<JsonObject>().FirstOrDefault(l => l.Long("id") == S.Selected);
+                  if (sel != null && sel.Str("kind") != "mirror" && S.Mode == "mirror") { S.Mode = "layout"; S.Mirror = null; RenderAll(); } }
                 if (S.Libs.Count == 0) { S.Layout = null; AutoView("loader"); RenderAll(); }
                 UpdateConn(); break;
             case "layout": {
@@ -144,6 +147,15 @@ public sealed class MainWindow : Window {
                 foreach (var (k, v) in m.Obj("values")) { S.Values[k] = v?.DeepClone(); if (S.Updaters.TryGetValue(k, out var l)) foreach (var f in l.ToList()) f(v); }
                 break;
             case "shown": SetShown(m.Bool("shown")); break;
+            case "mirror": {
+                var mm = Mirrors.Apply(m);
+                if (m["id"]?.ToJsonString().Trim('"') != S.Selected.ToString()) break; // an OffLoad tab's view: its groupbox draws it
+                bool first = S.Mode != "mirror" || S.Mirror == null;
+                S.Mode = "mirror"; S.Mirror = mm;
+                if (first) { AutoView("ui"); RenderAll(); UpdateConn(); }
+                break;
+            }
+            case "inspect": ShowInspect(m.Str("text")); break;
             case "playerState":
                 foreach (var (k, v) in m.Obj("values")) { S.Values[k] = v?.DeepClone(); if (S.Updaters.TryGetValue(k, out var l)) foreach (var f in l.ToList()) f(v); }
                 break;
@@ -177,7 +189,7 @@ public sealed class MainWindow : Window {
         connText.Text = S.Game ? (S.Player is { Length: > 0 } ? "@" + S.Player : "Connected") : "Waiting for Roblox";
         footInfo.Text = S.Game ? "connected to Roblox" + (S.Bridge is { Length: > 0 } ? " · bridge " + S.Bridge : " · old bridge, run it again") : "run the bridge line in your executor";
         libs.IsVisible = S.Game && S.Libs.Count >= 2;
-        if (showPill != null) showPill.IsVisible = S.Game && S.Layout != null;
+        if (showPill != null) showPill.IsVisible = S.Game && S.Layout != null && S.Mode != "mirror";
         if (S.View == "loader") RenderContent();
     }
 
@@ -207,10 +219,15 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Clear();
         if (S.F("dock") || Paths.IsWindows) sideTabs.Children.Add(SideTab("layout-grid", "Instances", S.View == "robloxes", () => { S.View = "robloxes"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
-        title.Text = S.Layout != null ? U.Clean(S.Layout.Str("title")) : "RhyoliteLoader";
-        Title = S.Layout != null ? U.Clean(S.Layout.Str("title")) + " · RhyoliteLoader" : "RhyoliteLoader";
+        var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
+        title.Text = uiTitle != "" ? uiTitle : "RhyoliteLoader";
+        Title = uiTitle != "" ? uiTitle + " · RhyoliteLoader" : "RhyoliteLoader";
+        // a live view gets the whole width (like the web version's full mode)
+        bool full = S.Mode == "mirror" && S.Mirror != null && S.View == "ui";
+        app.ColumnDefinitions[0].Width = full ? new GridLength(0) : new GridLength(230);
+        sideBox.IsVisible = ttlBox.IsVisible = !full;
         if (S.View == "player") sideTabs.Children.Add(SideTab("user", "Player", true, () => { }));
-        if (S.Layout == null) return;
+        if (S.Layout == null || S.Mode == "mirror") return;
         var tabs = S.Layout.Arr("tabs").OfType<JsonObject>().ToList();
         if (!tabs.Any(t => t.Str("name") == S.Tab)) S.Tab = tabs.FirstOrDefault()?.Str("name");
         foreach (var t in tabs) {
@@ -226,9 +243,28 @@ public sealed class MainWindow : Window {
             "builder" => Placeholder("UI Builder", "layout-template", "The UI Builder comes in stage 5 of the new app."),
             "editor" => Placeholder("Script editor", "file-code", "The script editor comes in stage 5 of the new app."),
             "player" => Placeholder("Player", "user", "Player settings come in stage 3 of the new app."),
-            _ when S.View == "loader" || S.Layout == null => LoaderView(),
+            _ when S.View == "loader" || !HasUI => LoaderView(),
+            _ when S.Mode == "mirror" && S.Mirror != null => MirrorPage(),
             _ => LayoutView.Render(),
         };
+    }
+
+    Control MirrorPage() {
+        var note = U.T("Live view · Ctrl+click a part to inspect it · sliders and dragging need its OffLoad tab open in Roblox (or popped out)", 11, .5, wrap: true);
+        note.HorizontalAlignment = HorizontalAlignment.Center; note.TextAlignment = TextAlignment.Center;
+        var d = new DockPanel(); DockPanel.SetDock(note, Dock.Bottom); d.Children.Add(note); d.Children.Add(new MirrorView(S.Selected.ToString(), "fill"));
+        return d;
+    }
+    void ShowInspect(string text) {
+        var pre = new SelectableTextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.NoWrap };
+        Border? o = null;
+        var head = U.Row(8, U.T("What this part is made of", 14, bold: true).Star(), U.Btn("Copy", () => { _ = Clipboard?.SetTextAsync(text); Toast("Copied"); }), U.Btn("Close", () => root.Children.Remove(o!)));
+        var box = U.Box(new DockPanel { Children = { head, new ScrollViewer { Content = pre, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0) } } }, "Bg", "Out", 14, 14);
+        DockPanel.SetDock(head, Dock.Top);
+        box.MaxWidth = 900; box.MaxHeight = 640; box.Margin = new Thickness(30);
+        o = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Child = box };
+        o.PointerPressed += (_, e) => { if (e.Source == o) root.Children.Remove(o); };
+        AddOverlay(o);
     }
 
     Control Placeholder(string name, string icon, string text) {

@@ -10,6 +10,7 @@ public sealed class State {
     public JsonArray Libs = new();
     public long Selected;
     public JsonObject? Layout;
+    public MirrorModel? Mirror;
     public JsonObject? UiTheme;
     public Dictionary<string, JsonNode?> Values = new();
     public string Mode = "layout";      // layout | mirror

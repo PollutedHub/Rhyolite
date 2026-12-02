@@ -1,10 +1,10 @@
 {
-  "version": "2.0.19",
-  "notes": "Real Multi Roblox on macOS (private app copy + lock release), honest Windows-only gating kept for crash recovery and free resize",
+  "version": "2.0.20",
+  "notes": "Music player: drag-to-seek bar with elapsed/remaining time, blurred cover background. Seeking works on Windows, Mac (Spotify + Apple Music) and Linux (playerctl).",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b86f63625b1d241b4c2c2fe3002e7ede1e7db4/desktop/dist/u-ff0d71ef8f49-RhyoliteLoader.exe", "sha256": "ff0d71ef8f491faa47a736fb959b434a2bd3cb4078b27b3e472ff37c37c5ed41", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b86f63625b1d241b4c2c2fe3002e7ede1e7db4/desktop/dist/u-d9c9339b703c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d9c9339b703c4fea72288a504acca94f4116d2071ce0625df8291560a777e9de", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b86f63625b1d241b4c2c2fe3002e7ede1e7db4/desktop/dist/u-2e3887093871-RhyoliteLoader-macOS-Intel.zip", "sha256": "2e3887093871bd69ab0204098452816daea6ee85c4a8a2bce2ff3142604715f9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/03728f90636c342647445a64927bb5916eecfe94/desktop/dist/u-f607fd56efc3-RhyoliteLoader.exe", "sha256": "f607fd56efc3b98bd51d14b3839cab9e1d16a92735e2c49086345e36ddac4f9a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/03728f90636c342647445a64927bb5916eecfe94/desktop/dist/u-9dbef9266097-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9dbef92660972b03ded327399ccfe0307f055871e3cc88ea66c038a7c57b7b9c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/03728f90636c342647445a64927bb5916eecfe94/desktop/dist/u-e0ff77fb9525-RhyoliteLoader-macOS-Intel.zip", "sha256": "e0ff77fb9525e36812229a8aee402c48cbb28cd358bb8d61940f5d1931913276", "kind": "zip" }
   }
 }

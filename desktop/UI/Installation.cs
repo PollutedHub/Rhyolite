@@ -56,12 +56,12 @@ public static class Installation {
         if (host == null) return;
         var keep = (host.Children.FirstOrDefault() as DockPanel)?.Children.OfType<ScrollViewer>().FirstOrDefault()?.Offset;
         var head = U.Row(10, U.T("Installation", 18, bold: true),
-            Launched.Seg([("install", "Roblox", "Install Roblox and Roblox Studio"), ("executors", "Executors", "Executors and what they support (from WEAO)"), ("accounts", "Accounts", "Sign in to accounts once, then start Roblox as any of them")], tab, v => { tab = v; Draw(); }),
+            Launched.Seg([("install", "Roblox", "Install Roblox and Roblox Studio"), ("executors", "Executors", "Executors and what they support (from WEAO)")], tab, v => { tab = v; Draw(); }),
             new Panel().Star(),
             U.Btn("Refresh", () => { loadedAt = default; Load(); }, height: 30, icon: "refresh-cw"));
         head.Margin = new Thickness(0, 0, 0, 12);
         var body = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 8, 20) };
-        if (tab == "executors") Executors(body); else if (tab == "accounts") AccountsTab.Fill(body, Draw); else Installs(body);
+        if (tab == "executors") Executors(body); else Installs(body);
         var scroll = U.Scroll(body);
         var dock = new DockPanel(); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head); dock.Children.Add(scroll);
         host.Children.Clear(); host.Children.Add(dock);

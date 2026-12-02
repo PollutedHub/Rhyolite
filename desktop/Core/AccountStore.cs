@@ -18,6 +18,15 @@ public sealed class SavedAccount {
     public string Secret { get; set; } = "";
     public DateTime Added { get; set; }
     public DateTime LastUsed { get; set; }
+    public string Group { get; set; } = "";
+    /// Roblox ended this login (cookie expired): the account has to be signed in again
+    public bool Expired { get; set; }
+}
+
+/// Why starting Roblox as an account failed. The code is shown with the message.
+public sealed class AccountException(string code, string message) : Exception(message) {
+    public string Code { get; } = code;
+    public bool Expired => Code == "E401";
 }
 
 /// Saved accounts for the launcher (launcher_accounts.json in Rhyolite's own folder).
@@ -32,7 +41,7 @@ public static class AccountStore {
                 try { list = JsonSerializer.Deserialize<List<SavedAccount>>(File.ReadAllText(FilePath)); } catch { }
                 list ??= new();
             }
-            return list.OrderByDescending(a => a.LastUsed > a.Added ? a.LastUsed : a.Added).ToList();
+            return list.OrderBy(a => a.Added).ToList();
         }
     }
     static void Save() { try { File.WriteAllText(FilePath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
@@ -43,12 +52,14 @@ public static class AccountStore {
             All();
             var a = list!.FirstOrDefault(x => x.UserId == id);
             if (a == null) { a = new SavedAccount { UserId = id, Added = DateTime.UtcNow }; list!.Add(a); }
-            a.Name = name; a.Display = display; a.Secret = Vault.Protect(cookie);
+            a.Name = name; a.Display = display; a.Secret = Vault.Protect(cookie); a.Expired = false;
             Save(); return a;
         }
     }
     public static void Remove(long id) { lock (mu) { All(); list!.RemoveAll(x => x.UserId == id); Save(); } }
     public static void Used(long id) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null) { a.LastUsed = DateTime.UtcNow; Save(); } } }
+    public static void SetGroup(long id, string group) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null) { a.Group = group; Save(); } } }
+    public static void SetExpired(long id, bool expired) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null && a.Expired != expired) { a.Expired = expired; Save(); } } }
     public static string? Cookie(SavedAccount a) => Vault.Unprotect(a.Secret);
 }
 
@@ -120,14 +131,17 @@ public static class AccountLauncher {
     }
 
     /// who a login belongs to; null when Roblox doesn't accept it
-    public static async Task<(long id, string name, string display)?> Who(string cookie, CancellationToken ct = default) {
-        if (cookie.Length < 20) return null;
+    public static async Task<(long id, string name, string display)?> Who(string cookie, CancellationToken ct = default) => (await Check(cookie, ct)).who;
+
+    /// status: 200 fine, 401 Roblox ended the login, 0 couldn't ask, anything else is Roblox's answer
+    public static async Task<(int status, (long id, string name, string display)? who)> Check(string cookie, CancellationToken ct = default) {
+        if (cookie.Length < 20) return (401, null);
         try {
             using var res = await Api.SendAsync(Req(HttpMethod.Get, "https://users.roblox.com/v1/users/authenticated", cookie), ct);
-            if (!res.IsSuccessStatusCode) return null;
+            if (!res.IsSuccessStatusCode) return ((int)res.StatusCode, null);
             var b = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
-            long id = b.Long("id"); return id == 0 ? null : (id, b.Str("name"), b.Str("displayName"));
-        } catch { return null; }
+            long id = b.Long("id"); return id == 0 ? (401, null) : (200, (id, b.Str("name"), b.Str("displayName")));
+        } catch { return (0, null); }
     }
 
     /// Saves an account from a cookie that was pasted in
@@ -216,28 +230,54 @@ public static class AccountLauncher {
     }
 
     /* ---------- start Roblox as a saved account ---------- */
-    /// Starts Roblox in `place` signed in as this account
+    static Mutex? singleton;
+    /// Roblox only lets one copy run because of a named mutex. Holding it here lets several accounts run at once (Windows).
+    static void AllowMultiple() {
+        if (!OperatingSystem.IsWindows() || singleton != null) return;
+        try { singleton = new Mutex(true, "ROBLOX_singletonMutex"); } catch { }
+    }
+
+    /// Starts Roblox signed in as this account: in `place`, or at Roblox's main menu when place is 0.
+    /// Throws AccountException (E401 = the login expired and the account has to be signed in again).
     public static async Task Start(SavedAccount acc, long place, string job = "") {
-        if (place == 0) throw new Exception("Enter a place ID first");
-        var cookie = AccountStore.Cookie(acc) ?? throw new Exception("Couldn't read this account's saved login, add it again");
-        if (await Who(cookie) == null) throw new Exception("Roblox ended this login (signed out or password changed), add the account again");
+        var cookie = AccountStore.Cookie(acc) ?? throw new AccountException("E401", "Couldn't read this account's saved login");
+        var (st, who) = await Check(cookie);
+        if (who == null) {
+            if (st == 401) { AccountStore.SetExpired(acc.UserId, true); throw new AccountException("E401", "Login expired"); }
+            throw new AccountException(st == 429 ? "E429" : "E503", st == 429 ? "Roblox says too many tries, wait a minute" : "Couldn't reach Roblox");
+        }
+        AccountStore.SetExpired(acc.UserId, false);
         // the ticket needs a CSRF token: Roblox hands one out with its first refusal
         string csrf;
-        using (var first = await Api.SendAsync(Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie)))
-            csrf = first.Headers.TryGetValues("x-csrf-token", out var v) ? v.First() : throw new Exception("Roblox didn't answer the sign-in request");
+        using (var first = await Api.SendAsync(Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie))) {
+            if ((int)first.StatusCode == 401) { AccountStore.SetExpired(acc.UserId, true); throw new AccountException("E401", "Login expired"); }
+            csrf = first.Headers.TryGetValues("x-csrf-token", out var v) ? v.First() : throw new AccountException("E403", "Roblox didn't answer the sign-in request");
+        }
         var req = Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie);
         req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
-        req.Headers.TryAddWithoutValidation("Referer", "https://www.roblox.com/games/" + place);
+        req.Headers.TryAddWithoutValidation("Referer", place != 0 ? "https://www.roblox.com/games/" + place : "https://www.roblox.com/home");
         req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
         string ticket;
-        using (var res = await Api.SendAsync(req))
-            ticket = res.Headers.TryGetValues("rbx-authentication-ticket", out var t) ? t.First() : throw new Exception("Roblox wouldn't give a sign-in ticket (" + (int)res.StatusCode + ")");
+        using (var res = await Api.SendAsync(req)) {
+            if (!res.Headers.TryGetValues("rbx-authentication-ticket", out var t)) {
+                int c = (int)res.StatusCode;
+                if (c == 401) { AccountStore.SetExpired(acc.UserId, true); throw new AccountException("E401", "Login expired"); }
+                throw new AccountException(c == 429 ? "E429" : "E403", c == 429 ? "Roblox says too many tries, wait a minute" : "Roblox wouldn't give a sign-in ticket (" + c + ")");
+            }
+            ticket = t.First();
+        }
 
         long tracker = Random.Shared.NextInt64(100000000000, 130000000000);
-        var launcher = "https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame" + (job != "" ? "Job&gameId=" + Uri.EscapeDataString(job) : "") +
-            $"&browserTrackerId={tracker}&placeId={place}&isPlayTogetherGame=false&joinAttemptId={Guid.NewGuid()}&joinAttemptOrigin=PlayButton";
-        var uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}+placelauncherurl:{Uri.EscapeDataString(launcher)}+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
+        string uri;
+        var common = $"+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
+        if (place == 0) uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}" + common;
+        else {
+            var launcher = "https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame" + (job != "" ? "Job&gameId=" + Uri.EscapeDataString(job) : "") +
+                $"&browserTrackerId={tracker}&placeId={place}&isPlayTogetherGame=false&joinAttemptId={Guid.NewGuid()}&joinAttemptOrigin=PlayButton";
+            uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}+placelauncherurl:{Uri.EscapeDataString(launcher)}" + common;
+        }
 
+        AllowMultiple();
         Launch.Apply();
         ProcessStartInfo psi;
         if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(uri) { UseShellExecute = true };

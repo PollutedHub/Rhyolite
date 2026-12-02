@@ -66,6 +66,7 @@ public sealed class MainWindow : Window {
             case "robloxes": return ("Managing Instances", "");
             case "builder": return ("Building a UI", U.Clean(Builder.Activity()));
             case "install": return (Installation.Activity(), "");
+            case "accounts": return (AccountsPage.Activity(), "");
         }
         if (S.View == "loader" || !HasUI) return ("Using Rhyolite", "");
         if (S.Mode == "mirror" && S.Mirror != null) return ("Using Rhyolite", U.Clean(S.Mirror.Title));
@@ -162,7 +163,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -305,6 +306,7 @@ public sealed class MainWindow : Window {
             }
         }
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("users", "Accounts", S.View == "accounts", () => { S.View = "accounts"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
         title.Text = uiTitle != "" ? uiTitle : "RhyoliteLoader";
@@ -335,6 +337,7 @@ public sealed class MainWindow : Window {
             "robloxes" => Placeholder("Instances", "layout-grid", "Docking Roblox windows into the app works on Windows."),
             "builder" => Builder.Render(),
             "install" => Installation.Render(),
+            "accounts" => AccountsPage.Render(),
             "editor" => Editor.Render(),
             "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),

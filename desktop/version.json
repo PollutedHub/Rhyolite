@@ -1,10 +1,10 @@
 {
-  "version": "2.0.13",
-  "notes": "Account launcher: Installation > Accounts. Sign in once, save accounts, start Roblox as any of them",
+  "version": "2.0.14",
+  "notes": "Accounts is now its own tab: groups, pick a game or main menu, launch several accounts at once, expired-login alerts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/237d34fda22a3cf9b4bb4e12ec307d53e2eb313c/desktop/dist/u-caa4c738f52b-RhyoliteLoader.exe", "sha256": "caa4c738f52b0cc7e738c79a56f43d1b9e3cb998841119ebe5e73b361890ab3c", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/237d34fda22a3cf9b4bb4e12ec307d53e2eb313c/desktop/dist/u-c3268c9357fb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c3268c9357fb15c13516a3559256d0881863c55bacc4a82b0d4b439edec71efe", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/237d34fda22a3cf9b4bb4e12ec307d53e2eb313c/desktop/dist/u-805851489961-RhyoliteLoader-macOS-Intel.zip", "sha256": "80585148996135962aaedf3c210c0cd1684026672c880be5a3b0f0d2a6a1afac", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ef292bf25452-RhyoliteLoader.exe", "sha256": "ef292bf25452cb4c98bc1707ecf43f1f6ec392e8a3406f5e540145b1489dda9a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-257bdc0681a0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "257bdc0681a0ced5d104522da4bed30ab5ac65145865e5094bf36632c6f920f9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fc35029ebf94-RhyoliteLoader-macOS-Intel.zip", "sha256": "fc35029ebf945c46f72a2d42b317c7c41901139193088725133a06657a0ed2da", "kind": "zip" }
   }
 }

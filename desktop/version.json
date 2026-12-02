@@ -1,10 +1,10 @@
 {
-  "version": "2.0.17",
-  "notes": "Per-process GPU % in Launched/Instances, a GPU preference (power saving / high performance) in Game settings, and a fixed taskbar/Task Manager icon",
+  "version": "2.0.18",
+  "notes": "Fix GPU% stuck at 0 (PDH query wasn't retrying after a setup failure); Accounts settings: Recover/Unlock window size are now clearly Windows-only rather than silent on Mac",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9160529e8b3d13f3d4f43691ed6ea0d7043cde7/desktop/dist/u-bd3549ea4ffa-RhyoliteLoader.exe", "sha256": "bd3549ea4ffa0f9cfb76d27a7582dd508974b76a7f1134cbec4a249fbe49e57d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9160529e8b3d13f3d4f43691ed6ea0d7043cde7/desktop/dist/u-edfcc99eeec8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "edfcc99eeec824a327ea744118fb57ef850046004ca9498e59a6587c647b7ddd", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9160529e8b3d13f3d4f43691ed6ea0d7043cde7/desktop/dist/u-cf7e8adb4663-RhyoliteLoader-macOS-Intel.zip", "sha256": "cf7e8adb46636a6030709d7122d1a3f4d1ccd6b29255a7edf3a611f979035ccd", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6955f5f1aa74-RhyoliteLoader.exe", "sha256": "6955f5f1aa7439487d612fbfef826e445391c227ea9b27eb1b2b3b447cb4f69b", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4e8fe204c422-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4e8fe204c422101f655aad563515144638b189600263b3bb19d8f536e97130ad", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6f3512e95c96-RhyoliteLoader-macOS-Intel.zip", "sha256": "6f3512e95c964a6f6286f407970d475f22554bc6557320d056f61cc697825687", "kind": "zip" }
   }
 }

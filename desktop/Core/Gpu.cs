@@ -10,22 +10,30 @@ public static class Gpu {
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhAddEnglishCounter(IntPtr query, string path, IntPtr userData, out IntPtr counter);
     [DllImport("pdh.dll")] static extern int PdhCollectQueryData(IntPtr query);
     [DllImport("pdh.dll")] static extern int PdhGetFormattedCounterArray(IntPtr counter, int format, ref int size, ref int count, [Out] byte[] buf);
+    [DllImport("pdh.dll")] static extern int PdhCloseQuery(IntPtr query);
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct ItemDouble { public IntPtr Name; public int Status; public double V; }
 
     static IntPtr query = IntPtr.Zero, counter = IntPtr.Zero;
     static readonly object mu = new();
     static Dictionary<uint, double> last = new();
-    static DateTime sampledAt;
+    static DateTime sampledAt, retryAt;
+    public static int LastError { get; private set; } // for diagnosing a stuck-at-0% report
 
+    /// On any failure this must leave `query` back at Zero, or Sample() would see "already set up"
+    /// forever and never retry - which is exactly how this was stuck reporting 0% before this fix.
     static bool Init() {
         if (query != IntPtr.Zero) return true;
         if (!OperatingSystem.IsWindows()) return false;
+        if (DateTime.UtcNow < retryAt) return false; // don't hammer PDH if it's genuinely unavailable
+        var q = IntPtr.Zero;
         try {
-            if (PdhOpenQuery(null, IntPtr.Zero, out query) != 0) return false;
-            if (PdhAddEnglishCounter(query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out counter) != 0) return false;
-            PdhCollectQueryData(query); // the first sample is always 0; it just primes the counter
-            return true;
-        } catch { query = IntPtr.Zero; return false; }
+            int r = PdhOpenQuery(null, IntPtr.Zero, out q);
+            if (r != 0) { LastError = r; retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
+            r = PdhAddEnglishCounter(q, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out counter);
+            if (r != 0) { LastError = r; PdhCloseQuery(q); retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
+            PdhCollectQueryData(q); // the first sample is always 0; it just primes the counter
+            query = q; LastError = 0; return true;
+        } catch (Exception e) { LastError = e.HResult; try { if (q != IntPtr.Zero) PdhCloseQuery(q); } catch { } retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
     }
 
     /// pid_12345_luid... -> 12345
@@ -41,12 +49,19 @@ public static class Gpu {
             sampledAt = DateTime.UtcNow;
             if (!Init()) return;
             try {
-                if (PdhCollectQueryData(query) != 0) return;
+                int cr = PdhCollectQueryData(query);
+                if (cr != 0) {
+                    LastError = cr;
+                    // the query handle itself has gone bad (not just "no instances right now"): drop it so Init() rebuilds it
+                    if (unchecked((uint)cr) is 0xC0000BB8 or 0xC0000BBB) { try { PdhCloseQuery(query); } catch { } query = IntPtr.Zero; }
+                    return;
+                }
                 int size = 0, count = 0;
                 int r = PdhGetFormattedCounterArray(counter, PDH_FMT_DOUBLE, ref size, ref count, Array.Empty<byte>());
-                if (r != PDH_MORE_DATA && r != 0) return;
+                if (r != PDH_MORE_DATA && r != 0) { LastError = r; return; }
                 var buf = new byte[size];
                 if (PdhGetFormattedCounterArray(counter, PDH_FMT_DOUBLE, ref size, ref count, buf) != 0) return;
+                LastError = 0;
                 var byPid = new Dictionary<uint, double>();
                 int itemSize = Marshal.SizeOf<ItemDouble>();
                 unsafe {

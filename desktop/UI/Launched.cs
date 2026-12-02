@@ -142,7 +142,11 @@ public static class Launched {
         var stats = new Grid { ColumnDefinitions = new ColumnDefinitions(showGpu ? "*,*,*,*" : "*,*,*") };
         var s1 = Stat("clock", "Uptime", upV, clr); var s2 = Stat("memory-stick", "RAM", ramV); var s3 = Stat("cpu", "CPU", cpuV);
         Grid.SetColumn(s2, 1); Grid.SetColumn(s3, 2); stats.Children.Add(s1); stats.Children.Add(s2); stats.Children.Add(s3);
-        if (showGpu) { var s4 = Stat("gauge", "GPU", gpuV); s4.Tip("Added up across this Roblox's render/copy/video engines. Windows' own GPU figures, same source as Task Manager"); Grid.SetColumn(s4, 3); stats.Children.Add(s4); }
+        if (showGpu) {
+            var s4 = Stat("gauge", "GPU", gpuV);
+            s4.Tip(Gpu.LastError == 0 ? "Added up across this Roblox's render/copy/video engines. Windows' own GPU figures, same source as Task Manager" : $"Couldn't read Windows' GPU counters (error 0x{Gpu.LastError:X8}). Showing 0% until that clears");
+            Grid.SetColumn(s4, 3); stats.Children.Add(s4);
+        }
         col.Children.Add(stats);
         var (auto, autoNote) = AutoBox(p);
         col.Children.Add(auto);

@@ -39,6 +39,7 @@ public class App : Application {
                 d.MainWindow = new Window { Title = "RhyoliteLoader", Width = 420, Height = 140, Content = new TextBlock { Text = "RhyoliteLoader is already running.", Margin = new Thickness(20) } };
             } else {
                 Core.Manager.Start();
+                Core.Lan.StartFromSaved();
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => Core.Server.Stop();
             }

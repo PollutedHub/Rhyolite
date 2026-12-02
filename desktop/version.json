@@ -1,10 +1,10 @@
 {
-  "version": "2.0.16",
-  "notes": "Executors: search, full-width grid, hide Detected tag; Update button for old Roblox; Unlock window size drags freely",
+  "version": "2.0.17",
+  "notes": "Per-process GPU % in Launched/Instances, a GPU preference (power saving / high performance) in Game settings, and a fixed taskbar/Task Manager icon",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f2be5bda10228788352db8d2ea3bb8df0e7cbb69/desktop/dist/u-4af83d094d32-RhyoliteLoader.exe", "sha256": "4af83d094d32d290a628e4add2482de22e7110284546d770fa87a7e922a139d4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f2be5bda10228788352db8d2ea3bb8df0e7cbb69/desktop/dist/u-2b47a4acf285-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2b47a4acf285626122343d55608bbdd118b41368b09b55a884055bb49c307708", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f2be5bda10228788352db8d2ea3bb8df0e7cbb69/desktop/dist/u-55ff2687fbf6-RhyoliteLoader-macOS-Intel.zip", "sha256": "55ff2687fbf6762975f072e78519fe68ae964e26d7d1f701fc456bceb8cebfaf", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bd3549ea4ffa-RhyoliteLoader.exe", "sha256": "bd3549ea4ffa0f9cfb76d27a7582dd508974b76a7f1134cbec4a249fbe49e57d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-edfcc99eeec8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "edfcc99eeec824a327ea744118fb57ef850046004ca9498e59a6587c647b7ddd", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cf7e8adb4663-RhyoliteLoader-macOS-Intel.zip", "sha256": "cf7e8adb46636a6030709d7122d1a3f4d1ccd6b29255a7edf3a611f979035ccd", "kind": "zip" }
   }
 }

@@ -42,6 +42,7 @@ public static class Manager {
                 if (samples.TryGetValue(r.Pid, out var s) && r.CpuTime >= s.cpu && now > s.at)
                     p.Cpu = (r.CpuTime - s.cpu) / 1e7 / ((now - s.at) / 1000.0) / Environment.ProcessorCount * 100;
                 samples[r.Pid] = (r.CpuTime, now);
+                if (OperatingSystem.IsWindows()) p.Gpu = Gpu.For(r.Pid);
                 if (limits.TryGetValue(r.Pid, out var l)) {
                     p.RamLimit = l.req.Ram; p.CpuLimit = l.req.Cpu; p.Note = l.note; p.CpuMode = l.req.Mode; p.Cores = l.req.Cores; p.Priority = l.req.Priority;
                 }

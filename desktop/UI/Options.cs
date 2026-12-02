@@ -64,6 +64,12 @@ public static class Options {
                 if (installs.Count > 0) c.Tip("Found: " + string.Join(", ", installs));
                 box.Children.Add(c);
             }
+            if (OperatingSystem.IsWindows()) {
+                box.Children.Add(U.T("Graphics card", 13, .8).Margin(0, 10, 0, 0));
+                var gc = Cards([("", "System default", "Windows decides"), ("power", "Power saving", "Prefers the integrated GPU: lower usage, longer battery"), ("perf", "High performance", "Prefers the discrete GPU")], st.GpuPref, v => { st.GpuPref = v; Save(); Draw(); });
+                gc.Tip("The same per-app setting as Windows Settings > Display > Graphics. It'll show up there too.");
+                box.Children.Add(gc);
+            }
             box.Children.Add(SwitchRow("Launch in fullscreen", "", st.Fullscreen, v => { st.Fullscreen = v; Save(); }));
             if (S.F("exclusive")) box.Children.Add(SwitchRow("Exclusive fullscreen with Alt+Enter", "", st.Exclusive, v => { st.Exclusive = v; Save(); }));
             box.Children.Add(H("Graphics")); box.Children.Add(U.T("Set when Roblox starts, no executor needed", 12, .5));

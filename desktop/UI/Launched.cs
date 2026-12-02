@@ -20,6 +20,7 @@ public static class Launched {
 
     public static string FmtUp(long ms) { var s = Math.Max(0, ms / 1000); long h = s / 3600, m = s % 3600 / 60; return h > 0 ? $"{h}h {m}m" : $"{m}m {s % 60}s"; }
     public static string FmtRam(ulong b) => b >= 1UL << 30 ? $"{b / (double)(1UL << 30):0.0} GB" : $"{Math.Round(b / (double)(1 << 20))} MB";
+    public static string FmtGpu(double v) => $"{Math.Min(100, v):0.0}%";
 
     /// runs `work` off the window's thread, then `done` back on it
     public static void Bg<T>(Func<T> work, Action<T> done, Action<Exception>? fail = null) =>
@@ -119,7 +120,7 @@ public static class Launched {
         col.Children.Add(head);
         if (p.Headless) { var b = U.Box(U.T("Headless · hidden, nothing drawn, low power", 12, fg: "Acc"), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b); }
         // stats
-        TextBlock upV = U.T(FmtUp(Now - p.Started), 15, bold: true), ramV = U.T(FmtRam(p.Ram), 15, bold: true), cpuV = U.T($"{p.Cpu:0.0}%", 15, bold: true);
+        TextBlock upV = U.T(FmtUp(Now - p.Started), 15, bold: true), ramV = U.T(FmtRam(p.Ram), 15, bold: true), cpuV = U.T($"{p.Cpu:0.0}%", 15, bold: true), gpuV = U.T(FmtGpu(p.Gpu), 15, bold: true);
         Control Stat(string icon, string label, TextBlock v, Control? extra = null) {
             var l = U.H(5, Icons.Make(icon, 13, "Font"), U.T(label, 11)); l.Opacity = .5;
             var s = U.V(2, l, v); if (extra != null) s.Children.Add(extra); return s;
@@ -137,9 +138,11 @@ public static class Launched {
             });
             clr = cb;
         }
-        var stats = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*") };
+        bool showGpu = OperatingSystem.IsWindows();
+        var stats = new Grid { ColumnDefinitions = new ColumnDefinitions(showGpu ? "*,*,*,*" : "*,*,*") };
         var s1 = Stat("clock", "Uptime", upV, clr); var s2 = Stat("memory-stick", "RAM", ramV); var s3 = Stat("cpu", "CPU", cpuV);
         Grid.SetColumn(s2, 1); Grid.SetColumn(s3, 2); stats.Children.Add(s1); stats.Children.Add(s2); stats.Children.Add(s3);
+        if (showGpu) { var s4 = Stat("gauge", "GPU", gpuV); s4.Tip("Added up across this Roblox's render/copy/video engines. Windows' own GPU figures, same source as Task Manager"); Grid.SetColumn(s4, 3); stats.Children.Add(s4); }
         col.Children.Add(stats);
         var (auto, autoNote) = AutoBox(p);
         col.Children.Add(auto);
@@ -160,7 +163,7 @@ public static class Launched {
         panelHolder.Content = panel; panelHolder.IsVisible = OpenLimit == p.Pid;
         col.Children.Add(panelHolder);
         var card = U.Box(col, "Main", "Out", 14, 14);
-        void Update(Proc q) { upV.Text = FmtUp(Now - q.Started); ramV.Text = FmtRam(q.Ram); cpuV.Text = $"{q.Cpu:0.0}%"; autoNote.Text = q.AutoNote; updAuto(q); }
+        void Update(Proc q) { upV.Text = FmtUp(Now - q.Started); ramV.Text = FmtRam(q.Ram); cpuV.Text = $"{q.Cpu:0.0}%"; gpuV.Text = FmtGpu(q.Gpu); autoNote.Text = q.AutoNote; updAuto(q); }
         return (card, Update);
     }
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

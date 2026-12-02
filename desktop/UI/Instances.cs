@@ -175,7 +175,7 @@ public static class Instances {
             nm.Text = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Finding account…");
             sub.Text = string.Join(" · ", new[] { q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
             st.Text = q.Headless ? "Headless" : q.Focused ? "Active" : "Idle"; st.Fg(q.Focused ? "Acc" : "Font"); stBox.Edge(q.Focused ? "Acc" : "Out");
-            l1.Text = string.Join(" · ", new[] { q.Fps > 0 ? q.Fps + " FPS" : "", $"{q.Cpu:0.0}% CPU" }.Where(x => x != ""));
+            l1.Text = string.Join(" · ", new[] { q.Fps > 0 ? q.Fps + " FPS" : "", $"{q.Cpu:0.0}% CPU", OperatingSystem.IsWindows() ? Launched.FmtGpu(q.Gpu) + " GPU" : "" }.Where(x => x != ""));
             l2.Text = Launched.FmtRam(q.Ram) + " · up " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - q.Started);
             tile.Edge(q.Focused ? "Acc" : "Out");
         }

@@ -7,6 +7,7 @@ public sealed class Proc {
     public long Started { get; set; }      // unix ms
     public ulong Ram { get; set; }         // bytes
     public double Cpu { get; set; }        // % of the whole PC
+    public double Gpu { get; set; }        // % of the GPU, summed across this process' engines
     public int RamLimit { get; set; }
     public int CpuLimit { get; set; }
     public string CpuMode { get; set; } = "";

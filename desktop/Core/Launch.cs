@@ -9,6 +9,7 @@ namespace Rhyolite.Core;
 /// launch.json (the same file the Go version used)
 public sealed class LaunchSettings {
     [JsonPropertyName("render")] public string Render { get; set; } = "auto";   // auto, d3d11, vulkan, opengl
+    [JsonPropertyName("gpu")] public string GpuPref { get; set; } = "";       // "" system default, "power" integrated/power-saving, "perf" discrete/high-performance
     [JsonPropertyName("fullscreen")] public bool Fullscreen { get; set; }
     [JsonPropertyName("exclusive")] public bool Exclusive { get; set; }         // Alt+Enter = exclusive fullscreen
     [JsonPropertyName("cover")] public bool Cover { get; set; }                 // RhyoliteLoader's loading screen
@@ -47,6 +48,7 @@ public static class Launch {
         try { s = JsonSerializer.Deserialize<LaunchSettings>(File.ReadAllText(SettingsPath)); } catch { }
         s ??= new LaunchSettings();
         if (s.Render is not ("d3d11" or "vulkan" or "opengl")) s.Render = "auto";
+        if (s.GpuPref is not ("power" or "perf")) s.GpuPref = "";
         if (!s.CoverSet) s.Cover = true; // the loading screen is on until it's switched off
         return s;
     }
@@ -191,8 +193,26 @@ public static class Launch {
             if (s.Fullscreen) Rewrite(d => FullscreenRe.IsMatch(d) ? FullscreenRe.Replace(d, "${1}true${3}") : null);
             if (s.NoTray && OperatingSystem.IsWindows()) Rewrite(d => TrayRe.IsMatch(d) ? TrayRe.Replace(d, "${1}false${2}") : null);
             WriteFramerate(s.Fps);
+            if (OperatingSystem.IsWindows()) foreach (var exe in files.Select(PlayerExeFor).Where(x => x != "").Distinct()) SetGpuPreference(exe, s.GpuPref);
             return installs;
         }
+    }
+
+    /// a ClientAppSettings.json path -> the RobloxPlayerBeta.exe that reads it
+    static string PlayerExeFor(string settingsPath) {
+        try { var exe = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(settingsPath))!, "RobloxPlayerBeta.exe"); return File.Exists(exe) ? exe : ""; } catch { return ""; }
+    }
+
+    /// The same per-app "Graphics preference" Windows Settings > Display > Graphics sets: a registry value
+    /// under the current user, keyed by the exe's full path. No admin needed, nothing hidden from the user -
+    /// it shows up in Windows' own Graphics settings page, next to anything set there by hand.
+    public static void SetGpuPreference(string exe, string pref) {
+        try {
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences");
+            if (pref == "power") k.SetValue(exe, "GpuPreference=1;");
+            else if (pref == "perf") k.SetValue(exe, "GpuPreference=2;");
+            else k.DeleteValue(exe, false);
+        } catch { }
     }
 
     static readonly Regex PlaceInText = new(@"(?:games/|placeId=|^)(\d{5,})");

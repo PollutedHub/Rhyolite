@@ -1,10 +1,10 @@
 {
-  "version": "2.0.12",
-  "notes": "Instance shortcuts under Instances (open one over the whole page), layout choice, smoother docking",
+  "version": "2.0.13",
+  "notes": "Account launcher: Installation > Accounts. Sign in once, save accounts, start Roblox as any of them",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0393da578454d4961bf38521b5fedf6aa4402dbb/desktop/dist/u-6f00b2c729fb-RhyoliteLoader.exe", "sha256": "6f00b2c729fb6daa6098733fcfca9b34e3da3279900f47ed219f048812d6a6c4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0393da578454d4961bf38521b5fedf6aa4402dbb/desktop/dist/u-7111535cde77-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7111535cde77ef5d06f55b8f7c3e0ed61e91b2fe66be93a42669b9c0ec9f8d3f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0393da578454d4961bf38521b5fedf6aa4402dbb/desktop/dist/u-1f43190be874-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f43190be874fe4985a495e7291c053ea4c3471c97e6a5dc91215306febb6e27", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-caa4c738f52b-RhyoliteLoader.exe", "sha256": "caa4c738f52b0cc7e738c79a56f43d1b9e3cb998841119ebe5e73b361890ab3c", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c3268c9357fb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c3268c9357fb15c13516a3559256d0881863c55bacc4a82b0d4b439edec71efe", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-805851489961-RhyoliteLoader-macOS-Intel.zip", "sha256": "80585148996135962aaedf3c210c0cd1684026672c880be5a3b0f0d2a6a1afac", "kind": "zip" }
   }
 }

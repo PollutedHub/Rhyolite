@@ -1,10 +1,10 @@
 {
-  "version": "2.0.24",
-  "notes": "Mac: Roblox's own app no longer shows as an instance; OffLoad buttons, toggles and sliders work again",
+  "version": "2.0.25",
+  "notes": "OffLoad: see-through text boxes can be typed in",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ba98f28ae16d3edcff14f342b4d6052814c14a96/desktop/dist/u-92b38fe9a565-RhyoliteLoader.exe", "sha256": "92b38fe9a56561454e68434f2769cb103a66e55ea355f220c07a9edad782d7b3", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ba98f28ae16d3edcff14f342b4d6052814c14a96/desktop/dist/u-6a34b0c2232c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6a34b0c2232c42e1d3bae883c809416a7c09f0eacb08b3315863dd85fb88ace8", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ba98f28ae16d3edcff14f342b4d6052814c14a96/desktop/dist/u-0bccc1e5db13-RhyoliteLoader-macOS-Intel.zip", "sha256": "0bccc1e5db13e2f126fc048e23fbee670f6c84aada04a123a082048972936c73", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-48b861d6ba3c-RhyoliteLoader.exe", "sha256": "48b861d6ba3ce39575b820c90e34ba0c1379b483fe2e3b7e003a7bc607d9b9c1", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-aff1b354fd69-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "aff1b354fd6961cc36f3528cb2d2804d31525effeba1659413a60c16d407590d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6e7580f3a1ea-RhyoliteLoader-macOS-Intel.zip", "sha256": "6e7580f3a1eaebd4660cb76892acfdd38276bf83032725fa8ed8863f61e34b78", "kind": "zip" }
   }
 }

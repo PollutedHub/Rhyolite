@@ -1,10 +1,10 @@
 {
-  "version": "2.0.64",
-  "notes": "RhyoliteMcp: new Claude extension that connects reliably (install it again from Settings once)",
+  "version": "2.0.65",
+  "notes": "Fixed a crash while streaming Roblox to the phone. Errors in the window no longer close the app, and crashes are written to crash.log",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5bfeef3afc4c8b97fca586b65bea290aa26e5f5d/desktop/dist/u-8ee58b651d73-RhyoliteLoader.exe", "sha256": "8ee58b651d73409bece75a1f3100ca81837574147eb12006c68f0884c5a98666", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5bfeef3afc4c8b97fca586b65bea290aa26e5f5d/desktop/dist/u-0a94005a3cad-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0a94005a3cadfc976afe5ffd1cd30b4def79f149fc15eaf132a031085da5c9ed", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5bfeef3afc4c8b97fca586b65bea290aa26e5f5d/desktop/dist/u-1a40b68dbcd6-RhyoliteLoader-macOS-Intel.zip", "sha256": "1a40b68dbcd6d5f60ecbc2350b931f9f05a0e5ab4656b1eceb8280dd8c3a95f9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7ac68b904265-RhyoliteLoader.exe", "sha256": "7ac68b904265377064bd34507b4be928a3de04df6b03ab69e5d977a68196bf88", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c731427e6a87-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c731427e6a87d234e5fd624d95a438f8bb75eac96a7223f09383e00079fd7b99", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-57a116cddeb1-RhyoliteLoader-macOS-Intel.zip", "sha256": "57a116cddeb1ad92d90962b671d132a5855bba4eb93ba695c778a8ef37d82e90", "kind": "zip" }
   }
 }

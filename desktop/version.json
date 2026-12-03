@@ -1,10 +1,10 @@
 {
-  "version": "2.0.52",
-  "notes": "Phone app: joystick and jump button in the big view, launches show Starting… straight away and can't be double-pressed, a Launching notification",
+  "version": "2.0.53",
+  "notes": "The phone keeps streaming a Roblox that's behind other windows or not focused, and the taskbar no longer shows in the picture. Synthesiser bars on the phone move with the PC's sound. No more little caps over the Synthesiser bars",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/09cf1672258fe68830114bda34a1f6c05523c919/desktop/dist/u-4b604bca76cb-RhyoliteLoader.exe", "sha256": "4b604bca76cb15d5ccb36093e2414ef48ff353fdb41fdb0270f63995d0f422a5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/09cf1672258fe68830114bda34a1f6c05523c919/desktop/dist/u-0b2aaa3a04df-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0b2aaa3a04df977f175bc1f2ac82de2de8d21a67769b8ce39a32c521afe79e0d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/09cf1672258fe68830114bda34a1f6c05523c919/desktop/dist/u-0fcf2a163564-RhyoliteLoader-macOS-Intel.zip", "sha256": "0fcf2a163564321e071c97f71baf9ee5207d9d2e9b42f2db5927bf9f0ede1c93", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6a2cb3fd056c-RhyoliteLoader.exe", "sha256": "6a2cb3fd056cbcb0930e7121b94b61b784d05c92cafa58055609a0db0544e7a7", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a8a7bcc3c8e1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "a8a7bcc3c8e18c8a12a6ee776ca0a2076dfdf9921336bf38a25809895f01cd7d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-66b81d174efc-RhyoliteLoader-macOS-Intel.zip", "sha256": "66b81d174efc98332ff77d73e3fb0e403f974f7d859078e8e3cc334e21fa6e8e", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "Closing or updating the app leaves every Roblox running",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4441b0192171-RhyoliteLoader.exe", "sha256": "4441b01921712eb7a6bd0ee4b7ed10281575a62c4f55d0bb81dcc26918c22c19", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-885d78378318-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "885d7837831894bb677e4b4818d53e816899175501c7426d2b99a97b4fd4cb82", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b7b65d4d2214-RhyoliteLoader-macOS-Intel.zip", "sha256": "b7b65d4d221407d26c776354bd95cc47aef735659d54172f814a89cd84b6dff8", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54a62b6cebd04df0fa951ea79dfb5f1447578b65/desktop/dist/u-4441b0192171-RhyoliteLoader.exe", "sha256": "4441b01921712eb7a6bd0ee4b7ed10281575a62c4f55d0bb81dcc26918c22c19", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54a62b6cebd04df0fa951ea79dfb5f1447578b65/desktop/dist/u-885d78378318-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "885d7837831894bb677e4b4818d53e816899175501c7426d2b99a97b4fd4cb82", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54a62b6cebd04df0fa951ea79dfb5f1447578b65/desktop/dist/u-b7b65d4d2214-RhyoliteLoader-macOS-Intel.zip", "sha256": "b7b65d4d221407d26c776354bd95cc47aef735659d54172f814a89cd84b6dff8", "kind": "zip" }
   }
 }

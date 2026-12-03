@@ -336,8 +336,8 @@ public static class Options {
                         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + f + "\"") { UseShellExecute = true }); } catch { }
                     } catch (Exception e) { W.Toast(e.Message); }
                 }, primary: true, height: 32),
-                U.Btn("Add to Claude Desktop", () => {
-                    try { var f = Mcp.AddToClaudeDesktop(); W.Toast("Added. Fully quit Claude Desktop (from the tray icon too) and open it again"); }
+                U.Btn("Add to Claude Desktop (restarts it)", () => {
+                    try { var f = Mcp.AddToClaudeDesktop(); W.Toast("Added. Claude Desktop restarts with RhyoliteMcp (Settings > Desktop app > Local MCP servers)"); }
                     catch (Exception e) { W.Toast(e.Message); }
                 }, height: 32),
                 U.Btn("Copy config", () => {

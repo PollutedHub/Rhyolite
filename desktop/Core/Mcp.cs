@@ -148,6 +148,30 @@ public static class Mcp {
     /// adds RhyoliteMcp to Claude Desktop's settings, in every copy of them (it shows up after Claude Desktop is
     /// fully quit and opened again). Returns the files changed.
     public static List<string> AddToClaudeDesktop() {
+        // Claude Desktop writes its settings back when it quits, over anything changed while it ran: so it's closed
+        // first (straight away, so it doesn't save over this), the settings changed, then it's opened again
+        var running = Process.GetProcessesByName("Claude").Concat(Process.GetProcessesByName("claude")).Where(p => { try { var f = p.MainModule?.FileName ?? ""; return f.Contains("AnthropicClaude", StringComparison.OrdinalIgnoreCase) || f.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) || f.Contains("Claude.app", StringComparison.OrdinalIgnoreCase); } catch { return false; } }).ToList(); // the desktop app only, never Claude Code
+        string? relaunch = null;
+        foreach (var p in running) { try { relaunch ??= p.MainModule?.FileName; } catch { } try { p.Kill(true); } catch { } }
+        foreach (var p in running) try { p.WaitForExit(5000); } catch { }
+        try { return Write(); }
+        finally {
+            if (relaunch != null) try { Process.Start(new ProcessStartInfo(relaunch) { UseShellExecute = true }); } catch { }
+            AddToClaudeCode();
+        }
+    }
+    /// Claude Code (and the Desktop app's Code tab) keeps its own list in ~/.claude.json
+    static void AddToClaudeCode() {
+        try {
+            var file = Path.Combine(Paths.Home, ".claude.json");
+            if (!File.Exists(file) && !Directory.Exists(Path.Combine(Paths.Home, ".claude"))) return;
+            JsonObject cfg = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? new() : new();
+            if (cfg["mcpServers"] is not JsonObject servers) cfg["mcpServers"] = servers = new JsonObject();
+            servers[Name] = new JsonObject { ["type"] = "stdio", ["command"] = Exe, ["args"] = new JsonArray("--mcp"), ["env"] = new JsonObject() };
+            File.WriteAllText(file, cfg.ToJsonString());
+        } catch { }
+    }
+    static List<string> Write() {
         var dirs = ClaudeDirs();
         var existing = dirs.Where(d => Directory.Exists(d) || File.Exists(Path.Combine(d, "claude_desktop_config.json"))).ToList();
         if (existing.Count == 0) existing.Add(dirs[0]);

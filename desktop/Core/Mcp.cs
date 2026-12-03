@@ -155,11 +155,26 @@ public static class Mcp {
         foreach (var p in running) { try { relaunch ??= p.MainModule?.FileName; } catch { } try { p.Kill(true); } catch { } }
         var killed = running.Count;
         foreach (var p in running) try { p.WaitForExit(5000); } catch { }
-        try { var r = Write(); LastSetup = $"Claude Desktop closed: {killed} process(es) · reopened: {relaunch ?? "no"}\n" + LastSetup; return r; }
+        try { var r = Write(); LastSetup = $"Claude Desktop closed: {killed} process(es) · reopened: {relaunch ?? "no"}\n" + LastSetup + "\n" + AddToClaudeSettings(); return r; }
         finally {
             if (relaunch != null) try { Process.Start(new ProcessStartInfo(relaunch) { UseShellExecute = true }); } catch { }
             AddToClaudeCode();
         }
+    }
+    /// the Desktop app's "Local MCP servers" (what Cowork and Code sessions use) come from ~/.claude/settings.json's
+    /// mcpServers (where Roblox Studio puts its own); kept with everything else in that file, and backed up first
+    static string AddToClaudeSettings() {
+        try {
+            var dir = Path.Combine(Paths.Home, ".claude");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "settings.json");
+            JsonObject cfg = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? new() : new();
+            if (File.Exists(file)) File.Copy(file, file + ".rhyolite-backup", true);
+            if (cfg["mcpServers"] is not JsonObject servers) cfg["mcpServers"] = servers = new JsonObject();
+            servers[Name] = new JsonObject { ["type"] = "stdio", ["command"] = Exe, ["args"] = new JsonArray("--mcp") };
+            File.WriteAllText(file, Pretty(cfg));
+            return "wrote: " + file;
+        } catch (Exception e) { return "couldn't write ~/.claude/settings.json: " + e.Message; }
     }
     /// Claude Code (and the Desktop app's Code tab) keeps its own list in ~/.claude.json
     static void AddToClaudeCode() {

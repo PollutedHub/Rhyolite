@@ -1,10 +1,10 @@
 {
-  "version": "2.0.51",
-  "notes": "Phones get notifications: Roblox started / closed, recovered, alerts. Mirroring to the phone is much smoother (copies the window straight off the screen when nothing covers it, adapts to the Wi-Fi)",
+  "version": "2.0.52",
+  "notes": "Phone app: joystick and jump button in the big view, launches show Starting… straight away and can't be double-pressed, a Launching notification",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a0cd1b6ef4490589ea8784f8727c0bcef2e52c6/desktop/dist/u-7836879ec1ef-RhyoliteLoader.exe", "sha256": "7836879ec1ef38e9a627c0eaaac5b0fd32524e536dd6aaef0e20ade79fe4bc91", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a0cd1b6ef4490589ea8784f8727c0bcef2e52c6/desktop/dist/u-1a3f02da3ce5-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "1a3f02da3ce591e4983748370af0df2e96def81937148bad2cd9ca27d705787f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a0cd1b6ef4490589ea8784f8727c0bcef2e52c6/desktop/dist/u-68ed6e4dc56d-RhyoliteLoader-macOS-Intel.zip", "sha256": "68ed6e4dc56d08280402299f1fb063d2e0ad5a4f8ac97f2c314a07b8a9dfd5c4", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4b604bca76cb-RhyoliteLoader.exe", "sha256": "4b604bca76cb15d5ccb36093e2414ef48ff353fdb41fdb0270f63995d0f422a5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0b2aaa3a04df-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0b2aaa3a04df977f175bc1f2ac82de2de8d21a67769b8ce39a32c521afe79e0d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0fcf2a163564-RhyoliteLoader-macOS-Intel.zip", "sha256": "0fcf2a163564321e071c97f71baf9ee5207d9d2e9b42f2db5927bf9f0ede1c93", "kind": "zip" }
   }
 }

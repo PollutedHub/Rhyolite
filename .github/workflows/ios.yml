@@ -12,13 +12,9 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: ios-release
-  cancel-in-progress: false
-
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 

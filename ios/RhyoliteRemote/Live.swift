@@ -213,7 +213,7 @@ enum LiveScreen {
         }
         let keyRow = FlowView(); keyRow.gap = 6; keys.forEach { keyRow.addSubview($0) }
         let stick = Joystick { k, down in send(down ? "keydown" : "keyup", 0, 0, 0, k) }
-        root.pad = Pad { k, down in send(down ? "keydown" : "keyup", 0, 0, 0, k) }
+        root.controller = Pad { k, down in send(down ? "keydown" : "keyup", 0, 0, 0, k) }
         let jump = JumpButton { down in send(down ? "keydown" : "keyup", 0, 0, 0, "Space") }
         let d = UserDefaults.standard
         root.pad = d.object(forKey: "livePad") as? Bool ?? true
@@ -231,7 +231,7 @@ enum LiveScreen {
             keysBtn?.layer.borderColor = (root.keysShown ? Th.acc : Th.out).cgColor; keysBtn?.alpha = root.keysShown ? 1 : 0.8; root.setNeedsLayout()
         }
         let title = Kit.text(name, 13, bold: true); title.flex = true
-        let top = Kit.row(6, [Kit.iconButton("x") { [weak root] in stick.release(); jump.release(); root?.pad?.stop(); close() }, title, padBtn, keysBtn, Kit.iconButton("keyboard", action: type)])
+        let top = Kit.row(6, [Kit.iconButton("x") { [weak root] in stick.release(); jump.release(); root?.controller?.stop(); close() }, title, padBtn, keysBtn, Kit.iconButton("keyboard", action: type)])
         let hint = Kit.text("Tap to click · drag to drag · hold to right-click · two fingers to scroll", 11, op: 0.5, wrap: true)
         root.top = top; root.view = view; root.keys = keyRow; root.hint = hint; root.stick = stick; root.jump = jump
         for v in [view, top, hint, keyRow, stick, jump] as [UIView] { root.addSubview(v) }
@@ -243,8 +243,8 @@ enum LiveScreen {
 /// upright, the bar sits above the picture and the keys below
 final class LiveRoot: UIView {
     var top: NV?, view: UIView?, keys: NV?, hint: NV?, stick: Joystick?, jump: JumpButton?
-    var pad: Pad?
-    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { pad?.stop() } }
+    var controller: Pad?
+    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { controller?.stop() } }
     var pad = true, keysShown = false
     override func layoutSubviews() {
         let safe = safeAreaInsets

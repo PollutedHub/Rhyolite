@@ -99,6 +99,7 @@ public static class Update {
             try { Process.Start(new ProcessStartInfo(fresh) { UseShellExecute = false, ArgumentList = { "--apply-update", exe, Environment.ProcessId.ToString() } }); }
             catch (Exception e) { Discard(exe); Set("failed", m, e.Message); return; }
             Set("restarting", m);
+            MultiRoblox.BeforeExit(); // (every Roblox stays open through the restart)
             await Task.Delay(400);
             Restart?.Invoke();
         } finally { busy.Release(); }

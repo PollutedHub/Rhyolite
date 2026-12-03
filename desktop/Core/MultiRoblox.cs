@@ -37,6 +37,13 @@ public static class MultiRoblox {
         Ensure();
         try { CloseInRoblox(); } catch { }
     }
+    /// the app is closing or restarting (an update): without the app holding it, a Roblox waiting for the
+    /// mutex would take it and close all the others. Their hold on it (and on the "close" event) is closed
+    /// first, so every Roblox keeps running
+    public static void BeforeExit() {
+        if (!OperatingSystem.IsWindows() || !Held) return;
+        try { CloseInRoblox(); } catch { }
+    }
     /// Multi Roblox turned off: let it go (the next Roblox takes it again)
     public static void Release() {
         lock (mu) { if (holder == null || !held) return; answered!.Reset(); wantRelease = true; ask!.Set(); }

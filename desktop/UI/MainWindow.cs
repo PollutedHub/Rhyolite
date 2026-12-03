@@ -41,6 +41,19 @@ public sealed class MainWindow : Window {
         if (!Paths.IsLinux) { ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48; }
         Build();
         Content = root;
+        // Windows: maximized, this window (it draws its own title bar) reaches past the screen's usable area,
+        // under the taskbar; the page is kept inside the usable area
+        if (Paths.IsWindows) {
+            void FitScreen() {
+                if (WindowState != WindowState.Maximized || Screens.ScreenFromWindow(this) is not { } sc) { root.Margin = default; return; }
+                var wa = sc.WorkingArea; double k = RenderScaling; var pos = Position;
+                double w = Bounds.Width * k, h = Bounds.Height * k;
+                root.Margin = new Thickness(Math.Max(0, wa.X - pos.X) / k, Math.Max(0, wa.Y - pos.Y) / k,
+                    Math.Max(0, pos.X + w - wa.Right) / k, Math.Max(0, pos.Y + h - wa.Bottom) / k);
+            }
+            PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty || e.Property == ClientSizeProperty) FitScreen(); };
+            PositionChanged += (_, _) => FitScreen();
+        }
         KeyDown += OnKey;
         Hub.Instance.ToUI += m => Dispatcher.UIThread.Post(() => { var o = J.Parse(m); if (o != null) Handle(o); });
         foreach (var m in Hub.Instance.Snapshot(App.Version, App.Features())) { var o = J.Parse(m); if (o != null) Handle(o); }

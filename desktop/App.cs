@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.41";
+    public const string Version = "2.0.42";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -62,7 +62,7 @@ public class App : Application {
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
                 Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
                 d.MainWindow = new MainWindow();
-                d.Exit += (_, _) => { Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
+                d.Exit += (_, _) => { MultiRoblox.BeforeExit(); Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
                 // docked Roblox windows move with the app in the same moment
                 if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(d.MainWindow, (IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (msg is 0x0216 or 0x0047 or 0x0231 or 0x0232) Docking.OnAppMessage(hwnd, msg, lp); return IntPtr.Zero; });

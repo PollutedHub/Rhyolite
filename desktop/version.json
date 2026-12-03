@@ -3,8 +3,8 @@
   "notes": "Recover Roblox now also rejoins after a disconnect, kick or lost connection (Error Code 277, 256...), straight from Roblox's own log, no bridge needed, on Windows and Mac. Unlock window size works on Mac too",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-de8060ae45d9-RhyoliteLoader.exe", "sha256": "de8060ae45d95ab86a23e63040273063c81e3b102a40f03ffc00c4867e43e2d5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8c22b3934133-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8c22b3934133c5aed2321fa5399adf16326f97cbc681159841d0de833f20b958", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cad646f3df32-RhyoliteLoader-macOS-Intel.zip", "sha256": "cad646f3df32e3dcbf30206099f6bdfd302b5e249d5a644f752b02afa7e7c598", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/451d8fdb421212c22742dfccd231fc9b41473371/desktop/dist/u-de8060ae45d9-RhyoliteLoader.exe", "sha256": "de8060ae45d95ab86a23e63040273063c81e3b102a40f03ffc00c4867e43e2d5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/451d8fdb421212c22742dfccd231fc9b41473371/desktop/dist/u-8c22b3934133-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8c22b3934133c5aed2321fa5399adf16326f97cbc681159841d0de833f20b958", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/451d8fdb421212c22742dfccd231fc9b41473371/desktop/dist/u-cad646f3df32-RhyoliteLoader-macOS-Intel.zip", "sha256": "cad646f3df32e3dcbf30206099f6bdfd302b5e249d5a644f752b02afa7e7c598", "kind": "zip" }
   }
 }

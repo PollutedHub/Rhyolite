@@ -168,6 +168,35 @@ public static class Mcp {
         return done;
     }
 
+    /// RhyoliteMcp as a Claude Desktop extension (.mcpb): opening it (or dragging it onto Claude Desktop's
+    /// Settings > Extensions) installs it with one click. It's a few lines of JavaScript (Claude Desktop runs
+    /// them itself) that start this program with --mcp. Saved next to the program; returns its path.
+    public static string MakeExtension() {
+        var outPath = Path.Combine(Path.GetDirectoryName(Exe) ?? Paths.AppData, "RhyoliteMcp.mcpb");
+        var exeJs = JsonValue.Create(Exe)!.ToJsonString();
+        var manifest = new JsonObject {
+            ["manifest_version"] = "0.2", ["name"] = "rhyolitemcp", ["display_name"] = "RhyoliteMcp", ["version"] = App.Version,
+            ["description"] = "Control Rhyolite: launch Roblox accounts, see and close Robloxes, set their limits and graphics, install Roblox versions, update or close the app.",
+            ["author"] = new JsonObject { ["name"] = "PollutedHub" },
+            ["server"] = new JsonObject { ["type"] = "node", ["entry_point"] = "server/index.js",
+                ["mcp_config"] = new JsonObject { ["command"] = "node", ["args"] = new JsonArray("${__dirname}/server/index.js") } },
+            ["tools"] = new JsonArray(Tools.Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description }).ToArray()),
+            ["compatibility"] = new JsonObject { ["platforms"] = new JsonArray("win32", "darwin", "linux") },
+        };
+        var js = "// starts Rhyolite's MCP (RhyoliteLoader --mcp) and passes the messages through\n" +
+                 "const { spawn } = require('child_process');\n" +
+                 $"const p = spawn({exeJs}, ['--mcp'], {{ stdio: 'inherit', windowsHide: true }});\n" +
+                 "p.on('exit', c => process.exit(c ?? 0));\n" +
+                 "p.on('error', e => { console.error('Rhyolite could not be started: ' + e.message); process.exit(1); });\n";
+        if (File.Exists(outPath)) File.Delete(outPath);
+        using (var zip = System.IO.Compression.ZipFile.Open(outPath, System.IO.Compression.ZipArchiveMode.Create)) {
+            void Add(string name, string text) { using var w = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false)); w.Write(text); }
+            Add("manifest.json", Pretty(manifest));
+            Add("server/index.js", js);
+        }
+        return outPath;
+    }
+
     /* ======================= the tools ======================= */
     sealed record Tool(string Name, string Description, JsonObject Props, string[] Required, Func<JsonObject, Task<JsonObject>> Run) {
         public JsonObject Spec() => new() {

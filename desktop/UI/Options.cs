@@ -327,10 +327,19 @@ public static class Options {
             box.Children.Add(SwitchRow("Let AI apps control Rhyolite", "Claude, Cursor and other apps that use MCP can launch accounts, see and close Robloxes, change limits and graphics, install Roblox versions, and update / minimise / close the app. Only from this PC, and only with the key below.", Mcp.On, v => { Mcp.On = v; Draw(); }));
             if (!Mcp.On) return;
             box.Children.Add(U.H(8,
+                U.Btn("Install in Claude Desktop", () => {
+                    try {
+                        var f = Mcp.MakeExtension();
+                        // Claude Desktop opens .mcpb files: it asks to install it
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f) { UseShellExecute = true }); } catch { }
+                        W.Toast("Claude Desktop should ask to install RhyoliteMcp. If it doesn't, drag RhyoliteMcp.mcpb (next to RhyoliteLoader) onto Claude Desktop's Settings > Extensions");
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + f + "\"") { UseShellExecute = true }); } catch { }
+                    } catch (Exception e) { W.Toast(e.Message); }
+                }, primary: true, height: 32),
                 U.Btn("Add to Claude Desktop", () => {
                     try { var f = Mcp.AddToClaudeDesktop(); W.Toast("Added. Fully quit Claude Desktop (from the tray icon too) and open it again"); }
                     catch (Exception e) { W.Toast(e.Message); }
-                }, primary: true, height: 32),
+                }, height: 32),
                 U.Btn("Copy config", () => {
                     var cfg = new JsonObject { ["mcpServers"] = new JsonObject { [Mcp.Name] = Mcp.ServerConfig() } };
                     _ = W.Clipboard?.SetTextAsync(Mcp.Pretty(cfg)); W.Toast("Copied: paste it into the app's MCP settings");

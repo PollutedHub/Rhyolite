@@ -1,172 +1,224 @@
-using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using Avalonia.Threading;
+using Rhyolite.UI;
 namespace Rhyolite.Core;
 
-/// The "Rhyolite Remote" phone companion: a read+launch channel over the same LAN pairing
-/// connection devices.json already uses (Lan.cs), on its own "/control" path so it's never confused
-/// with a real Roblox bridge connecting in on "/game". No Roblox or executor runs on the phone side —
-/// it watches the account list and what's running, and can ask this PC to launch or close.
+/// The "Rhyolite Remote" phone app: the whole app on a phone on the same Wi-Fi, over the LAN pairing
+/// connection devices.json already uses (Lan.cs), on its own "/control" path so it's never confused with a
+/// real Roblox bridge connecting in on "/game". No Roblox or executor runs on the phone.
 ///
-/// PC → phone:  {"type":"state", pc, app, accounts[], groups[], games[], target, versions[], instances[], starting[]}
-///              {"type":"locked"}  (Accounts tab has a password and this phone hasn't given it yet)
-///              {"type":"toast", text}
-/// phone → PC:  {"type":"launch", userIds[], place?, version?}   place: 0 = main menu, absent = the PC's current pick
-///              {"type":"kill", pid}
-///              {"type":"unlock", pin}
+/// PC → phone
+///   {"type":"shell", theme, pc, app, game, player, shown, instances[], music, note}   the frame around the pages
+///   {"type":"page", id, ui}          a page as a tree of parts (UI/RemoteUi.cs, UI/RemotePages.cs)
+///   {"type":"hub", m}                what the app's own window gets from Roblox (libs, layout, values, mirror...)
+///   {"type":"frame", pid, w, h, jpg} a Roblox window's picture (base64 JPEG)
+///   {"type":"art", key, b64}         the playing song's cover
+///   {"type":"ask", id, title, sub, opts[]} / {"type":"toast", text} / {"type":"copy", text} / {"type":"open", url}
+/// phone → PC
+///   {"type":"page", id} · {"type":"act", id, v} · {"type":"ask", id, i}
+///   {"type":"watch", tiles[], full} · {"type":"ack"} · {"type":"input", pid, ev, x, y, dy, s}
+///   {"type":"ui", m}  a loaded UI's own messages (set / press / select / mirrorInput / showInGame)
+///   {"type":"music", what, v}
 public static class Remote {
-    /// accounts being started right now (from the phone or not), shown as "Starting…" on the phone
-    static readonly ConcurrentDictionary<long, byte> starting = new();
+    static readonly HashSet<Session> sessions = new();
+    static Media.Now? music; static string artKey = "", artB64 = "";
+    static CancellationTokenSource? bgStop;
 
-    sealed class Session(IConn conn) {
-        public readonly IConn Conn = conn;
-        public bool Unlocked;
+    sealed class Session {
+        public readonly IConn Conn;
+        public readonly RemoteCtx Ctx = new();
         public volatile bool Dirty = true;
-        public void Toast(string text) => Conn.Send(new JsonObject { ["type"] = "toast", ["text"] = text }.ToJsonString());
+        public readonly Dictionary<int, Action<int>> Asks = new();
+        public int AskN;
+        public List<uint> Tiles = new(); public uint Full;
+        public int InFlight; public DateTime LastAck = DateTime.UtcNow;
+        public readonly SemaphoreSlim InputGate = new(1, 1);
+        public string LastArt = "";
+        public Session(IConn conn) { Conn = conn; }
+        public void Send(JsonObject o) => Conn.Send(o.ToJsonString());
     }
 
     public static async Task Handle(IConn conn, CancellationToken ct) {
         var s = new Session(conn);
+        var c = s.Ctx;
+        c.Toast = t => s.Send(new JsonObject { ["type"] = "toast", ["text"] = t });
+        c.Copy = t => s.Send(new JsonObject { ["type"] = "copy", ["text"] = t });
+        c.OpenUrl = u => s.Send(new JsonObject { ["type"] = "open", ["url"] = u });
+        c.Dirty = () => s.Dirty = true;
+        c.Ask = (title, sub, opts, pick) => {
+            int id; lock (s.Asks) { id = ++s.AskN; s.Asks[id] = pick; }
+            s.Send(new JsonObject { ["type"] = "ask", ["id"] = id, ["title"] = title, ["sub"] = sub, ["opts"] = new JsonArray(opts.Select(o => (JsonNode)o).ToArray()) });
+        };
+        lock (sessions) { sessions.Add(s); if (bgStop == null) { bgStop = new(); _ = Background(bgStop.Token); } }
+
+        // what the app's own window is showing from Roblox, then everything new as it comes
+        void FromHub(string raw) {
+            var head = raw.Length > 60 ? raw[..60] : raw;
+            if (head.Contains("\"type\":\"exec\"") || head.Contains("\"type\":\"output\"") || head.Contains("\"type\":\"check\"")) return;
+            conn.Send("{\"type\":\"hub\",\"m\":" + raw + "}");
+        }
+        Hub.Instance.ToUI += FromHub;
+        try { foreach (var m in Hub.Instance.Snapshot(App.Version, App.Features())) FromHub(m); } catch { }
+
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var push = PushLoop(s, stop.Token);
-        while (true) {
-            var msg = await conn.ReadAsync(ct);
-            if (msg == null) break;
-            try { await Handle1(s, msg); } catch { }
+        var frames = FrameLoop(s, stop.Token);
+        try {
+            while (true) {
+                var msg = await conn.ReadAsync(ct);
+                if (msg == null) break;
+                try { await Handle1(s, msg); } catch { }
+            }
+        } finally {
+            Hub.Instance.ToUI -= FromHub;
+            stop.Cancel();
+            lock (sessions) { sessions.Remove(s); if (sessions.Count == 0) { bgStop?.Cancel(); bgStop = null; } }
+            conn.Close();
+            try { await push; } catch { }
+            try { await frames; } catch { }
         }
-        stop.Cancel();
-        conn.Close();
-        try { await push; } catch { }
     }
 
-    static bool Locked(Session s) => AccountSettings.Get().LockOn && !s.Unlocked;
+    static Task UI(Action a) => Dispatcher.UIThread.InvokeAsync(a).GetTask();
 
     static async Task Handle1(Session s, string msg) {
         var m = JsonNode.Parse(msg)?.AsObject();
         if (m == null) return;
-        switch ((string?)m["type"]) {
-            case "unlock":
-                if (AccountSettings.Get().CheckPin((string?)m["pin"] ?? "")) { s.Unlocked = true; s.Dirty = true; }
-                else { await Task.Delay(700); s.Toast("Wrong password"); }
+        switch (m.Str("type")) {
+            case "page":
+                s.Ctx.Page = m.Str("id", "instances"); s.Dirty = true; break;
+            case "act": {
+                var id = m.Str("id"); var v = m["v"]?.DeepClone();
+                await UI(() => { if (s.Ctx.Acts.TryGetValue(id, out var f)) f(v); });
+                s.Dirty = true; break;
+            }
+            case "ask": {
+                Action<int>? f; lock (s.Asks) { s.Asks.Remove((int)m.Long("id"), out f); }
+                var i = (int)m.Long("i", -1);
+                if (f != null && i >= 0) await UI(() => f(i));
+                s.Dirty = true; break;
+            }
+            case "watch":
+                s.Tiles = m.Arr("tiles").Select(x => (uint)(x?.GetValue<double>() ?? 0)).Where(x => x != 0).ToList();
+                s.Full = (uint)m.Long("full"); break;
+            case "ack":
+                s.InFlight = Math.Max(0, s.InFlight - 1); s.LastAck = DateTime.UtcNow; break;
+            case "input": {
+                var pid = (uint)m.Long("pid"); var ev = m.Str("ev");
+                double x = m.Num("x"), y = m.Num("y"), dy = m.Num("dy"); var text = m.Str("s");
+                // in order, one at a time (a drag is down, moves, up)
+                await s.InputGate.WaitAsync();
+                try {
+                    var why = await Task.Run(() => ScreenMirror.Input(pid, ev, x, y, dy, text));
+                    if (why != "") s.Ctx.Toast(why);
+                } finally { s.InputGate.Release(); }
                 break;
-            case "launch":
-                if (Locked(s)) return;
-                var ids = (m["userIds"] as JsonArray)?.Select(x => (long?)x ?? 0).Where(x => x != 0).ToList() ?? new();
-                if ((long?)m["userId"] is long one) ids.Add(one);
-                _ = Launch(s, ids, m.ContainsKey("place") ? (long?)m["place"] : null, (string?)m["version"]);
+            }
+            case "ui": {
+                if (m["m"] is not JsonObject u) return;
+                await UI(() => {
+                    var w = MainWindow.I; if (w == null) return;
+                    if (u.Str("type") == "set") {
+                        var k = u.Str("k"); var v = u["v"]?.DeepClone();
+                        w.Set(k, v);
+                        if (w.S.Updaters.TryGetValue(k, out var l)) foreach (var f in l.ToList()) f(v);
+                    } else w.Send((JsonObject)u.DeepClone());
+                });
                 break;
-            case "kill":
-                if (Locked(s)) return;
-                if ((long?)m["pid"] is long pid && pid > 0 && Procs.IsRoblox((uint)pid)) {
-                    Manager.Kill((uint)pid); s.Dirty = true; s.Toast("Closed");
-                }
-                break;
+            }
+            case "music":
+                _ = Media.Do(m.Str("what"), m.Num("v")); break;
         }
     }
 
-    static async Task Launch(Session s, List<long> ids, long? place, string? version) {
-        var accs = ids.Distinct().Select(id => AccountStore.All().FirstOrDefault(a => a.UserId == id)).OfType<SavedAccount>()
-            .Where(a => !starting.ContainsKey(a.UserId)).ToList();
-        if (accs.Count == 0) return;
-        long p; string job;
-        if (place == null) (p, job) = UI.AccountsPage.CurrentTarget();
-        else { p = place.Value; job = UI.AccountsPage.Games().FirstOrDefault(g => g.place == p).job ?? ""; }
-        string? exe = null;
-        if (!string.IsNullOrEmpty(version)) exe = Versions().FirstOrDefault(v => v.key == version).exe;
-        s.Toast(accs.Count == 1 ? "Starting " + Name(accs[0]) + "…" : $"Starting {accs.Count} accounts…");
-        for (int i = 0; i < accs.Count; i++) {
-            var a = accs[i];
-            if (a.Expired) { s.Toast(Name(a) + ": login expired, sign in again on the PC"); continue; }
-            starting[a.UserId] = 0; s.Dirty = true;
-            try { await AccountLauncher.Start(a, p, job, exe); }
-            catch (AccountException e) when (e.Expired) { s.Toast(Name(a) + ": login expired (E401), sign in again on the PC"); }
-            catch (AccountException e) { s.Toast($"{Name(a)}: {e.Message} ({e.Code})"); }
-            catch (Exception e) { s.Toast(Name(a) + ": " + e.Message); }
-            finally { starting.TryRemove(a.UserId, out _); s.Dirty = true; }
-            if (i < accs.Count - 1) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000));
-        }
-    }
-
-    static string Name(SavedAccount a) => a.Display != "" ? a.Display : a.Name;
-
-    /* ---------- installed Roblox versions (cached: finding them scans the disk) ---------- */
-    static List<(string key, string label, bool latest, string exe)> versions = new();
-    static DateTime versionsAt;
-    static List<(string key, string label, bool latest, string exe)> Versions() {
-        if ((DateTime.UtcNow - versionsAt).TotalSeconds < 30) return versions;
-        versionsAt = DateTime.UtcNow;
-        try {
-            var players = Installer.Find().Where(i => i.Kind == "Player").ToList();
-            string Key(Installer.Installed i) => i.Version != "" ? i.Version : i.Number;
-            System.Version Num(Installer.Installed i) => System.Version.TryParse(i.Number, out var v) ? v : new System.Version(0, 0);
-            var distinct = players.GroupBy(Key).Select(g => g.First()).OrderByDescending(Num).ToList();
-            versions = distinct.Select((i, n) => (Key(i), i.Source != "Roblox" ? "Roblox · " + i.Source : "Roblox", n == 0, i.Exe)).ToList();
-        } catch { versions = new(); }
-        return versions;
-    }
-
-    /* ---------- state push ---------- */
-    // a fresh snapshot right away, then once a second if anything changed (usage numbers move constantly);
-    // something the phone just did (launch, close, unlock) is pushed within a quarter second instead
+    /* ---------- the shell and the page, pushed when they change ---------- */
     static async Task PushLoop(Session s, CancellationToken ct) {
-        string last = "";
+        string lastShell = "", lastPage = "", lastPageId = "";
         var lastAt = DateTime.MinValue;
         while (!ct.IsCancellationRequested) {
             if (s.Dirty || (DateTime.UtcNow - lastAt).TotalMilliseconds >= 1000) {
                 s.Dirty = false; lastAt = DateTime.UtcNow;
-                string snap;
-                try { snap = Locked(s) ? """{"type":"locked"}""" : Snapshot(); } catch { snap = ""; }
-                if (snap != "" && snap != last) { s.Conn.Send(snap); last = snap; }
+                string shell = "", page = "", pageId = "";
+                try {
+                    await UI(() => {
+                        shell = Shell().ToJsonString();
+                        pageId = s.Ctx.Page;
+                        page = new JsonObject { ["type"] = "page", ["id"] = pageId, ["ui"] = RemotePages.Build(s.Ctx) }.ToJsonString();
+                    });
+                } catch { }
+                if (shell != "" && shell != lastShell) { s.Conn.Send(shell); lastShell = shell; }
+                if (page != "" && (page != lastPage || pageId != lastPageId)) { s.Conn.Send(page); lastPage = page; lastPageId = pageId; }
+                var key = artKey;
+                if (key != s.LastArt && artB64 != "") { s.LastArt = key; s.Send(new JsonObject { ["type"] = "art", ["key"] = key, ["b64"] = artB64 }); }
             }
-            try { await Task.Delay(250, ct); } catch { break; }
+            try { await Task.Delay(200, ct); } catch { break; }
         }
     }
 
-    static string Snapshot() {
-        var accArr = new JsonArray();
-        foreach (var a in AccountStore.All())
-            accArr.Add(new JsonObject {
-                ["userId"] = a.UserId,
-                ["name"] = a.Display != "" ? a.Display : a.Name,
-                ["username"] = a.Name,
-                ["group"] = a.Group,
-                ["lastUsed"] = new DateTimeOffset(DateTime.SpecifyKind(a.LastUsed, DateTimeKind.Utc)).ToUnixTimeMilliseconds(),
-                ["expired"] = a.Expired,
-            });
-        var groups = new JsonArray();
-        foreach (var g in AccountStore.All().Select(a => a.Group).Where(g => g != "").Distinct()) groups.Add(g);
-        var games = new JsonArray();
-        foreach (var g in UI.AccountsPage.Games()) games.Add(new JsonObject { ["place"] = g.place, ["name"] = g.name });
-        var (tp, _) = UI.AccountsPage.CurrentTarget();
-        var vers = new JsonArray();
-        foreach (var v in Versions()) vers.Add(new JsonObject { ["key"] = v.key, ["label"] = v.label, ["latest"] = v.latest });
-        var insArr = new JsonArray();
-        foreach (var p in Manager.List())
-            insArr.Add(new JsonObject {
-                ["pid"] = p.Pid,
-                ["userId"] = p.UserId,
-                ["name"] = p.Display != "" ? p.Display : p.Name,
-                ["username"] = p.Name,
-                ["placeId"] = p.PlaceId,
-                ["game"] = p.Game,
-                ["gameIcon"] = p.GameIcon,
-                ["started"] = p.Started,
-                ["ramMb"] = p.Ram / (1024 * 1024),
-                ["cpu"] = Math.Round(p.Cpu, 1),
-                ["gpu"] = Math.Round(p.Gpu, 1),
-            });
-        var startArr = new JsonArray();
-        foreach (var id in starting.Keys) startArr.Add(id);
+    static string Hex(string css) { var c = AppTheme.Parse(css); return $"#{c.A:x2}{c.R:x2}{c.G:x2}{c.B:x2}"; }
+
+    static JsonObject Shell() {
+        var w = MainWindow.I!;
+        var p = AppTheme.Current;
+        var inst = new JsonArray();
+        foreach (var q in RemotePages.Procs.Where(q => q.HasWindow || q.Headless))
+            inst.Add(new JsonObject { ["pid"] = q.Pid, ["name"] = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Roblox " + q.Pid), ["userId"] = q.UserId });
+        JsonObject? mus = null;
+        if (music is { } n && n.Title != "")
+            mus = new JsonObject { ["app"] = n.App, ["title"] = n.Title, ["artist"] = n.Artist, ["playing"] = n.Playing, ["pos"] = n.Position, ["dur"] = n.Duration,
+                ["shuffle"] = n.Shuffle, ["repeat"] = n.Repeat, ["volume"] = n.Volume, ["art"] = artKey };
         return new JsonObject {
-            ["type"] = "state",
+            ["type"] = "shell",
             ["pc"] = Environment.MachineName,
             ["app"] = App.Version,
-            ["accounts"] = accArr,
-            ["groups"] = groups,
-            ["games"] = games,
-            ["target"] = new JsonObject { ["place"] = tp, ["label"] = UI.AccountsPage.CurrentLabel() },
-            ["versions"] = vers,
-            ["instances"] = insArr,
-            ["starting"] = startArr,
-        }.ToJsonString();
+            ["theme"] = new JsonObject { ["id"] = Data.Options.Str("theme", "christmas"), ["bg"] = Hex(p.Bg), ["main"] = Hex(p.Main), ["acc"] = Hex(p.Acc), ["out"] = Hex(p.Out), ["font"] = Hex(p.Font), ["fx"] = p.Fx ?? "" },
+            ["game"] = w.S.Game, ["player"] = w.S.Player ?? "", ["shown"] = w.S.Shown, ["runText"] = w.S.RunText,
+            ["instances"] = inst,
+            ["music"] = mus,
+            ["locked"] = AccountSettings.Get().LockOn,
+            ["os"] = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "mac" : "linux",
+        };
+    }
+
+    /* ---------- what's running and what's playing, while a phone is connected ---------- */
+    static async Task Background(CancellationToken ct) {
+        var nextMusic = DateTime.MinValue;
+        while (!ct.IsCancellationRequested) {
+            try { RemotePages.Procs = await Task.Run(Manager.List); } catch { }
+            if (DateTime.UtcNow >= nextMusic) {
+                nextMusic = DateTime.UtcNow.AddSeconds(1.5);
+                try {
+                    var n = await Media.Get(); music = n;
+                    if (n != null && n.ArtKey != artKey) {
+                        artKey = n.ArtKey; artB64 = n.Art is { Length: > 0 } a ? Convert.ToBase64String(a) : "";
+                    }
+                } catch { }
+            }
+            try { await Task.Delay(1000, ct); } catch { break; }
+        }
+    }
+
+    /* ---------- Roblox windows' pictures ---------- */
+    static async Task FrameLoop(Session s, CancellationToken ct) {
+        DateTime lastFull = default, lastTile = default; int next = 0;
+        var noneSent = new Dictionary<uint, DateTime>();
+        while (!ct.IsCancellationRequested) {
+            try { await Task.Delay(15, ct); } catch { break; }
+            if (s.InFlight >= 2) { if ((DateTime.UtcNow - s.LastAck).TotalSeconds > 3) s.InFlight = 0; else continue; }
+            uint pid = 0; int maxW = 0, q = 0;
+            var now = DateTime.UtcNow;
+            if (s.Full != 0 && (now - lastFull).TotalMilliseconds >= 90) { pid = s.Full; maxW = 1280; q = 62; lastFull = now; }
+            else if (s.Tiles.Count > 0 && (now - lastTile).TotalMilliseconds >= (s.Full != 0 ? 1500 : 250)) {
+                var tiles = s.Tiles; pid = tiles[next++ % tiles.Count]; maxW = 480; q = 55; lastTile = now;
+            }
+            if (pid == 0) continue;
+            var f = await Task.Run(() => ScreenMirror.Capture(pid, maxW, q));
+            if (f == null) {
+                if (!noneSent.TryGetValue(pid, out var at) || (now - at).TotalSeconds > 3) { noneSent[pid] = now; s.Send(new JsonObject { ["type"] = "frame", ["pid"] = pid, ["none"] = true, ["why"] = ScreenMirror.MacPermissionNote() }); }
+                continue;
+            }
+            s.InFlight++;
+            s.Conn.Send($"{{\"type\":\"frame\",\"pid\":{pid},\"w\":{f.W},\"h\":{f.H},\"jpg\":\"{Convert.ToBase64String(f.Jpeg)}\"}}");
+        }
     }
 }

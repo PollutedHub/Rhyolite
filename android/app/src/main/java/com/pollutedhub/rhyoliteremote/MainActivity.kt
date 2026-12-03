@@ -1,36 +1,36 @@
 package com.pollutedhub.rhyoliteremote
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.LayoutInflater
+import android.util.Base64
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.ImageButton
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.imageview.ShapeableImageView
+import com.google.android.material.shape.ShapeAppearanceModel
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -43,159 +43,102 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
- * Pair once with this PC's LAN address + pairing code (Rhyolite → Options → Device linking →
- * "Rhyolite Remote (Android)"), then: Accounts (launch one, several or all, into a chosen game with a
- * chosen Roblox version) and Launched (what's running, its RAM/CPU/GPU, close it). Everything goes
- * through Rhyolite's "/control" socket on the PC (desktop/Core/Remote.cs); no Roblox runs here.
+ * The PC app on a phone: the same sidebar (Instances with each Roblox, Accounts, Installation, every OffLoad
+ * and the loaded UI's tabs, the music player, Load UI), the same pages, in the PC's theme. The PC builds the
+ * pages and sends the Roblox windows' pictures; the phone draws them and sends back what's tapped.
  */
-class MainActivity : AppCompatActivity() {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(10, TimeUnit.SECONDS)
-        .build()
+class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
+    private val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(10, TimeUnit.SECONDS).build()
     private val main = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("remote", MODE_PRIVATE) }
 
     private var socket: WebSocket? = null
-    private var generation = 0           // callbacks from an older socket are ignored
-    private var live = false             // a socket is open right now
+    private var generation = 0
+    private var live = false
     private var reconnecting = false
     private var retryDelay = 1000L
-    private var state: PcState? = null
-    private var locked = false
+    private var connected = false          // got the first message from the PC this time
+    private var shell: JSONObject? = null
 
-    private var page = 0
-    private var group = ""
-    private val selected = LinkedHashSet<Long>()
-    private var shownGroups: List<String>? = null
+    /** server pages: instances / accounts / accountSettings / install / options / load / limits:<pid>; local: offload:<id> / tab:<name> */
+    private var page = "instances"
+    private var lastPage: JSONObject? = null
     private var updateChecked = false
     private var pendingInstall: File? = null
+    private var musicArt: android.graphics.Bitmap? = null
+    private var musicArtKey = ""
 
-    // what the phone launches into; null = whatever the PC's Accounts tab has picked
-    private var placeChoice: Long?
-        get() = if (prefs.contains("place")) prefs.getLong("place", 0) else null
-        set(v) { prefs.edit().apply { if (v == null) remove("place") else putLong("place", v) }.apply() }
-    private var versionChoice: String?
-        get() = prefs.getString("version", null)
-        set(v) { prefs.edit().putString("version", v).apply() }
-
-    private lateinit var root: View
-    private lateinit var connectView: View
-    private lateinit var mainView: View
-    private lateinit var hostInput: EditText
-    private lateinit var codeInput: EditText
-    private lateinit var connectBtn: MaterialButton
-    private lateinit var connectStatus: TextView
-    private lateinit var pageTitle: TextView
-    private lateinit var statusDot: View
-    private lateinit var statusText: TextView
-    private lateinit var accountsPage: View
-    private lateinit var launchedPage: View
-    private lateinit var lockView: View
-    private lateinit var gameText: TextView
-    private lateinit var versionPick: View
-    private lateinit var versionText: TextView
-    private lateinit var groupScroll: View
-    private lateinit var groupChips: ChipGroup
-    private lateinit var accountsEmpty: View
-    private lateinit var launchedEmpty: View
-    private lateinit var fab: ExtendedFloatingActionButton
-    private lateinit var nav: BottomNavigationView
-    private lateinit var statRunning: View
-    private lateinit var statRam: View
-    private lateinit var statCpu: View
-    private lateinit var accAdapter: AccountAdapter
-    private lateinit var insAdapter: InstanceAdapter
+    private lateinit var root: FrameLayout
+    private lateinit var fx: FxView
+    private lateinit var app: LinearLayout
+    private lateinit var topBar: FrameLayout
+    private lateinit var banner: TextView
+    private lateinit var content: FrameLayout
+    private lateinit var scrim: View
+    private lateinit var side: FrameLayout
+    private lateinit var overlays: FrameLayout
+    private lateinit var liveLayer: FrameLayout
+    private lateinit var toastView: TextView
+    private lateinit var renderer: PageRenderer
+    private var pageScroll: ScrollView? = null
+    private var mirrorViews = ArrayList<MirrorView>()
+    private var drawerOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        root = findViewById(R.id.root)
-        connectView = findViewById(R.id.connectView)
-        mainView = findViewById(R.id.mainView)
-        hostInput = findViewById(R.id.hostInput)
-        codeInput = findViewById(R.id.codeInput)
-        connectBtn = findViewById(R.id.connectBtn)
-        connectStatus = findViewById(R.id.connectStatus)
-        pageTitle = findViewById(R.id.pageTitle)
-        statusDot = findViewById(R.id.statusDot)
-        statusText = findViewById(R.id.statusText)
-        accountsPage = findViewById(R.id.accountsPage)
-        launchedPage = findViewById(R.id.launchedPage)
-        lockView = findViewById(R.id.lockView)
-        gameText = findViewById(R.id.gameText)
-        versionPick = findViewById(R.id.versionPick)
-        versionText = findViewById(R.id.versionText)
-        groupScroll = findViewById(R.id.groupScroll)
-        groupChips = findViewById(R.id.groupChips)
-        accountsEmpty = findViewById(R.id.accountsEmpty)
-        launchedEmpty = findViewById(R.id.launchedEmpty)
-        fab = findViewById(R.id.launchFab)
-        nav = findViewById(R.id.bottomNav)
-        statRunning = findViewById(R.id.statRunning)
-        statRam = findViewById(R.id.statRam)
-        statCpu = findViewById(R.id.statCpu)
-        statRunning.findViewById<TextView>(R.id.statLabel).text = "RUNNING"
-        statRam.findViewById<TextView>(R.id.statLabel).text = "RAM"
-        statCpu.findViewById<TextView>(R.id.statLabel).text = "CPU"
+        Th.init(this); Icons.init(this)
+        renderer = PageRenderer(this, this)
+        root = FrameLayout(this)
+        fx = FxView(this)
+        app = LinearLayout(this); app.orientation = LinearLayout.VERTICAL
+        topBar = FrameLayout(this)
+        banner = Kit.text(this, "", 12.0, wrap = true); banner.gravity = Gravity.CENTER; banner.setPadding(Th.dp(8), Th.dp(4), Th.dp(8), Th.dp(4)); banner.visibility = View.GONE
+        content = FrameLayout(this)
+        app.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        app.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        app.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        scrim = View(this); scrim.setBackgroundColor(Color.argb(140, 0, 0, 0)); scrim.visibility = View.GONE; scrim.setOnClickListener { drawer(false) }
+        side = FrameLayout(this); side.visibility = View.INVISIBLE
+        overlays = FrameLayout(this)
+        liveLayer = FrameLayout(this); liveLayer.visibility = View.GONE
+        toastView = Kit.text(this, "", 13.0, wrap = true); toastView.alpha = 0f; toastView.visibility = View.GONE
+        root.addView(fx, FrameLayout.LayoutParams(-1, -1))
+        root.addView(app, FrameLayout.LayoutParams(-1, -1))
+        root.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+        root.addView(side, FrameLayout.LayoutParams(Th.dp(268), -1))
+        root.addView(liveLayer, FrameLayout.LayoutParams(-1, -1))
+        root.addView(overlays, FrameLayout.LayoutParams(-1, -1))
+        root.addView(toastView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Th.dp(48); leftMargin = Th.dp(24); rightMargin = Th.dp(24) })
+        setContentView(root)
+        colours()
 
-        findViewById<TextView>(R.id.appVersion).text = "Rhyolite Remote ${Updater.currentName(this)}"
-        hostInput.setText(prefs.getString("host", ""))
-        codeInput.setText(prefs.getString("code", ""))
-        connectBtn.setOnClickListener { connectFromForm() }
-        codeInput.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_DONE || id == EditorInfo.IME_ACTION_GO) { connectFromForm(); true } else false }
-
-        // accounts
-        accAdapter = AccountAdapter(onAction = ::accountAction, onTap = ::accountTap, onLongPress = ::accountLongPress)
-        findViewById<RecyclerView>(R.id.accountsList).apply {
-            val cols = (resources.displayMetrics.widthPixels / resources.displayMetrics.density / 170).toInt().coerceIn(2, 5)
-            layoutManager = GridLayoutManager(this@MainActivity, cols)
-            adapter = accAdapter
-            itemAnimator?.changeDuration = 120
-        }
-        insAdapter = InstanceAdapter(::confirmKill)
-        findViewById<RecyclerView>(R.id.instancesList).apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = insAdapter
-        }
-        findViewById<View>(R.id.gamePick).setOnClickListener { pickGame() }
-        versionPick.setOnClickListener { pickVersion() }
-        fab.setOnClickListener { fabClick() }
-        findViewById<ImageButton>(R.id.settingsBtn).setOnClickListener { showSettings() }
-        nav.setOnItemSelectedListener { item ->
-            page = if (item.itemId == R.id.nav_launched) 1 else 0
-            render(); true
-        }
-        val pin = findViewById<EditText>(R.id.pinInput)
-        findViewById<MaterialButton>(R.id.unlockBtn).setOnClickListener {
-            send(JSONObject().put("type", "unlock").put("pin", pin.text.toString())); pin.setText("")
-            hideKeyboard(pin)
-        }
+        Frames.onWatch = { tiles, full -> send(JSONObject().put("type", "watch").put("tiles", JSONArray(tiles)).put("full", full)) }
+        Frames.onAck = { socket?.send("{\"type\":\"ack\"}") }
+        Loaded.onChange = { what -> loadedChanged(what) }
+        Loaded.onHint = { toast(it) }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    selected.isNotEmpty() -> { selected.clear(); render() }
-                    page == 1 && mainView.visibility == View.VISIBLE -> nav.selectedItemId = R.id.nav_accounts
+                    overlays.childCount > 0 -> overlays.removeViewAt(overlays.childCount - 1)
+                    liveLayer.visibility == View.VISIBLE -> closeLive()
+                    drawerOpen -> drawer(false)
+                    connected && page != "instances" -> go(if (page.startsWith("limits:")) "instances" else if (page == "accountSettings") "accounts" else "instances")
                     else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
                 }
             }
         })
-
-        if (savedPair() != null) { showConnect(); setConnectStatus("Connecting…", false) }
-        else showConnect()
+        showConnect(if (savedPair() != null) "Connecting…" else "", false)
     }
 
     override fun onStart() {
         super.onStart()
         if (savedPair() != null) connect()
-        if (!updateChecked) { updateChecked = true; checkUpdates(manual = false) }
+        if (!updateChecked) { updateChecked = true; checkUpdates(false) }
     }
 
     override fun onStop() {
         super.onStop()
-        // nothing to watch while the app isn't on screen; reconnects the moment it's back
         main.removeCallbacksAndMessages(null)
         generation++
         socket?.close(1000, null); socket = null; live = false
@@ -207,392 +150,561 @@ class MainActivity : AppCompatActivity() {
         if (f != null && canInstall()) { pendingInstall = null; install(f) }
     }
 
-    /* =================== connection =================== */
+    /* ======================= look ======================= */
+
+    private fun colours() {
+        window.statusBarColor = Th.opaque(Th.bg); window.navigationBarColor = Th.opaque(Th.bg)
+        fx.refresh()
+        toastView.background = Kit.bgOf(Th.opaque(Th.main), Th.out, 10.0); toastView.setTextColor(Th.font)
+        toastView.setPadding(Th.dp(14), Th.dp(8), Th.dp(14), Th.dp(8))
+        banner.setBackgroundColor(Th.c("AccSoft")); banner.setTextColor(Th.font)
+    }
+
+    /* ======================= connection ======================= */
 
     private fun savedPair(): Pair<String, String>? {
         val h = prefs.getString("host", "") ?: ""; val c = prefs.getString("code", "") ?: ""
         return if (h.isNotEmpty() && c.isNotEmpty()) h to c else null
     }
 
-    private fun connectFromForm() {
-        var host = hostInput.text.toString().trim()
-        var code = codeInput.text.toString().trim()
-        // the PC's Copy button gives "address:port CODE" in one go
-        val parts = host.split(Regex("\\s+"))
-        if (parts.size >= 2) { host = parts[0]; if (code.isEmpty() || parts[1].length >= 4) code = parts[1] }
-        host = host.removePrefix("ws://").removePrefix("http://").trimEnd('/')
-        code = code.uppercase()
-        hostInput.setText(host); codeInput.setText(code)
-        if (host.isEmpty() || code.isEmpty()) { setConnectStatus("Enter the PC address and pairing code", true); return }
-        prefs.edit().putString("host", host).putString("code", code).apply()
-        hideKeyboard(codeInput)
-        state = null
-        setConnectStatus("Connecting…", false)
-        connect()
-    }
-
     private fun connect() {
         val (host, code) = savedPair() ?: return
         val gen = ++generation
-        socket?.cancel()
-        live = false
-        val req = try {
-            Request.Builder().url("ws://$host/control?code=" + URLEncoder.encode(code, "UTF-8")).build()
-        } catch (e: IllegalArgumentException) {
-            setConnectStatus("That address doesn't look right (e.g. 192.168.1.20:5823)", true); showConnect(); return
-        }
+        socket?.cancel(); live = false
+        val req = try { Request.Builder().url("ws://$host/control?code=" + URLEncoder.encode(code, "UTF-8")).build() }
+        catch (e: IllegalArgumentException) { showConnect("That address doesn't look right (e.g. 192.168.1.20:5823)", true); return }
         socket = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = ui(gen) {
-                live = true; reconnecting = false; retryDelay = 1000; renderStatus()
+                live = true; reconnecting = false; retryDelay = 1000; banner.visibility = View.GONE
+                send(JSONObject().put("type", "page").put("id", serverPage()))
+                Frames.resend()
             }
-            override fun onMessage(webSocket: WebSocket, text: String) = ui(gen) { onMessage(text) }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                // pictures are decoded off the screen's thread
+                if (text.startsWith("{\"type\":\"frame\"")) { frameMessage(text, gen); return }
+                ui(gen) { message(text) }
+            }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = ui(gen) { lost(0) }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = ui(gen) { lost(response?.code ?: 0) }
         })
     }
-
     private fun ui(gen: Int, f: () -> Unit) { main.post { if (gen == generation) f() } }
 
+    private fun frameMessage(text: String, gen: Int) {
+        try {
+            val o = JSONObject(text); val pid = o.optLong("pid")
+            if (o.optBoolean("none")) main.post { if (gen == generation) Frames.none(pid, o.optString("why")) }
+            else Frames.frame(pid, o.optString("jpg"))
+        } catch (_: Exception) { }
+    }
+
     private fun lost(httpCode: Int) {
-        live = false
-        socket = null
-        if (httpCode == 403) {
-            state = null; showConnect()
-            setConnectStatus("Wrong pairing code. Check it on the PC.", true)
-            return
-        }
-        if (mainView.visibility != View.VISIBLE) {
-            setConnectStatus("Couldn't reach the PC. Is Rhyolite open and on the same Wi-Fi?", true)
-            return
-        }
-        // was connected: keep showing the last state and quietly retry
-        reconnecting = true; renderStatus()
+        live = false; socket = null
+        if (httpCode == 403) { connected = false; showConnect("Wrong pairing code. Check it on the PC.", true); return }
+        if (!connected) { showConnect("Couldn't reach the PC. Is Rhyolite open and on the same Wi-Fi?", true); return }
+        reconnecting = true
+        banner.text = "Reconnecting to the PC…"; banner.visibility = View.VISIBLE
         val gen = generation
         main.postDelayed({ if (gen == generation) connect() }, retryDelay)
         retryDelay = (retryDelay * 2).coerceAtMost(8000)
     }
 
-    private fun send(o: JSONObject): Boolean {
-        val s = socket
-        if (s == null || !live) { snack("Not connected to the PC"); return false }
-        return s.send(o.toString())
-    }
+    private fun send(o: JSONObject): Boolean { val s = socket ?: return false; if (!live) return false; return s.send(o.toString()) }
 
-    private fun onMessage(text: String) {
+    private fun message(text: String) {
         val o = try { JSONObject(text) } catch (_: Exception) { return }
         when (o.optString("type")) {
-            "state" -> { state = PcState.parse(o); locked = false; showMain(); render() }
-            "locked" -> { locked = true; showMain(); render() }
-            "toast" -> snack(o.optString("text"))
-        }
-    }
-
-    /* =================== screens =================== */
-
-    private fun showConnect() {
-        connectView.visibility = View.VISIBLE
-        mainView.visibility = View.GONE
-    }
-
-    private fun showMain() {
-        if (mainView.visibility == View.VISIBLE) return
-        connectStatus.visibility = View.GONE
-        connectView.visibility = View.GONE
-        mainView.visibility = View.VISIBLE
-        mainView.alpha = 0f
-        mainView.animate().alpha(1f).setDuration(180).start()
-    }
-
-    private fun setConnectStatus(text: String, error: Boolean) {
-        connectStatus.visibility = View.VISIBLE
-        connectStatus.text = text
-        connectStatus.setTextColor(getColor(if (error) R.color.red else R.color.dim))
-        connectBtn.isEnabled = text != "Connecting…"
-    }
-
-    private fun renderStatus() {
-        val s = state
-        when {
-            live -> { statusDot.setBackgroundResource(R.drawable.dot_green); statusText.text = if (s != null) "Connected · ${s.pc}" else "Connected" }
-            reconnecting -> { statusDot.setBackgroundResource(R.drawable.dot_wait); statusText.text = "Reconnecting…" }
-            else -> { statusDot.setBackgroundResource(R.drawable.dot_red); statusText.text = "Not connected" }
-        }
-    }
-
-    private fun render() {
-        renderStatus()
-        pageTitle.text = if (page == 0) "Accounts" else "Launched"
-        lockView.visibility = if (locked) View.VISIBLE else View.GONE
-        accountsPage.visibility = if (!locked && page == 0) View.VISIBLE else View.GONE
-        launchedPage.visibility = if (!locked && page == 1) View.VISIBLE else View.GONE
-        val s = state ?: return
-        if (locked) return
-
-        // bottom nav badge: how many are running
-        val badge = nav.getOrCreateBadge(R.id.nav_launched)
-        badge.backgroundColor = getColor(R.color.acc)
-        badge.badgeTextColor = getColor(R.color.text)
-        badge.isVisible = s.instances.isNotEmpty()
-        badge.number = s.instances.size
-
-        renderAccounts(s)
-        renderLaunched(s)
-    }
-
-    /* =================== accounts =================== */
-
-    private fun renderAccounts(s: PcState) {
-        // groups
-        if (group.isNotEmpty() && group !in s.groups) group = ""
-        if (shownGroups != s.groups) {
-            shownGroups = s.groups
-            groupChips.setOnCheckedStateChangeListener(null)
-            groupChips.removeAllViews()
-            for (g in listOf("") + s.groups) {
-                val chip = layoutInflater.inflate(R.layout.chip_group, groupChips, false) as Chip
-                chip.text = g.ifEmpty { "All" }
-                chip.tag = g
-                chip.id = View.generateViewId()
-                groupChips.addView(chip)
-                if (g == group) chip.isChecked = true
+            "shell" -> {
+                val first = !connected
+                connected = true
+                val theme = o.optJSONObject("theme")
+                var restyle = first
+                if (theme != null && Th.apply(theme)) { restyle = true; prefs.edit().putString("theme", theme.toString()).apply() }
+                val oldShell = shell; shell = o
+                if (restyle) { colours(); renderer.reset(); buildChrome(); showPage() }
+                else {
+                    if (oldShell?.optJSONArray("instances")?.toString() != o.optJSONArray("instances")?.toString() || oldShell?.optBoolean("game") != o.optBoolean("game")) buildSide()
+                    else updateMusic()
+                    buildTop()
+                }
             }
-            groupChips.setOnCheckedStateChangeListener { cg, ids ->
-                val chip = ids.firstOrNull()?.let { cg.findViewById<Chip>(it) } ?: return@setOnCheckedStateChangeListener
-                group = chip.tag as String; render()
+            "page" -> if (o.optString("id") == serverPage() && !isLocal()) { lastPage = o.optJSONObject("ui"); drawServerPage() }
+            "hub" -> o.optJSONObject("m")?.let { Loaded.handle(it) }
+            "art" -> {
+                musicArtKey = o.optString("key")
+                musicArt = try { val b = Base64.decode(o.optString("b64"), Base64.DEFAULT); BitmapFactory.decodeByteArray(b, 0, b.size) } catch (_: Exception) { null }
+                updateMusic()
+            }
+            "ask" -> {
+                val id = o.optInt("id"); val opts = o.optJSONArray("opts") ?: JSONArray()
+                choose(o.optString("title"), o.optString("sub"), (0 until opts.length()).map { opts.optString(it) }, emptySet(),
+                    { i -> send(JSONObject().put("type", "ask").put("id", id).put("i", i)) }, { send(JSONObject().put("type", "ask").put("id", id).put("i", -1)) })
+            }
+            "toast" -> toast(o.optString("text"))
+            "copy" -> { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Rhyolite", o.optString("text"))); toast("Copied") }
+            "open" -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.optString("url")))) } catch (_: Exception) { }
+        }
+    }
+
+    /* ======================= pages ======================= */
+
+    private fun isLocal() = page.startsWith("offload:") || page.startsWith("tab:")
+    private fun serverPage() = if (isLocal()) "local" else page
+
+    private fun go(p: String) {
+        if (page != p) { page = p; lastPage = null }
+        drawer(false)
+        send(JSONObject().put("type", "page").put("id", serverPage()))
+        showPage(); buildTop(); buildSide()
+    }
+
+    private fun showPage() {
+        if (!connected) return
+        if (isLocal()) drawLocalPage() else drawServerPage()
+    }
+
+    private fun scrollHost(): ScrollView {
+        val s = pageScroll
+        if (s != null && s.parent == content) return s
+        content.removeAllViews()
+        val n = ScrollView(this); n.isFillViewport = true; n.isVerticalScrollBarEnabled = false
+        content.addView(n, FrameLayout.LayoutParams(-1, -1))
+        pageScroll = n
+        return n
+    }
+
+    private fun drawServerPage() {
+        val ui = lastPage
+        val scroll = scrollHost()
+        if (ui == null) {
+            if (scroll.childCount == 0 || scroll.getChildAt(0).tag != "loading") {
+                scroll.removeAllViews(); renderer.reset()
+                scroll.addView(Kit.text(this, "Loading…", 13.0, .5).also { it.tag = "loading"; it.setPadding(Th.dp(16), Th.dp(16), Th.dp(16), Th.dp(16)) })
+            }
+            return
+        }
+        val v = renderer.render(ui)
+        val holder: FrameLayout
+        if (scroll.childCount == 1 && scroll.getChildAt(0).tag == "holder") holder = scroll.getChildAt(0) as FrameLayout
+        else { scroll.removeAllViews(); holder = FrameLayout(this); holder.tag = "holder"; holder.setPadding(Th.dp(12), Th.dp(10), Th.dp(12), Th.dp(24)); scroll.addView(holder, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+        if (holder.childCount != 1 || holder.getChildAt(0) !== v) { (v.parent as? ViewGroup)?.removeView(v); holder.removeAllViews(); holder.addView(v, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+    }
+
+    private fun drawLocalPage() {
+        pageScroll = null; content.removeAllViews(); mirrorViews.clear(); renderer.reset()
+        if (page.startsWith("offload:")) {
+            val id = page.removePrefix("offload:")
+            val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
+            val mv = MirrorView(this, id, true, this); mirrorViews.add(mv)
+            col.addView(mv, LinearLayout.LayoutParams(-1, 0, 1f))
+            col.addView(Kit.text(this, "Live view · sliders and dragging need its OffLoad tab open in Roblox (or popped out) · two fingers to scroll", 11.0, .5, wrap = true).also { it.gravity = Gravity.CENTER; it.setPadding(Th.dp(10), Th.dp(4), Th.dp(10), Th.dp(10)) })
+            if (!Loaded.mirrors.containsKey(id)) col.addView(Kit.text(this, "Loading live view...", 12.0, .5).also { it.gravity = Gravity.CENTER }, 0)
+            content.addView(col, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            val tab = page.removePrefix("tab:")
+            val scroll = ScrollView(this); scroll.isVerticalScrollBarEnabled = false
+            val holder = FrameLayout(this); holder.setPadding(Th.dp(12), Th.dp(10), Th.dp(12), Th.dp(24))
+            val v = LayoutPage.build(this, tab, this)
+            holder.addView(v, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+            scroll.addView(holder)
+            content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            collectMirrors(v)
+        }
+    }
+    private fun collectMirrors(v: View) { if (v is MirrorView) mirrorViews.add(v); if (v is ViewGroup) for (i in 0 until v.childCount) collectMirrors(v.getChildAt(i)) }
+
+    private fun loadedChanged(what: String) {
+        if (what.startsWith("mirror:")) { val id = what.removePrefix("mirror:"); mirrorViews.filter { it.entry == id }.forEach { it.changed() }; if (page == "offload:$id" && mirrorViews.isEmpty()) drawLocalPage(); return }
+        buildSide(); buildTop()
+        if (what == "layout" && page.startsWith("tab:")) drawLocalPage()
+        if (what == "libs" && page.startsWith("offload:")) { val id = page.removePrefix("offload:"); if (!libList().any { it.optString("id") == id }) go("instances") }
+    }
+
+    /* ======================= chrome: top bar and sidebar ======================= */
+
+    private fun buildChrome() { buildTop(); buildSide() }
+
+    private fun pageTitle(): String = when {
+        page == "instances" -> "Instances"
+        page == "accounts" -> "Accounts"
+        page == "accountSettings" -> "Account settings"
+        page == "install" -> "Installation"
+        page == "options" -> "Settings"
+        page == "load" -> "Load UI"
+        page.startsWith("limits:") -> "Limits"
+        page.startsWith("offload:") -> libList().firstOrNull { it.optString("id") == page.removePrefix("offload:") }?.let { offloadName(it) } ?: "OffLoad"
+        page.startsWith("tab:") -> Loaded.clean(page.removePrefix("tab:"))
+        else -> "Rhyolite"
+    }
+
+    private fun buildTop() {
+        topBar.removeAllViews()
+        if (!connected) return
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(Th.dp(10), Th.dp(8), Th.dp(10), Th.dp(8))
+        fun lp() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Th.dp(8) }
+        row.addView(Kit.pill(this, Icons.view(this, "menu", 16.0, Th.font)) { drawer(true) })
+        row.addView(Kit.text(this, pageTitle(), 16.0, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Th.dp(10) })
+        val hasUi = Loaded.game && (Loaded.layout != null || libList().any { it.optString("kind") == "mirror" })
+        if (hasUi) {
+            val sw = SwitchView(this); sw.set(Loaded.shown)
+            val inner = LinearLayout(this); inner.orientation = LinearLayout.HORIZONTAL; inner.gravity = Gravity.CENTER_VERTICAL
+            inner.addView(Kit.text(this, "In game", 12.0)); inner.addView(sw, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Th.dp(6) })
+            row.addView(Kit.pill(this, inner) { Loaded.shown = !Loaded.shown; sw.on = Loaded.shown; ui(JSONObject().put("type", "showInGame").put("shown", Loaded.shown)) }, lp())
+        }
+        row.addView(Kit.pill(this, Icons.view(this, "settings", 16.0, Th.font)) { go("options") }, lp())
+        // Roblox connected (the bridge), like the app's connection pill
+        val dot = View(this); dot.background = Kit.bgOf(if (Loaded.game) Color.parseColor("#3ad46a") else Color.parseColor("#e05050"), null, 4.0)
+        row.addView(Kit.pill(this, dot.also { it.layoutParams = ViewGroup.LayoutParams(Th.dp(8), Th.dp(8)) }) {
+            toast(if (Loaded.game) "Roblox connected" + (Loaded.player.let { if (it.isNotEmpty()) " · @$it" else "" }) else "Waiting for Roblox: run the bridge in your executor")
+        }, lp())
+        topBar.addView(row)
+        val line = View(this); line.setBackgroundColor(Th.out)
+        topBar.addView(line, FrameLayout.LayoutParams(-1, Th.dp(1), Gravity.BOTTOM))
+    }
+
+    private fun libList(): List<JSONObject> = (0 until Loaded.libs.length()).mapNotNull { Loaded.libs.optJSONObject(it) }
+    private fun offloadName(l: JSONObject): String {
+        val title = l.optString("title"); val i = title.indexOf(" · ")
+        var name = Loaded.clean(if (i >= 0) title.substring(i + 3) else title)
+        val u = name.indexOf('_'); if (u >= 2) name = name.substring(0, u)
+        return name
+    }
+
+    private fun sideTab(icon: String, text: String, on: Boolean, click: () -> Unit): View {
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
+        row.minimumHeight = Th.dp(42); row.setPadding(Th.dp(12), 0, Th.dp(12), 0)
+        if (on) row.background = Kit.bgOf(Th.main, null, 12.0, 0.0)
+        row.alpha = if (on) 1f else .6f
+        row.addView(Icons.view(this, icon, 16.0, Th.acc))
+        row.addView(Kit.text(this, text, 13.0), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Th.dp(10) })
+        Kit.pressable(row, click)
+        return row
+    }
+
+    private fun buildSide() {
+        side.removeAllViews()
+        if (!connected) return
+        side.background = Kit.bgOf(Th.opaque(Th.bg), null, 0.0, 0.0)
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
+        // title: logo + name
+        val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(Th.dp(18), Th.dp(14), Th.dp(12), Th.dp(14))
+        head.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(Th.dp(26), Th.dp(26)))
+        head.addView(Kit.text(this, "Rhyolite", 16.0), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Th.dp(10) })
+        col.addView(head)
+        col.addView(View(this).apply { setBackgroundColor(Th.out) }, LinearLayout.LayoutParams(-1, Th.dp(1)))
+
+        val tabs = LinearLayout(this); tabs.orientation = LinearLayout.VERTICAL; tabs.setPadding(Th.dp(6), Th.dp(6), Th.dp(6), Th.dp(6))
+        fun add(v: View) = tabs.addView(v, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Th.dp(2) })
+        val inst = shell?.optJSONArray("instances") ?: JSONArray()
+        add(sideTab("layout-grid", "Instances", page == "instances" || page.startsWith("limits:")) { go("instances") })
+        if (inst.length() > 0) {
+            val list = LinearLayout(this); list.orientation = LinearLayout.VERTICAL; list.setPadding(Th.dp(14), Th.dp(2), Th.dp(4), Th.dp(6))
+            for (i in 0 until inst.length()) {
+                val p = inst.optJSONObject(i) ?: continue
+                val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL
+                r.background = Kit.bgOf(Th.bg, Th.out, 8.0); r.setPadding(Th.dp(8), 0, Th.dp(8), 0); r.minimumHeight = Th.dp(36)
+                val av = ShapeableImageView(this); av.shapeAppearanceModel = ShapeAppearanceModel.builder().setAllCornerSizes(Th.dpf(10.0)).build(); av.scaleType = ImageView.ScaleType.CENTER_CROP
+                Images.avatar(av, p.optLong("userId"))
+                r.addView(av, LinearLayout.LayoutParams(Th.dp(20), Th.dp(20)))
+                r.addView(Kit.text(this, p.optString("name"), 12.0, .8), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Th.dp(8) })
+                val pid = p.optLong("pid"); val name = p.optString("name")
+                Kit.pressable(r) { go("instances"); openLiveNamed(pid, name) }
+                list.addView(r, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Th.dp(3) })
+            }
+            tabs.addView(list)
+        }
+        add(sideTab("users", "Accounts", page == "accounts" || page == "accountSettings") { go("accounts") })
+        add(sideTab("download", "Installation", page == "install") { go("install") })
+        // each OffLoad (a UI loaded from the app) gets its own tab
+        val libs = libList()
+        for (l in libs.filter { it.optString("kind") == "mirror" }) {
+            val id = l.optString("id")
+            add(sideTab("app-window", offloadName(l), page == "offload:$id") {
+                if (Loaded.selected != id) { Loaded.selected = id; ui(JSONObject().put("type", "select").put("id", l.opt("id"))) }
+                go("offload:$id")
+            })
+        }
+        // the loaded Rhyolite UI's own tabs
+        val sel = libs.firstOrNull { it.optString("id") == Loaded.selected }
+        val layout = Loaded.layout
+        if (layout != null && sel?.optString("kind") != "mirror") {
+            if (libs.size >= 2) {
+                val names = libs.filter { it.optString("kind") != "mirror" }
+                if (names.size >= 2) add(sideTab("layers", "UI: " + Loaded.clean(sel?.optString("title") ?: layout.optString("title")), false) {
+                    pick("Show which UI", names.map { Loaded.clean(it.optString("title")) }, setOf(Loaded.clean(sel?.optString("title") ?: ""))) { i -> ui(JSONObject().put("type", "select").put("id", names[i].opt("id"))) }
+                })
+            }
+            val ts = layout.optJSONArray("tabs") ?: JSONArray()
+            for (i in 0 until ts.length()) {
+                val t = ts.optJSONObject(i) ?: continue
+                val name = t.optString("name")
+                add(sideTab(t.optString("icon").ifEmpty { "circle-small" }, Loaded.clean(name), page == "tab:$name") { go("tab:$name") })
             }
         }
-        groupScroll.visibility = if (s.groups.isEmpty()) View.GONE else View.VISIBLE
+        val scroll = ScrollView(this); scroll.isVerticalScrollBarEnabled = false; scroll.addView(tabs)
+        col.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        // music player, Load UI, footer
+        musicBox = LinearLayout(this).also { it.orientation = LinearLayout.VERTICAL }
+        col.addView(musicBox, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Th.dp(6); rightMargin = Th.dp(6) })
+        updateMusic()
+        col.addView(Kit.button(this, "Load UI", "plus") { go("load") }, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(Th.dp(6), Th.dp(6), Th.dp(6), Th.dp(6)) })
+        val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.gravity = Gravity.CENTER; foot.setPadding(Th.dp(6), Th.dp(6), Th.dp(6), Th.dp(10))
+        val s = shell
+        foot.addView(Kit.text(this, "PC v${s?.optString("app") ?: ""} · ", 11.0, .6))
+        foot.addView(Kit.text(this, "phone app", 11.0, .6).also { it.paintFlags = it.paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG; Kit.pressable(it) { appSheet() } })
+        col.addView(foot)
+        side.addView(col, FrameLayout.LayoutParams(-1, -1))
+        val edge = View(this); edge.setBackgroundColor(Th.out)
+        side.addView(edge, FrameLayout.LayoutParams(Th.dp(1), -1, Gravity.END))
+    }
 
-        // game + version
-        gameText.text = gameLabel(s)
-        val vc = versionChoice
-        if (vc != null && s.versions.none { it.key == vc }) versionChoice = null
-        versionPick.visibility = if (s.versions.size >= 2) View.VISIBLE else View.GONE
-        val v = s.versions.firstOrNull { it.key == versionChoice }
-        versionText.text = when { v == null -> "Latest"; v.latest -> "Latest"; else -> "Old · " + shortVer(v.key) }
+    private var musicBox: LinearLayout? = null
+    private fun updateMusic() {
+        val box = musicBox ?: return
+        box.removeAllViews()
+        val m = shell?.optJSONObject("music") ?: return
+        val card = LinearLayout(this); card.orientation = LinearLayout.VERTICAL
+        card.background = Kit.bgOf(Th.main, Th.out, 12.0); card.setPadding(Th.dp(10), Th.dp(10), Th.dp(10), Th.dp(10))
+        val top = LinearLayout(this); top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL
+        val art = ShapeableImageView(this); art.shapeAppearanceModel = ShapeAppearanceModel.builder().setAllCornerSizes(Th.dpf(8.0)).build(); art.scaleType = ImageView.ScaleType.CENTER_CROP
+        art.setBackgroundColor(Th.bg)
+        if (musicArt != null && m.optString("art") == musicArtKey) art.setImageBitmap(musicArt) else art.setImageDrawable(Icons.Icon("music", Th.acc))
+        top.addView(art, LinearLayout.LayoutParams(Th.dp(42), Th.dp(42)))
+        val info = LinearLayout(this); info.orientation = LinearLayout.VERTICAL
+        info.addView(Kit.text(this, m.optString("title"), 12.0, bold = true))
+        info.addView(Kit.text(this, listOf(m.optString("artist"), m.optString("app")).filter { it.isNotEmpty() }.joinToString(" · "), 11.0, .6))
+        top.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Th.dp(10) })
+        card.addView(top)
+        val controls = LinearLayout(this); controls.orientation = LinearLayout.HORIZONTAL; controls.gravity = Gravity.CENTER
+        fun small(icon: String, on: Boolean = false, click: () -> Unit) = FrameLayout(this).apply {
+            addView(Icons.view(this@MainActivity, icon, 16.0, if (on) Color.parseColor("#3ad46a") else Th.font).also { it.layoutParams = FrameLayout.LayoutParams(Th.dp(16), Th.dp(16), Gravity.CENTER) })
+            Kit.pressable(this, click)
+        }
+        fun lp(s: Int) = LinearLayout.LayoutParams(Th.dp(s), Th.dp(s)).apply { leftMargin = Th.dp(6); rightMargin = Th.dp(6) }
+        val shuffle = m.optInt("shuffle", -1); val repeat = m.optInt("repeat", -1)
+        if (shuffle >= 0) controls.addView(small("shuffle", shuffle == 1) { music("shuffle", if (shuffle == 1) 0.0 else 1.0) }, lp(30))
+        controls.addView(small("skip-back") { music("prev", 0.0) }, lp(30))
+        val play = FrameLayout(this); play.background = Kit.bgOf(Th.acc, null, 17.0, 0.0)
+        play.addView(Icons.view(this, if (m.optBoolean("playing")) "pause" else "play", 16.0, Th.font).also { it.layoutParams = FrameLayout.LayoutParams(Th.dp(16), Th.dp(16), Gravity.CENTER) })
+        Kit.pressable(play) { music("toggle", 0.0) }
+        controls.addView(play, lp(34))
+        controls.addView(small("skip-forward") { music("next", 0.0) }, lp(30))
+        if (repeat >= 0) controls.addView(small(if (repeat == 1) "repeat-1" else "repeat", repeat != 0) { music("repeat", when (repeat) { 0 -> 2.0; 2 -> 1.0; else -> 0.0 }) }, lp(30))
+        card.addView(controls, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(8) })
+        val dur = m.optDouble("dur", -1.0); val pos = m.optDouble("pos", -1.0)
+        if (dur > 0 && pos >= 0) {
+            val bar = BarSlider(this, 0.0, dur, 1.0, pos, null) { v -> music("seek", v) }
+            card.addView(bar)
+            fun t(s: Double) = "%d:%02d".format((s / 60).toInt(), (s % 60).toInt())
+            val times = LinearLayout(this); times.orientation = LinearLayout.HORIZONTAL
+            times.addView(Kit.text(this, t(pos), 10.0, .55), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            times.addView(Kit.text(this, "-" + t(dur - pos), 10.0, .55))
+            card.addView(times)
+        }
+        box.addView(card)
+    }
+    private fun music(what: String, v: Double) { send(JSONObject().put("type", "music").put("what", what).put("v", v)) }
 
-        // cards
-        val running = s.instances.filter { it.userId > 0 }.associate { it.userId to it.pid }
-        val ids = s.accounts.map { it.userId }.toSet()
-        selected.retainAll(ids)
-        val shown = s.accounts.filter { group.isEmpty() || it.group == group }
-        val selecting = selected.isNotEmpty()
-        accAdapter.submitList(shown.map {
-            AccountRow(it, running[it.userId] ?: 0, it.userId in s.starting, it.userId in selected, selecting)
-        })
-        accountsEmpty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
-
-        // floating button: launch the picked ones, or everything shown that isn't running yet
-        val idle = launchable(shown, s)
-        when {
-            selecting -> { fab.text = "Launch ${selected.size}"; fab.show() }
-            idle.size >= 2 -> { fab.text = if (group.isEmpty()) "Launch all (${idle.size})" else "Launch $group (${idle.size})"; fab.show() }
-            else -> fab.hide()
+    private fun drawer(open: Boolean) {
+        if (!connected && open) return
+        drawerOpen = open
+        val w = Th.dp(268).toFloat()
+        if (open) {
+            buildSide()
+            side.visibility = View.VISIBLE; side.translationX = -w; side.animate().translationX(0f).setDuration(180).start()
+            scrim.visibility = View.VISIBLE; scrim.alpha = 0f; scrim.animate().alpha(1f).setDuration(180).start()
+        } else if (side.visibility == View.VISIBLE) {
+            side.animate().translationX(-w).setDuration(160).withEndAction { if (!drawerOpen) side.visibility = View.INVISIBLE }.start()
+            scrim.animate().alpha(0f).setDuration(160).withEndAction { if (!drawerOpen) scrim.visibility = View.GONE }.start()
         }
     }
 
-    private fun launchable(list: List<Account>, s: PcState): List<Account> {
-        val running = s.instances.map { it.userId }.toSet()
-        return list.filter { !it.expired && it.userId !in running && it.userId !in s.starting }
-    }
+    /* ======================= pairing screen ======================= */
 
-    private fun accountAction(row: AccountRow) {
-        when {
-            row.runningPid > 0 -> state?.instances?.firstOrNull { it.pid == row.runningPid }?.let { confirmKill(it) }
-            !row.acc.expired && !row.starting -> launch(listOf(row.acc.userId))
-        }
-    }
-
-    private fun accountTap(row: AccountRow) {
-        if (selected.isEmpty()) return
-        if (!selected.remove(row.acc.userId)) {
-            if (row.acc.expired) { snack("${row.acc.name}'s login expired. Sign in again on the PC"); return }
-            selected.add(row.acc.userId)
-        }
-        render()
-    }
-
-    private fun accountLongPress(row: AccountRow) {
-        if (row.acc.expired) { snack("${row.acc.name}'s login expired. Sign in again on the PC"); return }
-        if (!selected.remove(row.acc.userId)) selected.add(row.acc.userId)
-        if (selected.size == 1) snack("Tap more accounts to launch them together")
-        render()
-    }
-
-    private fun fabClick() {
-        val s = state ?: return
-        if (selected.isNotEmpty()) {
-            launch(selected.toList()); selected.clear(); render(); return
-        }
-        val todo = launchable(s.accounts.filter { group.isEmpty() || it.group == group }, s)
-        if (todo.isEmpty()) return
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Launch ${todo.size} accounts?")
-            .setMessage("Into ${gameLabel(s)}, one after another.")
-            .setPositiveButton("Launch") { _, _ -> launch(todo.map { it.userId }) }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun launch(ids: List<Long>) {
-        val o = JSONObject().put("type", "launch").put("userIds", JSONArray(ids))
-        placeChoice?.let { o.put("place", it) }
-        versionChoice?.let { o.put("version", it) }
-        send(o)
-    }
-
-    /* =================== game / version pickers =================== */
-
-    private fun gameLabel(s: PcState): String {
-        val p = placeChoice ?: return s.targetLabel.ifEmpty { "Main menu" }
-        if (p == 0L) return "Main menu"
-        return s.games.firstOrNull { it.place == p }?.name ?: "Place $p"
-    }
-
-    private fun pickGame() {
-        val s = state ?: return
-        val labels = ArrayList<String>(); val values = ArrayList<Long?>()
-        labels += "Same as the PC (${s.targetLabel.ifEmpty { "Main menu" }})"; values += null
-        labels += "Main menu (no game)"; values += 0L
-        for (g in s.games) { labels += g.name; values += g.place }
-        val cur = placeChoice
-        if (cur != null && cur != 0L && s.games.none { it.place == cur }) { labels += "Place $cur"; values += cur }
-        labels += "Other place ID…"; values += -1L
-        val checked = values.indexOf(cur).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Launch into")
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
-                d.dismiss()
-                if (values[which] == -1L) askPlace() else { placeChoice = values[which]; render() }
+    private fun showConnect(status: String, error: Boolean) {
+        connected = false; drawer(false); topBar.removeAllViews(); side.removeAllViews(); banner.visibility = View.GONE
+        pageScroll = null; content.removeAllViews(); renderer.reset()
+        val scroll = ScrollView(this); scroll.isFillViewport = true
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.gravity = Gravity.CENTER_HORIZONTAL
+        col.setPadding(Th.dp(16), Th.dp(36), Th.dp(16), Th.dp(20))
+        col.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(Th.dp(64), Th.dp(64)))
+        col.addView(Kit.text(this, "Rhyolite", 22.0, bold = true).also { it.setPadding(0, Th.dp(6), 0, 0) })
+        col.addView(Kit.text(this, "Rhyolite on your phone", 13.0, .6))
+        val card = LinearLayout(this); card.orientation = LinearLayout.VERTICAL; card.background = Kit.bgOf(Th.main, Th.out, 12.0)
+        val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(Th.dp(14), 0, Th.dp(14), 0); head.minimumHeight = Th.dp(42)
+        head.addView(Icons.view(this, "monitor-smartphone", 16.0, Th.acc)); head.addView(Kit.text(this, "Connect to your PC", 15.0).also { it.setPadding(Th.dp(8), 0, 0, 0) })
+        card.addView(head); card.addView(View(this).apply { setBackgroundColor(Th.out) }, LinearLayout.LayoutParams(-1, Th.dp(1)))
+        val body = LinearLayout(this); body.orientation = LinearLayout.VERTICAL; body.setPadding(Th.dp(14), Th.dp(14), Th.dp(14), Th.dp(14))
+        fun label(s: String) = Kit.text(this, s, 11.0, .5, bold = true).also { it.letterSpacing = .08f }
+        val hostIn = Kit.input(this, prefs.getString("host", "") ?: "", "192.168.1.20:5823")
+        hostIn.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        val codeIn = Kit.input(this, prefs.getString("code", "") ?: "", "ABC123")
+        codeIn.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        codeIn.letterSpacing = .2f
+        fun gap(v: View, top: Int) = body.addView(v, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(top) })
+        gap(label("PC ADDRESS"), 0); gap(hostIn, 6); gap(label("PAIRING CODE"), 14); gap(codeIn, 6)
+        val st = Kit.text(this, status, 13.0, if (error) 1.0 else .7, color = if (error) Th.risky else Th.font, wrap = true)
+        st.visibility = if (status.isEmpty()) View.GONE else View.VISIBLE
+        val go = {
+            var host = hostIn.text.toString().trim(); var code = codeIn.text.toString().trim()
+            val parts = host.split(Regex("\\s+")); if (parts.size >= 2) { host = parts[0]; code = parts[1] }
+            host = host.removePrefix("ws://").removePrefix("http://").trimEnd('/'); code = code.uppercase()
+            if (host.isEmpty() || code.isEmpty()) { st.text = "Enter the PC address and pairing code"; st.setTextColor(Th.risky); st.visibility = View.VISIBLE }
+            else {
+                prefs.edit().putString("host", host).putString("code", code).apply()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(codeIn.windowToken, 0)
+                st.text = "Connecting…"; st.setTextColor(Th.withAlpha(Th.font, .7)); st.visibility = View.VISIBLE
+                connect()
             }
-            .show()
-    }
-
-    private fun askPlace() {
-        val view = layoutInflater.inflate(R.layout.dialog_input, null)
-        val input = view.findViewById<EditText>(R.id.input)
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Place ID")
-            .setView(view)
-            .setPositiveButton("Use") { _, _ ->
-                val t = input.text.toString()
-                // a bare number, or a roblox.com/games/<id>/... link
-                val id = Regex("games/(\\d+)").find(t)?.groupValues?.get(1)?.toLongOrNull()
-                    ?: Regex("\\d{3,}").find(t)?.value?.toLongOrNull()
-                if (id == null) snack("That isn't a place ID or game link") else { placeChoice = id; render() }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-        input.requestFocus()
-    }
-
-    private fun shortVer(k: String) = if (k.length > 14) k.take(14) + "…" else k
-
-    private fun pickVersion() {
-        val s = state ?: return
-        if (s.versions.size < 2) return
-        val labels = s.versions.map { (if (it.latest) "Latest · " else "Old · ") + it.label + "\n" + it.key }
-        val keys = s.versions.map { it.key }
-        val cur = versionChoice ?: s.versions.firstOrNull { it.latest }?.key
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Which Roblox")
-            .setSingleChoiceItems(labels.toTypedArray(), keys.indexOf(cur).coerceAtLeast(0)) { d, which ->
-                d.dismiss()
-                versionChoice = if (s.versions[which].latest) null else keys[which]
-                render()
-            }
-            .show()
-    }
-
-    /* =================== launched =================== */
-
-    private fun renderLaunched(s: PcState) {
-        val list = s.instances.sortedBy { it.started }
-        val ramMax = maxOf(2048.0, list.maxOfOrNull { it.ramMb.toDouble() } ?: 0.0)
-        val cpuMax = maxOf(10.0, list.maxOfOrNull { it.cpu } ?: 0.0)
-        val gpuMax = maxOf(10.0, list.maxOfOrNull { it.gpu } ?: 0.0)
-        insAdapter.submitList(list.map { InstanceRow(it, ramMax, cpuMax, gpuMax) })
-        launchedEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-        statRunning.findViewById<TextView>(R.id.statValue).text = list.size.toString()
-        statRam.findViewById<TextView>(R.id.statValue).text = Fmt.ram(list.sumOf { it.ramMb })
-        statCpu.findViewById<TextView>(R.id.statValue).text = Fmt.pct(list.sumOf { it.cpu })
-    }
-
-    private fun confirmKill(i: Instance) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Close ${i.name.ifEmpty { "this Roblox" }}?")
-            .setMessage("Roblox (PID ${i.pid}) will be closed on the PC.")
-            .setPositiveButton("Close") { _, _ -> send(JSONObject().put("type", "kill").put("pid", i.pid)) }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    /* =================== settings =================== */
-
-    private fun showSettings() {
-        val sheet = BottomSheetDialog(this)
-        val v = LayoutInflater.from(this).inflate(R.layout.sheet_settings, null)
-        val s = state
-        v.findViewById<TextView>(R.id.sheetPc).text = s?.pc?.ifEmpty { null } ?: (savedPair()?.first ?: "—")
-        v.findViewById<TextView>(R.id.sheetPcInfo).text =
-            (savedPair()?.first ?: "") + (if (s != null && s.app.isNotEmpty()) "  ·  Rhyolite ${s.app}" else "")
-        v.findViewById<TextView>(R.id.sheetApp).text = "Rhyolite Remote ${Updater.currentName(this)}"
-        v.findViewById<MaterialButton>(R.id.sheetUpdate).setOnClickListener { sheet.dismiss(); checkUpdates(manual = true) }
-        v.findViewById<MaterialButton>(R.id.sheetDisconnect).setOnClickListener {
-            sheet.dismiss()
-            generation++; socket?.close(1000, null); socket = null; live = false; reconnecting = false
-            main.removeCallbacksAndMessages(null)
-            prefs.edit().remove("code").apply()
-            state = null; shownGroups = null; selected.clear()
-            codeInput.setText("")
-            connectStatus.visibility = View.GONE
-            connectBtn.isEnabled = true
-            showConnect()
         }
-        sheet.setContentView(v)
-        sheet.show()
+        codeIn.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_DONE) { go(); true } else false }
+        gap(Kit.button(this, "Connect", "link", primary = true, heightDp = 40.0) { go() }, 18)
+        gap(st, 12)
+        card.addView(body)
+        col.addView(card, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(18) })
+        val tips = LinearLayout(this); tips.orientation = LinearLayout.VERTICAL; tips.setPadding(Th.dp(4), Th.dp(14), Th.dp(4), 0)
+        for (tip in listOf("On the PC: Rhyolite > Settings > Options > Device linking > Rhyolite Remote (Android).", "Its Copy button copies both: paste it into the address box.", "Both need to be on the same Wi-Fi."))
+            tips.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; addView(Kit.text(this@MainActivity, "•  ", 13.0, .6)); addView(Kit.text(this@MainActivity, tip, 13.0, .8, wrap = true)) },
+                LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Th.dp(6) })
+        col.addView(tips, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        col.addView(Kit.text(this, "Rhyolite Remote ${Updater.currentName(this)} · check for updates", 11.0, .5).also { Kit.pressable(it) { checkUpdates(true) }; it.setPadding(0, Th.dp(16), 0, 0) })
+        scroll.addView(col)
+        content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
     }
 
-    /* =================== updates =================== */
+    /* ======================= live Roblox view ======================= */
+
+    private fun openLiveNamed(pid: Long, name: String) {
+        liveLayer.removeAllViews()
+        liveLayer.addView(LiveScreen.build(this, pid, name, { ev, x, y, dy, s -> send(JSONObject().put("type", "input").put("pid", pid).put("ev", ev).put("x", x).put("y", y).put("dy", dy).put("s", s)) },
+            { closeLive() }, {
+                prompt("Type into Roblox", "", "Text to type") { text -> if (text.isNotEmpty()) send(JSONObject().put("type", "input").put("pid", pid).put("ev", "text").put("s", text)) }
+            }), FrameLayout.LayoutParams(-1, -1))
+        liveLayer.visibility = View.VISIBLE
+        Frames.full = pid
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+    }
+    private fun closeLive() {
+        liveLayer.visibility = View.GONE; liveLayer.removeAllViews(); Frames.fullView = null; Frames.full = 0
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    /* ======================= PageHost / LoadedHost ======================= */
+
+    override fun act(id: String, v: Any?) { send(JSONObject().put("type", "act").put("id", id).put("v", v ?: JSONObject.NULL)) }
+    override fun pick(title: String, opts: List<String>, checked: Set<String>, done: (Int) -> Unit) = choose(title, "", opts, checked, done, null)
+    override fun openLive(pid: Long) {
+        val name = shell?.optJSONArray("instances")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optLong("pid") == pid }?.optString("name") } ?: "Roblox"
+        openLiveNamed(pid, name)
+    }
+    override fun ui(m: JSONObject) { send(JSONObject().put("type", "ui").put("m", m)) }
+    override fun toast(s: String) {
+        if (s.isBlank()) return
+        toastView.text = s; toastView.visibility = View.VISIBLE
+        toastView.animate().cancel(); toastView.alpha = 0f; toastView.translationY = Th.dpf(10.0)
+        toastView.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        main.removeCallbacks(hideToast); main.postDelayed(hideToast, 2600)
+    }
+    private val hideToast = Runnable { toastView.animate().alpha(0f).setDuration(200).withEndAction { toastView.visibility = View.GONE }.start() }
+
+    /* ======================= dialogs (the app's own pop-ups) ======================= */
+
+    private fun modal(title: String, sub: String, body: View?, buttons: List<Pair<String, () -> Unit>>, onCancel: (() -> Unit)? = null): FrameLayout {
+        val o = FrameLayout(this); o.setBackgroundColor(Color.argb(150, 0, 0, 0))
+        val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL
+        box.background = Kit.bgOf(Th.opaque(Th.bg), Th.out, 16.0); box.setPadding(Th.dp(16), Th.dp(16), Th.dp(16), Th.dp(16))
+        box.isClickable = true
+        box.addView(Kit.text(this, title, 16.0, bold = true, wrap = true))
+        if (sub.isNotEmpty()) box.addView(Kit.text(this, sub, 12.0, .6, wrap = true).also { it.setPadding(0, Th.dp(2), 0, 0) })
+        if (body != null) box.addView(body, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(12) })
+        fun close() { overlays.removeView(o) }
+        if (buttons.isNotEmpty()) {
+            val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.END
+            buttons.forEachIndexed { i, (label, f) ->
+                row.addView(Kit.button(this, label, primary = i == buttons.size - 1) { close(); f() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Th.dp(8) })
+            }
+            box.addView(row, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(14) })
+        }
+        o.setOnClickListener { close(); onCancel?.invoke() }
+        o.addView(box, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { leftMargin = Th.dp(20); rightMargin = Th.dp(20) })
+        overlays.addView(o, FrameLayout.LayoutParams(-1, -1))
+        box.alpha = 0f; box.translationY = Th.dpf(8.0); box.animate().alpha(1f).translationY(0f).setDuration(160).start()
+        return o
+    }
+
+    private fun choose(title: String, sub: String, opts: List<String>, checked: Set<String>, done: (Int) -> Unit, cancel: (() -> Unit)?) {
+        val list = LinearLayout(this); list.orientation = LinearLayout.VERTICAL
+        var o: FrameLayout? = null
+        opts.forEachIndexed { i, s ->
+            val on = s in checked
+            val t = Kit.text(this, s, 13.0, if (on) 1.0 else .85, color = if (on) Th.acc else Th.font, wrap = true)
+            t.background = Kit.bgOf(Th.main, if (on) Th.acc else Th.out, 10.0); t.setPadding(Th.dp(12), Th.dp(11), Th.dp(12), Th.dp(11))
+            Kit.pressable(t) { o?.let { overlays.removeView(it) }; done(i) }
+            list.addView(t, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = Th.dp(6) })
+        }
+        val scroll = ScrollView(this); scroll.addView(list)
+        scroll.layoutParams = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val holder = object : FrameLayout(this) {
+            override fun onMeasure(ws: Int, hs: Int) { super.onMeasure(ws, MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * .6).toInt(), MeasureSpec.AT_MOST)) }
+        }
+        holder.addView(scroll)
+        o = modal(title, sub, holder, listOf("Cancel" to { cancel?.invoke(); Unit }), cancel)
+    }
+
+    override fun prompt(title: String, value: String, hint: String, done: (String) -> Unit) {
+        val e = Kit.input(this, value, hint)
+        var o: FrameLayout? = null
+        e.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_DONE) { o?.let { overlays.removeView(it) }; hideKb(e); done(e.text.toString()); true } else false }
+        o = modal(title, "", e, listOf("Cancel" to { hideKb(e) }, "OK" to { hideKb(e); done(e.text.toString()) }))
+        e.requestFocus(); e.setSelection(e.text.length)
+        main.postDelayed({ (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(e, 0) }, 150)
+    }
+    private fun hideKb(v: View) { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0) }
+
+    /** the phone app itself: its version, updates, which PC */
+    private fun appSheet() {
+        drawer(false)
+        val s = shell
+        modal("Rhyolite Remote ${Updater.currentName(this)}", "Connected to ${s?.optString("pc") ?: "the PC"} · Rhyolite ${s?.optString("app") ?: ""}", null,
+            listOf("Change PC" to {
+                generation++; socket?.close(1000, null); socket = null; live = false
+                prefs.edit().remove("code").apply(); Frames.clear(); showConnect("", false)
+            }, "Check for updates" to { checkUpdates(true) }))
+    }
+
+    /* ======================= updates ======================= */
 
     private fun checkUpdates(manual: Boolean) {
-        if (manual) snack("Checking for updates…")
+        if (manual) toast("Checking for updates…")
         Thread {
             val u = Updater.check(this)
             main.post {
                 if (isFinishing) return@post
                 when {
-                    u != null -> MaterialAlertDialogBuilder(this)
-                        .setTitle("Update available")
-                        .setMessage("Rhyolite Remote ${u.name}" + (if (u.notes.isNotBlank()) "\n\n${u.notes}" else ""))
-                        .setPositiveButton("Update") { _, _ -> downloadUpdate(u) }
-                        .setNegativeButton("Later", null)
-                        .show()
-                    manual && Updater.lastError != null -> snack(Updater.lastError!!)
-                    manual -> snack("You're on the newest version")
+                    u != null -> modal("Update available", "Rhyolite Remote ${u.name}" + if (u.notes.isNotBlank()) "\n\n${u.notes}" else "", null, listOf("Later" to {}, "Update" to { downloadUpdate(u) }))
+                    manual && Updater.lastError != null -> toast(Updater.lastError!!)
+                    manual -> toast("You're on the newest version")
                 }
             }
         }.start()
     }
 
     private fun downloadUpdate(u: Updater.Update) {
-        val v = layoutInflater.inflate(R.layout.dialog_progress, null)
-        val bar = v.findViewById<LinearProgressIndicator>(R.id.progressBar)
-        val txt = v.findViewById<TextView>(R.id.progressText)
-        txt.text = "Starting download…"
-        val dlg: AlertDialog = MaterialAlertDialogBuilder(this).setTitle("Downloading ${u.name}").setView(v).setCancelable(false).show()
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
+        var pct = 0.0
+        val bar = ProgBarLive(this)
+        val txt = Kit.text(this, "Starting download…", 13.0, .7)
+        col.addView(bar, LinearLayout.LayoutParams(-1, Th.dp(6))); col.addView(txt, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(10) })
+        val dlg = modal("Downloading ${u.name}", "", col, emptyList())
+        dlg.setOnClickListener(null)
         Thread {
             try {
-                val f = Updater.download(this, u) { p ->
-                    main.post {
-                        if (p >= 0) { if (bar.isIndeterminate) { bar.visibility = View.INVISIBLE; bar.isIndeterminate = false; bar.visibility = View.VISIBLE }
-                            bar.setProgressCompat(p, true); txt.text = "$p%" }
-                    }
-                }
-                main.post { dlg.dismiss(); install(f) }
-            } catch (e: Exception) {
-                main.post { dlg.dismiss(); snack(e.message ?: "Download failed") }
-            }
+                val f = Updater.download(this, u) { p -> main.post { if (p >= 0) { pct = p / 100.0; bar.v = pct; bar.invalidate(); txt.text = "$p%" } } }
+                main.post { overlays.removeView(dlg); install(f) }
+            } catch (e: Exception) { main.post { overlays.removeView(dlg); toast(e.message ?: "Download failed") } }
         }.start()
     }
 
@@ -600,37 +712,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun install(f: File) {
         if (!canInstall()) {
-            // Android asks once: allow this app to install updates
             pendingInstall = f
-            MaterialAlertDialogBuilder(this)
-                .setTitle("One-time permission")
-                .setMessage("Android needs you to allow Rhyolite Remote to install its own updates. Turn on \"Allow from this source\", then come back.")
-                .setPositiveButton("Open settings") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                }
-                .setNegativeButton("Cancel") { _, _ -> pendingInstall = null }
-                .show()
+            modal("One-time permission", "Android needs you to allow Rhyolite Remote to install its own updates. Turn on \"Allow from this source\", then come back.", null,
+                listOf("Cancel" to { pendingInstall = null }, "Open settings" to { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }))
             return
         }
         val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
-        startActivity(Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /* =================== bits =================== */
+}
 
-    private fun snack(text: String) {
-        if (text.isBlank()) return
-        val sb = Snackbar.make(root, text, Snackbar.LENGTH_SHORT)
-        if (mainView.visibility == View.VISIBLE) sb.anchorView = if (page == 0 && fab.isShown) fab else nav
-        sb.setBackgroundTint(getColor(R.color.card2))
-        sb.setTextColor(getColor(R.color.text))
-        sb.show()
-    }
-
-    private fun hideKeyboard(v: View) {
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0)
-        v.clearFocus()
+class ProgBarLive(ctx: android.content.Context) : View(ctx) {
+    var v = 0.0
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(c: android.graphics.Canvas) {
+        val r = height / 2f
+        p.color = Th.main; c.drawRoundRect(android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), r, r, p)
+        p.color = Th.acc; c.drawRoundRect(android.graphics.RectF(0f, 0f, (width * v.coerceIn(0.0, 1.0)).toFloat(), height.toFloat()), r, r, p)
     }
 }

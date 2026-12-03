@@ -1,0 +1,258 @@
+using System.Runtime.InteropServices;
+using SkiaSharp;
+namespace Rhyolite.Core;
+
+/// A Roblox window's picture (as a JPEG, for the phone app) and putting the phone's taps / drags / typing
+/// into it as real mouse and keyboard input. Windows: PrintWindow + SendInput. macOS: CoreGraphics
+/// (needs Screen Recording for the picture and Accessibility for the input, both in System Settings >
+/// Privacy & Security). Linux has no Roblox client of its own, so neither works there.
+public static class ScreenMirror {
+    public sealed record Frame(byte[] Jpeg, int W, int H);
+
+    /// the window's picture, scaled to at most maxW wide; null when there's nothing to show
+    public static Frame? Capture(uint pid, int maxW, int quality) {
+        try {
+            if (OperatingSystem.IsWindows()) return WinCapture(pid, maxW, quality);
+            if (OperatingSystem.IsMacOS()) return MacCapture(pid, maxW, quality);
+        } catch { }
+        return null;
+    }
+
+    /// x, y are 0..1 across the window's picture. ev: down / move / up / wheel (dy) / text / key (Roblox-style key
+    /// name: Return, Escape, Tab, Backspace, Space). Returns "" or why it couldn't.
+    public static string Input(uint pid, string ev, double x, double y, double dy = 0, string text = "") {
+        try {
+            if (OperatingSystem.IsWindows()) return WinInput(pid, ev, x, y, dy, text);
+            if (OperatingSystem.IsMacOS()) return MacInput(pid, ev, x, y, dy, text);
+        } catch (Exception e) { return e.Message; }
+        return "Controlling Roblox from the phone works on Windows and Mac";
+    }
+
+    static Frame Encode(SKBitmap full, int maxW, int quality) {
+        double k = Math.Min(1, maxW / (double)full.Width);
+        int w = Math.Max(1, (int)(full.Width * k)), h = Math.Max(1, (int)(full.Height * k));
+        using var small = k < 1 ? new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque)) : null;
+        if (small != null) full.ScalePixels(small, SKFilterQuality.Medium);
+        using var img = SKImage.FromBitmap(small ?? full);
+        using var data = img.Encode(SKEncodedImageFormat.Jpeg, quality);
+        return new Frame(data.ToArray(), w, h);
+    }
+
+    /* ======================= Windows ======================= */
+    [DllImport("user32")] static extern bool GetClientRect(IntPtr h, out Win32.Rect r);
+    [DllImport("user32")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+    [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+    [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("gdi32")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32")] static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER bi, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [DllImport("gdi32")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    [DllImport("gdi32")] static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32")] static extern bool DeleteDC(IntPtr dc);
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct BITMAPINFOHEADER { public uint Size; public int Width, Height; public ushort Planes, BitCount; public uint Compression, SizeImage; public int XPels, YPels; public uint ClrUsed, ClrImportant; }
+    [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int Dx, Dy; public uint Data, Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
+    [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public MOUSEINPUT Mi; [FieldOffset(8)] public KEYBDINPUT Ki; }
+
+    static Frame? WinCapture(uint pid, int maxW, int quality) {
+        var h = Win32.RobloxWindow(pid);
+        if (h == IntPtr.Zero || Win32.IsIconic(h) || !GetClientRect(h, out var r)) return null;
+        int w = r.R - r.L, ht = r.B - r.T;
+        if (w < 8 || ht < 8) return null;
+        var screen = GetDC(IntPtr.Zero);
+        var dc = CreateCompatibleDC(screen);
+        var bi = new BITMAPINFOHEADER { Size = 40, Width = w, Height = -ht, Planes = 1, BitCount = 32 };
+        var bmp = CreateDIBSection(dc, ref bi, 0, out var bits, IntPtr.Zero, 0);
+        var old = SelectObject(dc, bmp);
+        try {
+            // PW_CLIENTONLY | PW_RENDERFULLCONTENT: the game's own (DirectX) picture, without the title bar
+            if (!PrintWindow(h, dc, 1 | 2)) return null;
+            using var full = new SKBitmap();
+            full.InstallPixels(new SKImageInfo(w, ht, SKColorType.Bgra8888, SKAlphaType.Opaque), bits, w * 4);
+            return Encode(full, maxW, quality);
+        } finally {
+            SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+
+    static void Mouse(uint flags, uint data = 0) {
+        var i = new INPUT { Type = 0, Mi = new MOUSEINPUT { Flags = flags, Data = data } };
+        SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
+    }
+    static void Key(ushort vk, bool up) {
+        var i = new INPUT { Type = 1, Ki = new KEYBDINPUT { Vk = vk, Flags = up ? 2u : 0u } };
+        SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
+    }
+    static void Unicode(char c) {
+        var d = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = c, Flags = 4 } };
+        var u = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = c, Flags = 4 | 2 } };
+        SendInput(2, new[] { d, u }, Marshal.SizeOf<INPUT>());
+    }
+    static ushort WinVk(string key) => key switch {
+        "Return" => 0x0D, "Escape" => 0x1B, "Tab" => 0x09, "Backspace" => 0x08, "Space" => 0x20,
+        "Up" => 0x26, "Down" => 0x28, "Left" => 0x25, "Right" => 0x27, "Slash" => 0xBF, _ => 0,
+    };
+
+    /// Roblox to the front (Windows only lets a background app do that just after a key press, hence the Alt tap)
+    static void Front(IntPtr h) {
+        if (Win32.IsIconic(h)) Win32.ShowWindow(h, 9);
+        var top = GetAncestor(h, 2);
+        if (Win32.GetForegroundWindow() == top) return;
+        keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+        SetForegroundWindow(top);
+    }
+
+    static string WinInput(uint pid, string ev, double x, double y, double dy, string text) {
+        var h = Win32.RobloxWindow(pid);
+        if (h == IntPtr.Zero) return "That Roblox's window isn't open";
+        if (ev is "text" or "key") {
+            Front(h);
+            if (ev == "key") { var vk = WinVk(text); if (vk == 0) return ""; Key(vk, false); Key(vk, true); }
+            else foreach (var c in text) Unicode(c);
+            return "";
+        }
+        if (!GetClientRect(h, out var r)) return "That Roblox's window isn't open";
+        var p = new POINT { X = (int)Math.Round(Math.Clamp(x, 0, 1) * (r.R - r.L - 1)), Y = (int)Math.Round(Math.Clamp(y, 0, 1) * (r.B - r.T - 1)) };
+        ClientToScreen(h, ref p);
+        bool starts = ev is "down" or "rdown" or "wheel";
+        if (starts) {
+            Front(h);
+            // never click whatever else is there (a hidden or covered Roblox): only when that spot really is this Roblox
+            if (Win32.Pid(WindowFromPoint(p)) != pid) return "That Roblox is hidden or covered on the PC: show it there first";
+        }
+        // a real mouse move (games read moves as input, not just where the cursor is), then the button
+        int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = Math.Max(2, GetSystemMetrics(78)), vh = Math.Max(2, GetSystemMetrics(79));
+        int ax = (int)Math.Round((p.X - vx) * 65535.0 / (vw - 1)), ay = (int)Math.Round((p.Y - vy) * 65535.0 / (vh - 1));
+        uint button = ev switch { "down" => 0x0002, "up" => 0x0004, "rdown" => 0x0008, "rup" => 0x0010, "wheel" => 0x0800, _ => 0 };
+        var i = new INPUT { Type = 0, Mi = new MOUSEINPUT { Dx = ax, Dy = ay, Flags = 0x0001 | 0x8000 | 0x4000 } };
+        var list = new List<INPUT> { i };
+        if (button != 0) list.Add(new INPUT { Type = 0, Mi = new MOUSEINPUT { Flags = button, Data = button == 0x0800 ? unchecked((uint)(int)Math.Round(-dy)) : 0 } });
+        SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf<INPUT>());
+        return "";
+    }
+    [DllImport("user32")] static extern int GetSystemMetrics(int i);
+
+    /* ======================= macOS ======================= */
+    const string CG = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    const string CF = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    const string AS = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    const string OBJC = "/usr/lib/libobjc.dylib";
+    [StructLayout(LayoutKind.Sequential)] struct CGPoint { public double X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct CGRect { public double X, Y, W, H; }
+    [DllImport(CG)] static extern IntPtr CGWindowListCopyWindowInfo(uint option, uint relativeTo);
+    [DllImport(CG)] static extern IntPtr CGWindowListCreateImage(CGRect bounds, uint option, uint window, uint imageOption);
+    [DllImport(CG)] static extern nint CGImageGetWidth(IntPtr img);
+    [DllImport(CG)] static extern nint CGImageGetHeight(IntPtr img);
+    [DllImport(CG)] static extern nint CGImageGetBytesPerRow(IntPtr img);
+    [DllImport(CG)] static extern nint CGImageGetBitsPerPixel(IntPtr img);
+    [DllImport(CG)] static extern IntPtr CGImageGetDataProvider(IntPtr img);
+    [DllImport(CG)] static extern IntPtr CGDataProviderCopyData(IntPtr provider);
+    [DllImport(CG)] static extern bool CGRectMakeWithDictionaryRepresentation(IntPtr dict, out CGRect rect);
+    [DllImport(CG)] static extern IntPtr CGEventCreateMouseEvent(IntPtr source, uint type, CGPoint at, uint button);
+    [DllImport(CG)] static extern IntPtr CGEventCreateScrollWheelEvent(IntPtr source, uint units, uint count, int wheel1);
+    [DllImport(CG)] static extern IntPtr CGEventCreateKeyboardEvent(IntPtr source, ushort key, bool down);
+    [DllImport(CG)] static extern void CGEventKeyboardSetUnicodeString(IntPtr ev, nuint length, [MarshalAs(UnmanagedType.LPWStr)] string text);
+    [DllImport(CG)] static extern void CGEventPost(uint tap, IntPtr ev);
+    [DllImport(CG)] static extern bool CGPreflightScreenCaptureAccess();
+    [DllImport(CG)] static extern bool CGRequestScreenCaptureAccess();
+    [DllImport(AS)] static extern bool AXIsProcessTrusted();
+    [DllImport(CF)] static extern nint CFArrayGetCount(IntPtr arr);
+    [DllImport(CF)] static extern IntPtr CFArrayGetValueAtIndex(IntPtr arr, nint i);
+    [DllImport(CF)] static extern IntPtr CFDictionaryGetValue(IntPtr dict, IntPtr key);
+    [DllImport(CF)] static extern bool CFNumberGetValue(IntPtr num, int type, out long value);
+    [DllImport(CF)] static extern IntPtr CFStringCreateWithCString(IntPtr alloc, string s, uint encoding);
+    [DllImport(CF)] static extern IntPtr CFDataGetBytePtr(IntPtr data);
+    [DllImport(CF)] static extern nint CFDataGetLength(IntPtr data);
+    [DllImport(CF)] static extern void CFRelease(IntPtr obj);
+    [DllImport(OBJC)] static extern IntPtr objc_getClass(string name);
+    [DllImport(OBJC)] static extern IntPtr sel_registerName(string name);
+    [DllImport(OBJC, EntryPoint = "objc_msgSend")] static extern IntPtr MsgPid(IntPtr cls, IntPtr sel, int pid);
+    [DllImport(OBJC, EntryPoint = "objc_msgSend")] static extern bool MsgActivate(IntPtr obj, IntPtr sel, nuint options);
+
+    static readonly Dictionary<string, IntPtr> keys = new();
+    static IntPtr Key(string s) { lock (keys) { if (!keys.TryGetValue(s, out var k)) keys[s] = k = CFStringCreateWithCString(IntPtr.Zero, s, 0x08000100); return k; } }
+    static long Num(IntPtr dict, string key) { var v = CFDictionaryGetValue(dict, Key(key)); return v != IntPtr.Zero && CFNumberGetValue(v, 4, out var n) ? n : 0; }
+
+    /// Roblox's main window: its id and where it is on screen (points, top-left origin)
+    static (uint id, CGRect rect)? MacWindow(uint pid) {
+        var list = CGWindowListCopyWindowInfo(1 | 16, 0); // on screen only, no desktop items
+        if (list == IntPtr.Zero) return null;
+        try {
+            (uint, CGRect)? best = null; double area = 0;
+            for (nint i = 0; i < CFArrayGetCount(list); i++) {
+                var d = CFArrayGetValueAtIndex(list, i);
+                if (Num(d, "kCGWindowOwnerPID") != pid || Num(d, "kCGWindowLayer") != 0) continue;
+                var b = CFDictionaryGetValue(d, Key("kCGWindowBounds"));
+                if (b == IntPtr.Zero || !CGRectMakeWithDictionaryRepresentation(b, out var r)) continue;
+                if (r.W * r.H > area) { area = r.W * r.H; best = ((uint)Num(d, "kCGWindowNumber"), r); }
+            }
+            return best;
+        } finally { CFRelease(list); }
+    }
+
+    static bool askedCapture;
+    static Frame? MacCapture(uint pid, int maxW, int quality) {
+        if (!CGPreflightScreenCaptureAccess()) { if (!askedCapture) { askedCapture = true; CGRequestScreenCaptureAccess(); } return null; }
+        if (MacWindow(pid) is not { } win) return null;
+        var nil = new CGRect { X = double.PositiveInfinity, Y = double.PositiveInfinity };
+        var img = CGWindowListCreateImage(nil, 8, win.id, 1 | 16); // just this window, without its shadow, at 1x
+        if (img == IntPtr.Zero) return null;
+        try {
+            int w = (int)CGImageGetWidth(img), h = (int)CGImageGetHeight(img), row = (int)CGImageGetBytesPerRow(img);
+            if (w < 8 || h < 8 || CGImageGetBitsPerPixel(img) != 32) return null;
+            var data = CGDataProviderCopyData(CGImageGetDataProvider(img));
+            if (data == IntPtr.Zero) return null;
+            try {
+                using var full = new SKBitmap();
+                full.InstallPixels(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul), CFDataGetBytePtr(data), row);
+                return Encode(full, maxW, quality);
+            } finally { CFRelease(data); }
+        } finally { CFRelease(img); }
+    }
+
+    public static string MacPermissionNote() => !OperatingSystem.IsMacOS() ? "" :
+        !CGPreflightScreenCaptureAccess() ? "On the Mac: allow Rhyolite in System Settings > Privacy & Security > Screen Recording" :
+        !AXIsProcessTrusted() ? "On the Mac: allow Rhyolite in System Settings > Privacy & Security > Accessibility to control Roblox" : "";
+
+    static void Post(IntPtr ev) { if (ev == IntPtr.Zero) return; CGEventPost(0, ev); CFRelease(ev); }
+    static void MacFront(uint pid) {
+        var app = MsgPid(objc_getClass("NSRunningApplication"), sel_registerName("runningApplicationWithProcessIdentifier:"), (int)pid);
+        if (app != IntPtr.Zero) MsgActivate(app, sel_registerName("activateWithOptions:"), 2); // ignoring other apps
+    }
+    static ushort MacKey(string key) => key switch { "Return" => 36, "Escape" => 53, "Tab" => 48, "Backspace" => 51, "Space" => 49, "Up" => 126, "Down" => 125, "Left" => 123, "Right" => 124, "Slash" => 44, _ => 0xffff };
+    static bool dragging;
+
+    static string MacInput(uint pid, string ev, double x, double y, double dy, string text) {
+        if (!AXIsProcessTrusted()) return "On the Mac: allow Rhyolite in System Settings > Privacy & Security > Accessibility";
+        if (MacWindow(pid) is not { } win) return "That Roblox's window isn't on screen on the Mac";
+        if (ev is "text" or "key") {
+            MacFront(pid);
+            if (ev == "key") { var k = MacKey(text); if (k == 0xffff) return ""; Post(CGEventCreateKeyboardEvent(IntPtr.Zero, k, true)); Post(CGEventCreateKeyboardEvent(IntPtr.Zero, k, false)); }
+            else foreach (var c in text) {
+                foreach (var down in new[] { true, false }) {
+                    var e = CGEventCreateKeyboardEvent(IntPtr.Zero, 0, down);
+                    if (e == IntPtr.Zero) continue;
+                    CGEventKeyboardSetUnicodeString(e, 1, c.ToString()); Post(e);
+                }
+            }
+            return "";
+        }
+        var at = new CGPoint { X = win.rect.X + Math.Clamp(x, 0, 1) * win.rect.W, Y = win.rect.Y + Math.Clamp(y, 0, 1) * win.rect.H };
+        switch (ev) {
+            case "down": MacFront(pid); dragging = true; Post(CGEventCreateMouseEvent(IntPtr.Zero, 1, at, 0)); break;
+            case "move": Post(CGEventCreateMouseEvent(IntPtr.Zero, dragging ? 6u : 5u, at, 0)); break;
+            case "up": dragging = false; Post(CGEventCreateMouseEvent(IntPtr.Zero, 2, at, 0)); break;
+            case "rdown": MacFront(pid); Post(CGEventCreateMouseEvent(IntPtr.Zero, 3, at, 1)); break;
+            case "rup": Post(CGEventCreateMouseEvent(IntPtr.Zero, 4, at, 1)); break;
+            case "wheel": Post(CGEventCreateMouseEvent(IntPtr.Zero, 5, at, 0)); Post(CGEventCreateScrollWheelEvent(IntPtr.Zero, 0, 1, (int)Math.Round(-dy / 40))); break;
+        }
+        return "";
+    }
+}

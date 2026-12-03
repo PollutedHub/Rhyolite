@@ -59,6 +59,41 @@ object Images {
         }
     }
 
+    /** any image by its web address (executor logos and the like) */
+    fun url(view: ImageView, url: String) { if (url.startsWith("http")) load(view, url) { url } else { view.tag = null; view.setImageDrawable(null) } }
+
+    /** a Roblox image asset (what a mirrored UI shows), for drawing on a canvas: null until it's here */
+    private val assetWaiting = HashMap<String, MutableList<() -> Unit>>()
+    fun asset(id: String, ready: () -> Unit): Bitmap? {
+        val key = "a$id"
+        cache.get(key)?.let { return it }
+        if (id.isEmpty() || id.length > 20 || !id.all { it.isDigit() }) return null
+        val lastFail = failed[key]
+        if (lastFail != null && System.currentTimeMillis() - lastFail < 60_000) return null
+        synchronized(assetWaiting) {
+            val waiting = assetWaiting[key]
+            if (waiting != null) { waiting.add(ready); return null }
+            assetWaiting[key] = mutableListOf(ready)
+        }
+        pool.execute {
+            var bmp: Bitmap? = null
+            try {
+                var url = ""
+                for (i in 0 until 4) {
+                    val body = get("https://thumbnails.roblox.com/v1/assets?assetIds=$id&returnPolicy=PlaceHolder&size=420x420&format=Png&isCircular=false") ?: break
+                    val d = JSONObject(String(body)).optJSONArray("data")?.optJSONObject(0) ?: break
+                    if (d.optString("state") == "Completed") { url = d.optString("imageUrl"); break }
+                    Thread.sleep(1000)
+                }
+                if (url.startsWith("http")) bmp = get(url)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            } catch (_: Exception) { }
+            if (bmp == null) failed[key] = System.currentTimeMillis() else cache.put(key, bmp)
+            val list = synchronized(assetWaiting) { assetWaiting.remove(key) } ?: return@execute
+            main.post { list.forEach { it() } }
+        }
+        return null
+    }
+
     private fun get(url: String): ByteArray? =
         http.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
 }

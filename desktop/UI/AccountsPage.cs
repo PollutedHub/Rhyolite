@@ -44,12 +44,18 @@ public static class AccountsPage {
         return l;
     }
     /// 0 = Roblox's main menu, -1 = a place ID typed in
-    static long Picked => long.TryParse(Prefs.Get("accountsGame", "0"), out var v) ? v : 0;
+    public static long Picked => long.TryParse(Prefs.Get("accountsGame", "0"), out var v) ? v : 0;
     /// whatever place/job the Accounts tab is currently set to launch into — used by phone/remote launches too
     public static (long place, string job) CurrentTarget() => Target();
     /// the games the Accounts tab can launch into (saved groups with a place), for the phone app's game picker
     public static List<(long place, string name, string job)> Games() => SavedGames().Select(g => (g.Place, g.Name, g.Job)).ToList();
     public static string CurrentLabel() => PickedLabel();
+    public static string CustomPlace => customPlace;
+    public static void SetCustomPlace(string s) { customPlace = s; Prefs.Set("accountsCustomPlace", s); Redraw(); }
+    /// the game the accounts join (0 main menu, -1 a place ID typed in), from the phone app too
+    public static void SetPicked(long v) { Prefs.Set("accountsGame", v.ToString()); Redraw(); }
+    /// something changed elsewhere (the phone app): draw the tab again if it's showing
+    public static void Refresh() => Dispatcher.UIThread.Post(Redraw);
     static (long place, string job) Target() {
         var p = Picked;
         if (p == -1) return (Launch.ParsePlace(customPlace), "");
@@ -63,17 +69,17 @@ public static class AccountsPage {
     }
 
     /* ---------- groups ---------- */
-    static List<string> Groups() {
+    public static List<string> Groups() {
         var l = (Prefs.Data["accountGroups"] as JsonArray)?.Select(x => x?.ToString() ?? "").Where(x => x != "").ToList() ?? new();
         foreach (var a in AccountStore.All()) if (a.Group != "" && !l.Contains(a.Group)) l.Add(a.Group);
         return l;
     }
-    static void AddGroup(string name) {
+    public static void AddGroup(string name) {
         name = name.Trim(); if (name == "" || Groups().Contains(name)) return;
         var arr = Prefs.Data["accountGroups"] as JsonArray ?? new JsonArray();
         arr.Add(name); Prefs.Set("accountGroups", arr);
     }
-    static void DropGroup(string name) {
+    public static void DropGroup(string name) {
         var arr = new JsonArray(); foreach (var g in Groups().Where(g => g != name)) arr.Add(g);
         Prefs.Set("accountGroups", arr);
         foreach (var a in AccountStore.All().Where(a => a.Group == name)) AccountStore.SetGroup(a.UserId, "");

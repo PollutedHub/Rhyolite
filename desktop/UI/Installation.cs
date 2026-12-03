@@ -30,6 +30,47 @@ public static class Installation {
     static bool CanInstall => !OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_INSTALL") is { Length: > 0 };
     public static string Activity() => tab == "executors" ? "Looking at executors" : jobs.Count > 0 ? "Installing Roblox" : "Managing Roblox installs";
 
+    /* ---------- for the phone app (same data and installs as this page) ---------- */
+    public static void EnsureLoaded() { if ((DateTime.UtcNow - loadedAt).TotalSeconds > 60) Load(); }
+    public static void Reload() { loadedAt = default; Load(); }
+    public static bool Loading => loading;
+    public static Weao.Versions? Versions => versions;
+    public static string StudioLatestVersion => studioLatest;
+    public static List<JsonObject> ExploitList => exploits;
+    public static List<Installer.Installed> InstalledList => installed;
+    public static List<Installer.App> AppList => apps;
+    public static bool CanInstallHere => CanInstall;
+    public static Dictionary<string, string> Chosen => chosen;
+    public static Dictionary<string, bool> CustomVersion => custom;
+    public static string? DriveRoot { get => drive; set { drive = value; Redraw(); } }
+    public static (double pct, string text)? JobOf(string kind) => jobs.TryGetValue(kind, out var j) ? (j.Pct, j.Text) : null;
+    public static void Cancel(string kind) { if (jobs.TryGetValue(kind, out var j)) j.Stop.Cancel(); }
+    public static void StartInstall(string kind, string version, Installer.Drive? d) => Start(kind, version, d);
+    public static void UpdateFrom(Installer.Installed i) => UpdateInstalled(i);
+    public static string DriveLabel(Installer.Drive d) => DriveName(d);
+    public static void Changed() => Redraw();
+    /// what a version is, as (text, "good" / "warn" / "plain")
+    public static List<(string text, string kind)> ChipsFor(string kind, string version, string number = "") {
+        var l = new List<(string, string)>();
+        if (kind == "Studio") {
+            if (version != "" && version == studioLatest) l.Add(("Latest", "good"));
+            else if (version != "" && studioLatest != "") l.Add(("Older", "warn"));
+            return l;
+        }
+        if (versions == null) return l;
+        bool latest = version != "" ? version == versions.Current : number != "" && number == versions.CurrentNumber;
+        if (latest) l.Add(("Latest", "good"));
+        else if (version != "" && version == versions.Future) l.Add(("Next (not out yet)", "plain"));
+        else if (version != "" && version == versions.Past) l.Add(("Previous", "warn"));
+        else if (version != "" || number != "") l.Add(("Older", "warn"));
+        if (SupportFor(version).Count > 0) l.Add(("Supported", "good"));
+        else if (version != "" && exploits.Count > 0) l.Add(("No executors yet", "plain"));
+        return l;
+    }
+    public static bool Outdated(Installer.Installed i) => i.Kind == "Studio" ? studioLatest != "" && i.Version != "" && i.Version != studioLatest
+        : versions != null && ((i.Version != "" && i.Version != versions.Current && i.Version != versions.Future) || (i.Version == "" && i.Number != "" && i.Number != versions.CurrentNumber));
+    public static string ExecPlatform => ExPlatform;
+
     public static Control Render() {
         host = new Panel();
         Draw();

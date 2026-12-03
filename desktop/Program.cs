@@ -10,6 +10,8 @@ static class Program {
     public static void Main(string[] args) {
         // the updater's second step: the new version puts itself in place, then starts
         if (args.Length >= 3 && args[0] == "--apply-update") { Core.Update.Apply(args[1], int.TryParse(args[2], out var pid) ? pid : 0); return; }
+        // RhyoliteMcp over stdio, for AI apps that start their MCP servers themselves: passes messages to the running app
+        if (args.Contains("--mcp")) { Core.Mcp.Bridge(); return; }
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

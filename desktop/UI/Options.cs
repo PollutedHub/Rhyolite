@@ -319,9 +319,34 @@ public static class Options {
         return box;
     }
 
+    /* ---------- RhyoliteMcp: AI apps controlling Rhyolite ---------- */
+    static Control McpBox() {
+        var box = new StackPanel { Spacing = 6 };
+        void Draw() {
+            box.Children.Clear();
+            box.Children.Add(SwitchRow("Let AI apps control Rhyolite", "Claude, Cursor and other apps that use MCP can launch accounts, see and close Robloxes, change limits and graphics, install Roblox versions, and update / minimise / close the app. Only from this PC, and only with the key below.", Mcp.On, v => { Mcp.On = v; Draw(); }));
+            if (!Mcp.On) return;
+            box.Children.Add(U.H(8,
+                U.Btn("Add to Claude Desktop", () => {
+                    try { var f = Mcp.AddToClaudeDesktop(); W.Toast("Added. Restart Claude Desktop and RhyoliteMcp shows up in its tools"); }
+                    catch (Exception e) { W.Toast(e.Message); }
+                }, primary: true, height: 32),
+                U.Btn("Copy config", () => {
+                    var cfg = new JsonObject { ["mcpServers"] = new JsonObject { [Mcp.Name] = Mcp.ServerConfig() } };
+                    _ = W.Clipboard?.SetTextAsync(Mcp.Pretty(cfg)); W.Toast("Copied: paste it into the app's MCP settings");
+                }, height: 32),
+                U.Btn("Copy Claude Code command", () => { _ = W.Clipboard?.SetTextAsync($"claude mcp add {Mcp.Name} -- \"{Mcp.Exe}\" --mcp"); W.Toast("Copied"); }, height: 32)));
+            var line = new SelectableTextBlock { Text = $"Command: \"{Mcp.Exe}\" --mcp\nOr over HTTP: {Mcp.Url}  (header Authorization: Bearer {Mcp.Key})", TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+            box.Children.Add(U.Box(line, "Main", "Out", 8, 10));
+        }
+        Draw();
+        return box;
+    }
+
     /* ---------- app settings ---------- */
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
+        m.Children.Add(H("RhyoliteMcp (AI control)")); m.Children.Add(McpBox());
         m.Children.Add(H("Discord Rich Presence")); m.Children.Add(DiscordBox());
         m.Children.Add(H("Notifications"));
         JsonObject Al() { if (Data.Options["alerts"] is not JsonObject a) Data.Options["alerts"] = a = new JsonObject(); return a; }

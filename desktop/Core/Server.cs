@@ -38,6 +38,8 @@ public static class Server {
         app.MapMethods("/bridge/poll", new[] { "GET", "POST" }, (Func<HttpContext, Task>)Poll); // the bridge polls with POST (some executors cache GETs)
         app.MapGet("/asset/{id}", (Func<HttpContext, Task>)ServeAsset);
         app.MapPost("/studio", (Func<HttpContext, Task>)Discord.ServeStudio); // the Rhyolite Presence plugin in Roblox Studio
+        app.Map("/mcp", (Func<HttpContext, Task>)Mcp.Serve); // RhyoliteMcp: AI apps controlling the app
+        Mcp.Prepare();
         // opening the app again while it's running: look for an update too, and show the window that's open
         app.MapPost("/check-update", (HttpContext c) => { if (Guard(c)) { _ = Update.Check(true); c.Response.StatusCode = 204; } });
         app.MapPost("/show", (HttpContext c) => { if (Guard(c)) { ShowRequested?.Invoke(); c.Response.StatusCode = 204; } });

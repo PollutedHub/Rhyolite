@@ -1,8 +1,60 @@
 <resources>
-    <style name="Theme.RhyoliteRemote" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#8b5cf6</item>
-        <item name="colorPrimaryDark">#0e0e12</item>
-        <item name="colorAccent">#8b5cf6</item>
-        <item name="android:windowBackground">#0e0e12</item>
+    <style name="Theme.RhyoliteRemote" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/acc</item>
+        <item name="colorOnPrimary">@color/text</item>
+        <item name="colorPrimaryContainer">@color/acc_soft</item>
+        <item name="colorOnPrimaryContainer">@color/text</item>
+        <item name="colorSecondary">@color/acc</item>
+        <item name="colorSecondaryContainer">@color/acc_soft</item>
+        <item name="colorOnSecondaryContainer">@color/text</item>
+        <item name="colorSurface">@color/bg</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorSurfaceVariant">@color/card</item>
+        <item name="colorOnSurfaceVariant">@color/dim</item>
+        <item name="colorSurfaceContainerLowest">@color/bg</item>
+        <item name="colorSurfaceContainerLow">@color/card</item>
+        <item name="colorSurfaceContainer">@color/card</item>
+        <item name="colorSurfaceContainerHigh">@color/card</item>
+        <item name="colorSurfaceContainerHighest">@color/card2</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline</item>
+        <item name="colorError">@color/red</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/card</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/acc_soft</item>
+    </style>
+
+    <style name="ShapeCircle">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="ShapeSmall">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+
+    <style name="Label">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/faint</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.08</item>
+    </style>
+
+    <style name="Input">
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textColorHint">@color/faint</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:singleLine">true</item>
     </style>
 </resources>

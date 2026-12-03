@@ -1,0 +1,73 @@
+# Builds the Rhyolite Remote Android app on every change to android/ and publishes it to the
+# "android" release (RhyoliteRemote.apk + update.json). The app checks update.json and installs
+# newer builds itself, so the APK only ever has to be installed by hand once.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        working-directory: android
+        env:
+          REMOTE_KEYSTORE: ${{ secrets.REMOTE_KEYSTORE }}
+          REMOTE_KEYSTORE_PASSWORD: ${{ secrets.REMOTE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$REMOTE_KEYSTORE" ] || [ -z "$REMOTE_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the REMOTE_KEYSTORE and REMOTE_KEYSTORE_PASSWORD secrets (repo Settings > Secrets and variables > Actions) so every build is signed with the same key"
+            exit 1
+          fi
+          printf '%s' "$REMOTE_KEYSTORE" | base64 -d > "$RUNNER_TEMP/remote.jks"
+          export REMOTE_KEYSTORE_FILE="$RUNNER_TEMP/remote.jks"
+          export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          export VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log || {
+            # surface the actual compiler errors as annotations (readable without opening the log)
+            grep -E '^e: |error:|What went wrong|> ' build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+
+      - name: Publish to the "android" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk RhyoliteRemote.apk
+          jq -n --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
+                --arg notes "$(printf '%s\n' "$NOTES" | head -n 1)" \
+                --arg apk "https://github.com/${{ github.repository }}/releases/download/android/RhyoliteRemote.apk" \
+                '{versionCode: $code, versionName: $name, notes: $notes, apk: $apk}' > update.json
+          cat update.json
+          if ! gh release view android >/dev/null 2>&1; then
+            gh release create android --title "Rhyolite Remote (Android)" --latest=false \
+              --notes "The Android companion app. Install RhyoliteRemote.apk on your phone once; after that it updates itself."
+          fi
+          # the APK first, so update.json never points at a build that isn't there yet
+          gh release upload android RhyoliteRemote.apk --clobber
+          gh release upload android update.json --clobber

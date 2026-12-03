@@ -47,6 +47,9 @@ public static class AccountsPage {
     static long Picked => long.TryParse(Prefs.Get("accountsGame", "0"), out var v) ? v : 0;
     /// whatever place/job the Accounts tab is currently set to launch into — used by phone/remote launches too
     public static (long place, string job) CurrentTarget() => Target();
+    /// the games the Accounts tab can launch into (saved groups with a place), for the phone app's game picker
+    public static List<(long place, string name, string job)> Games() => SavedGames().Select(g => (g.Place, g.Name, g.Job)).ToList();
+    public static string CurrentLabel() => PickedLabel();
     static (long place, string job) Target() {
         var p = Picked;
         if (p == -1) return (Launch.ParsePlace(customPlace), "");

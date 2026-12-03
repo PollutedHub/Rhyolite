@@ -1,0 +1,16 @@
+<resources>
+    <!-- the PC app's "Rhyolite" palette -->
+    <color name="bg">#0D0A12</color>
+    <color name="card">#1B1426</color>
+    <color name="card2">#231A33</color>
+    <color name="outline">#2E2440</color>
+    <color name="acc">#8F5BFF</color>
+    <color name="acc_soft">#2A1F45</color>
+    <color name="text">#FFFFFF</color>
+    <color name="dim">#A6FFFFFF</color>
+    <color name="faint">#66FFFFFF</color>
+    <color name="green">#3FD17A</color>
+    <color name="green_soft">#16301F</color>
+    <color name="red">#FF5A5A</color>
+    <color name="red_soft">#331417</color>
+</resources>

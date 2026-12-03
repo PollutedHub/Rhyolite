@@ -161,12 +161,12 @@ final class Leaf: NV {
     init(_ v: UIView) { self.v = v; super.init(frame: .zero); addSubview(v) }
     required init?(coder: NSCoder) { fatalError() }
     override func measure(_ w: CGFloat) -> CGSize {
-        let fit = v.sizeThatFits(CGSize(width: fixedW ?? w, height: .greatestFiniteMagnitude))
+        let fit = v.sizeThatFits(CGSize(width: fixedW ?? w, height: CGFloat.greatestFiniteMagnitude))
         let width = fixedW ?? (natural ? min(w, ceil(fit.width)) : w)
         return CGSize(width: width, height: fixedH ?? max(minH, ceil(fit.height)))
     }
     override func natural(_ w: CGFloat) -> CGSize {
-        let fit = v.sizeThatFits(CGSize(width: fixedW ?? w, height: .greatestFiniteMagnitude))
+        let fit = v.sizeThatFits(CGSize(width: fixedW ?? w, height: CGFloat.greatestFiniteMagnitude))
         return CGSize(width: fixedW ?? min(w, ceil(fit.width)), height: fixedH ?? max(minH, ceil(fit.height)))
     }
     override func layoutSubviews() { v.frame = bounds }

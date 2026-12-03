@@ -95,8 +95,10 @@ final class PageRenderer {
             return Kit.icon(o.s("n"), CGFloat(o.d("z", 16)), Th.c(o.s("c", "Acc")))
         case "btn":
             let a = o.s("a")
-            return Kit.button(o.s("s"), icon: o.s("ic").isEmpty ? nil : o.s("ic"), primary: o.b("pr"), risky: o.b("rk"), height: CGFloat(o.d("h", 34)),
-                              action: a.isEmpty || o.b("dis") ? nil : { [weak self] in self?.host?.act(a, nil) })
+            var tap: (() -> Void)? = nil
+            if !a.isEmpty && !o.b("dis") { tap = { [weak self] in self?.host?.act(a, nil) } }
+            let icon: String? = o.s("ic").isEmpty ? nil : o.s("ic")
+            return Kit.button(o.s("s"), icon: icon, primary: o.b("pr"), risky: o.b("rk"), height: CGFloat(o.d("h", 34)), action: tap)
         case "icb":
             let a = o.s("a")
             return Kit.iconButton(o.s("ic"), risky: o.b("rk"), on: o.b("on")) { [weak self] in self?.host?.act(a, nil) }

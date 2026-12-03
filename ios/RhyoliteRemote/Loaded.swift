@@ -367,7 +367,7 @@ final class MirrorView: UIView {
         if !bg.isEmpty {
             if let stops = (g?.count ?? 0) > 1 ? g?[1] as? [Any] : nil, stops.count > 1 {
                 let st = stops.compactMap { $0 as? [Any] }
-                let cols = st.map { rgba(mul("\($0.count > 1 ? $0[1] : "ffffff")", bg), bt).cgColor }
+                let cols = st.map { rgba(mul($0.count > 1 ? "\($0[1])" : "ffffff", bg), bt).cgColor }
                 let locs = st.map { CGFloat(($0.first as? NSNumber)?.doubleValue ?? 0) }
                 if let grad = CGGradient(colorsSpace: space, colors: cols as CFArray, locations: locs) {
                     let (a, b) = dir((g?.first as? NSNumber)?.doubleValue ?? 0, r)
@@ -392,7 +392,7 @@ final class MirrorView: UIView {
         if let f = fades {
             let st = f.compactMap { $0 as? [Any] }
             let off = (g?.count ?? 0) > 3 ? ((g?[3] as? NSNumber)?.doubleValue ?? 0) : 0
-            let cols = st.map { UIColor.black.withAlphaComponent(CGFloat(1 - (($0.count > 1 ? $0[1] : 0) as? NSNumber ?? 0).doubleValue)).cgColor }
+            let cols = st.map { UIColor.black.withAlphaComponent(CGFloat(1 - ($0.count > 1 ? (($0[1] as? NSNumber)?.doubleValue ?? 0) : 0))).cgColor }
             let locs = st.map { CGFloat(min(max((($0.first as? NSNumber)?.doubleValue ?? 0) + off, 0), 1)) }
             if let grad = CGGradient(colorsSpace: space, colors: cols as CFArray, locations: locs) {
                 let (a, b) = dir((g?.first as? NSNumber)?.doubleValue ?? 0, r)
@@ -424,10 +424,10 @@ final class MirrorView: UIView {
         var font = UIFont.systemFont(ofSize: ts)
         var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: para]
         var line = wrap ? s : s.replacingOccurrences(of: "\n", with: " ")
-        var size = (line as NSString).boundingRect(with: CGSize(width: wrap ? box.width : CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size
+        var size = (line as NSString).boundingRect(with: CGSize(width: wrap ? box.width : CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size
         if !wrap && size.width > box.width && !n.b("tr") {   // shrunk to fit, like the PC's Viewbox
             font = UIFont.systemFont(ofSize: ts * box.width / size.width); attrs[.font] = font
-            size = (line as NSString).boundingRect(with: CGSize(width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size
+            size = (line as NSString).boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size
         }
         if !wrap && n.b("tr") { line = line.trimmingCharacters(in: .newlines) }
         let h = min(size.height, wrap ? box.height + ts : size.height)
@@ -468,7 +468,7 @@ final class MirrorView: UIView {
         let p = stage(t.location(in: self))
         let id = boxAt(p) ?? hitAt(p)
         down = p; downId = id; downBox = id.flatMap { model?.nodes[$0]?.b("box") } ?? false; twoFinger = false
-        var m = msg("down"); m["x"] = r1(p.x); m["y"] = r1(p.y); m["id"] = id.map { NSNumber(value: $0) } ?? NSNull()
+        var m = msg("down"); m["x"] = r1(p.x); m["y"] = r1(p.y); m["id"] = id.map { NSNumber(value: $0) as Any } ?? NSNull()
         host?.ui(m)
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -476,19 +476,19 @@ final class MirrorView: UIView {
         if twoFinger && all.count >= 2 {
             let y = all.map { $0.location(in: self).y }.reduce(0, +) / CGFloat(all.count)
             let dy = (y - lastY2) / scale
-            if abs(dy) > 6 { var m = msg("wheel"); m["id"] = downId.map { NSNumber(value: $0) } ?? NSNull(); m["dy"] = r1(-dy * 1.5); host?.ui(m); lastY2 = y }
+            if abs(dy) > 6 { var m = msg("wheel"); m["id"] = downId.map { NSNumber(value: $0) as Any } ?? NSNull(); m["dy"] = r1(-dy * 1.5); host?.ui(m); lastY2 = y }
             return
         }
         guard down != nil, let t = touches.first, CACurrentMediaTime() - lastMove > 0.03 else { return }
         lastMove = CACurrentMediaTime()
         let p = stage(t.location(in: self))
-        var m = msg("move"); m["x"] = r1(p.x); m["y"] = r1(p.y); m["id"] = downId.map { NSNumber(value: $0) } ?? NSNull(); host?.ui(m)
+        var m = msg("move"); m["x"] = r1(p.x); m["y"] = r1(p.y); m["id"] = downId.map { NSNumber(value: $0) as Any } ?? NSNull(); host?.ui(m)
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let d = down, let t = touches.first else { twoFinger = false; return }
         let p = stage(t.location(in: self))
         let click = !twoFinger && hypot(p.x - d.x, p.y - d.y) < 6
-        var m = msg("up"); m["x"] = r1(p.x); m["y"] = r1(p.y); m["id"] = downId.map { NSNumber(value: $0) } ?? NSNull(); m["click"] = click
+        var m = msg("up"); m["x"] = r1(p.x); m["y"] = r1(p.y); m["id"] = downId.map { NSNumber(value: $0) as Any } ?? NSNull(); m["click"] = click
         host?.ui(m)
         if click, downBox, let id = downId {
             let n = model?.nodes[id]

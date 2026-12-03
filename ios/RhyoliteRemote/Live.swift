@@ -57,7 +57,7 @@ final class LiveView: UIView {
             let s = Frames.shared.why(pid) ?? "Loading picture…"
             let p = NSMutableParagraphStyle(); p.alignment = .center
             let a: [NSAttributedString.Key: Any] = [.font: Th.mono(12), .foregroundColor: Th.font.a(0.5), .paragraphStyle: p]
-            let r = (s as NSString).boundingRect(with: CGSize(width: bounds.width - 24, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: a, context: nil)
+            let r = (s as NSString).boundingRect(with: CGSize(width: bounds.width - 24, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: a, context: nil)
             (s as NSString).draw(in: CGRect(x: 12, y: (bounds.height - r.height) / 2, width: bounds.width - 24, height: r.height + 2), withAttributes: a)
             return
         }

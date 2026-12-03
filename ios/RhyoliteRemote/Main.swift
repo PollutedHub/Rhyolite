@@ -200,11 +200,10 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         retryDelay = min(retryDelay * 2, 8)
     }
 
-    @discardableResult private func send(_ o: J) -> Bool { sendRaw(jsonString(o)) }
-    @discardableResult private func sendRaw(_ s: String) -> Bool {
-        guard let t = socket, live else { return false }
+    private func send(_ o: J) { sendRaw(jsonString(o)) }
+    private func sendRaw(_ s: String) {
+        guard let t = socket, live else { return }
         t.send(.string(s)) { _ in }
-        return true
     }
 
     private func message(_ text: String) {
@@ -620,7 +619,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         let leaf = Leaf(f); leaf.minH = 40
         var m: ModalView?
         f.addAction(UIAction { _ in m?.removeFromSuperview(); done(f.text ?? "") }, for: .editingDidEndOnExit)
-        m = modal(title, "", leaf, [("Cancel", { [weak f] in f?.resignFirstResponder() }), ("OK", { [weak f] in f?.resignFirstResponder(); done(f?.text ?? "") })])
+        m = modal(title, "", leaf, [("Cancel", { [weak f] in _ = f?.resignFirstResponder() }), ("OK", { [weak f] in _ = f?.resignFirstResponder(); done(f?.text ?? "") })])
         DispatchQueue.main.async { f.becomeFirstResponder() }
     }
 

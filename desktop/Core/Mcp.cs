@@ -153,8 +153,9 @@ public static class Mcp {
         var running = Process.GetProcessesByName("Claude").Concat(Process.GetProcessesByName("claude")).Where(p => { try { var f = p.MainModule?.FileName ?? ""; return f.Contains("AnthropicClaude", StringComparison.OrdinalIgnoreCase) || f.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) || f.Contains("Claude.app", StringComparison.OrdinalIgnoreCase); } catch { return false; } }).ToList(); // the desktop app only, never Claude Code
         string? relaunch = null;
         foreach (var p in running) { try { relaunch ??= p.MainModule?.FileName; } catch { } try { p.Kill(true); } catch { } }
+        var killed = running.Count;
         foreach (var p in running) try { p.WaitForExit(5000); } catch { }
-        try { return Write(); }
+        try { var r = Write(); LastSetup = $"Claude Desktop closed: {killed} process(es) · reopened: {relaunch ?? "no"}\n" + LastSetup; return r; }
         finally {
             if (relaunch != null) try { Process.Start(new ProcessStartInfo(relaunch) { UseShellExecute = true }); } catch { }
             AddToClaudeCode();
@@ -171,24 +172,44 @@ public static class Mcp {
             File.WriteAllText(file, cfg.ToJsonString());
         } catch { }
     }
+    /// what the last "Add to Claude Desktop" did, shown under the button
+    public static string LastSetup = "";
+
     static List<string> Write() {
+        var log = new List<string>();
         var dirs = ClaudeDirs();
-        var existing = dirs.Where(d => Directory.Exists(d) || File.Exists(Path.Combine(d, "claude_desktop_config.json"))).ToList();
-        if (existing.Count == 0) existing.Add(dirs[0]);
+        // one list of servers from every copy (so whichever copy Claude reads keeps everything already in any of them)
+        var merged = new JsonObject();
+        JsonObject? baseCfg = null;
+        foreach (var d in dirs) {
+            var f = Path.Combine(d, "claude_desktop_config.json");
+            if (!File.Exists(f)) { log.Add("none: " + f); continue; }
+            try {
+                var c = JsonNode.Parse(File.ReadAllText(f)) as JsonObject;
+                log.Add((c?["mcpServers"] is JsonObject ms ? "has " + string.Join(", ", ms.Select(kv => kv.Key)) : "no servers") + ": " + f);
+                baseCfg ??= c;
+                if (c?["mcpServers"] is JsonObject m) foreach (var kv in m) if (!merged.ContainsKey(kv.Key) && kv.Value != null) merged[kv.Key] = kv.Value.DeepClone();
+            } catch (Exception e) { log.Add("couldn't read (" + e.Message + "): " + f); }
+        }
+        merged[Name] = ServerConfig();
+        // every copy that exists, plus the Store version's own folder when that's installed
+        var targets = dirs.Where(d => Directory.Exists(d) || Directory.Exists(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(d)!)!)!)).ToList();
+        if (targets.Count == 0) targets.Add(dirs[0]);
         var done = new List<string>();
-        foreach (var dir in existing) {
+        foreach (var dir in targets) {
             var file = Path.Combine(dir, "claude_desktop_config.json");
             try {
                 Directory.CreateDirectory(dir);
-                JsonObject cfg = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? new() : new();
+                JsonObject cfg = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? new() : (JsonObject?)baseCfg?.DeepClone() ?? new();
                 if (File.Exists(file)) File.Copy(file, file + ".bak", true);
-                if (cfg["mcpServers"] is not JsonObject servers) cfg["mcpServers"] = servers = new JsonObject();
-                servers[Name] = ServerConfig();
+                cfg["mcpServers"] = merged.DeepClone();
                 File.WriteAllText(file, Pretty(cfg));
-                done.Add(file);
-            } catch { }
+                done.Add(file); log.Add("wrote: " + file);
+            } catch (Exception e) { log.Add("couldn't write (" + e.Message + "): " + file); }
         }
-        if (done.Count == 0) throw new Exception("Couldn't write Claude Desktop's settings. Use Copy config and paste it in Claude Desktop: Settings > Developer > Edit Config");
+        LastSetup = string.Join("\n", log);
+        try { File.WriteAllText(Paths.File("mcp-setup.txt"), DateTime.Now + "\n" + LastSetup); } catch { }
+        if (done.Count == 0) throw new Exception("Couldn't write Claude Desktop's settings: " + LastSetup);
         return done;
     }
 

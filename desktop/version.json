@@ -3,8 +3,8 @@
   "notes": "Multi Roblox: a helper holds Roblox's lock so no Roblox closes another",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8b19585b09db-RhyoliteLoader.exe", "sha256": "8b19585b09db2c4bd38a2e9881a8ab6b4b82490dd9c8425ce5bb2a427944a96f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-04465f8bacb9-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "04465f8bacb9de0ba911e66f22b7c043387aba1145c10adefbfd9c697a1e78fc", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7fb734031565-RhyoliteLoader-macOS-Intel.zip", "sha256": "7fb734031565bb307512fecd4bab0c356ec8d3b3ff035d7330f574ac2bb6560e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a01130a13977fa9354b77a4384d15d6995986d0f/desktop/dist/u-8b19585b09db-RhyoliteLoader.exe", "sha256": "8b19585b09db2c4bd38a2e9881a8ab6b4b82490dd9c8425ce5bb2a427944a96f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a01130a13977fa9354b77a4384d15d6995986d0f/desktop/dist/u-04465f8bacb9-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "04465f8bacb9de0ba911e66f22b7c043387aba1145c10adefbfd9c697a1e78fc", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a01130a13977fa9354b77a4384d15d6995986d0f/desktop/dist/u-7fb734031565-RhyoliteLoader-macOS-Intel.zip", "sha256": "7fb734031565bb307512fecd4bab0c356ec8d3b3ff035d7330f574ac2bb6560e", "kind": "zip" }
   }
 }

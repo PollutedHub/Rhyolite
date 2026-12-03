@@ -93,9 +93,15 @@ public static class Mcp {
 
     /* ======================= stdio (RhyoliteLoader.exe --mcp) ======================= */
     public static int Bridge() {
-        Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
+        // the raw pipes: this is a window program, it has no console (setting the console's encoding would throw)
+        var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+        var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        var stderr = new StreamWriter(Console.OpenStandardError(), new UTF8Encoding(false)) { AutoFlush = true };
+        try { return BridgeLoop(stdin, stdout, stderr); }
+        catch (Exception e) { try { stderr.WriteLine("RhyoliteMcp: " + e); } catch { } return 1; }
+    }
+    static int BridgeLoop(StreamReader stdin, StreamWriter stdout, StreamWriter stderr) {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        var stdout = Console.Out;
         bool started = false;
         async Task<string?> Post(string line) {
             for (int attempt = 0; ; attempt++) {
@@ -116,15 +122,16 @@ public static class Mcp {
             }
         }
         string? line;
-        while ((line = Console.In.ReadLine()) != null) {
+        stderr.WriteLine("RhyoliteMcp: passing messages to Rhyolite at " + Url);
+        while ((line = stdin.ReadLine()) != null) {
             if (line.Trim() == "") continue;
             JsonNode? id = null;
             try { id = JsonNode.Parse(line)?["id"]?.DeepClone(); } catch { }
             string? reply;
             try { reply = Post(line).GetAwaiter().GetResult(); }
-            catch (Exception e) { reply = id == null ? null : Err(id, -32603, "Couldn't reach Rhyolite: " + e.Message).ToJsonString(); }
+            catch (Exception e) { stderr.WriteLine("RhyoliteMcp: " + e.Message); reply = id == null ? null : Err(id, -32603, "Couldn't reach Rhyolite: " + e.Message).ToJsonString(); }
             if (reply == null) continue;
-            stdout.Write(reply.Replace("\r", "").Replace("\n", "") + "\n"); stdout.Flush();
+            stdout.Write(reply.Replace("\r", "").Replace("\n", "") + "\n");
         }
         return 0;
     }

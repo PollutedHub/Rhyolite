@@ -3,8 +3,8 @@
   "notes": "RhyoliteMcp: new Claude extension that connects reliably (install it again from Settings once)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8ee58b651d73-RhyoliteLoader.exe", "sha256": "8ee58b651d73409bece75a1f3100ca81837574147eb12006c68f0884c5a98666", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0a94005a3cad-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0a94005a3cadfc976afe5ffd1cd30b4def79f149fc15eaf132a031085da5c9ed", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1a40b68dbcd6-RhyoliteLoader-macOS-Intel.zip", "sha256": "1a40b68dbcd6d5f60ecbc2350b931f9f05a0e5ab4656b1eceb8280dd8c3a95f9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5bfeef3afc4c8b97fca586b65bea290aa26e5f5d/desktop/dist/u-8ee58b651d73-RhyoliteLoader.exe", "sha256": "8ee58b651d73409bece75a1f3100ca81837574147eb12006c68f0884c5a98666", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5bfeef3afc4c8b97fca586b65bea290aa26e5f5d/desktop/dist/u-0a94005a3cad-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0a94005a3cadfc976afe5ffd1cd30b4def79f149fc15eaf132a031085da5c9ed", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5bfeef3afc4c8b97fca586b65bea290aa26e5f5d/desktop/dist/u-1a40b68dbcd6-RhyoliteLoader-macOS-Intel.zip", "sha256": "1a40b68dbcd6d5f60ecbc2350b931f9f05a0e5ab4656b1eceb8280dd8c3a95f9", "kind": "zip" }
   }
 }

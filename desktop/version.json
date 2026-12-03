@@ -3,8 +3,8 @@
   "notes": "Add to Claude Desktop now restarts Claude Desktop so RhyoliteMcp sticks, and adds it to Claude Code too",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2ae733044bd3-RhyoliteLoader.exe", "sha256": "2ae733044bd39b8fa03e51191b6da06a3e8802d13b061eae971859b0147bfe7d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f6c3299dbb60-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f6c3299dbb6084d1dcba21eeccbc10a72c5284f55b44cdaf7c443e4b63f81d68", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-69d07f149df6-RhyoliteLoader-macOS-Intel.zip", "sha256": "69d07f149df683c9b31c7e66b5811813674319edf32fa32e625b0ee2cbaf74a5", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/17f69dde2c56585219cae903333e952cb0eea99c/desktop/dist/u-2ae733044bd3-RhyoliteLoader.exe", "sha256": "2ae733044bd39b8fa03e51191b6da06a3e8802d13b061eae971859b0147bfe7d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/17f69dde2c56585219cae903333e952cb0eea99c/desktop/dist/u-f6c3299dbb60-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f6c3299dbb6084d1dcba21eeccbc10a72c5284f55b44cdaf7c443e4b63f81d68", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/17f69dde2c56585219cae903333e952cb0eea99c/desktop/dist/u-69d07f149df6-RhyoliteLoader-macOS-Intel.zip", "sha256": "69d07f149df683c9b31c7e66b5811813674319edf32fa32e625b0ee2cbaf74a5", "kind": "zip" }
   }
 }

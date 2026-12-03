@@ -3,8 +3,8 @@
   "notes": "New in App settings: Keep desktop awake (stops the PC going to sleep while Rhyolite is open)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fc68bc9b931e-RhyoliteLoader.exe", "sha256": "fc68bc9b931ec342b71b9e1c120fd11591baf9505217cb6c19a930e8d724dd89", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-372a25ab43a7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "372a25ab43a78895bdd7e3270a5496d991fed6978071771a5092d78184f0f5b8", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c8ec87844012-RhyoliteLoader-macOS-Intel.zip", "sha256": "c8ec878440128eff48af3d7fc2696c4909f188287d9a233164557c0d4190fba5", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4206ee24df571d6ea0d047d46801a46706f6a2be/desktop/dist/u-fc68bc9b931e-RhyoliteLoader.exe", "sha256": "fc68bc9b931ec342b71b9e1c120fd11591baf9505217cb6c19a930e8d724dd89", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4206ee24df571d6ea0d047d46801a46706f6a2be/desktop/dist/u-372a25ab43a7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "372a25ab43a78895bdd7e3270a5496d991fed6978071771a5092d78184f0f5b8", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4206ee24df571d6ea0d047d46801a46706f6a2be/desktop/dist/u-c8ec87844012-RhyoliteLoader-macOS-Intel.zip", "sha256": "c8ec878440128eff48af3d7fc2696c4909f188287d9a233164557c0d4190fba5", "kind": "zip" }
   }
 }

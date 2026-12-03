@@ -1,4 +1,5 @@
 import UIKit
+import GameController
 
 /// Roblox windows' pictures as they come in from the PC, and which ones are on screen (so the PC sends those).
 final class Frames {
@@ -95,6 +96,10 @@ final class LiveFullView: UIView {
     let send: (String, Double, Double, Double, String) -> Void
     private var img = CGRect.zero
     private var pressed = false, twoFinger = false
+    // two fingers: moved up / down straight away = scroll; held still a moment = the right button held down where
+    // they are (Roblox's camera turns while it's held), following them until they're lifted
+    private var twoMode = 0, startY2: CGFloat = 0
+    private var camHold: DispatchWorkItem?
     private var downAt = CGPoint.zero, lastMove = CACurrentMediaTime(), lastY2: CGFloat = 0
     private var hold: DispatchWorkItem?
 
@@ -141,7 +146,15 @@ final class LiveFullView: UIView {
         if all.count >= 2 {
             hold?.cancel()
             if pressed { send("up", nx(downAt), ny(downAt), 0, ""); pressed = false }
-            twoFinger = true; lastY2 = all.map { $0.location(in: self).y }.reduce(0, +) / CGFloat(all.count)
+            if !twoFinger {
+                twoFinger = true; twoMode = 0
+                let m = mid(all); lastY2 = m.y; startY2 = m.y
+                let w = DispatchWorkItem { [weak self] in
+                    guard let self, self.twoFinger, self.twoMode == 0 else { return }
+                    self.twoMode = 2; self.send("move", self.nx(m), self.ny(m), 0, ""); self.send("rdown", self.nx(m), self.ny(m), 0, "")
+                }
+                camHold = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
+            }
             return
         }
         guard img.width > 0, let t = touches.first else { return }
@@ -158,21 +171,28 @@ final class LiveFullView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         let all = mine(event, touches)
         if twoFinger && all.count >= 2 {
-            let y = all.map { $0.location(in: self).y }.reduce(0, +) / CGFloat(all.count)
-            let dy = y - lastY2
-            if abs(dy) > 12, let t = all.first { let p = t.location(in: self); send("wheel", nx(p), ny(p), Double(-dy * 4), ""); lastY2 = y }
+            let m = mid(all), y = m.y
+            if twoMode == 0 && abs(y - startY2) > 14 { twoMode = 1; camHold?.cancel() }
+            if twoMode == 1 { let dy = y - lastY2; if abs(dy) > 12 { send("wheel", nx(m), ny(m), Double(-dy * 4), ""); lastY2 = y } }
+            else if twoMode == 2 { let now = CACurrentMediaTime(); if now - lastMove > 0.033 { lastMove = now; send("move", nx(m), ny(m), 0, "") } }
             return
         }
+        if twoFinger { return }
         guard pressed, let t = touches.first else { return }
         let p = t.location(in: self)
         if hypot(p.x - downAt.x, p.y - downAt.y) > 8 { hold?.cancel() }
         let now = CACurrentMediaTime()
         if now - lastMove > 0.033 { lastMove = now; send("move", nx(p), ny(p), 0, "") }
     }
+    private func mid(_ t: Set<UITouch>) -> CGPoint {
+        let ps = t.map { $0.location(in: self) }
+        return CGPoint(x: ps.map { $0.x }.reduce(0, +) / CGFloat(max(1, ps.count)), y: ps.map { $0.y }.reduce(0, +) / CGFloat(max(1, ps.count)))
+    }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        hold?.cancel()
+        hold?.cancel(); camHold?.cancel()
+        if twoMode == 2, let t = touches.first { let p = t.location(in: self); send("rup", nx(p), ny(p), 0, ""); twoMode = 3 }
         if pressed, let t = touches.first { let p = t.location(in: self); send("up", nx(p), ny(p), 0, ""); pressed = false }
-        if mine(event, touches).filter({ $0.phase != .ended && $0.phase != .cancelled }).isEmpty { twoFinger = false }
+        if mine(event, touches).filter({ $0.phase != .ended && $0.phase != .cancelled }).isEmpty { twoFinger = false; twoMode = 0 }
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }
 }
@@ -193,6 +213,7 @@ enum LiveScreen {
         }
         let keyRow = FlowView(); keyRow.gap = 6; keys.forEach { keyRow.addSubview($0) }
         let stick = Joystick { k, down in send(down ? "keydown" : "keyup", 0, 0, 0, k) }
+        root.pad = Pad { k, down in send(down ? "keydown" : "keyup", 0, 0, 0, k) }
         let jump = JumpButton { down in send(down ? "keydown" : "keyup", 0, 0, 0, "Space") }
         let d = UserDefaults.standard
         root.pad = d.object(forKey: "livePad") as? Bool ?? true
@@ -210,7 +231,7 @@ enum LiveScreen {
             keysBtn?.layer.borderColor = (root.keysShown ? Th.acc : Th.out).cgColor; keysBtn?.alpha = root.keysShown ? 1 : 0.8; root.setNeedsLayout()
         }
         let title = Kit.text(name, 13, bold: true); title.flex = true
-        let top = Kit.row(6, [Kit.iconButton("x") { stick.release(); jump.release(); close() }, title, padBtn, keysBtn, Kit.iconButton("keyboard", action: type)])
+        let top = Kit.row(6, [Kit.iconButton("x") { [weak root] in stick.release(); jump.release(); root?.pad?.stop(); close() }, title, padBtn, keysBtn, Kit.iconButton("keyboard", action: type)])
         let hint = Kit.text("Tap to click · drag to drag · hold to right-click · two fingers to scroll", 11, op: 0.5, wrap: true)
         root.top = top; root.view = view; root.keys = keyRow; root.hint = hint; root.stick = stick; root.jump = jump
         for v in [view, top, hint, keyRow, stick, jump] as [UIView] { root.addSubview(v) }
@@ -222,6 +243,8 @@ enum LiveScreen {
 /// upright, the bar sits above the picture and the keys below
 final class LiveRoot: UIView {
     var top: NV?, view: UIView?, keys: NV?, hint: NV?, stick: Joystick?, jump: JumpButton?
+    var pad: Pad?
+    override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { pad?.stop() } }
     var pad = true, keysShown = false
     override func layoutSubviews() {
         let safe = safeAreaInsets
@@ -309,4 +332,40 @@ final class JumpButton: UIView {
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { set(true) }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { set(false) }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { set(false) }
+}
+
+/// A game controller connected to the phone while a Roblox is big: left stick or d-pad walks (W A S D), right stick
+/// turns the camera (← →) and zooms (I / O), A / Cross jumps (Space), B / Circle is E, bumpers / triggers hold Shift.
+final class Pad {
+    private let key: (String, Bool) -> Void
+    private var held = Set<String>()
+    private var watching: [NSObjectProtocol] = []
+    init(_ key: @escaping (String, Bool) -> Void) {
+        self.key = key
+        GCController.controllers().forEach(attach)
+        watching.append(NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] n in (n.object as? GCController).map { self?.attach($0) } })
+        watching.append(NotificationCenter.default.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.release() })
+    }
+    private func set(_ k: String, _ on: Bool) {
+        if on, !held.contains(k) { held.insert(k); key(k, true) } else if !on, held.contains(k) { held.remove(k); key(k, false) }
+    }
+    private func attach(_ c: GCController) {
+        guard let g = c.extendedGamepad else { return }
+        g.valueChangedHandler = { [weak self] g, _ in
+            guard let self else { return }
+            let t: Float = 0.4
+            let lx = g.leftThumbstick.xAxis.value + g.dpad.xAxis.value, ly = g.leftThumbstick.yAxis.value + g.dpad.yAxis.value
+            self.set("W", ly > t); self.set("S", ly < -t); self.set("A", lx < -t); self.set("D", lx > t)
+            self.set("Left", g.rightThumbstick.xAxis.value < -t); self.set("Right", g.rightThumbstick.xAxis.value > t)
+            self.set("I", g.rightThumbstick.yAxis.value > 0.6); self.set("O", g.rightThumbstick.yAxis.value < -0.6)
+            self.set("Space", g.buttonA.isPressed); self.set("E", g.buttonB.isPressed)
+            self.set("Shift", g.leftShoulder.isPressed || g.rightShoulder.isPressed || g.leftTrigger.value > 0.5 || g.rightTrigger.value > 0.5)
+        }
+    }
+    func release() { for k in held { key(k, false) }; held = [] }
+    func stop() {
+        release()
+        GCController.controllers().forEach { $0.extendedGamepad?.valueChangedHandler = nil }
+        watching.forEach { NotificationCenter.default.removeObserver($0) }; watching = []
+    }
 }

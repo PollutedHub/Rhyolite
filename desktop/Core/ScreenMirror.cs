@@ -166,58 +166,93 @@ public static class ScreenMirror {
         var u = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = c, Flags = 4 | 2 } };
         SendInput(2, new[] { d, u }, Marshal.SizeOf<INPUT>());
     }
-    /// held keys for walking and jumping (the phone's joystick): scan codes, which games read
-    static ushort WinScan(string key) => key switch { "W" => 0x11, "A" => 0x1E, "S" => 0x1F, "D" => 0x20, "Space" => 0x39, "Shift" => 0x2A, _ => 0 };
-    static void Scan(ushort sc, bool up) {
-        var i = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = sc, Flags = 8u | (up ? 2u : 0u) } };
+    /// keys by name: (virtual key, scan code, extended). Held keys (walking, jumping, turning the camera) and taps.
+    static (ushort vk, ushort sc, bool ext) WinKey(string key) => key switch {
+        "W" => (0x57, 0x11, false), "A" => (0x41, 0x1E, false), "S" => (0x53, 0x1F, false), "D" => (0x44, 0x20, false),
+        "I" => (0x49, 0x17, false), "O" => (0x4F, 0x18, false), "E" => (0x45, 0x12, false), "Shift" => (0x10, 0x2A, false),
+        "Space" => (0x20, 0x39, false), "Return" => (0x0D, 0x1C, false), "Escape" => (0x1B, 0x01, false), "Tab" => (0x09, 0x0F, false),
+        "Backspace" => (0x08, 0x0E, false), "Slash" => (0xBF, 0x35, false),
+        "Up" => (0x26, 0x48, true), "Down" => (0x28, 0x50, true), "Left" => (0x25, 0x4B, true), "Right" => (0x27, 0x4D, true),
+        _ => (0, 0, false),
+    };
+    static void Scan(ushort sc, bool ext, bool up) {
+        var i = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = sc, Flags = 8u | (ext ? 1u : 0u) | (up ? 2u : 0u) } };
         SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
     }
-    static ushort WinVk(string key) => key switch {
-        "Return" => 0x0D, "Escape" => 0x1B, "Tab" => 0x09, "Backspace" => 0x08, "Space" => 0x20,
-        "Up" => 0x26, "Down" => 0x28, "Left" => 0x25, "Right" => 0x27, "Slash" => 0xBF, _ => 0,
-    };
 
-    /// Roblox to the front (Windows only lets a background app do that just after a key press, hence the Alt tap)
-    static void Front(IntPtr h) {
-        if (Win32.IsIconic(h)) Win32.ShowWindow(h, 9);
-        var top = GetAncestor(h, 2);
-        if (Win32.GetForegroundWindow() == top) return;
-        keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
-        SetForegroundWindow(top);
-    }
+    [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    static IntPtr Lp(int x, int y) => (IntPtr)((y << 16) | (x & 0xFFFF));
+    static IntPtr KeyLp(ushort sc, bool ext, bool up) => (IntPtr)(long)(1u | ((uint)sc << 16) | (ext ? 1u << 24 : 0) | (up ? 3u << 30 : 0));
+    /// which buttons the phone is holding, for the moves in between (games check them)
+    static uint held;
 
+    /// Roblox in front: real input (SendInput), what the game reads best (the camera too). Roblox behind other
+    /// windows or not focused: its own window messages, so it's controlled where it is, the PC's own mouse and
+    /// keyboard stay with whatever's being used there, and nothing's brought to the front.
     static string WinInput(uint pid, string ev, double x, double y, double dy, string text) {
         var h = Win32.RobloxWindow(pid);
         if (h == IntPtr.Zero) return "That Roblox's window isn't open";
+        var top = GetAncestor(h, 2);
+        bool front = Win32.GetForegroundWindow() == top;
+        return front ? WinReal(h, ev, x, y, dy, text) : WinPosted(h, top, ev, x, y, dy, text);
+    }
+
+    static string WinPosted(IntPtr h, IntPtr top, string ev, double x, double y, double dy, string text) {
+        // it takes input as if it were the active window (games ignore input while they think they're in the background)
+        if (ev is "down" or "rdown" or "keydown" or "key" or "text") { PostMessage(top, 0x0006, (IntPtr)1, IntPtr.Zero); PostMessage(h, 0x0007, IntPtr.Zero, IntPtr.Zero); }
+        if (ev is "keydown" or "keyup" or "key") {
+            var (vk, sc, ext) = WinKey(text); if (vk == 0) return "";
+            if (ev != "keyup") PostMessage(h, 0x0100, (IntPtr)vk, KeyLp(sc, ext, false));
+            if (ev != "keydown") PostMessage(h, 0x0101, (IntPtr)vk, KeyLp(sc, ext, true));
+            return "";
+        }
+        if (ev == "text") { foreach (var c in text) PostMessage(h, 0x0102, (IntPtr)c, (IntPtr)1); return ""; }
+        if (!GetClientRect(h, out var r)) return "That Roblox's window isn't open";
+        int cx = (int)Math.Round(Math.Clamp(x, 0, 1) * (r.R - r.L - 1)), cy = (int)Math.Round(Math.Clamp(y, 0, 1) * (r.B - r.T - 1));
+        var lp = Lp(cx, cy);
+        switch (ev) {
+            case "move": PostMessage(h, 0x0200, (IntPtr)held, lp); break;
+            case "down":
+                // the pointer goes there first, and the game gets a moment to see what's under it, then the press
+                PostMessage(h, 0x0200, (IntPtr)held, lp); Thread.Sleep(35);
+                held |= 1; PostMessage(h, 0x0201, (IntPtr)held, lp); break;
+            case "up": held &= ~1u; PostMessage(h, 0x0202, (IntPtr)held, lp); break;
+            case "rdown": PostMessage(h, 0x0200, (IntPtr)held, lp); Thread.Sleep(35); held |= 2; PostMessage(h, 0x0204, (IntPtr)held, lp); break;
+            case "rup": held &= ~2u; PostMessage(h, 0x0205, (IntPtr)held, lp); break;
+            case "wheel": {
+                var p = new POINT { X = cx, Y = cy }; ClientToScreen(h, ref p);
+                PostMessage(h, 0x0200, (IntPtr)held, lp);
+                PostMessage(h, 0x020A, (IntPtr)(((int)Math.Round(-dy) << 16) | (int)held), Lp(p.X, p.Y)); break;
+            }
+        }
+        return "";
+    }
+
+    static string WinReal(IntPtr h, string ev, double x, double y, double dy, string text) {
         if (ev is "keydown" or "keyup") {
-            var sc = WinScan(text); if (sc == 0) return "";
-            if (ev == "keydown") Front(h);
-            Scan(sc, ev == "keyup");
+            var (_, sc, ext) = WinKey(text); if (sc == 0) return "";
+            Scan(sc, ext, ev == "keyup");
             return "";
         }
         if (ev is "text" or "key") {
-            Front(h);
-            if (ev == "key") { var vk = WinVk(text); if (vk == 0) return ""; Key(vk, false); Key(vk, true); }
+            if (ev == "key") { var (_, sc, ext) = WinKey(text); if (sc == 0) return ""; Scan(sc, ext, false); Scan(sc, ext, true); }
             else foreach (var c in text) Unicode(c);
             return "";
         }
         if (!GetClientRect(h, out var r)) return "That Roblox's window isn't open";
         var p = new POINT { X = (int)Math.Round(Math.Clamp(x, 0, 1) * (r.R - r.L - 1)), Y = (int)Math.Round(Math.Clamp(y, 0, 1) * (r.B - r.T - 1)) };
         ClientToScreen(h, ref p);
-        bool starts = ev is "down" or "rdown" or "wheel";
-        if (starts) {
-            Front(h);
-            // never click whatever else is there (a hidden or covered Roblox): only when that spot really is this Roblox
-            if (Win32.Pid(WindowFromPoint(p)) != pid) return "That Roblox is hidden or covered on the PC: show it there first";
-        }
         // a real mouse move (games read moves as input, not just where the cursor is), then the button
         int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = Math.Max(2, GetSystemMetrics(78)), vh = Math.Max(2, GetSystemMetrics(79));
         int ax = (int)Math.Round((p.X - vx) * 65535.0 / (vw - 1)), ay = (int)Math.Round((p.Y - vy) * 65535.0 / (vh - 1));
         uint button = ev switch { "down" => 0x0002, "up" => 0x0004, "rdown" => 0x0008, "rup" => 0x0010, "wheel" => 0x0800, _ => 0 };
-        var i = new INPUT { Type = 0, Mi = new MOUSEINPUT { Dx = ax, Dy = ay, Flags = 0x0001 | 0x8000 | 0x4000 } };
-        var list = new List<INPUT> { i };
-        if (button != 0) list.Add(new INPUT { Type = 0, Mi = new MOUSEINPUT { Flags = button, Data = button == 0x0800 ? unchecked((uint)(int)Math.Round(-dy)) : 0 } });
-        SendInput((uint)list.Count, list.ToArray(), Marshal.SizeOf<INPUT>());
+        var move = new INPUT { Type = 0, Mi = new MOUSEINPUT { Dx = ax, Dy = ay, Flags = 0x0001 | 0x8000 | 0x4000 } };
+        SendInput(1, new[] { move }, Marshal.SizeOf<INPUT>());
+        if (button == 0) return "";
+        // the game sees the pointer arrive (and what's under it) before the press, so it presses the right thing
+        if (ev is "down" or "rdown") Thread.Sleep(35);
+        var b = new INPUT { Type = 0, Mi = new MOUSEINPUT { Flags = button, Data = button == 0x0800 ? unchecked((uint)(int)Math.Round(-dy)) : 0 } };
+        SendInput(1, new[] { b }, Marshal.SizeOf<INPUT>());
         return "";
     }
     [DllImport("user32")] static extern int GetSystemMetrics(int i);
@@ -316,7 +351,8 @@ public static class ScreenMirror {
         if (!AXIsProcessTrusted()) return "On the Mac: allow Rhyolite in System Settings > Privacy & Security > Accessibility";
         if (MacWindow(pid) is not { } win) return "That Roblox's window isn't on screen on the Mac";
         if (ev is "keydown" or "keyup") {
-            ushort k = text switch { "W" => 13, "A" => 0, "S" => 1, "D" => 2, "Space" => 49, "Shift" => 56, _ => 0xffff };
+            ushort k = text switch { "W" => 13, "A" => 0, "S" => 1, "D" => 2, "I" => 34, "O" => 31, "E" => 14, "Space" => 49, "Shift" => 56,
+                "Left" => 123, "Right" => 124, "Down" => 125, "Up" => 126, _ => 0xffff };
             if (k == 0xffff) return "";
             if (ev == "keydown") MacFront(pid);
             Post(CGEventCreateKeyboardEvent(IntPtr.Zero, k, ev == "keydown"));

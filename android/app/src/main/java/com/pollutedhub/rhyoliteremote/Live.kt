@@ -107,6 +107,12 @@ class LiveFullView(ctx: Context, val pid: Long, private val send: (String, Doubl
     private var img = RectF()
     private var downAt = 0L; private var downX = 0f; private var downY = 0f; private var lastMove = 0L
     private var pressed = false; private var twoFinger = false; private var lastY2 = 0f
+    // two fingers: moved up / down straight away = scroll; held still a moment = the right button held down where
+    // they are (Roblox's camera turns while it's held), following them until they're lifted
+    private var twoMode = 0; private var startY2 = 0f
+    private var camHold: Runnable? = null
+    private fun midX(e: MotionEvent) = (e.getX(0) + e.getX(1)) / 2
+    private fun midY(e: MotionEvent) = (e.getY(0) + e.getY(1)) / 2
     private val handler = Handler(Looper.getMainLooper())
     private var longPress: Runnable? = null
 
@@ -140,20 +146,33 @@ class LiveFullView(ctx: Context, val pid: Long, private val send: (String, Doubl
             MotionEvent.ACTION_POINTER_DOWN -> {
                 longPress?.let { handler.removeCallbacks(it) }
                 if (pressed) { send("up", nx(e.getX(0)), ny(e.getY(0)), 0.0, ""); pressed = false }
-                twoFinger = true; lastY2 = (e.getY(0) + e.getY(1)) / 2
+                if (!twoFinger && e.pointerCount >= 2) {
+                    twoFinger = true; twoMode = 0; lastY2 = midY(e); startY2 = lastY2
+                    val mx = midX(e); val my = midY(e)
+                    camHold = Runnable { if (twoFinger && twoMode == 0) { twoMode = 2; send("move", nx(mx), ny(my), 0.0, ""); send("rdown", nx(mx), ny(my), 0.0, "") } }
+                    handler.postDelayed(camHold!!, 250)
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                camHold?.let { handler.removeCallbacks(it) }
+                if (twoMode == 2) send("rup", nx(midX(e)), ny(midY(e)), 0.0, "")
+                twoMode = 3 // done: the last finger lifting does nothing more
             }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - downX) > Th.dpf(8.0) || abs(e.y - downY) > Th.dpf(8.0)) longPress?.let { handler.removeCallbacks(it) }
                 val now = System.currentTimeMillis()
                 if (twoFinger && e.pointerCount >= 2) {
-                    val y = (e.getY(0) + e.getY(1)) / 2; val dy = y - lastY2
-                    if (abs(dy) > Th.dpf(12.0)) { send("wheel", nx(e.getX(0)), ny(y), (-dy / Th.density * 4).toDouble(), ""); lastY2 = y }
+                    val y = midY(e)
+                    if (twoMode == 0 && abs(y - startY2) > Th.dpf(14.0)) { twoMode = 1; camHold?.let { handler.removeCallbacks(it) } }
+                    if (twoMode == 1) { val dy = y - lastY2; if (abs(dy) > Th.dpf(12.0)) { send("wheel", nx(midX(e)), ny(y), (-dy / Th.density * 4).toDouble(), ""); lastY2 = y } }
+                    else if (twoMode == 2 && now - lastMove > 33) { lastMove = now; send("move", nx(midX(e)), ny(y), 0.0, "") }
                 } else if (pressed && now - lastMove > 33) { lastMove = now; send("move", nx(e.x), ny(e.y), 0.0, "") }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                longPress?.let { handler.removeCallbacks(it) }
+                longPress?.let { handler.removeCallbacks(it) }; camHold?.let { handler.removeCallbacks(it) }
                 if (pressed) { send("up", nx(e.x), ny(e.y), 0.0, ""); pressed = false }
-                twoFinger = false
+                if (twoMode == 2) send("rup", nx(e.x), ny(e.y), 0.0, "")
+                twoFinger = false; twoMode = 0
             }
         }
         return true
@@ -268,5 +287,40 @@ class JumpButton(ctx: Context, private val onPress: (Boolean) -> Unit) : FrameLa
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> set(false)
         }
         return true
+    }
+}
+
+/**
+ * A game controller connected to the phone (Bluetooth / USB) while a Roblox is big: left stick or d-pad walks
+ * (W A S D), right stick turns the camera (← →) and zooms (I / O), A / Cross jumps (Space), B / Circle is E,
+ * the bumpers / triggers hold Shift.
+ */
+class Pad(private val key: (String, Boolean) -> Unit) {
+    private val held = HashSet<String>()
+    private fun set(k: String, on: Boolean) { if (on && held.add(k)) key(k, true) else if (!on && held.remove(k)) key(k, false) }
+    fun release() { for (k in held.toList()) set(k, false) }
+
+    fun motion(e: MotionEvent): Boolean {
+        if (e.source and android.view.InputDevice.SOURCE_JOYSTICK != android.view.InputDevice.SOURCE_JOYSTICK && e.source and android.view.InputDevice.SOURCE_GAMEPAD != android.view.InputDevice.SOURCE_GAMEPAD) return false
+        val lx = e.getAxisValue(MotionEvent.AXIS_X) + e.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val ly = e.getAxisValue(MotionEvent.AXIS_Y) + e.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        val rx = e.getAxisValue(MotionEvent.AXIS_Z).let { if (it != 0f) it else e.getAxisValue(MotionEvent.AXIS_RX) }
+        val ry = e.getAxisValue(MotionEvent.AXIS_RZ).let { if (it != 0f) it else e.getAxisValue(MotionEvent.AXIS_RY) }
+        val t = .4f
+        set("W", ly < -t); set("S", ly > t); set("A", lx < -t); set("D", lx > t)
+        set("Left", rx < -t); set("Right", rx > t); set("I", ry < -.6f); set("O", ry > .6f)
+        set("Shift", e.getAxisValue(MotionEvent.AXIS_LTRIGGER) > .5f || e.getAxisValue(MotionEvent.AXIS_RTRIGGER) > .5f)
+        return true
+    }
+    fun button(code: Int, down: Boolean): Boolean {
+        val k = when (code) {
+            android.view.KeyEvent.KEYCODE_BUTTON_A -> "Space"
+            android.view.KeyEvent.KEYCODE_BUTTON_B -> "E"
+            android.view.KeyEvent.KEYCODE_BUTTON_L1, android.view.KeyEvent.KEYCODE_BUTTON_R1 -> "Shift"
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> "W"; android.view.KeyEvent.KEYCODE_DPAD_DOWN -> "S"
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> "A"; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> "D"
+            else -> return false
+        }
+        set(k, down); return true
     }
 }

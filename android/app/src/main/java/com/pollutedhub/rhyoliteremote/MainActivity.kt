@@ -622,8 +622,22 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
 
     /* ======================= live Roblox view ======================= */
 
+    /** a game controller drives the Roblox that's big */
+    private var pad: Pad? = null
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = pad?.motion(ev) == true || super.dispatchGenericMotionEvent(ev)
+    override fun dispatchKeyEvent(ev: android.view.KeyEvent): Boolean {
+        val p = pad
+        if (p != null && (ev.source and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD || ev.source and android.view.InputDevice.SOURCE_JOYSTICK == android.view.InputDevice.SOURCE_JOYSTICK)) {
+            if (ev.repeatCount == 0 && p.button(ev.keyCode, ev.action == android.view.KeyEvent.ACTION_DOWN)) return true
+            if (ev.repeatCount > 0) return true
+        }
+        return super.dispatchKeyEvent(ev)
+    }
+
     private fun openLiveNamed(pid: Long, name: String) {
         liveLayer.removeAllViews()
+        pad?.release()
+        pad = Pad { k, down -> send(JSONObject().put("type", "input").put("pid", pid).put("ev", if (down) "keydown" else "keyup").put("x", 0).put("y", 0).put("dy", 0).put("s", k)) }
         liveLayer.addView(LiveScreen.build(this, pid, name, { ev, x, y, dy, s -> send(JSONObject().put("type", "input").put("pid", pid).put("ev", ev).put("x", x).put("y", y).put("dy", dy).put("s", s)) },
             { closeLive() }, {
                 prompt("Type into Roblox", "", "Text to type") { text -> if (text.isNotEmpty()) send(JSONObject().put("type", "input").put("pid", pid).put("ev", "text").put("s", text)) }
@@ -634,6 +648,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
         requestedOrientation = if (resources.configuration.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
     }
     private fun closeLive() {
+        pad?.release(); pad = null
         liveLayer.visibility = View.GONE; liveLayer.removeAllViews(); Frames.fullView = null; Frames.full = 0
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }

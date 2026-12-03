@@ -41,6 +41,9 @@ public sealed class MainWindow : Window {
         if (!Paths.IsLinux) { ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48; }
         Build();
         Content = root;
+        // Roblox windows shown in the app belong to this window, and Windows closes a window's own windows with
+        // it (which closed those Robloxes): they're handed back before this window goes, so they keep running
+        Closing += (_, _) => { try { MultiRoblox.BeforeExit(); Docking.UndockAll(); } catch { } };
         // Windows: maximized, this window (it draws its own title bar) reaches past the screen's usable area,
         // under the taskbar; the page is kept inside the usable area
         if (Paths.IsWindows) {

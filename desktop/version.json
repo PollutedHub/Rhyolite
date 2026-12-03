@@ -1,10 +1,10 @@
 {
-  "version": "2.0.42",
-  "notes": "Maximized window stays above the taskbar; Robloxes stay open when the app updates",
+  "version": "2.0.43",
+  "notes": "Closing or updating the app leaves every Roblox running",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/56ccd9cdef9d717e7b77d9cc6ab38e72a5cc9aa4/desktop/dist/u-d1f900da2dce-RhyoliteLoader.exe", "sha256": "d1f900da2dcede1560c9fd877bd5f181165ce30488e0ca5bb8894f468b5bb29f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/56ccd9cdef9d717e7b77d9cc6ab38e72a5cc9aa4/desktop/dist/u-f1f76979f0ce-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f1f76979f0ce760f647eeb697880885ff770ea34e29b5a1b0e37ec7d25820665", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/56ccd9cdef9d717e7b77d9cc6ab38e72a5cc9aa4/desktop/dist/u-8ce1b2d7d692-RhyoliteLoader-macOS-Intel.zip", "sha256": "8ce1b2d7d6929b0b1a89ee7962560b9a50006896b3b96e3e1cd5ecee9b209a5e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4441b0192171-RhyoliteLoader.exe", "sha256": "4441b01921712eb7a6bd0ee4b7ed10281575a62c4f55d0bb81dcc26918c22c19", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-885d78378318-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "885d7837831894bb677e4b4818d53e816899175501c7426d2b99a97b4fd4cb82", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b7b65d4d2214-RhyoliteLoader-macOS-Intel.zip", "sha256": "b7b65d4d221407d26c776354bd95cc47aef735659d54172f814a89cd84b6dff8", "kind": "zip" }
   }
 }

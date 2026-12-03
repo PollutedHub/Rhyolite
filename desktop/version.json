@@ -1,10 +1,10 @@
 {
-  "version": "2.0.49",
-  "notes": "The phone app is now the whole app: the same sidebar, pages and theme, live Roblox windows you can tap and type into, accounts and their settings, installation, options, OffLoads and loaded UIs, the music player",
+  "version": "2.0.50",
+  "notes": "Recover Roblox now also rejoins after a disconnect, kick or lost connection (Error Code 277, 256...), straight from Roblox's own log, no bridge needed, on Windows and Mac. Unlock window size works on Mac too",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/dfe09500f0b280143aea9252b7f2442c3ada44ee/desktop/dist/u-7be4bb123d71-RhyoliteLoader.exe", "sha256": "7be4bb123d713b4de60f87a901aba65b6f370bf187266ef099699ccb4fe2db46", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/dfe09500f0b280143aea9252b7f2442c3ada44ee/desktop/dist/u-2f7607723b1b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2f7607723b1be55e002e6a53e85a627559daf135c33db954863964ff7fb83c1d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/dfe09500f0b280143aea9252b7f2442c3ada44ee/desktop/dist/u-ccbb719ba4c9-RhyoliteLoader-macOS-Intel.zip", "sha256": "ccbb719ba4c96765009005f5bad3b4f4e882c02820dd8352ab6febd4fda5ddc5", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-de8060ae45d9-RhyoliteLoader.exe", "sha256": "de8060ae45d95ab86a23e63040273063c81e3b102a40f03ffc00c4867e43e2d5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8c22b3934133-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8c22b3934133c5aed2321fa5399adf16326f97cbc681159841d0de833f20b958", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cad646f3df32-RhyoliteLoader-macOS-Intel.zip", "sha256": "cad646f3df32e3dcbf30206099f6bdfd302b5e249d5a644f752b02afa7e7c598", "kind": "zip" }
   }
 }

@@ -132,25 +132,40 @@ public static class Mcp {
     /// the config other apps use to start it, e.g. for Claude Desktop's claude_desktop_config.json
     public static JsonObject ServerConfig() => new() { ["command"] = Exe, ["args"] = new JsonArray("--mcp") };
 
-    /// adds RhyoliteMcp to Claude Desktop's settings (it shows up after Claude Desktop is restarted)
-    public static string AddToClaudeDesktop() {
-        var dir = OperatingSystem.IsWindows() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude")
-            : OperatingSystem.IsMacOS() ? Path.Combine(Paths.Home, "Library", "Application Support", "Claude") : Path.Combine(Paths.Home, ".config", "Claude");
-        // the Microsoft Store version keeps its files elsewhere
-        if (OperatingSystem.IsWindows() && !Directory.Exists(dir)) {
+    /// every place Claude Desktop may keep its settings: the normal install, and the Microsoft Store / MSIX install
+    /// (which keeps its own copy under Packages, even when the normal folder also exists)
+    static List<string> ClaudeDirs() {
+        var l = new List<string>();
+        if (OperatingSystem.IsWindows()) {
+            l.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude"));
             var pk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
-            var store = Directory.Exists(pk) ? Directory.GetDirectories(pk, "Claude_*").FirstOrDefault() : null;
-            if (store != null) dir = Path.Combine(store, "LocalCache", "Roaming", "Claude");
+            try { if (Directory.Exists(pk)) foreach (var d in Directory.GetDirectories(pk, "*Claude*")) l.Add(Path.Combine(d, "LocalCache", "Roaming", "Claude")); } catch { }
+        } else if (OperatingSystem.IsMacOS()) l.Add(Path.Combine(Paths.Home, "Library", "Application Support", "Claude"));
+        else l.Add(Path.Combine(Paths.Home, ".config", "Claude"));
+        return l;
+    }
+
+    /// adds RhyoliteMcp to Claude Desktop's settings, in every copy of them (it shows up after Claude Desktop is
+    /// fully quit and opened again). Returns the files changed.
+    public static List<string> AddToClaudeDesktop() {
+        var dirs = ClaudeDirs();
+        var existing = dirs.Where(d => Directory.Exists(d) || File.Exists(Path.Combine(d, "claude_desktop_config.json"))).ToList();
+        if (existing.Count == 0) existing.Add(dirs[0]);
+        var done = new List<string>();
+        foreach (var dir in existing) {
+            var file = Path.Combine(dir, "claude_desktop_config.json");
+            try {
+                Directory.CreateDirectory(dir);
+                JsonObject cfg = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? new() : new();
+                if (File.Exists(file)) File.Copy(file, file + ".bak", true);
+                if (cfg["mcpServers"] is not JsonObject servers) cfg["mcpServers"] = servers = new JsonObject();
+                servers[Name] = ServerConfig();
+                File.WriteAllText(file, Pretty(cfg));
+                done.Add(file);
+            } catch { }
         }
-        Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, "claude_desktop_config.json");
-        JsonObject cfg;
-        try { cfg = File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? new() : new(); } catch { throw new Exception("Claude Desktop's settings file couldn't be read: " + file); }
-        if (File.Exists(file)) File.Copy(file, file + ".bak", true);
-        if (cfg["mcpServers"] is not JsonObject servers) cfg["mcpServers"] = servers = new JsonObject();
-        servers[Name] = ServerConfig();
-        File.WriteAllText(file, Pretty(cfg));
-        return file;
+        if (done.Count == 0) throw new Exception("Couldn't write Claude Desktop's settings. Use Copy config and paste it in Claude Desktop: Settings > Developer > Edit Config");
+        return done;
     }
 
     /* ======================= the tools ======================= */

@@ -328,7 +328,7 @@ public static class Options {
             if (!Mcp.On) return;
             box.Children.Add(U.H(8,
                 U.Btn("Add to Claude Desktop", () => {
-                    try { var f = Mcp.AddToClaudeDesktop(); W.Toast("Added. Restart Claude Desktop and RhyoliteMcp shows up in its tools"); }
+                    try { var f = Mcp.AddToClaudeDesktop(); W.Toast("Added. Fully quit Claude Desktop (from the tray icon too) and open it again"); }
                     catch (Exception e) { W.Toast(e.Message); }
                 }, primary: true, height: 32),
                 U.Btn("Copy config", () => {

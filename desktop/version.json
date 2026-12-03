@@ -1,10 +1,10 @@
 {
-  "version": "2.0.55",
-  "notes": "RhyoliteMcp: AI apps like Claude can now control Rhyolite (launch accounts, see and close Robloxes, limits, graphics, Roblox installs, update / minimise / close the app). Settings > App > RhyoliteMcp",
+  "version": "2.0.56",
+  "notes": "Add to Claude Desktop now also finds the Microsoft Store version of Claude Desktop",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4eaebc1d9529e7eb793f889029f518faab5a4c33/desktop/dist/u-a5a9a6863b8c-RhyoliteLoader.exe", "sha256": "a5a9a6863b8cc59e478464598da73dfce6a536e17a1d5d14252f7477c51e21d7", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4eaebc1d9529e7eb793f889029f518faab5a4c33/desktop/dist/u-097018f1a4c7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "097018f1a4c74a98a4f9af15c437bc764f293f04372a3f1530c137141f3f8c0e", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4eaebc1d9529e7eb793f889029f518faab5a4c33/desktop/dist/u-b7b614640f56-RhyoliteLoader-macOS-Intel.zip", "sha256": "b7b614640f5667445b20a0d070f9e4bf8f041797e507e0587f17d5eef0fb28d6", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d72b5fdb91f0-RhyoliteLoader.exe", "sha256": "d72b5fdb91f056fc227d3117825a31a94f27a7820cd88e88418c6bd4cb3b5a89", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8b88141ff6af-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8b88141ff6afea1a6735d0997bc4ecf78af7a697b58801d7839992dcbea2fbea", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bf5273dc73f7-RhyoliteLoader-macOS-Intel.zip", "sha256": "bf5273dc73f7504c502bc52b8308964d57809971d768dff11f906a88211941d7", "kind": "zip" }
   }
 }

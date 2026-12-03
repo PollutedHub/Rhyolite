@@ -1,10 +1,10 @@
 {
-  "version": "2.0.60",
-  "notes": "RhyoliteMcp: Check Claude's logs button",
+  "version": "2.0.61",
+  "notes": "Add to Claude Desktop now also adds RhyoliteMcp where the new Claude Desktop reads its local MCP servers",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6b4587a5db4920747144a2ba472289a7ccd204a2/desktop/dist/u-cb3e1661694b-RhyoliteLoader.exe", "sha256": "cb3e1661694bbd4aeb5b26e0950c2881804ec37c2121561e39e3423ce218bd28", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6b4587a5db4920747144a2ba472289a7ccd204a2/desktop/dist/u-c920924eb8c0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c920924eb8c0dfc80c6a73b46f21df2bbe2fc02472da15709176d49dac48fd1a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6b4587a5db4920747144a2ba472289a7ccd204a2/desktop/dist/u-b3d24059d73a-RhyoliteLoader-macOS-Intel.zip", "sha256": "b3d24059d73a9b48a8b8ea0b4f08c2705e3aa1574ad1b2a109727b4f105fc4d6", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-20e63cb12e85-RhyoliteLoader.exe", "sha256": "20e63cb12e8562fb1543de725255d1af7d77dd3da158c50a7e04b90c891ae429", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fed9ee1d1840-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fed9ee1d184037f191516dfca696f8cdc3992db7c384dcf058ad6de6d60573ba", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6254cf4b3311-RhyoliteLoader-macOS-Intel.zip", "sha256": "6254cf4b3311d0558d7c84616fc5ca3313a51bf0419f8bf7706e3ef7a4b8a413", "kind": "zip" }
   }
 }

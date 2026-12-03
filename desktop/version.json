@@ -1,10 +1,10 @@
 {
-  "version": "2.0.65",
-  "notes": "Fixed a crash while streaming Roblox to the phone. Errors in the window no longer close the app, and crashes are written to crash.log",
+  "version": "2.0.66",
+  "notes": "Roblox windows in Instances no longer flash black or get stuck on Placing. Keep Docked is on by default. Running accounts are hidden from Accounts. Crashes show an error code and get their own log file; Rhyolite Error Codes.txt on the Desktop explains them",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e211750942ceb4aaf6a0ff41ff3e46158694910d/desktop/dist/u-7ac68b904265-RhyoliteLoader.exe", "sha256": "7ac68b904265377064bd34507b4be928a3de04df6b03ab69e5d977a68196bf88", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e211750942ceb4aaf6a0ff41ff3e46158694910d/desktop/dist/u-c731427e6a87-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c731427e6a87d234e5fd624d95a438f8bb75eac96a7223f09383e00079fd7b99", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e211750942ceb4aaf6a0ff41ff3e46158694910d/desktop/dist/u-57a116cddeb1-RhyoliteLoader-macOS-Intel.zip", "sha256": "57a116cddeb1ad92d90962b671d132a5855bba4eb93ba695c778a8ef37d82e90", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9185c1238cc9-RhyoliteLoader.exe", "sha256": "9185c1238cc9304f72c662d6c46cee83b8284697c6640bb16ccca6152b9a21ca", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7b0a405fbac2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7b0a405fbac2e26d8b89859724bb29b6ad32b99e38d5694e59b30416928f0397", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2dcb1745e343-RhyoliteLoader-macOS-Intel.zip", "sha256": "2dcb1745e34321cb770479e1da386a64722fb4f2c8abf96ce7625b86affb040f", "kind": "zip" }
   }
 }

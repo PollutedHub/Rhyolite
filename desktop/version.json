@@ -1,10 +1,10 @@
 {
-  "version": "2.0.57",
-  "notes": "RhyoliteMcp: Install in Claude Desktop button (one-click extension)",
+  "version": "2.0.58",
+  "notes": "Add to Claude Desktop now restarts Claude Desktop so RhyoliteMcp sticks, and adds it to Claude Code too",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a0cc0468f34d340206449b8e158c1d42ec33f875/desktop/dist/u-98c819713057-RhyoliteLoader.exe", "sha256": "98c819713057991a0479ed10a02b905fe48679eee954f9cd8ab4e5d12503547e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a0cc0468f34d340206449b8e158c1d42ec33f875/desktop/dist/u-e2c350f5cab3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e2c350f5cab383af6706847b4ae4f7a1f40acbc3023c3fc2146416f6c601ed17", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a0cc0468f34d340206449b8e158c1d42ec33f875/desktop/dist/u-711179682a2d-RhyoliteLoader-macOS-Intel.zip", "sha256": "711179682a2da5237e9b6e6574f61a3417a144e95fa44a80eeed5dedc7b556ff", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2ae733044bd3-RhyoliteLoader.exe", "sha256": "2ae733044bd39b8fa03e51191b6da06a3e8802d13b061eae971859b0147bfe7d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f6c3299dbb60-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f6c3299dbb6084d1dcba21eeccbc10a72c5284f55b44cdaf7c443e4b63f81d68", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-69d07f149df6-RhyoliteLoader-macOS-Intel.zip", "sha256": "69d07f149df683c9b31c7e66b5811813674319edf32fa32e625b0ee2cbaf74a5", "kind": "zip" }
   }
 }

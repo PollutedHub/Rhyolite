@@ -109,7 +109,7 @@ public static class MultiRoblox {
                 long n = Marshal.ReadInt64(buf);
                 for (long k = 0; k < n; k++) {
                     var e = buf + 16 + (int)(k * 40);
-                    list.Add(new Entry(Marshal.ReadInt64(e, 8), Marshal.ReadInt64(e, 16), (ushort)Marshal.ReadInt16(e, 28)));
+                    list.Add(new Entry(Marshal.ReadInt64(e, 8), Marshal.ReadInt64(e, 16), (ushort)Marshal.ReadInt16(e, 30))); // (object type is at 30: 28 is the back-trace index)
                 }
                 return list;
             } finally { Marshal.FreeHGlobal(buf); }
@@ -130,11 +130,12 @@ public static class MultiRoblox {
         if (pids.Count == 0) return;
         // which object types a mutex and an event are (the numbers change between Windows versions): from our own
         var probe = CreateMutexW(IntPtr.Zero, false, null); var probe2 = CreateEventW(IntPtr.Zero, false, false, null);
+        var closed = new List<string>();
         try {
             var all = Handles();
             long me = Environment.ProcessId;
             var types = all.Where(e => e.Pid == me && (e.Handle == (long)probe || e.Handle == (long)probe2)).Select(e => e.Type).Where(t => t != 0).ToHashSet();
-            if (types.Count == 0) return;
+            if (types.Count == 0) { Log($"no object types found ({all.Count} handles)"); return; }
             foreach (var group in all.Where(e => types.Contains(e.Type) && pids.Contains(e.Pid)).GroupBy(e => e.Pid)) {
                 var proc = OpenProcess(0x0040 /* PROCESS_DUP_HANDLE */, false, (int)group.Key);
                 if (proc == IntPtr.Zero) continue;
@@ -143,11 +144,14 @@ public static class MultiRoblox {
                         if (!DuplicateHandle(proc, (IntPtr)e.Handle, GetCurrentProcess(), out var dup, 0, false, 2 /* same access */)) continue;
                         string name;
                         try { name = ObjectName(dup); } finally { CloseHandle(dup); }
-                        if (Names.Any(n => name.EndsWith(n, StringComparison.Ordinal)))
-                            DuplicateHandle(proc, (IntPtr)e.Handle, IntPtr.Zero, out _, 0, false, 1 /* close it there */);
+                        if (Names.Any(n => name.EndsWith(n, StringComparison.Ordinal))) {
+                            bool ok = DuplicateHandle(proc, (IntPtr)e.Handle, IntPtr.Zero, out _, 0, false, 1 /* close it there */);
+                            closed.Add($"{group.Key}:{name[(name.LastIndexOf('\\') + 1)..]}{(ok ? "" : " (refused)")}");
+                        }
                     }
                 } finally { CloseHandle(proc); }
             }
-        } finally { CloseHandle(probe); CloseHandle(probe2); }
+        } finally { CloseHandle(probe); CloseHandle(probe2); Log($"Robloxes {string.Join(",", pids)}: closed {(closed.Count == 0 ? "nothing" : string.Join(", ", closed))}"); }
     }
+    static void Log(string s) { try { File.AppendAllText(Paths.File("multi.log"), $"{DateTime.Now:HH:mm:ss} {s}\n"); } catch { } }
 }

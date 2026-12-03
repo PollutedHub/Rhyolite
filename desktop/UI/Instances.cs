@@ -29,13 +29,15 @@ public static class Instances {
     static DispatcherTimer? refresh, report; static bool away;
     static Border? popup;
     static JsonObject Sizes => Prefs.Data.Obj("instanceSizes");
-    static bool KeepDocked => Prefs.Data.Bool("keepDocked");
+    static bool KeepDocked => Prefs.Data["keepDocked"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : true; // on unless switched off
     static string KeyOf(Proc p) => (p.UserId != 0 ? p.UserId : p.Pid).ToString();
 
     public static Control Render() {
         away = false;
         refresh ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh());
-        report ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => Report());
+        // (normal priority: if a busy window held these back for seconds, the dock thought the page had gone,
+        // put every Roblox back on the desktop and took them again: the black flash and "Placing the Roblox window")
+        report ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (_, _) => Report());
         refresh.Start(); report.Start();
         if (root != null) { Layout(); Refresh(); return root; } // shown again as it was
         count = U.T("", 12, .5);
@@ -249,7 +251,10 @@ public static class Instances {
         if (away) { Docking.Set(new Docking.Layout(true, true, true, new(), new())); return; }
         if (root == null || scroll == null || !root.IsVisible) return;
         double k = W.RenderScaling;
-        bool parked = Settings.IsOpen || W.WindowState == WindowState.Minimized || Games.Busy;
+        bool over = Settings.IsOpen || Games.Busy;
+        // Keep Docked off: something over the page (Settings, Games) counts as leaving it: back on the desktop until it closes
+        if (over && !KeepDocked) { Docking.Set(new Docking.Layout(false, false, false, new(), new())); return; }
+        bool parked = over || W.WindowState == WindowState.Minimized;
         var view = scroll.TranslatePoint(new Point(0, 0), W) is { } vp ? new Rect(vp, scroll.Bounds.Size) : default;
         var slots = new List<Docking.Slot>();
         foreach (var (pid, t) in tiles) {

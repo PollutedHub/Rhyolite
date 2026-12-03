@@ -46,6 +46,7 @@ public static class Docking {
         [JsonIgnore] public (int x, int y, int w, int h) Last = (int.MinValue, 0, 0, 0);
         [JsonIgnore] public string Region = "";
         [JsonIgnore] public (int x, int y)? Offset; // where it sits in the app (client pixels), while shown
+        [JsonIgnore] public DateTime Placed;          // when it was last told where to go
     }
 
     /// what the Instances page wants: each tile in the app window's client pixels
@@ -76,7 +77,7 @@ public static class Docking {
         while (true) {
             wake.WaitOne(60);
             Layout l; bool stale;
-            lock (mu) { l = layout; stale = DateTime.UtcNow - seen > TimeSpan.FromSeconds(3) && !l.Parked; }
+            lock (mu) { l = layout; stale = DateTime.UtcNow - seen > TimeSpan.FromSeconds(20) && !l.Parked; }
             if (!l.On || stale) { lock (mu) { loop = null; layout = layout with { On = false }; } UndockAll(); return; }
             try { Tick(l); } catch { }
         }
@@ -197,7 +198,15 @@ public static class Docking {
             lock (mu) {
                 d.Offset = parked || s.Hide ? null : (s.X, s.Y);
                 // (asynchronous: the app never waits on a busy Roblox)
-                if (r != d.Last) { d.Last = r; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async); }
+                if (r != d.Last) { d.Last = r; d.Placed = DateTime.UtcNow; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async); }
+                // a Roblox still starting can ignore (or undo) being placed: checked, and done again, until it's where it
+                // belongs (this is what minimising and restoring the app used to fix)
+                else if ((DateTime.UtcNow - d.Placed).TotalMilliseconds > 400 && GetWindowRect(hw, out var now)
+                         && (Math.Abs(now.L - r.x) > 1 || Math.Abs(now.T - r.y) > 1 || Math.Abs(now.R - now.L - r.w) > 1 || Math.Abs(now.B - now.T - r.h) > 1)) {
+                    d.Placed = DateTime.UtcNow;
+                    if (!IsWindowVisible(hw)) ShowWindow(hw, 4);
+                    SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async);
+                }
             }
             // the part that shows: clipped to the scroll area, with holes where the app's pop-ups are
             (int l, int t, int r, int b) keep = default; var holes = new List<(int l, int t, int r, int b)>();

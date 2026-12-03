@@ -85,6 +85,21 @@ public static class AccountsPage {
         foreach (var a in AccountStore.All().Where(a => a.Group == name)) AccountStore.SetGroup(a.UserId, "");
     }
 
+    /* ---------- running accounts (hidden from the list while their Roblox is open) ---------- */
+    static HashSet<long> running = new();
+    static DispatcherTimer? runTimer;
+    public static bool IsRunning(long id) => running.Contains(id);
+    static void WatchRunning() {
+        runTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => {
+            if (host?.GetVisualRoot() == null) return;
+            Launched.Bg(Manager.List, l => {
+                var s = l.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet();
+                if (!s.SetEquals(running)) { running = s; Redraw(); }
+            });
+        });
+        runTimer.Start();
+    }
+
     /* ---------- drawing ---------- */
     static void Draw() {
         if (host == null) return;
@@ -93,7 +108,10 @@ public static class AccountsPage {
         var keep = (host.Children.FirstOrDefault() as DockPanel)?.Children.OfType<ScrollViewer>().FirstOrDefault()?.Offset;
         var all = AccountStore.All();
         if (group != "" && !Groups().Contains(group)) group = "";
-        var shown = all.Where(a => group == "" || a.Group == group).ToList();
+        WatchRunning();
+        var inGroup = all.Where(a => group == "" || a.Group == group).ToList();
+        var shown = inGroup.Where(a => !running.Contains(a.UserId)).ToList();
+        int hiddenRunning = inGroup.Count - shown.Count;
 
         // top row: title, which game, launch them all
         var gameText = U.T(PickedLabel(), 12); gameText.MaxWidth = 220;
@@ -151,6 +169,7 @@ public static class AccountsPage {
         foreach (var a in shown) grid.Children.Add(AccountCard(a));
         grid.Children.Add(AddTile());
         body.Children.Add(grid);
+        if (hiddenRunning > 0) body.Children.Add(U.T(hiddenRunning == 1 ? "1 account is running, so it's hidden here (it comes back when its Roblox closes). See it in Instances." : hiddenRunning + " accounts are running, so they're hidden here (they come back when their Roblox closes). See them in Instances.", 12, .55, wrap: true));
         var note = U.T("Logins are saved encrypted on this computer and only used to sign in to Roblox. Running several at once needs Roblox to be closed before the first launch.", 11, .4, wrap: true);
         body.Children.Add(note);
 

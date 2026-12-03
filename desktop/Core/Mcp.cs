@@ -580,8 +580,9 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
 
         new("get_crash_log", "Why Rhyolite closed or hit an error: its own crash log, and (Windows) the last times Windows recorded Rhyolite stopping.", P(), [], async _ => {
             var sb = new StringBuilder();
-            var f = Paths.File("crash.log");
-            sb.AppendLine(File.Exists(f) ? "== crash.log (newest last)\n" + string.Join("\n", File.ReadAllLines(f).TakeLast(150)) : "== crash.log: empty (nothing caught)");
+            var logs = Directory.Exists(Errors.LogDir) ? new DirectoryInfo(Errors.LogDir).GetFiles("*.txt").OrderByDescending(x => x.LastWriteTime).Take(5).ToList() : new();
+            if (logs.Count == 0) sb.AppendLine("== crash logs: none (nothing caught)");
+            foreach (var l in logs) { var t = File.ReadAllText(l.FullName); sb.AppendLine("== " + l.Name + "\n" + (t.Length > 4000 ? t[..4000] + "…" : t)); }
             if (OperatingSystem.IsWindows()) {
                 try {
                     var psi = new ProcessStartInfo("wevtutil", "qe Application /q:\"*[System[(Provider[@Name='Application Error'] or Provider[@Name='.NET Runtime'] or Provider[@Name='Windows Error Reporting'])]]\" /c:30 /rd:true /f:text") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };

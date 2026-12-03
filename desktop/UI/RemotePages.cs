@@ -215,7 +215,11 @@ public static class RemotePages {
         var group = c.D("group");
         var groups = AccountsPage.Groups();
         if (group != "" && !groups.Contains(group)) group = c.Draft["group"] = "";
-        var shown = all.Where(a => group == "" || a.Group == group).ToList();
+        var inGroup = all.Where(a => group == "" || a.Group == group).ToList();
+        // running accounts are hidden (they come back when their Roblox closes)
+        var runningIds = Procs.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet();
+        var shown = inGroup.Where(a => !runningIds.Contains(a.UserId)).ToList();
+        int hiddenRunning = inGroup.Count - shown.Count;
 
         var choices = GameChoices();
         var cur = choices.Where(x => x.place == AccountsPage.Picked).Select(x => x.label).Take(1).ToList();
@@ -244,6 +248,7 @@ public static class RemotePages {
         var cards = shown.Select(a => (JsonNode?)Card(c, a)).ToList();
         cards.Add(AddTile(c, group));
         col.Add(N.Grid(150, 10, cards));
+        if (hiddenRunning > 0) col.Add(N.Txt(hiddenRunning == 1 ? "1 account is running, so it's hidden here. It comes back when its Roblox closes." : hiddenRunning + " accounts are running, so they're hidden here. They come back when their Roblox closes.", 12, .55, wrap: true));
         col.Add(N.Txt("Logins are saved encrypted on the PC and only used to sign in to Roblox. Running several at once needs Roblox to be closed before the first launch.", 11, .4, wrap: true));
         return N.Col(10, col);
     }

@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.65";
+    public const string Version = "2.0.66";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -35,9 +35,15 @@ public class App : Application {
         AppTheme.Apply(AppTheme.All["auto"]);
     }
 
+    static DateTime lastErrorToast;
     public override void OnFrameworkInitializationCompleted() {
         // a mistake in the window's own code is written down and the app carries on, instead of closing
-        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => { Program.LogCrash("window (kept running)", e.Exception); e.Handled = true; };
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => {
+            e.Handled = true;
+            var code = Program.LogCrash(2, "window", e.Exception);
+            if ((DateTime.UtcNow - lastErrorToast).TotalSeconds > 10) { lastErrorToast = DateTime.UtcNow; try { UI.MainWindow.I?.Toast($"Error {code} ({Core.Errors.Area(e.Exception)}): Rhyolite kept running. Saved in crash-logs"); } catch { } }
+        };
+        Task.Run(Core.Errors.WriteGuide); // "Rhyolite Error Codes.txt" on the Desktop
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d) {
             var args = Environment.GetCommandLineArgs();
             bool started = Core.Server.Start();

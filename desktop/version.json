@@ -1,10 +1,10 @@
 {
-  "version": "2.0.46",
-  "notes": "Music player: smooth timer, shuffle and repeat, restart Spotify on ads",
+  "version": "2.0.47",
+  "notes": "Added Rhyolite Remote: an Android companion app — no Roblox needed on the phone, just see accounts and what's running on the PC over Wi-Fi and launch accounts from there",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f7eac6afc9ec45b2daf9a2b610c7f6feed049c26/desktop/dist/u-3bdeb10b147a-RhyoliteLoader.exe", "sha256": "3bdeb10b147a5187c97aca1b6d8a27e5a66a8b071311c8ac3fd53e953e3fd19d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f7eac6afc9ec45b2daf9a2b610c7f6feed049c26/desktop/dist/u-d405b81d0dc7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d405b81d0dc7b3868dc0493815e0d2ec93546c605a93a69e2f5b92fdc91876cc", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f7eac6afc9ec45b2daf9a2b610c7f6feed049c26/desktop/dist/u-09de68d3958d-RhyoliteLoader-macOS-Intel.zip", "sha256": "09de68d3958d984fa4a845d1aff904efc23d235400fcc5ae4c26c71714c85d82", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0aecd6236541-RhyoliteLoader.exe", "sha256": "0aecd62365411ac310b1dd312b9d3cafadc04257e495206c2a50e5e64e57d35f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0e0bb07c102d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0e0bb07c102d697131cbe26f425ff3fa6fea82d5a64b628b2343ed7fdb9c7cd1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-19462f52ac5e-RhyoliteLoader-macOS-Intel.zip", "sha256": "19462f52ac5e98c9fd3f9626671ce617256c3199a230a608f9771eae2a8b4fa1", "kind": "zip" }
   }
 }

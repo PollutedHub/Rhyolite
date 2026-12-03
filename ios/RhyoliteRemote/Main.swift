@@ -1,11 +1,29 @@
 import UIKit
+import UserNotifications
 
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         Th.setUp(); Icons.setUp()
+        UNUserNotificationCenter.current().delegate = self
         return true
     }
+    /// shown as a banner even while the app is open
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .list, .sound])
+    }
+}
+
+/// the PC's notifications (Roblox started / closed, recovered, alerts) as the phone's own
+enum Notes {
+    static func ask() { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } }
+    static func show(_ title: String, _ text: String) {
+        let c = UNMutableNotificationContent(); c.title = title; c.body = text; c.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+    }
+}
+
+extension AppDelegate {
     func application(_ application: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let c = UISceneConfiguration(name: "Default", sessionRole: s.role); c.delegateClass = SceneDelegate.self; return c
     }
@@ -87,8 +105,21 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         checkUpdates(manual: false)
     }
 
-    func goneBackground() { generation += 1; socket?.cancel(with: .goingAway, reason: nil); socket = nil; live = false; pinger?.invalidate() }
-    func cameBack() { if savedPair() != nil { connect() } }
+    /// leaving the app: the pictures stop, but the link stays for as long as iOS lets it (a few minutes at most),
+    /// so notifications from the PC still come in for a while; then it's closed
+    private var bgTask: UIBackgroundTaskIdentifier = .invalid
+    func goneBackground() {
+        send(["type": "watch", "tiles": [Any](), "full": NSNumber(value: 0)])
+        endBg()
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "link") { [weak self] in self?.dropLink(); self?.endBg() }
+    }
+    private func endBg() { if bgTask != .invalid { UIApplication.shared.endBackgroundTask(bgTask); bgTask = .invalid } }
+    private func dropLink() { generation += 1; socket?.cancel(with: .goingAway, reason: nil); socket = nil; live = false; pinger?.invalidate() }
+    func cameBack() {
+        endBg()
+        if live, socket != nil { send(["type": "page", "id": serverPage()]); Frames.shared.resend() }
+        else if savedPair() != nil { connect() }
+    }
 
     @objc private func keyboardChanged(_ n: Notification) {
         guard let f = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
@@ -157,6 +188,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
         guard webSocketTask === socket else { return }
         live = true; reconnecting = false; retryDelay = 1; banner.isHidden = true; view.setNeedsLayout()
+        Notes.ask()
         send(["type": "page", "id": serverPage()])
         Frames.shared.resend()
     }
@@ -230,6 +262,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
             let id = o.i("id"), opts = o.a("opts").map { "\($0)" }
             choose(o.s("title"), o.s("sub"), opts, [], { [weak self] i in self?.send(["type": "ask", "id": id, "i": i]) }, { [weak self] in self?.send(["type": "ask", "id": id, "i": -1]) })
         case "toast": toast(o.s("text"))
+        case "notify": Notes.show(o.s("title"), o.s("text"))
         case "copy": UIPasteboard.general.string = o.s("text"); toast("Copied")
         case "open": if let u = URL(string: o.s("url")) { UIApplication.shared.open(u) }
         default: break
@@ -641,8 +674,10 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         Updater.check { [weak self] u, err in
             guard let self else { return }
             if let u {
-                self.modal("Update available", "Rhyolite Remote \(u.name)" + (u.notes.isEmpty ? "" : "\n\n" + u.notes) + "\n\nInstall it the same way as before (Sideloadly or AltStore).", nil,
-                           [("Later", {}), ("Get it", { if let url = URL(string: Updater.releasePage) { UIApplication.shared.open(url) } })])
+                self.modal("Update available", "Rhyolite Remote \(u.name) (you have \(Updater.name))" + (u.notes.isEmpty ? "" : "\n\n" + u.notes) + "\n\nAltStore: open it and update from the Rhyolite source. Sideloadly: download the new IPA and sideload it like before.", nil,
+                           [("Later", {}),
+                            ("AltStore", { if let url = URL(string: "altstore://source?url=" + Updater.altSource) { UIApplication.shared.open(url) { ok in if !ok, let r = URL(string: Updater.releasePage) { UIApplication.shared.open(r) } } } }),
+                            ("Download IPA", { if let url = URL(string: u.ipa.isEmpty ? Updater.releasePage : u.ipa) { UIApplication.shared.open(url) } })])
             } else if manual { self.toast(err ?? "You're on the newest version") }
         }
     }

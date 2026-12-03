@@ -32,7 +32,7 @@ public static class ScreenMirror {
         double k = Math.Min(1, maxW / (double)full.Width);
         int w = Math.Max(1, (int)(full.Width * k)), h = Math.Max(1, (int)(full.Height * k));
         using var small = k < 1 ? new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque)) : null;
-        if (small != null) full.ScalePixels(small, SKFilterQuality.Medium);
+        if (small != null) full.ScalePixels(small, SKFilterQuality.Low);
         using var img = SKImage.FromBitmap(small ?? full);
         using var data = img.Encode(SKEncodedImageFormat.Jpeg, quality);
         return new Frame(data.ToArray(), w, h);
@@ -61,24 +61,79 @@ public static class ScreenMirror {
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public MOUSEINPUT Mi; [FieldOffset(8)] public KEYBDINPUT Ki; }
 
+    [DllImport("gdi32")] static extern bool StretchBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int sw, int sh, uint rop);
+    [DllImport("gdi32")] static extern int SetStretchBltMode(IntPtr dc, int mode);
+    [DllImport("gdi32")] static extern bool SetBrushOrgEx(IntPtr dc, int x, int y, IntPtr prev);
+
+    /// a picture in memory GDI can draw into, kept between frames (making one each frame costs time)
+    sealed class Dib {
+        public readonly IntPtr Dc, Bmp, Old, Bits; public readonly int W, H;
+        public Dib(int w, int h) {
+            W = w; H = h;
+            var screen = GetDC(IntPtr.Zero);
+            Dc = CreateCompatibleDC(screen); ReleaseDC(IntPtr.Zero, screen);
+            var bi = new BITMAPINFOHEADER { Size = 40, Width = w, Height = -h, Planes = 1, BitCount = 32 };
+            Bmp = CreateDIBSection(Dc, ref bi, 0, out Bits, IntPtr.Zero, 0);
+            Old = SelectObject(Dc, Bmp);
+            SetStretchBltMode(Dc, 4); SetBrushOrgEx(Dc, 0, 0, IntPtr.Zero); // HALFTONE: smooth when shrinking
+        }
+        public void Free() { SelectObject(Dc, Old); DeleteObject(Bmp); DeleteDC(Dc); }
+    }
+    static readonly Dictionary<(int, int), Dib> dibs = new();
+    static readonly object capLock = new();
+    static Dib DibOf(int w, int h) {
+        if (dibs.TryGetValue((w, h), out var d)) return d;
+        if (dibs.Count > 6) { foreach (var x in dibs.Values) x.Free(); dibs.Clear(); }
+        return dibs[(w, h)] = new Dib(w, h);
+    }
+    /// Roblox windows whose on-screen copy came out black (some graphics setups): PrintWindow for them for a while
+    static readonly Dictionary<uint, DateTime> blackUntil = new();
+
+    /// nothing else is over the window: then its picture can be copied straight off the screen, which is
+    /// many times faster than asking it to draw itself again (PrintWindow)
+    static bool Uncovered(IntPtr h, uint pid, int w, int ht) {
+        foreach (var fy in new[] { .08, .5, .92 })
+            foreach (var fx in new[] { .08, .5, .92 }) {
+                var p = new POINT { X = (int)(w * fx), Y = (int)(ht * fy) };
+                ClientToScreen(h, ref p);
+                if (Win32.Pid(WindowFromPoint(p)) != pid) return false;
+            }
+        return true;
+    }
+
+    static unsafe bool Black(Dib d) {
+        var px = (uint*)d.Bits; long n = (long)d.W * d.H;
+        for (int i = 1; i <= 24; i++) if ((px[n * i / 25] & 0xFFFFFF) != 0) return false;
+        return true;
+    }
+
     static Frame? WinCapture(uint pid, int maxW, int quality) {
         var h = Win32.RobloxWindow(pid);
         if (h == IntPtr.Zero || Win32.IsIconic(h) || !GetClientRect(h, out var r)) return null;
         int w = r.R - r.L, ht = r.B - r.T;
         if (w < 8 || ht < 8) return null;
-        var screen = GetDC(IntPtr.Zero);
-        var dc = CreateCompatibleDC(screen);
-        var bi = new BITMAPINFOHEADER { Size = 40, Width = w, Height = -ht, Planes = 1, BitCount = 32 };
-        var bmp = CreateDIBSection(dc, ref bi, 0, out var bits, IntPtr.Zero, 0);
-        var old = SelectObject(dc, bmp);
-        try {
-            // PW_CLIENTONLY | PW_RENDERFULLCONTENT: the game's own (DirectX) picture, without the title bar
-            if (!PrintWindow(h, dc, 1 | 2)) return null;
-            using var full = new SKBitmap();
-            full.InstallPixels(new SKImageInfo(w, ht, SKColorType.Bgra8888, SKAlphaType.Opaque), bits, w * 4);
-            return Encode(full, maxW, quality);
-        } finally {
-            SelectObject(dc, old); DeleteObject(bmp); DeleteDC(dc); ReleaseDC(IntPtr.Zero, screen);
+        double k = Math.Min(1, maxW / (double)w);
+        int tw = Math.Max(1, (int)(w * k)), th = Math.Max(1, (int)(ht * k));
+        lock (capLock) {
+            var small = DibOf(tw, th);
+            bool ok = false;
+            if (!(blackUntil.TryGetValue(pid, out var until) && until > DateTime.UtcNow) && Uncovered(h, pid, w, ht)) {
+                var o = new POINT(); ClientToScreen(h, ref o);
+                var screen = GetDC(IntPtr.Zero);
+                try { ok = StretchBlt(small.Dc, 0, 0, tw, th, screen, o.X, o.Y, w, ht, 0x00CC0020); } finally { ReleaseDC(IntPtr.Zero, screen); }
+                if (ok && Black(small)) { ok = false; blackUntil[pid] = DateTime.UtcNow.AddSeconds(15); }
+            }
+            if (!ok) {
+                // covered or behind something: PW_CLIENTONLY | PW_RENDERFULLCONTENT, the game's own (DirectX) picture
+                var full = tw == w && th == ht ? small : DibOf(w, ht);
+                if (!PrintWindow(h, full.Dc, 1 | 2)) return null;
+                if (full != small) StretchBlt(small.Dc, 0, 0, tw, th, full.Dc, 0, 0, w, ht, 0x00CC0020);
+            }
+            using var pic = new SKBitmap();
+            pic.InstallPixels(new SKImageInfo(tw, th, SKColorType.Bgra8888, SKAlphaType.Opaque), small.Bits, tw * 4);
+            using var img = SKImage.FromBitmap(pic);
+            using var data = img.Encode(SKEncodedImageFormat.Jpeg, quality);
+            return new Frame(data.ToArray(), tw, th);
         }
     }
 

@@ -14,11 +14,13 @@ namespace Rhyolite.Core;
 ///   {"type":"frame", pid, w, h, jpg} a Roblox window's picture (base64 JPEG)
 ///   {"type":"art", key, b64}         the playing song's cover
 ///   {"type":"ask", id, title, sub, opts[]} / {"type":"toast", text} / {"type":"copy", text} / {"type":"open", url}
+///   {"type":"notify", title, text}   shown as a phone notification (launches, closes, recover, alerts)
 /// phone → PC
 ///   {"type":"page", id} · {"type":"act", id, v} · {"type":"ask", id, i}
 ///   {"type":"watch", tiles[], full} · {"type":"ack"} · {"type":"input", pid, ev, x, y, dy, s}
 ///   {"type":"ui", m}  a loaded UI's own messages (set / press / select / mirrorInput / showInGame)
 ///   {"type":"music", what, v}
+///   {"type":"quiet"}  this connection only wants notifications (the phone app closed, keeping watch)
 public static class Remote {
     static readonly HashSet<Session> sessions = new();
     static Media.Now? music; static string artKey = "", artB64 = "";
@@ -32,6 +34,9 @@ public static class Remote {
         public int AskN;
         public List<uint> Tiles = new(); public uint Full;
         public int InFlight; public DateTime LastAck = DateTime.UtcNow;
+        public readonly System.Collections.Concurrent.ConcurrentQueue<DateTime> SentAt = new();
+        public double Rtt = 150;
+        public volatile bool Quiet;
         public readonly SemaphoreSlim InputGate = new(1, 1);
         public string LastArt = "";
         public Session(IConn conn) { Conn = conn; }
@@ -53,6 +58,7 @@ public static class Remote {
 
         // what the app's own window is showing from Roblox, then everything new as it comes
         void FromHub(string raw) {
+            if (s.Quiet) return;
             var head = raw.Length > 60 ? raw[..60] : raw;
             if (head.Contains("\"type\":\"exec\"") || head.Contains("\"type\":\"output\"") || head.Contains("\"type\":\"check\"")) return;
             conn.Send("{\"type\":\"hub\",\"m\":" + raw + "}");
@@ -85,6 +91,8 @@ public static class Remote {
         var m = JsonNode.Parse(msg)?.AsObject();
         if (m == null) return;
         switch (m.Str("type")) {
+            case "quiet":
+                s.Quiet = true; s.Tiles = new(); s.Full = 0; break;
             case "page":
                 s.Ctx.Page = m.Str("id", "instances"); s.Dirty = true; break;
             case "act": {
@@ -101,8 +109,12 @@ public static class Remote {
             case "watch":
                 s.Tiles = m.Arr("tiles").Select(x => (uint)(x?.GetValue<double>() ?? 0)).Where(x => x != 0).ToList();
                 s.Full = (uint)m.Long("full"); break;
-            case "ack":
-                s.InFlight = Math.Max(0, s.InFlight - 1); s.LastAck = DateTime.UtcNow; break;
+            case "ack": {
+                var now = DateTime.UtcNow;
+                s.InFlight = Math.Max(0, s.InFlight - 1); s.LastAck = now;
+                if (s.SentAt.TryDequeue(out var at)) s.Rtt = s.Rtt * 0.75 + (now - at).TotalMilliseconds * 0.25;
+                break;
+            }
             case "input": {
                 var pid = (uint)m.Long("pid"); var ev = m.Str("ev");
                 double x = m.Num("x"), y = m.Num("y"), dy = m.Num("dy"); var text = m.Str("s");
@@ -136,6 +148,7 @@ public static class Remote {
         string lastShell = "", lastPage = "", lastPageId = "";
         var lastAt = DateTime.MinValue;
         while (!ct.IsCancellationRequested) {
+            if (s.Quiet) { try { await Task.Delay(500, ct); } catch { break; } continue; }
             if (s.Dirty || (DateTime.UtcNow - lastAt).TotalMilliseconds >= 1000) {
                 s.Dirty = false; lastAt = DateTime.UtcNow;
                 string shell = "", page = "", pageId = "";
@@ -180,11 +193,40 @@ public static class Remote {
         };
     }
 
+    /* ---------- notifications on the phones ---------- */
+    public static void Notify(string title, string text) {
+        Session[] all; lock (sessions) all = sessions.ToArray();
+        foreach (var x in all) try { x.Send(new JsonObject { ["type"] = "notify", ["title"] = title, ["text"] = text }); } catch { }
+    }
+
+    /// Roblox windows opening and closing, as notifications: once it knows whose it is (or after a while)
+    static readonly Dictionary<uint, (DateTime seen, string? told)> known = new();
+    static bool knownSeeded;
+    static void Diff(List<Proc> list) {
+        var now = DateTime.UtcNow;
+        if (!knownSeeded) { knownSeeded = true; foreach (var p in list) known[p.Pid] = (now, ""); return; }
+        foreach (var p in list) {
+            if (!known.TryGetValue(p.Pid, out var k)) known[p.Pid] = k = (now, null);
+            if (k.told != null) continue;
+            var name = U.Clean(p.Display != "" ? p.Display : p.Name);
+            if (name == "" && (now - k.seen).TotalSeconds < 25) continue;
+            if (name != "" && p.Game == "" && (now - k.seen).TotalSeconds < 12) continue; // give it a moment to join
+            var who = name != "" ? name : "Roblox " + p.Pid;
+            known[p.Pid] = (k.seen, who);
+            Notify("Roblox started", p.Game != "" ? $"{who} joined {U.Clean(p.Game)}" : $"{who}'s Roblox is open");
+        }
+        foreach (var pid in known.Keys.Where(x => list.All(p => p.Pid != x)).ToList()) {
+            var told = known[pid].told; known.Remove(pid);
+            if (!string.IsNullOrEmpty(told)) Notify("Roblox closed", $"{told}'s Roblox closed");
+        }
+    }
+
     /* ---------- what's running and what's playing, while a phone is connected ---------- */
     static async Task Background(CancellationToken ct) {
         var nextMusic = DateTime.MinValue;
+        knownSeeded = false; known.Clear();
         while (!ct.IsCancellationRequested) {
-            try { RemotePages.Procs = await Task.Run(Manager.List); } catch { }
+            try { var l = await Task.Run(Manager.List); RemotePages.Procs = l; Diff(l.Where(q => q.HasWindow || q.Headless).ToList()); } catch { }
             if (DateTime.UtcNow >= nextMusic) {
                 nextMusic = DateTime.UtcNow.AddSeconds(1.5);
                 try {
@@ -199,16 +241,29 @@ public static class Remote {
     }
 
     /* ---------- Roblox windows' pictures ---------- */
+    /// sizes / qualities for the big view, best first: it steps down while the phone is slow to take them, back up when it keeps up
+    static readonly (int w, int q)[] Levels = { (1280, 64), (1120, 60), (960, 56), (800, 52), (640, 48) };
+
     static async Task FrameLoop(Session s, CancellationToken ct) {
-        DateTime lastFull = default, lastTile = default; int next = 0;
+        DateTime lastFull = default, lastTile = default, lastAdapt = DateTime.UtcNow; int next = 0, level = 1;
         var noneSent = new Dictionary<uint, DateTime>();
         while (!ct.IsCancellationRequested) {
-            try { await Task.Delay(15, ct); } catch { break; }
-            if (s.InFlight >= 2) { if ((DateTime.UtcNow - s.LastAck).TotalSeconds > 3) s.InFlight = 0; else continue; }
-            uint pid = 0; int maxW = 0, q = 0;
+            try { await Task.Delay(8, ct); } catch { break; }
+            if (s.Quiet) continue;
             var now = DateTime.UtcNow;
-            if (s.Full != 0 && (now - lastFull).TotalMilliseconds >= 90) { pid = s.Full; maxW = 1280; q = 62; lastFull = now; }
-            else if (s.Tiles.Count > 0 && (now - lastTile).TotalMilliseconds >= (s.Full != 0 ? 1500 : 250)) {
+            // up to 3 pictures on their way at once, so the Wi-Fi's delay doesn't cap the rate
+            if (s.InFlight >= 3) {
+                if ((now - s.LastAck).TotalSeconds > 3) { s.InFlight = 0; s.SentAt.Clear(); level = Math.Min(Levels.Length - 1, level + 1); }
+                else continue;
+            }
+            if ((now - lastAdapt).TotalMilliseconds > 1200) {
+                lastAdapt = now;
+                if (s.Rtt > 320 && level < Levels.Length - 1) level++;
+                else if (s.Rtt < 130 && level > 0) level--;
+            }
+            uint pid = 0; int maxW = 0, q = 0;
+            if (s.Full != 0 && (now - lastFull).TotalMilliseconds >= 33) { pid = s.Full; (maxW, q) = Levels[level]; lastFull = now; }
+            else if (s.Tiles.Count > 0 && (now - lastTile).TotalMilliseconds >= (s.Full != 0 ? 1500 : 200)) {
                 var tiles = s.Tiles; pid = tiles[next++ % tiles.Count]; maxW = 480; q = 55; lastTile = now;
             }
             if (pid == 0) continue;
@@ -217,7 +272,7 @@ public static class Remote {
                 if (!noneSent.TryGetValue(pid, out var at) || (now - at).TotalSeconds > 3) { noneSent[pid] = now; s.Send(new JsonObject { ["type"] = "frame", ["pid"] = pid, ["none"] = true, ["why"] = ScreenMirror.MacPermissionNote() }); }
                 continue;
             }
-            s.InFlight++;
+            s.InFlight++; s.SentAt.Enqueue(DateTime.UtcNow);
             s.Conn.Send($"{{\"type\":\"frame\",\"pid\":{pid},\"w\":{f.W},\"h\":{f.H},\"jpg\":\"{Convert.ToBase64String(f.Jpeg)}\"}}");
         }
     }

@@ -54,33 +54,46 @@ final class ColView: NV {
 
 final class RowView: NV {
     var gap: CGFloat = 0
-    private func sizes(_ w: CGFloat) -> [CGSize] {
+    /// the parts' sizes and the gap actually used: when they don't fit, the gaps close up first, then parts
+    /// with a set width (icon buttons) shrink, so nothing is pushed outside the row (where it can't be tapped)
+    private func layoutSizes(_ w: CGFloat) -> ([CGSize], CGFloat) {
         let ks = kids
-        var used: CGFloat = gap * CGFloat(max(0, ks.count - 1))
+        var g = gap
+        var used: CGFloat = g * CGFloat(max(0, ks.count - 1))
         var out = [CGSize](repeating: .zero, count: ks.count)
         for (n, k) in ks.enumerated() where !k.flex {
             let s = k.outerNatural(max(0, w - used)); out[n] = CGSize(width: k.fixedW.map { $0 + k.margin.left + k.margin.right } ?? s.width, height: s.height); used += out[n].width
+        }
+        if used > w + 0.5 && ks.count > 1 {
+            let parts = used - g * CGFloat(ks.count - 1)
+            g = max(0, min(g, (w - parts) / CGFloat(ks.count - 1)))
+            used = parts + g * CGFloat(ks.count - 1)
+            if used > w + 0.5 {
+                let fixed = ks.indices.filter { !ks[$0].flex && ks[$0].fixedW != nil }
+                let total = fixed.reduce(CGFloat(0)) { $0 + out[$1].width }
+                if total > 0 { let over = used - w; for n in fixed { out[n].width = max(18, out[n].width - over * out[n].width / total) } }
+            }
         }
         let flexes = ks.enumerated().filter { $0.element.flex }
         let each = flexes.isEmpty ? 0 : max(0, (w - used) / CGFloat(flexes.count))
         for (n, k) in flexes { let s = k.outer(each); out[n] = CGSize(width: each, height: s.height) }
         // non-flex children measured at their own width, for their height
         for (n, k) in ks.enumerated() where !k.flex { let iw = max(0, out[n].width - k.margin.left - k.margin.right); out[n].height = k.measure(iw).height + k.margin.top + k.margin.bottom }
-        return out
+        return (out, g)
     }
     override func measure(_ w: CGFloat) -> CGSize {
-        let s = sizes(w)
-        let total = s.reduce(0) { $0 + $1.width } + gap * CGFloat(max(0, s.count - 1))
+        let (s, g) = layoutSizes(w)
+        let total = s.reduce(0) { $0 + $1.width } + g * CGFloat(max(0, s.count - 1))
         let hasFlex = kids.contains { $0.flex }
         return CGSize(width: fixedW ?? (hasFlex ? w : min(w, total)), height: fixedH ?? (s.map { $0.height }.max() ?? 0))
     }
     override func layoutSubviews() {
-        let s = sizes(bounds.width); var x: CGFloat = 0
+        let (s, g) = layoutSizes(bounds.width); var x: CGFloat = 0
         for (n, k) in kids.enumerated() {
             let sz = s[n]
             let h = sz.height - k.margin.top - k.margin.bottom
             k.frame = CGRect(x: x + k.margin.left, y: (bounds.height - h) / 2, width: sz.width - k.margin.left - k.margin.right, height: h)
-            x += sz.width + gap
+            x += sz.width + g
         }
     }
 }

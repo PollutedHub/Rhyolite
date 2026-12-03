@@ -62,6 +62,7 @@ public static class Notifications {
         Items.Insert(0, new JsonObject { ["title"] = title, ["text"] = text, ["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["unread"] = unread });
         while (Items.Count > 30) Items.RemoveAt(Items.Count - 1);
         Prefs.Save(); Refresh();
+        Core.Remote.Notify(title, text);
     }
     /// an "alert" from the app (over / under a limit, RAM cleared), unless switched off in App settings
     public static void Alert(JsonObject m) {

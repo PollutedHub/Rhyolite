@@ -79,6 +79,7 @@ enum Images {
 enum Updater {
     static let updateJson = "https://github.com/PollutedHub/Rhyolite/releases/download/ios/update.json"
     static let releasePage = "https://github.com/PollutedHub/Rhyolite/releases/tag/ios"
+    static let altSource = "https://github.com/PollutedHub/Rhyolite/releases/download/ios/altstore.json"
     static var current: Int { Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0") ?? 0 }
     static var name: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev" }
     struct Update { let code: Int; let name: String; let notes: String; let ipa: String }

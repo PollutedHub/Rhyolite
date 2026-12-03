@@ -133,6 +133,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
 
     override fun onStart() {
         super.onStart()
+        LinkService.stop(this)
         if (savedPair() != null) connect()
         if (!updateChecked) { updateChecked = true; checkUpdates(false) }
     }
@@ -142,6 +143,8 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
         main.removeCallbacksAndMessages(null)
         generation++
         socket?.close(1000, null); socket = null; live = false
+        // closed or in the background: keep a small link just for the PC's notifications
+        if (!isChangingConfigurations) LinkService.start(this)
     }
 
     override fun onResume() {
@@ -176,6 +179,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
         socket = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = ui(gen) {
                 live = true; reconnecting = false; retryDelay = 1000; banner.visibility = View.GONE
+                Notes.ask(this@MainActivity)
                 send(JSONObject().put("type", "page").put("id", serverPage()))
                 Frames.resend()
             }
@@ -220,6 +224,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
                 val theme = o.optJSONObject("theme")
                 var restyle = first
                 if (theme != null && Th.apply(theme)) { restyle = true; prefs.edit().putString("theme", theme.toString()).apply() }
+                if (o.optString("pc") != prefs.getString("pc", "")) prefs.edit().putString("pc", o.optString("pc")).apply()
                 val oldShell = shell; shell = o
                 if (restyle) { colours(); renderer.reset(); buildChrome(); showPage() }
                 else {
@@ -241,6 +246,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
                     { i -> send(JSONObject().put("type", "ask").put("id", id).put("i", i)) }, { send(JSONObject().put("type", "ask").put("id", id).put("i", -1)) })
             }
             "toast" -> toast(o.optString("text"))
+            "notify" -> Notes.show(this, o.optString("title"), o.optString("text"))
             "copy" -> { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Rhyolite", o.optString("text"))); toast("Copied") }
             "open" -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.optString("url")))) } catch (_: Exception) { }
         }
@@ -671,7 +677,10 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
         modal("Rhyolite Remote ${Updater.currentName(this)}", "Connected to ${s?.optString("pc") ?: "the PC"} · Rhyolite ${s?.optString("app") ?: ""}", null,
             listOf("Change PC" to {
                 generation++; socket?.close(1000, null); socket = null; live = false
-                prefs.edit().remove("code").apply(); Frames.clear(); showConnect("", false)
+                prefs.edit().remove("code").apply(); Frames.clear(); LinkService.stop(this); showConnect("", false)
+            }, (if (prefs.getBoolean("bgNotes", true)) "Notifications when closed: on" else "Notifications when closed: off") to {
+                val on = !prefs.getBoolean("bgNotes", true); prefs.edit().putBoolean("bgNotes", on).apply()
+                toast(if (on) "The PC's notifications will come in while the app is closed" else "Notifications only while the app is open")
             }, "Check for updates" to { checkUpdates(true) }))
     }
 

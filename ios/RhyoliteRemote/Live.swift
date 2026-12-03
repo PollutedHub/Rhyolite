@@ -23,15 +23,15 @@ final class Frames {
                 self.onAck?()
                 guard let img else { return }
                 self.images[pid] = img; self.missing[pid] = nil
-                for v in self.views.allObjects where v.pid == pid { v.setNeedsDisplay() }
-                if self.fullView?.pid == pid { self.fullView?.setNeedsDisplay() }
+                for v in self.views.allObjects where v.pid == pid { v.show(img) }
+                if self.fullView?.pid == pid { self.fullView?.show(img) }
             }
         }
     }
     func none(_ pid: Int64, _ why: String) {
         missing[pid] = why.isEmpty ? "No picture: the window may be minimised or hidden on the PC" : why
-        for v in views.allObjects where v.pid == pid { v.setNeedsDisplay() }
-        if fullView?.pid == pid { fullView?.setNeedsDisplay() }
+        for v in views.allObjects where v.pid == pid { v.show(images[pid]) }
+        if fullView?.pid == pid { fullView?.show(images[pid]) }
     }
     func attach(_ v: LiveView) { views.add(v); changed() }
     func detach(_ v: LiveView) { views.remove(v); changed() }
@@ -49,19 +49,36 @@ final class Frames {
 /// one Roblox window's picture, fitted into its box
 final class LiveView: UIView {
     let pid: Int64
-    init(pid: Int64) { self.pid = pid; super.init(frame: .zero); backgroundColor = .clear; contentMode = .redraw; isUserInteractionEnabled = false }
+    private let pic = CALayer()
+    private var hasPic = false
+    init(pid: Int64) {
+        self.pid = pid; super.init(frame: .zero); backgroundColor = .clear; contentMode = .redraw; isUserInteractionEnabled = false
+        pic.contentsGravity = .resizeAspect; pic.minificationFilter = .linear; pic.magnificationFilter = .linear
+        layer.addSublayer(pic)
+    }
     required init?(coder: NSCoder) { fatalError() }
-    override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { Frames.shared.attach(self) } else { Frames.shared.detach(self) } }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { Frames.shared.attach(self); show(Frames.shared.image(pid)) } else { Frames.shared.detach(self) }
+    }
+    override func layoutSubviews() { super.layoutSubviews(); CATransaction.begin(); CATransaction.setDisableActions(true); pic.frame = bounds; CATransaction.commit() }
+    /// a new picture: straight onto the layer (the GPU scales it), no redrawing
+    func show(_ img: UIImage?) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        pic.contents = img?.cgImage
+        CATransaction.commit()
+        let had = hasPic; hasPic = img != nil
+        if had != hasPic || img == nil { setNeedsDisplay() }
+    }
     override func draw(_ rect: CGRect) {
-        guard let img = Frames.shared.image(pid) else {
+        guard Frames.shared.image(pid) == nil else { return }
+        do {
             let s = Frames.shared.why(pid) ?? "Loading picture…"
             let p = NSMutableParagraphStyle(); p.alignment = .center
             let a: [NSAttributedString.Key: Any] = [.font: Th.mono(12), .foregroundColor: Th.font.a(0.5), .paragraphStyle: p]
             let r = (s as NSString).boundingRect(with: CGSize(width: bounds.width - 24, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: a, context: nil)
             (s as NSString).draw(in: CGRect(x: 12, y: (bounds.height - r.height) / 2, width: bounds.width - 24, height: r.height + 2), withAttributes: a)
-            return
         }
-        img.draw(in: fit(img.size, bounds))
     }
 }
 
@@ -84,18 +101,35 @@ final class LiveFullView: UIView {
     init(pid: Int64, send: @escaping (String, Double, Double, Double, String) -> Void) {
         self.pid = pid; self.send = send
         super.init(frame: .zero); backgroundColor = .black; isMultipleTouchEnabled = true; contentMode = .redraw
+        pic.minificationFilter = .linear; pic.magnificationFilter = .linear
+        layer.addSublayer(pic)
     }
     required init?(coder: NSCoder) { fatalError() }
+    private let pic = CALayer()
+    private var picSize = CGSize.zero
+
+    override func layoutSubviews() { super.layoutSubviews(); place() }
+    private func place() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        img = picSize.width > 0 ? fit(picSize, bounds) : .zero; pic.frame = img
+        CATransaction.commit()
+    }
+    /// a new picture: straight onto the layer (the GPU scales it), no redrawing
+    func show(_ i: UIImage?) {
+        let had = picSize != .zero
+        CATransaction.begin(); CATransaction.setDisableActions(true); pic.contents = i?.cgImage; CATransaction.commit()
+        let size = i?.size ?? .zero
+        if size != picSize { picSize = size; place() }
+        if had != (i != nil) || i == nil { setNeedsDisplay() }
+    }
+    override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { show(Frames.shared.image(pid)) } }
 
     override func draw(_ rect: CGRect) {
         UIColor.black.setFill(); UIRectFill(bounds)
-        guard let i = Frames.shared.image(pid) else {
-            let p = NSMutableParagraphStyle(); p.alignment = .center
-            let s = Frames.shared.why(pid) ?? "Loading picture…"
-            (s as NSString).draw(in: CGRect(x: 20, y: bounds.midY - 20, width: bounds.width - 40, height: 60), withAttributes: [.font: Th.mono(13), .foregroundColor: UIColor.white.withAlphaComponent(0.55), .paragraphStyle: p])
-            return
-        }
-        img = fit(i.size, bounds); i.draw(in: img)
+        guard Frames.shared.image(pid) == nil else { return }
+        let p = NSMutableParagraphStyle(); p.alignment = .center
+        let s = Frames.shared.why(pid) ?? "Loading picture…"
+        (s as NSString).draw(in: CGRect(x: 20, y: bounds.midY - 20, width: bounds.width - 40, height: 60), withAttributes: [.font: Th.mono(13), .foregroundColor: UIColor.white.withAlphaComponent(0.55), .paragraphStyle: p])
     }
 
     private func nx(_ p: CGPoint) -> Double { Double(min(max((p.x - img.minX) / max(img.width, 1), 0), 1)) }

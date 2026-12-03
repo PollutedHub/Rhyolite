@@ -1,10 +1,10 @@
 {
-  "version": "2.0.47",
-  "notes": "Added Rhyolite Remote: an Android companion app — no Roblox needed on the phone, just see accounts and what's running on the PC over Wi-Fi and launch accounts from there",
+  "version": "2.0.48",
+  "notes": "Rhyolite Remote (Android) upgrade: pick the game and Roblox version, launch several accounts at once, close running ones, and the phone app now updates itself",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b03eb81d82674cf4d4b2c137e0e61fd7ea23ae8f/desktop/dist/u-0aecd6236541-RhyoliteLoader.exe", "sha256": "0aecd62365411ac310b1dd312b9d3cafadc04257e495206c2a50e5e64e57d35f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b03eb81d82674cf4d4b2c137e0e61fd7ea23ae8f/desktop/dist/u-0e0bb07c102d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0e0bb07c102d697131cbe26f425ff3fa6fea82d5a64b628b2343ed7fdb9c7cd1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b03eb81d82674cf4d4b2c137e0e61fd7ea23ae8f/desktop/dist/u-19462f52ac5e-RhyoliteLoader-macOS-Intel.zip", "sha256": "19462f52ac5e98c9fd3f9626671ce617256c3199a230a608f9771eae2a8b4fa1", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bab9e823674d-RhyoliteLoader.exe", "sha256": "bab9e823674d001f91c2f5ee3af6c36155ed123376f4cb235d983b7816025e50", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7c9aae975744-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7c9aae9757441121448588b1a95f0d2e94faca593f421f1d3ab71073c11d655a", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-773d14e1e220-RhyoliteLoader-macOS-Intel.zip", "sha256": "773d14e1e220a80455c8dc71e98fb0d0226fb457336cbb5653cc097c090df4b5", "kind": "zip" }
   }
 }

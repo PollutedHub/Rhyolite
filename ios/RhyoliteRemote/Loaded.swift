@@ -424,7 +424,7 @@ final class MirrorView: UIView {
         var font = UIFont.systemFont(ofSize: ts)
         var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: para]
         var line = wrap ? s : s.replacingOccurrences(of: "\n", with: " ")
-        var size = (line as NSString).boundingRect(with: CGSize(width: wrap ? box.width : .greatestFiniteMagnitude, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size
+        var size = (line as NSString).boundingRect(with: CGSize(width: wrap ? box.width : CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size
         if !wrap && size.width > box.width && !n.b("tr") {   // shrunk to fit, like the PC's Viewbox
             font = UIFont.systemFont(ofSize: ts * box.width / size.width); attrs[.font] = font
             size = (line as NSString).boundingRect(with: CGSize(width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin, attributes: attrs, context: nil).size

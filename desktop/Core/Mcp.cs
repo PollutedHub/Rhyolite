@@ -269,11 +269,54 @@ public static class Mcp {
             ["tools"] = new JsonArray(Tools.Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["description"] = t.Description }).ToArray()),
             ["compatibility"] = new JsonObject { ["platforms"] = new JsonArray("win32", "darwin", "linux") },
         };
-        var js = "// starts Rhyolite's MCP (RhyoliteLoader --mcp) and passes the messages through\n" +
-                 "const { spawn } = require('child_process');\n" +
-                 $"const p = spawn({exeJs}, ['--mcp'], {{ stdio: 'inherit', windowsHide: true }});\n" +
-                 "p.on('exit', c => process.exit(c ?? 0));\n" +
-                 "p.on('error', e => { console.error('Rhyolite could not be started: ' + e.message); process.exit(1); });\n";
+        // the messages go straight to the running app over 127.0.0.1 (Node does the pipes; nothing for the exe to
+        // get wrong); if Rhyolite isn't running it's started (through Explorer on Windows, so it runs as itself,
+        // not inside Claude's app container)
+        string J(string v) => JsonValue.Create(v)!.ToJsonString();
+        var js = $$"""
+// RhyoliteMcp: passes Claude's MCP messages to the Rhyolite app on this computer
+const fs = require('fs'), { spawn } = require('child_process'), readline = require('readline');
+const EXE = {{J(Exe)}}, KEYFILE = {{J(KeyPath)}}, URL = {{J(Url)}};
+const key = () => { try { return fs.readFileSync(KEYFILE, 'utf8').trim(); } catch { return ''; } };
+let started = false;
+function startRhyolite() {
+  if (started) return; started = true;
+  console.error("RhyoliteMcp: Rhyolite isn't running, starting it");
+  try {
+    if (process.platform === 'win32') spawn('explorer.exe', [EXE], { detached: true, stdio: 'ignore' }).unref();
+    else spawn(EXE, [], { detached: true, stdio: 'ignore' }).unref();
+  } catch (e) { console.error("RhyoliteMcp: couldn't start Rhyolite: " + e.message); }
+}
+async function post(body) {
+  for (let i = 0; i < 80; i++) {
+    let r;
+    try {
+      r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + key() }, body });
+    } catch (e) { startRhyolite(); await new Promise(res => setTimeout(res, 500)); continue; }
+    if (r.status === 202 || r.status === 204) return null;
+    const text = await r.text();
+    if (!r.ok) throw new Error(text || ('Rhyolite answered ' + r.status));
+    return text;
+  }
+  throw new Error("Rhyolite didn't start (" + EXE + ')');
+}
+let chain = Promise.resolve();
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', line => {
+  if (!line.trim()) return;
+  chain = chain.then(async () => {
+    let id = null; try { id = JSON.parse(line).id ?? null; } catch {}
+    try { const out = await post(line); if (out) process.stdout.write(out.replace(/\r?\n/g, '') + '\n'); }
+    catch (e) {
+      console.error('RhyoliteMcp: ' + e.message);
+      if (id !== null) process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Rhyolite: ' + e.message } }) + '\n');
+    }
+  });
+});
+rl.on('close', () => chain.then(() => process.exit(0)));
+console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
+
+""";
         if (File.Exists(outPath)) File.Delete(outPath);
         using (var zip = System.IO.Compression.ZipFile.Open(outPath, System.IO.Compression.ZipArchiveMode.Create)) {
             void Add(string name, string text) { using var w = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false)); w.Write(text); }

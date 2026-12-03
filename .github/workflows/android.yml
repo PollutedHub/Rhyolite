@@ -52,7 +52,8 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log || {
             # surface the actual compiler errors as annotations (readable without opening the log)
-            grep -E '^e: |error:|What went wrong|> ' build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E '^e: |ERROR:|error:' build.log | grep -v '> Task' | head -45 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -A4 'What went wrong' build.log | head -10 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
 

@@ -325,6 +325,9 @@ public static class Options {
         m.Children.Add(SwitchRow("Over RAM / CPU limit", "", Al()["limit"] is not JsonValue l || l.GetValue<bool>(), v => SetAl("limit", v)));
         m.Children.Add(SwitchRow("Back under the limit", "", Al()["normal"] is not JsonValue n || n.GetValue<bool>(), v => SetAl("normal", v)));
         m.Children.Add(SwitchRow("RAM cleared", "Auto clear, at most every 2 minutes", Al()["cleared"] is not JsonValue c || c.GetValue<bool>(), v => SetAl("cleared", v)));
+        m.Children.Add(H("Music player"));
+        m.Children.Add(SwitchRow("Spotify: close when an ad plays", "Closes Spotify, opens it again straight away and carries on with the song",
+            Data.Options.Bool("spotifyAdRestart"), v => { Data.Options["spotifyAdRestart"] = v; Data.Save(); }));
         // theme
         m.Children.Add(H("Theme"));
         var choice = Data.Options.Str("theme", "christmas");

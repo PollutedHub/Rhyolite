@@ -9,7 +9,10 @@ namespace Rhyolite.Core;
 /// audio session. macOS: Spotify and Music through AppleScript. Linux: MPRIS through playerctl.
 public static class Media {
     /// Position / Duration are seconds, -1 when the app doesn't say (so the bar hides instead of showing 0:00)
-    public sealed record Now(string App, string Title, string Artist, bool Playing, double Volume, string ArtKey, byte[]? Art, double Position = -1, double Duration = -1);
+    /// Shuffle: 0 off, 1 on; Repeat: 0 off, 1 the song, 2 the list; -1 when the app doesn't say (its button hides).
+    /// Ad: an advertisement is playing (Spotify Free)
+    public sealed record Now(string App, string Title, string Artist, bool Playing, double Volume, string ArtKey, byte[]? Art, double Position = -1, double Duration = -1,
+        int Shuffle = -1, int Repeat = -1, bool Ad = false);
     static readonly SemaphoreSlim gate = new(1, 1);
     static string artKey = ""; static byte[]? art;
 
@@ -18,11 +21,42 @@ public static class Media {
         try { return await Task.Run(() => OperatingSystem.IsWindows() ? Win.Get() : OperatingSystem.IsMacOS() ? MacGet() : OperatingSystem.IsLinux() ? LinuxGet() : null); }
         catch { return null; } finally { gate.Release(); }
     }
-    /// `what` is "toggle" / "next" / "prev" / "volume" (0-1) / "seek" (seconds into the current track)
+    /// `what` is "toggle" / "next" / "prev" / "volume" (0-1) / "seek" (seconds into the current track) /
+    /// "shuffle" (0/1) / "repeat" (0 off, 1 song, 2 list) / "play"
     public static Task Do(string what, double value = 0) => Task.Run(async () => {
         await gate.WaitAsync();
         try { if (OperatingSystem.IsWindows()) Win.Do(what, value); else if (OperatingSystem.IsMacOS()) MacDo(what, value); else if (OperatingSystem.IsLinux()) LinuxDo(what, value); }
         catch { } finally { gate.Release(); }
+    });
+
+    /// an ad came on: Spotify is closed, opened again straight away, and carries on with the song
+    static DateTime restartedAt;
+    public static Task RestartSpotify() => Task.Run(async () => {
+        if ((DateTime.UtcNow - restartedAt).TotalSeconds < 30) return; // (once per ad)
+        restartedAt = DateTime.UtcNow;
+        try {
+            if (OperatingSystem.IsWindows()) {
+                string? exe = null;
+                foreach (var p in Process.GetProcessesByName("Spotify")) { try { exe ??= p.MainModule?.FileName; p.Kill(); } catch { } p.Dispose(); }
+                await Task.Delay(800);
+                // the Microsoft Store version can't be started from its file: its link opens it instead
+                var psi = exe != null && !exe.Contains("WindowsApps") ? new ProcessStartInfo(exe) { UseShellExecute = false, ArgumentList = { "--minimized" } } : new ProcessStartInfo("spotify:") { UseShellExecute = true };
+                Process.Start(psi)?.Dispose();
+            } else if (OperatingSystem.IsMacOS()) {
+                Run("osascript", "-e", "tell application \"Spotify\" to quit");
+                await Task.Delay(1500);
+                Run("open", "-g", "-a", "Spotify");
+            } else {
+                Run("pkill", "-x", "spotify"); await Task.Delay(800);
+                Process.Start(new ProcessStartInfo("spotify") { UseShellExecute = false })?.Dispose();
+            }
+            // wait for it to be back, then play
+            for (int i = 0; i < 40; i++) {
+                await Task.Delay(500);
+                var now = await Get();
+                if (now != null && now.App.StartsWith("Spotify")) { await Task.Delay(700); await Do("play"); return; }
+            }
+        } catch { }
     });
 
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(10) };
@@ -56,8 +90,8 @@ public static class Media {
             // "is running" doesn't open the app. Spotify's "duration" is milliseconds; its own and Music's
             // "player position" are both seconds (divided out below, so the script always returns seconds).
             var script = $"if application \"{app}\" is running then\ntell application \"{app}\"\nif player state is stopped then return \"stopped\"\n" +
-                (app == "Spotify" ? "return (player state as string) & linefeed & name of current track & linefeed & artist of current track & linefeed & sound volume & linefeed & artwork url of current track & linefeed & player position & linefeed & ((duration of current track) / 1000)"
-                                  : "return (player state as string) & linefeed & name of current track & linefeed & artist of current track & linefeed & sound volume & linefeed & \"\" & linefeed & player position & linefeed & (duration of current track)") +
+                (app == "Spotify" ? "return (player state as string) & linefeed & name of current track & linefeed & artist of current track & linefeed & sound volume & linefeed & artwork url of current track & linefeed & player position & linefeed & ((duration of current track) / 1000) & linefeed & shuffling & linefeed & repeating & linefeed & (spotify url of current track)"
+                                  : "return (player state as string) & linefeed & name of current track & linefeed & artist of current track & linefeed & sound volume & linefeed & \"\" & linefeed & player position & linefeed & (duration of current track) & linefeed & shuffle enabled & linefeed & (song repeat as string) & linefeed & \"\"") +
                 "\nend tell\nend if";
             var (code, o) = Run("osascript", "-e", script);
             if (code != 0 || o == "" || o == "stopped") continue;
@@ -65,8 +99,12 @@ public static class Media {
             if (l.Length < 4) continue;
             double.TryParse(l.Length > 5 ? l[5] : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pos);
             double.TryParse(l.Length > 6 ? l[6] : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dur);
+            int shuf = l.Length > 7 ? (l[7] == "true" ? 1 : 0) : -1;
+            // Spotify's AppleScript only knows repeat on/off (on = the list); Music's says off / one / all
+            int rep = l.Length > 8 ? l[8] switch { "true" or "all" => 2, "one" => 1, _ => 0 } : -1;
+            bool ad = l.Length > 9 && l[9].StartsWith("spotify:ad:");
             var now = new Now(app == "Music" ? "Apple Music" : app, l[1], l[2], l[0] == "playing", double.TryParse(l[3], out var v) ? v / 100 : -1, l.Length > 4 ? l[4] : "", null,
-                l.Length > 5 ? pos : -1, l.Length > 6 && dur > 0 ? dur : -1);
+                l.Length > 5 ? pos : -1, l.Length > 6 && dur > 0 ? dur : -1, shuf, rep, ad);
             if (best == null || (now.Playing && !best.Playing)) { best = now; macApp = app; browserApp = ""; }
         }
         // only bother checking browser tabs if the native apps found nothing playing — they're the more
@@ -79,7 +117,11 @@ public static class Media {
     }
     static void MacDo(string what, double value) {
         if (macApp != "") {
-            var cmd = what switch { "toggle" => "playpause", "next" => "next track", "prev" => "previous track", "volume" => $"set sound volume to {(int)Math.Round(value * 100)}", "seek" => $"set player position to {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}", _ => "" };
+            bool spot = macApp == "Spotify";
+            var cmd = what switch { "toggle" => "playpause", "play" => "play", "next" => "next track", "prev" => "previous track", "volume" => $"set sound volume to {(int)Math.Round(value * 100)}", "seek" => $"set player position to {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                "shuffle" => spot ? $"set shuffling to {(value != 0 ? "true" : "false")}" : $"set shuffle enabled to {(value != 0 ? "true" : "false")}",
+                "repeat" => spot ? $"set repeating to {(value != 0 ? "true" : "false")}" : $"set song repeat to {(value == 1 ? "one" : value == 2 ? "all" : "off")}",
+                _ => "" };
             if (cmd != "") Run("osascript", "-e", $"tell application \"{macApp}\" to {cmd}");
             return;
         }
@@ -154,14 +196,17 @@ public static class Media {
     /* ---------- Linux: MPRIS (playerctl) ---------- */
     static Now? LinuxGet() {
         // {{position}} and mpris:length are both microseconds
-        var (code, o) = Run("playerctl", "metadata", "--format", "{{status}}\n{{title}}\n{{artist}}\n{{volume}}\n{{mpris:artUrl}}\n{{playerName}}\n{{position}}\n{{mpris:length}}");
+        var (code, o) = Run("playerctl", "metadata", "--format", "{{status}}\n{{title}}\n{{artist}}\n{{volume}}\n{{mpris:artUrl}}\n{{playerName}}\n{{position}}\n{{mpris:length}}\n{{mpris:trackid}}");
         if (code != 0) return null;
+        var (sc, so) = Run("playerctl", "shuffle"); var (lc, lo) = Run("playerctl", "loop");
         var l = o.Split('\n'); if (l.Length < 6 || l[0] is "Stopped" or "") return null;
         var name = l[5].Length > 0 ? char.ToUpperInvariant(l[5][0]) + l[5][1..] : "Music";
         double.TryParse(l.Length > 6 ? l[6] : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pos);
         double.TryParse(l.Length > 7 ? l[7] : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dur);
         return new Now(name, l[1], l[2], l[0] == "Playing", double.TryParse(l[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : -1, l[4], ArtFromUrl(l[4]),
-            l.Length > 6 ? pos / 1_000_000 : -1, l.Length > 7 && dur > 0 ? dur / 1_000_000 : -1);
+            l.Length > 6 ? pos / 1_000_000 : -1, l.Length > 7 && dur > 0 ? dur / 1_000_000 : -1,
+            sc == 0 ? (so.Trim() == "On" ? 1 : 0) : -1, lc == 0 ? lo.Trim() switch { "Track" => 1, "Playlist" => 2, _ => 0 } : -1,
+            l.Length > 8 && (l[8].Contains("/ad/") || l[8].Contains(":ad:")));
     }
     static void LinuxDo(string what, double value) {
         switch (what) {
@@ -170,6 +215,9 @@ public static class Media {
             case "prev": Run("playerctl", "previous"); break;
             case "volume": Run("playerctl", "volume", value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); break;
             case "seek": Run("playerctl", "position", value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); break;
+            case "play": Run("playerctl", "play"); break;
+            case "shuffle": Run("playerctl", "shuffle", value != 0 ? "On" : "Off"); break;
+            case "repeat": Run("playerctl", "loop", value == 1 ? "Track" : value == 2 ? "Playlist" : "None"); break;
         }
     }
     public static bool LinuxReady => !OperatingSystem.IsLinux() || (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').Any(d => File.Exists(Path.Combine(d, "playerctl")));
@@ -189,6 +237,10 @@ public static class Media {
         /// a TimeSpan/DateTime property getter: both are just one Int64 (100ns ticks) under the hood
         static unsafe long Ticks(IntPtr o, int slot) { long r = 0; if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, long*, int>)Fn(o, slot))(o, &r); return r; }
         /// a method that takes one Int64 and returns an object (here: TryChangePlaybackPositionAsync's IAsyncOperation)
+        static unsafe int RefInt(IntPtr r) { if (r == IntPtr.Zero) return -1; try { int v = 0; return ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(r, 6))(r, &v) == 0 ? v : -1; } finally { Release(r); } }
+        static unsafe int RefBool(IntPtr r) { if (r == IntPtr.Zero) return -1; try { byte v = 0; return ((delegate* unmanaged[Stdcall]<IntPtr, byte*, int>)Fn(r, 6))(r, &v) == 0 ? (v != 0 ? 1 : 0) : -1; } finally { Release(r); } }
+        static unsafe IntPtr CallInt(IntPtr o, int slot, int arg) { IntPtr r = IntPtr.Zero; if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, int, IntPtr*, int>)Fn(o, slot))(o, arg, &r); return r; }
+        static unsafe IntPtr CallByte(IntPtr o, int slot, byte arg) { IntPtr r = IntPtr.Zero; if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, byte, IntPtr*, int>)Fn(o, slot))(o, arg, &r); return r; }
         static unsafe IntPtr CallLong(IntPtr o, int slot, long arg) { IntPtr r = IntPtr.Zero; if (o != IntPtr.Zero) ((delegate* unmanaged[Stdcall]<IntPtr, long, IntPtr*, int>)Fn(o, slot))(o, arg, &r); return r; }
         static string Str(IntPtr o, int slot) {
             var h = Get(o, slot); if (h == IntPtr.Zero) return "";
@@ -233,9 +285,14 @@ public static class Media {
                 var props = Await(Get(s, 7));
                 string title = "", artist = ""; IntPtr thumb = IntPtr.Zero;
                 if (props != IntPtr.Zero) { title = Str(props, 6); artist = Str(props, 9); thumb = Get(props, 15); Release(props); }
-                bool playing = false;
+                bool playing = false; int shuf = -1, rep = -1;
                 var pb = Get(s, 9);
-                if (pb != IntPtr.Zero) { unsafe { int st = 0; ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(pb, 7))(pb, &st); playing = st == 4; } Release(pb); }
+                if (pb != IntPtr.Zero) {
+                    unsafe { int st = 0; ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(pb, 7))(pb, &st); playing = st == 4; }
+                    // AutoRepeatMode (slot 9) and IsShuffleActive (slot 11): IReference<T>, null when the app doesn't say
+                    rep = RefInt(Get(pb, 9)); shuf = RefBool(Get(pb, 11));
+                    Release(pb);
+                }
                 // the cover: only read again when the song changes
                 var key = aumid + "|" + title + "|" + artist;
                 byte[]? cover = key == artKey ? art : null;
@@ -246,11 +303,18 @@ public static class Media {
                 double pos = -1, dur = -1;
                 var tl = Get(s, 8);
                 if (tl != IntPtr.Zero) {
-                    long start = Ticks(tl, 6), end = Ticks(tl, 7), at = Ticks(tl, 10);
-                    if (end > start) { dur = (end - start) / 1e7; pos = Math.Clamp((at - start) / 1e7, 0, dur); }
+                    long start = Ticks(tl, 6), end = Ticks(tl, 7), at = Ticks(tl, 10), updated = Ticks(tl, 11);
+                    if (end > start) {
+                        dur = (end - start) / 1e7; pos = (at - start) / 1e7;
+                        // the position is as of LastUpdatedTime (Spotify only says now and then): plus the time since
+                        if (playing && updated > 0) { double since = (DateTime.UtcNow.ToFileTimeUtc() - updated) / 1e7; if (since > 0 && since < 3600) pos += since; }
+                        pos = Math.Clamp(pos, 0, dur);
+                    }
                     Release(tl);
                 }
-                return new Now(AppName(aumid), title, artist, playing, Mute.AppVolume(aumid), key, cover, pos, dur);
+                var appName = AppName(aumid);
+                bool ad = appName == "Spotify" && (title == "Advertisement" || title.StartsWith("Spotify") && artist == "" || artist == "" && dur > 0 && dur <= 35 && title != "");
+                return new Now(appName, title, artist, playing, Mute.AppVolume(aumid), key, cover, pos, dur, shuf, rep, ad);
             } finally { Release(s); }
         }
         /// absolute tick the session's timeline starts counting from, so a seek target lands in its coordinate space
@@ -285,7 +349,13 @@ public static class Media {
                 try { long target = TimelineStart(s1) + (long)(value * 1e7); Await(CallLong(s1, 24, target), result: false); } finally { Release(s1); }
                 return;
             }
-            int slot = what switch { "toggle" => 20, "next" => 16, "prev" => 17, _ => 0 };
+            if (what is "shuffle" or "repeat") {
+                var s2 = Session(); if (s2 == IntPtr.Zero) return;
+                // TryChangeShuffleActiveAsync (23, a bool) / TryChangeAutoRepeatModeAsync (21: 0 none, 1 track, 2 list)
+                try { Await(what == "shuffle" ? CallByte(s2, 23, (byte)(value != 0 ? 1 : 0)) : CallInt(s2, 21, (int)value), result: false); } finally { Release(s2); }
+                return;
+            }
+            int slot = what switch { "toggle" => 20, "play" => 10, "next" => 16, "prev" => 17, _ => 0 };
             var s = Session(); if (s == IntPtr.Zero || slot == 0) { Release(s); return; }
             try { Await(Get(s, slot), result: false); } finally { Release(s); }
         }

@@ -1,10 +1,10 @@
 {
-  "version": "2.0.45",
-  "notes": "Multi Roblox: a helper holds Roblox's lock so no Roblox closes another",
+  "version": "2.0.46",
+  "notes": "Music player: smooth timer, shuffle and repeat, restart Spotify on ads",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a01130a13977fa9354b77a4384d15d6995986d0f/desktop/dist/u-8b19585b09db-RhyoliteLoader.exe", "sha256": "8b19585b09db2c4bd38a2e9881a8ab6b4b82490dd9c8425ce5bb2a427944a96f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a01130a13977fa9354b77a4384d15d6995986d0f/desktop/dist/u-04465f8bacb9-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "04465f8bacb9de0ba911e66f22b7c043387aba1145c10adefbfd9c697a1e78fc", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a01130a13977fa9354b77a4384d15d6995986d0f/desktop/dist/u-7fb734031565-RhyoliteLoader-macOS-Intel.zip", "sha256": "7fb734031565bb307512fecd4bab0c356ec8d3b3ff035d7330f574ac2bb6560e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3bdeb10b147a-RhyoliteLoader.exe", "sha256": "3bdeb10b147a5187c97aca1b6d8a27e5a66a8b071311c8ac3fd53e953e3fd19d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d405b81d0dc7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d405b81d0dc7b3868dc0493815e0d2ec93546c605a93a69e2f5b92fdc91876cc", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-09de68d3958d-RhyoliteLoader-macOS-Intel.zip", "sha256": "09de68d3958d984fa4a845d1aff904efc23d235400fcc5ae4c26c71714c85d82", "kind": "zip" }
   }
 }

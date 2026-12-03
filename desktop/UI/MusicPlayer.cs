@@ -41,7 +41,10 @@ public static class MusicPlayer {
             return b.Click(() => Act(what)).Tip(tip);
         }
         playBtn.Bg("Acc"); playBtn.Click(() => { playing = !playing; DrawPlay(); Act("toggle"); });
-        var controls = U.H(14, Small("skip-back", "Previous", "prev"), playBtn, Small("skip-forward", "Next", "next"));
+        // shuffle and repeat: green with a dot under them when on; repeat goes off -> the list -> this song (a 1)
+        shuffleBtn = Mode("shuffle", "Shuffle", () => { shuffle = shuffle == 1 ? 0 : 1; DrawModes(); _ = Media.Do("shuffle", shuffle); holdModes = DateTime.UtcNow.AddSeconds(3); });
+        repeatBtn = Mode("repeat", "Repeat", () => { repeat = repeat switch { 0 => 2, 2 => 1, _ => 0 }; DrawModes(); _ = Media.Do("repeat", repeat); holdModes = DateTime.UtcNow.AddSeconds(3); });
+        var controls = U.H(10, shuffleBtn, Small("skip-back", "Previous", "prev"), playBtn, Small("skip-forward", "Next", "next"), repeatBtn);
         controls.HorizontalAlignment = HorizontalAlignment.Center; controls.Margin = new Thickness(0, 8, 0, 2);
         vol.ValueChanged += (_, e) => { if (dragging || vol.IsPointerOver) { holdVolume = DateTime.UtcNow.AddSeconds(2); Send(e.NewValue); } };
         vol.AddHandler(InputElement.PointerPressedEvent, (_, _) => dragging = true, RoutingStrategies.Tunnel, true);
@@ -54,7 +57,7 @@ public static class MusicPlayer {
             if (duration > 0) { _ = Media.Do("seek", pos.Value); lastKnownPos = pos.Value; lastKnownAt = DateTime.UtcNow; }
         }, RoutingStrategies.Tunnel, true);
         pos.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty && (dragPos || pos.IsPointerOver)) UpdateTimeLabels(pos.Value); };
-        var timeRow = U.Row(6, elapsed, remaining);
+        var timeRow = U.Row(6, elapsed.Star(), remaining); // (time left on the right)
         posRow = U.V(2, pos, timeRow);
         var fg = U.V(0, top, controls, posRow, volRow);
         Box.Child = new Panel { Children = { bg, fg } };
@@ -62,9 +65,30 @@ public static class MusicPlayer {
         DrawPlay();
         new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background, (_, _) => Poll()).Start();
         // smooth per-second movement of the bar between the slower polls above, while actually playing
-        new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => Tick()).Start();
+        new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick()).Start();
         Poll();
         return Box;
+    }
+    static Border? shuffleBtn, repeatBtn; static int shuffle = -1, repeat = -1; static DateTime holdModes;
+    static readonly IBrush green = new SolidColorBrush(Color.Parse("#1ed760"));
+    static Border Mode(string icon, string tip, Action click) {
+        var b = new Border { Width = 30, Height = 34, Background = Brushes.Transparent, IsVisible = false };
+        b.Click(click); ToolTip.SetTip(b, tip);
+        return b;
+    }
+    static void DrawModes() {
+        void Draw(Border? b, string icon, bool on, string tip) {
+            if (b == null) return;
+            var i = on ? Icons.Make(icon, 17, brush: green) : Icons.Make(icon, 17, "Font"); i.HorizontalAlignment = HorizontalAlignment.Center;
+            i.Opacity = on ? 1 : .55;
+            var dot = new Border { Width = 4, Height = 4, CornerRadius = new CornerRadius(2), Background = green, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0), Opacity = on ? 1 : 0 };
+            b.Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { i, dot } };
+            ToolTip.SetTip(b, tip);
+        }
+        if (shuffleBtn != null) shuffleBtn.IsVisible = shuffle >= 0;
+        if (repeatBtn != null) repeatBtn.IsVisible = repeat >= 0;
+        Draw(shuffleBtn, "shuffle", shuffle == 1, shuffle == 1 ? "Shuffle: on" : "Shuffle: off");
+        Draw(repeatBtn, repeat == 1 ? "repeat-1" : "repeat", repeat > 0, repeat switch { 1 => "Repeat: this song (click to turn off)", 2 => "Repeat: on (click again for this song)", _ => "Repeat: off" });
     }
     static void DrawPlay() { playBtn.Child = Icons.Make(playing ? "pause" : "play", 16, "Font"); playBtn.Child.HorizontalAlignment = HorizontalAlignment.Center; ToolTip.SetTip(playBtn, playing ? "Pause" : "Play"); }
 
@@ -105,17 +129,24 @@ public static class MusicPlayer {
             var now = await Media.Get();
             Box.IsVisible = now != null;
             if (now == null) return;
+            if (title.Text != now.Title) { lastKnownPos = Math.Max(0, now.Position); lastKnownAt = DateTime.UtcNow; }
             title.Text = now.Title; sub.Text = string.Join(" · ", new[] { now.Artist, now.App }.Where(x => x != ""));
             ToolTip.SetTip(Box, now.Title + (now.Artist != "" ? "\n" + now.Artist : "") + "\n" + now.App);
             playing = now.Playing; DrawPlay();
+            if (DateTime.UtcNow > holdModes) { shuffle = now.Shuffle; repeat = now.Repeat; DrawModes(); }
+            // an ad (Spotify Free): close Spotify, open it again and carry on, if that's turned on
+            if (now.Ad && Data.Options.Bool("spotifyAdRestart")) { _ = Media.RestartSpotify(); W.Toast("Ad on Spotify: restarting it"); }
             if (volRow != null) volRow.IsVisible = now.Volume >= 0;
             if (now.Volume >= 0 && !dragging && DateTime.UtcNow > holdVolume) vol.Value = now.Volume;
             duration = now.Duration;
             if (posRow != null) posRow.IsVisible = now.Duration > 0 && now.Position >= 0;
             if (now.Duration > 0 && now.Position >= 0) {
                 pos.Maximum = now.Duration;
-                lastKnownPos = now.Position; lastKnownAt = DateTime.UtcNow;
-                if (!dragPos && DateTime.UtcNow > holdPos) { pos.Value = now.Position; UpdateTimeLabels(now.Position); }
+                // the bar counts on by itself between readings; a reading only resets it when it's really
+                // somewhere else (a seek, a new song), not for the small back-and-forth of each reading
+                double predicted = lastKnownPos + (playing ? (DateTime.UtcNow - lastKnownAt).TotalSeconds : 0);
+                if (!playing || Math.Abs(now.Position - predicted) > 2) { lastKnownPos = now.Position; lastKnownAt = DateTime.UtcNow; }
+                if (!dragPos && DateTime.UtcNow > holdPos) { var p = Math.Min(now.Duration, lastKnownPos + (playing ? (DateTime.UtcNow - lastKnownAt).TotalSeconds : 0)); pos.Value = p; UpdateTimeLabels(p); }
             }
             if (now.ArtKey != shownArt) {
                 shownArt = now.ArtKey;

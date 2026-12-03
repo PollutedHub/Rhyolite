@@ -3,8 +3,8 @@
   "notes": "Added Rhyolite Remote: an Android companion app — no Roblox needed on the phone, just see accounts and what's running on the PC over Wi-Fi and launch accounts from there",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0aecd6236541-RhyoliteLoader.exe", "sha256": "0aecd62365411ac310b1dd312b9d3cafadc04257e495206c2a50e5e64e57d35f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0e0bb07c102d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0e0bb07c102d697131cbe26f425ff3fa6fea82d5a64b628b2343ed7fdb9c7cd1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-19462f52ac5e-RhyoliteLoader-macOS-Intel.zip", "sha256": "19462f52ac5e98c9fd3f9626671ce617256c3199a230a608f9771eae2a8b4fa1", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b03eb81d82674cf4d4b2c137e0e61fd7ea23ae8f/desktop/dist/u-0aecd6236541-RhyoliteLoader.exe", "sha256": "0aecd62365411ac310b1dd312b9d3cafadc04257e495206c2a50e5e64e57d35f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b03eb81d82674cf4d4b2c137e0e61fd7ea23ae8f/desktop/dist/u-0e0bb07c102d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0e0bb07c102d697131cbe26f425ff3fa6fea82d5a64b628b2343ed7fdb9c7cd1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b03eb81d82674cf4d4b2c137e0e61fd7ea23ae8f/desktop/dist/u-19462f52ac5e-RhyoliteLoader-macOS-Intel.zip", "sha256": "19462f52ac5e98c9fd3f9626671ce617256c3199a230a608f9771eae2a8b4fa1", "kind": "zip" }
   }
 }

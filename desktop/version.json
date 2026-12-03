@@ -3,8 +3,8 @@
   "notes": "The phone keeps streaming a Roblox that's behind other windows or not focused, and the taskbar no longer shows in the picture. Synthesiser bars on the phone move with the PC's sound. No more little caps over the Synthesiser bars",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6a2cb3fd056c-RhyoliteLoader.exe", "sha256": "6a2cb3fd056cbcb0930e7121b94b61b784d05c92cafa58055609a0db0544e7a7", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a8a7bcc3c8e1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "a8a7bcc3c8e18c8a12a6ee776ca0a2076dfdf9921336bf38a25809895f01cd7d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-66b81d174efc-RhyoliteLoader-macOS-Intel.zip", "sha256": "66b81d174efc98332ff77d73e3fb0e403f974f7d859078e8e3cc334e21fa6e8e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/244d9138c5b47ec18ed2b219cc956b0208d91ffe/desktop/dist/u-6a2cb3fd056c-RhyoliteLoader.exe", "sha256": "6a2cb3fd056cbcb0930e7121b94b61b784d05c92cafa58055609a0db0544e7a7", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/244d9138c5b47ec18ed2b219cc956b0208d91ffe/desktop/dist/u-a8a7bcc3c8e1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "a8a7bcc3c8e18c8a12a6ee776ca0a2076dfdf9921336bf38a25809895f01cd7d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/244d9138c5b47ec18ed2b219cc956b0208d91ffe/desktop/dist/u-66b81d174efc-RhyoliteLoader-macOS-Intel.zip", "sha256": "66b81d174efc98332ff77d73e3fb0e403f974f7d859078e8e3cc334e21fa6e8e", "kind": "zip" }
   }
 }

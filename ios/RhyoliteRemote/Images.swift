@@ -83,6 +83,18 @@ enum Updater {
     static var current: Int { Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0") ?? 0 }
     static var name: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev" }
     struct Update { let code: Int; let name: String; let notes: String; let ipa: String }
+    /// iOS won't let an app install another version of itself, but AltStore and SideStore will when asked:
+    /// whichever is on the phone gets the new IPA and installs it over this one (sign-in and all stays)
+    static func install(_ u: Update) {
+        let ipa = (u.ipa.isEmpty ? "https://github.com/PollutedHub/Rhyolite/releases/download/ios/RhyoliteRemote.ipa" : u.ipa)
+        let q = ipa.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ipa
+        let tries = ["altstore://install?url=" + q, "sidestore://install?url=" + q, releasePage].compactMap { URL(string: $0) }
+        func go(_ i: Int) {
+            guard i < tries.count else { return }
+            UIApplication.shared.open(tries[i]) { ok in if !ok { go(i + 1) } }
+        }
+        go(0)
+    }
     static func check(_ done: @escaping (Update?, String?) -> Void) {
         guard let u = URL(string: updateJson + "?t=\(Int(Date().timeIntervalSince1970))") else { return }
         URLSession.shared.dataTask(with: u) { d, r, _ in

@@ -674,9 +674,9 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         Updater.check { [weak self] u, err in
             guard let self else { return }
             if let u {
-                self.modal("Update available", "Rhyolite Remote \(u.name) (you have \(Updater.name))" + (u.notes.isEmpty ? "" : "\n\n" + u.notes) + "\n\nAltStore: open it and update from the Rhyolite source. Sideloadly: download the new IPA and sideload it like before.", nil,
+                self.modal("Update available", "Rhyolite Remote \(u.name) (you have \(Updater.name))" + (u.notes.isEmpty ? "" : "\n\n" + u.notes) + "\n\nUpdate hands it to AltStore / SideStore, which installs it. Installed with Sideloadly? Download the IPA and sideload it like before.", nil,
                            [("Later", {}),
-                            ("AltStore", { if let url = URL(string: "altstore://source?url=" + Updater.altSource) { UIApplication.shared.open(url) { ok in if !ok, let r = URL(string: Updater.releasePage) { UIApplication.shared.open(r) } } } }),
+                            ("Update", { Updater.install(u) }),
                             ("Download IPA", { if let url = URL(string: u.ipa.isEmpty ? Updater.releasePage : u.ipa) { UIApplication.shared.open(url) } })])
             } else if manual { self.toast(err ?? "You're on the newest version") }
         }

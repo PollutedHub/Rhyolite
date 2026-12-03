@@ -353,6 +353,8 @@ public static class Options {
     /* ---------- app settings ---------- */
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
+        m.Children.Add(H("Power"));
+        m.Children.Add(SwitchRow("Keep desktop awake", "Stops this computer going to sleep while Rhyolite is open, so Robloxes keep running when you're away (the screen can still turn off)", KeepAwake.On, v => { KeepAwake.On = v; W.Toast(v ? "This computer won't go to sleep while Rhyolite is open" : "Sleep is back to normal"); }));
         m.Children.Add(H("RhyoliteMcp (AI control)")); m.Children.Add(McpBox());
         m.Children.Add(H("Discord Rich Presence")); m.Children.Add(DiscordBox());
         m.Children.Add(H("Notifications"));

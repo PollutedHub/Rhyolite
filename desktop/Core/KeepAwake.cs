@@ -6,9 +6,12 @@ namespace Rhyolite.Core;
 /// can still turn off). Windows: SetThreadExecutionState from a thread of its own. macOS: caffeinate.
 public static class KeepAwake {
     public static bool On { get => Data.Options["keepAwake"]?.GetValue<bool>() ?? false; set { Data.Options["keepAwake"] = value; Data.Save(); Apply(); } }
+    /// the screen stays on too (with Keep desktop awake on)
+    public static bool Screen { get => Data.Options["keepScreen"]?.GetValue<bool>() ?? true; set { Data.Options["keepScreen"] = value; Data.Save(); Restart(); Apply(); } }
+    static void Restart() { if (caffeinate is { HasExited: false }) try { caffeinate.Kill(); } catch { } caffeinate = null; }
 
     [DllImport("kernel32")] static extern uint SetThreadExecutionState(uint flags);
-    const uint Continuous = 0x80000000, SystemRequired = 0x1;
+    const uint Continuous = 0x80000000, SystemRequired = 0x1, DisplayRequired = 0x2;
     static Thread? thread; static readonly AutoResetEvent changed = new(false);
     static Process? caffeinate;
 
@@ -22,14 +25,14 @@ public static class KeepAwake {
         } else if (OperatingSystem.IsMacOS()) {
             try {
                 if (On && (caffeinate == null || caffeinate.HasExited))
-                    caffeinate = Process.Start(new ProcessStartInfo("/usr/bin/caffeinate", $"-i -w {Environment.ProcessId}") { UseShellExecute = false, CreateNoWindow = true });
+                    caffeinate = Process.Start(new ProcessStartInfo("/usr/bin/caffeinate", (Screen ? "-d " : "") + $"-i -w {Environment.ProcessId}") { UseShellExecute = false, CreateNoWindow = true });
                 else if (!On && caffeinate is { HasExited: false }) { caffeinate.Kill(); caffeinate = null; }
             } catch { }
         }
     }
     static void Loop() {
         while (true) {
-            try { SetThreadExecutionState(On ? Continuous | SystemRequired : Continuous); } catch { }
+            try { SetThreadExecutionState(On ? Continuous | SystemRequired | (Screen ? DisplayRequired : 0) : Continuous); } catch { }
             changed.WaitOne(TimeSpan.FromMinutes(1));
         }
     }

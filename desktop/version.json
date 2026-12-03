@@ -3,8 +3,8 @@
   "notes": "Phone app: joystick and jump button in the big view, launches show Starting… straight away and can't be double-pressed, a Launching notification",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4b604bca76cb-RhyoliteLoader.exe", "sha256": "4b604bca76cb15d5ccb36093e2414ef48ff353fdb41fdb0270f63995d0f422a5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0b2aaa3a04df-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0b2aaa3a04df977f175bc1f2ac82de2de8d21a67769b8ce39a32c521afe79e0d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0fcf2a163564-RhyoliteLoader-macOS-Intel.zip", "sha256": "0fcf2a163564321e071c97f71baf9ee5207d9d2e9b42f2db5927bf9f0ede1c93", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/09cf1672258fe68830114bda34a1f6c05523c919/desktop/dist/u-4b604bca76cb-RhyoliteLoader.exe", "sha256": "4b604bca76cb15d5ccb36093e2414ef48ff353fdb41fdb0270f63995d0f422a5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/09cf1672258fe68830114bda34a1f6c05523c919/desktop/dist/u-0b2aaa3a04df-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0b2aaa3a04df977f175bc1f2ac82de2de8d21a67769b8ce39a32c521afe79e0d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/09cf1672258fe68830114bda34a1f6c05523c919/desktop/dist/u-0fcf2a163564-RhyoliteLoader-macOS-Intel.zip", "sha256": "0fcf2a163564321e071c97f71baf9ee5207d9d2e9b42f2db5927bf9f0ede1c93", "kind": "zip" }
   }
 }

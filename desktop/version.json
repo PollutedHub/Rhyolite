@@ -3,8 +3,8 @@
   "notes": "Roblox windows in Instances no longer flash black or get stuck on Placing. Keep Docked is on by default. Running accounts are hidden from Accounts. Crashes show an error code and get their own log file; Rhyolite Error Codes.txt on the Desktop explains them",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9185c1238cc9-RhyoliteLoader.exe", "sha256": "9185c1238cc9304f72c662d6c46cee83b8284697c6640bb16ccca6152b9a21ca", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7b0a405fbac2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7b0a405fbac2e26d8b89859724bb29b6ad32b99e38d5694e59b30416928f0397", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2dcb1745e343-RhyoliteLoader-macOS-Intel.zip", "sha256": "2dcb1745e34321cb770479e1da386a64722fb4f2c8abf96ce7625b86affb040f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d2662f19b7cf2b2cff70f480a8d980b9e492113c/desktop/dist/u-9185c1238cc9-RhyoliteLoader.exe", "sha256": "9185c1238cc9304f72c662d6c46cee83b8284697c6640bb16ccca6152b9a21ca", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d2662f19b7cf2b2cff70f480a8d980b9e492113c/desktop/dist/u-7b0a405fbac2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7b0a405fbac2e26d8b89859724bb29b6ad32b99e38d5694e59b30416928f0397", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d2662f19b7cf2b2cff70f480a8d980b9e492113c/desktop/dist/u-2dcb1745e343-RhyoliteLoader-macOS-Intel.zip", "sha256": "2dcb1745e34321cb770479e1da386a64722fb4f2c8abf96ce7625b86affb040f", "kind": "zip" }
   }
 }

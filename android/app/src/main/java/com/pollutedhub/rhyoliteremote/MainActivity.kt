@@ -258,6 +258,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
             }
             "toast" -> toast(o.optString("text"))
             "notify" -> Notes.show(this, o.optString("title"), o.optString("text"))
+            "lv" -> o.optJSONArray("v")?.let { a -> fx.levels(IntArray(a.length()) { a.optInt(it) }) }
             "copy" -> { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Rhyolite", o.optString("text"))); toast("Copied") }
             "open" -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.optString("url")))) } catch (_: Exception) { }
         }

@@ -109,12 +109,6 @@ sealed class SynthView : Control {
         var bg = new StreamGeometry();
         using (var c = bg.Open()) foreach (var (x, bh, _) in bars) RoundTop(c, x, baseY - bh, bw, bh, bw / 2);
         ctx.DrawGeometry(grad, null, bg);
-        // peak caps: small pills in the bar's colour, just above it, fading as they fall onto it
-        foreach (var (x, bh, ph) in bars) {
-            double lift = ph - bh; if (lift < 2) continue;
-            double a = Math.Min(1, lift / 18);
-            using (ctx.PushOpacity(.35 + .6 * a)) ctx.DrawRectangle(grad, null, new RoundedRect(new Rect(x, baseY - ph - 4, bw, 3), 1.5));
-        }
     }
     static void RoundTop(StreamGeometryContext c, double x, double y, double bw, double bh, double r) {
         r = Math.Min(r, Math.Min(bw / 2, bh));

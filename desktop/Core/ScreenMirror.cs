@@ -89,15 +89,29 @@ public static class ScreenMirror {
     /// Roblox windows whose on-screen copy came out black (some graphics setups): PrintWindow for them for a while
     static readonly Dictionary<uint, DateTime> blackUntil = new();
 
-    /// nothing else is over the window: then its picture can be copied straight off the screen, which is
-    /// many times faster than asking it to draw itself again (PrintWindow)
+    [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Win32.Rect r);
+    [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
+    [DllImport("dwmapi", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmBounds(IntPtr h, int attr, out Win32.Rect r, int size);
+
+    /// nothing else is over the window's picture (another window, the taskbar): then it can be copied straight off
+    /// the screen, the quickest way. Goes up through every window above it.
     static bool Uncovered(IntPtr h, uint pid, int w, int ht) {
-        foreach (var fy in new[] { .08, .5, .92 })
-            foreach (var fx in new[] { .08, .5, .92 }) {
-                var p = new POINT { X = (int)(w * fx), Y = (int)(ht * fy) };
-                ClientToScreen(h, ref p);
-                if (Win32.Pid(WindowFromPoint(p)) != pid) return false;
-            }
+        var o = new POINT(); ClientToScreen(h, ref o);
+        int L = o.X, T = o.Y, R = o.X + w, B = o.Y + ht;
+        var top = GetAncestor(h, 2);
+        for (var x = GetWindow(top, 3); x != IntPtr.Zero; x = GetWindow(x, 3)) {
+            if (!IsWindowVisible(x) || Win32.IsIconic(x)) continue;
+            // click-through overlays (game / GPU overlays) draw nothing solid
+            if (((long)GetWindowLongPtr(x, -20) & 0x20) != 0) continue;
+            if (DwmGetWindowAttribute(x, 14, out int cloaked, 4) == 0 && cloaked != 0) continue;
+            // its visible bounds (without the invisible resize border around it)
+            if (DwmBounds(x, 9, out var r, 16) != 0 && !GetWindowRect(x, out r)) continue;
+            if (r.R <= r.L || r.B <= r.T) continue;
+            if (r.L < R && r.R > L && r.T < B && r.B > T) return false;
+        }
         return true;
     }
 
@@ -124,7 +138,9 @@ public static class ScreenMirror {
                 if (ok && Black(small)) { ok = false; blackUntil[pid] = DateTime.UtcNow.AddSeconds(15); }
             }
             if (!ok) {
-                // covered or behind something: PW_CLIENTONLY | PW_RENDERFULLCONTENT, the game's own (DirectX) picture
+                // covered, or behind something: the window's own picture through Windows.Graphics.Capture
+                if (Core.WinCapture.Capture(GetAncestor(h, 2), h, maxW, quality) is { } wgc) return wgc;
+                // (older Windows) PW_CLIENTONLY | PW_RENDERFULLCONTENT
                 var full = tw == w && th == ht ? small : DibOf(w, ht);
                 if (!PrintWindow(h, full.Dc, 1 | 2)) return null;
                 if (full != small) StretchBlt(small.Dc, 0, 0, tw, th, full.Dc, 0, 0, w, ht, 0x00CC0020);

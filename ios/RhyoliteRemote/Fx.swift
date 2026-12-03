@@ -10,6 +10,10 @@ final class FxView: UIView {
     private struct Float1 { let left: CGFloat, width: CGFloat, dur: Double, delay: Double }
     private let floats: [Float1] = (0..<12).map { _ in Float1(left: .random(in: 0...0.96), width: .random(in: 30...66), dur: .random(in: 10...19), delay: .random(in: 0...18)) }
     private var level = [Double](repeating: 0, count: 16)
+    private var target = [Double](repeating: 0, count: 16)
+    private var targetAt: CFTimeInterval = 0
+    /// the PC's sound as 16 bar heights (0-255): the bars follow it like on the PC
+    func levels(_ v: [Int]) { for i in 0..<min(16, v.count) { target[i] = Double(v[i]) / 255 }; targetAt = CACurrentMediaTime() }
     private lazy var meme = UIImage(named: "sirmeme")
 
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; contentMode = .redraw; backgroundColor = .black }
@@ -36,7 +40,15 @@ final class FxView: UIView {
                 if flakes[i].y > h + 6 { flakes[i] = newFlake(false) }
             }
         }
-        if Th.fx == "synth" { for i in level.indices { let idle = 0.05 + 0.035 * (sin(t * 1.3 + Double(i) * 0.42) + 1) + 0.02 * sin(t * 2.7 - Double(i) * 0.9); level[i] += (idle - level[i]) * min(1, dt * 7) } }
+        if Th.fx == "synth" {
+            let live = now - targetAt < 0.4 && target.contains { $0 > 0.02 }
+            for i in level.indices {
+                let idle = 0.05 + 0.035 * (sin(t * 1.3 + Double(i) * 0.42) + 1) + 0.02 * sin(t * 2.7 - Double(i) * 0.9)
+                let want = live ? max(target[i], 0.015) : idle
+                // rise fast, fall smoothly (as on the PC)
+                level[i] += (want - level[i]) * min(1, dt * (want > level[i] ? 22 : 7))
+            }
+        }
         setNeedsDisplay()
     }
     private func newFlake(_ anywhere: Bool) -> Flake {

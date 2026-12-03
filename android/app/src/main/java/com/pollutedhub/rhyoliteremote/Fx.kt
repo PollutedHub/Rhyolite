@@ -33,6 +33,10 @@ class FxView(ctx: Context) : View(ctx), Choreographer.FrameCallback {
     private class Float1(val left: Float, val width: Float, val dur: Float, val delay: Float)
     private val floats = (0 until 12).map { Float1(rnd.nextFloat() * .96f, 30f + rnd.nextFloat() * 36f, 10f + rnd.nextFloat() * 9f, rnd.nextFloat() * 18f) }
     private val level = FloatArray(16)
+    private val target = FloatArray(16)
+    private var targetAt = 0L
+    /** the PC's sound as 16 bar heights (0-255): the bars follow it like on the PC */
+    fun levels(v: IntArray) { for (i in 0 until min(16, v.size)) target[i] = v[i] / 255f; targetAt = System.currentTimeMillis() }
 
     fun refresh() { flakes.clear(); invalidate(); sync() }
     private fun animated() = Th.fx == "christmas" || Th.fx == "sirmeme" || Th.fx == "synth"
@@ -66,9 +70,12 @@ class FxView(ctx: Context) : View(ctx), Choreographer.FrameCallback {
             while (flakes.size < want) flakes.add(newFlake(true))
             for (i in flakes.indices) { val f = flakes[i]; f.y += f.speed * dt; f.phase += dt * (.6f + f.r * .05f); if (f.y > height + 6) flakes[i] = newFlake(false) }
         }
+        val live = System.currentTimeMillis() - targetAt < 400 && target.any { it > .02f }
         if (Th.fx == "synth") for (i in level.indices) {
             val idle = .05 + .035 * (sin(t * 1.3 + i * .42) + 1) + .02 * sin(t * 2.7 - i * .9)
-            level[i] += ((idle - level[i]) * min(1.0, dt * 7.0)).toFloat()
+            val want = if (live) max(target[i].toDouble(), .015) else idle
+            // rise fast, fall smoothly (as on the PC)
+            level[i] += ((want - level[i]) * min(1.0, dt * if (want > level[i]) 22.0 else 7.0)).toFloat()
         }
     }
 

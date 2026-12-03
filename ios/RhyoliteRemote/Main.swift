@@ -287,6 +287,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
             choose(o.s("title"), o.s("sub"), opts, [], { [weak self] i in self?.send(["type": "ask", "id": id, "i": i]) }, { [weak self] in self?.send(["type": "ask", "id": id, "i": -1]) })
         case "toast": toast(o.s("text"))
         case "notify": Notes.show(o.s("title"), o.s("text"))
+        case "lv": fx.levels(o.a("v").compactMap { ($0 as? NSNumber)?.intValue })
         case "copy": UIPasteboard.general.string = o.s("text"); toast("Copied")
         case "open": if let u = URL(string: o.s("url")) { UIApplication.shared.open(u) }
         default: break

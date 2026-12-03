@@ -14,6 +14,7 @@ namespace Rhyolite.Core;
 ///   {"type":"frame", pid, w, h, jpg} a Roblox window's picture (base64 JPEG)
 ///   {"type":"art", key, b64}         the playing song's cover
 ///   {"type":"ask", id, title, sub, opts[]} / {"type":"toast", text} / {"type":"copy", text} / {"type":"open", url}
+///   {"type":"lv", v[16]}             the Synthesiser theme's bar heights (0-255), ~20 a second, while it's on
 ///   {"type":"notify", title, text}   shown as a phone notification (launches, closes, recover, alerts)
 /// phone → PC
 ///   {"type":"page", id} · {"type":"act", id, v} · {"type":"ask", id, i}
@@ -232,7 +233,27 @@ public static class Remote {
     }
 
     /* ---------- what's running and what's playing, while a phone is connected ---------- */
+    /// the Synthesiser bars on the phones move with the PC's sound too: what's playing on the PC, as 16 heights
+    static async Task SynthLevels(CancellationToken ct) {
+        bool listening = false;
+        try {
+            while (!ct.IsCancellationRequested) {
+                bool want = AppTheme.Current.Fx == "synth";
+                if (want != listening) { if (want) Audio.Start(); else Audio.Stop(); listening = want; }
+                if (want && (DateTime.UtcNow - Audio.LatestAt).TotalMilliseconds < 400) {
+                    var b = Audio.Latest; var v = new int[16];
+                    for (int i = 0; i < 16; i++) { int sum = 0; for (int k = 0; k < 3; k++) sum = Math.Max(sum, b[Math.Min(b.Length - 1, i * 3 + k)]); v[i] = sum; }
+                    var msg = "{\"type\":\"lv\",\"v\":[" + string.Join(",", v) + "]}";
+                    Session[] all; lock (sessions) all = sessions.Where(x => !x.Quiet).ToArray();
+                    foreach (var x in all) try { x.Conn.Send(msg); } catch { }
+                }
+                try { await Task.Delay(50, ct); } catch { break; }
+            }
+        } finally { if (listening) Audio.Stop(); }
+    }
+
     static async Task Background(CancellationToken ct) {
+        _ = SynthLevels(ct);
         var nextMusic = DateTime.MinValue;
         knownSeeded = false; known.Clear();
         while (!ct.IsCancellationRequested) {

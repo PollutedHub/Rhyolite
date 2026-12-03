@@ -16,7 +16,7 @@ public static class Gpu {
     static IntPtr query = IntPtr.Zero, counter = IntPtr.Zero;
     static readonly object mu = new();
     static Dictionary<uint, double> last = new();
-    static DateTime sampledAt, retryAt;
+    static DateTime sampledAt, retryAt, builtAt;
     public static int LastError { get; private set; } // for diagnosing a stuck-at-0% report
 
     /// On any failure this must leave `query` back at Zero, or Sample() would see "already set up"
@@ -32,7 +32,7 @@ public static class Gpu {
             r = PdhAddEnglishCounter(q, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out counter);
             if (r != 0) { LastError = r; PdhCloseQuery(q); retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
             PdhCollectQueryData(q); // the first sample is always 0; it just primes the counter
-            query = q; LastError = 0; return true;
+            query = q; LastError = 0; builtAt = DateTime.UtcNow; return true;
         } catch (Exception e) { LastError = e.HResult; try { if (q != IntPtr.Zero) PdhCloseQuery(q); } catch { } retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
     }
 
@@ -47,7 +47,11 @@ public static class Gpu {
         lock (mu) {
             if ((DateTime.UtcNow - sampledAt).TotalMilliseconds < 800) return;
             sampledAt = DateTime.UtcNow;
+            // the list of engines is read again now and then, so a Roblox started after this began is counted too
+            if (query != IntPtr.Zero && (DateTime.UtcNow - builtAt).TotalSeconds > 30) { try { PdhCloseQuery(query); } catch { } query = IntPtr.Zero; }
+            bool fresh = query == IntPtr.Zero;
             if (!Init()) return;
+            if (fresh) return; // (just set up: the first reading only primes it; the last numbers stay until the next)
             try {
                 int cr = PdhCollectQueryData(query);
                 if (cr != 0) {
@@ -68,7 +72,7 @@ public static class Gpu {
                     fixed (byte* p0 = buf) {
                         for (int i = 0; i < count; i++) {
                             var item = Marshal.PtrToStructure<ItemDouble>((IntPtr)(p0 + i * itemSize));
-                            if (item.Status != 0 || item.V <= 0) continue;
+                            if ((item.Status != 0 && item.Status != 1) || item.V <= 0 || double.IsNaN(item.V)) continue; // (1: new data, also fine)
                             var name = Marshal.PtrToStringUni(item.Name) ?? ""; var pid = PidFromInstance(name);
                             if (pid == 0) continue;
                             byPid[pid] = byPid.GetValueOrDefault(pid) + item.V; // every engine (3D, Copy, Video...) for that process
@@ -81,5 +85,7 @@ public static class Gpu {
     }
 
     /// 0-100-ish (several engines can add past 100 on a busy GPU; callers clamp for display if they want)
-    public static double For(uint pid) { Sample(); lock (mu) return last.GetValueOrDefault(pid); }
+    public static double For(uint pid) { Sample(); lock (mu) return query == IntPtr.Zero ? -1 : last.GetValueOrDefault(pid); }
+    /// why there's no reading (shown when it can't be read)
+    public static string Problem => LastError == 0 ? "" : $"Windows' GPU counters didn't answer (0x{LastError:X8})";
 }

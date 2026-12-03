@@ -20,7 +20,7 @@ public static class Launched {
 
     public static string FmtUp(long ms) { var s = Math.Max(0, ms / 1000); long h = s / 3600, m = s % 3600 / 60; return h > 0 ? $"{h}h {m}m" : $"{m}m {s % 60}s"; }
     public static string FmtRam(ulong b) => b >= 1UL << 30 ? $"{b / (double)(1UL << 30):0.0} GB" : $"{Math.Round(b / (double)(1 << 20))} MB";
-    public static string FmtGpu(double v) => $"{Math.Min(100, v):0.0}%";
+    public static string FmtGpu(double v) => v < 0 ? "–" : v > 0 && v < 0.05 ? "<0.1%" : $"{Math.Min(100, v):0.0}%";
 
     /// runs `work` off the window's thread, then `done` back on it
     public static void Bg<T>(Func<T> work, Action<T> done, Action<Exception>? fail = null) =>

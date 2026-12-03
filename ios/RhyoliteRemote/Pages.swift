@@ -74,7 +74,7 @@ final class PageRenderer {
             for (n, k) in kids(o).enumerated() { f.addSubview(build(k, "\(path)/\(n)", &next)) }
             return f
         case "grid":
-            let g = GridView(); g.minW = CGFloat(o.d("min", 160)); g.gap = CGFloat(o.d("g", 10))
+            let g = GridView(); g.minW = CGFloat(o.d("min", 160)); g.gap = CGFloat(o.d("g", 10)); g.n = o.i("n")
             for (n, k) in kids(o).enumerated() { g.addSubview(build(k, "\(path)/\(n)", &next)) }
             return g
         case "box":

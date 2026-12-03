@@ -150,6 +150,12 @@ public static class ScreenMirror {
         var u = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = c, Flags = 4 | 2 } };
         SendInput(2, new[] { d, u }, Marshal.SizeOf<INPUT>());
     }
+    /// held keys for walking and jumping (the phone's joystick): scan codes, which games read
+    static ushort WinScan(string key) => key switch { "W" => 0x11, "A" => 0x1E, "S" => 0x1F, "D" => 0x20, "Space" => 0x39, "Shift" => 0x2A, _ => 0 };
+    static void Scan(ushort sc, bool up) {
+        var i = new INPUT { Type = 1, Ki = new KEYBDINPUT { Scan = sc, Flags = 8u | (up ? 2u : 0u) } };
+        SendInput(1, new[] { i }, Marshal.SizeOf<INPUT>());
+    }
     static ushort WinVk(string key) => key switch {
         "Return" => 0x0D, "Escape" => 0x1B, "Tab" => 0x09, "Backspace" => 0x08, "Space" => 0x20,
         "Up" => 0x26, "Down" => 0x28, "Left" => 0x25, "Right" => 0x27, "Slash" => 0xBF, _ => 0,
@@ -167,6 +173,12 @@ public static class ScreenMirror {
     static string WinInput(uint pid, string ev, double x, double y, double dy, string text) {
         var h = Win32.RobloxWindow(pid);
         if (h == IntPtr.Zero) return "That Roblox's window isn't open";
+        if (ev is "keydown" or "keyup") {
+            var sc = WinScan(text); if (sc == 0) return "";
+            if (ev == "keydown") Front(h);
+            Scan(sc, ev == "keyup");
+            return "";
+        }
         if (ev is "text" or "key") {
             Front(h);
             if (ev == "key") { var vk = WinVk(text); if (vk == 0) return ""; Key(vk, false); Key(vk, true); }
@@ -287,6 +299,13 @@ public static class ScreenMirror {
     static string MacInput(uint pid, string ev, double x, double y, double dy, string text) {
         if (!AXIsProcessTrusted()) return "On the Mac: allow Rhyolite in System Settings > Privacy & Security > Accessibility";
         if (MacWindow(pid) is not { } win) return "That Roblox's window isn't on screen on the Mac";
+        if (ev is "keydown" or "keyup") {
+            ushort k = text switch { "W" => 13, "A" => 0, "S" => 1, "D" => 2, "Space" => 49, "Shift" => 56, _ => 0xffff };
+            if (k == 0xffff) return "";
+            if (ev == "keydown") MacFront(pid);
+            Post(CGEventCreateKeyboardEvent(IntPtr.Zero, k, ev == "keydown"));
+            return "";
+        }
         if (ev is "text" or "key") {
             MacFront(pid);
             if (ev == "key") { var k = MacKey(text); if (k == 0xffff) return ""; Post(CGEventCreateKeyboardEvent(IntPtr.Zero, k, true)); Post(CGEventCreateKeyboardEvent(IntPtr.Zero, k, false)); }

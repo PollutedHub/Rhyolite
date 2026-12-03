@@ -76,7 +76,20 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
     private var keyboard: CGFloat = 0
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { liveLayer.isHidden && UIDevice.current.userInterfaceIdiom == .phone ? .portrait : .all }
+    /// a phone stays upright, except the big view of a Roblox, which turns sideways to fill the screen
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return .all }
+        return liveLayer.isHidden ? .portrait : .landscape
+    }
+    private func turn(_ o: UIInterfaceOrientationMask) {
+        if #available(iOS 16.0, *) {
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+            view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: o)) { _ in }
+        } else {
+            UIDevice.current.setValue((o == .portrait ? UIInterfaceOrientation.portrait : .landscapeRight).rawValue, forKey: "orientation")
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -167,6 +180,16 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
 
     /* ======================= connection ======================= */
 
+    /* ---------- saved PCs: every PC connected to, to pick again without typing ---------- */
+    private func savedPCs() -> [J] { (defaults.array(forKey: "pcs") as? [J]) ?? [] }
+    private func rememberPC(_ name: String, _ os: String) {
+        guard let (host, code) = savedPair() else { return }
+        var list = savedPCs().filter { $0.s("host") != host }
+        list.insert(["host": host, "code": code, "name": name, "os": os, "at": Date().timeIntervalSince1970], at: 0)
+        defaults.set(Array(list.prefix(12)), forKey: "pcs")
+    }
+    private func forgetPC(_ host: String) { defaults.set(savedPCs().filter { $0.s("host") != host }, forKey: "pcs") }
+
     private func savedPair() -> (String, String)? {
         let h = defaults.string(forKey: "host") ?? "", c = defaults.string(forKey: "code") ?? ""
         return h.isEmpty || c.isEmpty ? nil : (h, c)
@@ -247,6 +270,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
             var restyle = first
             if let theme = o.o("theme"), Th.apply(theme) { restyle = true; defaults.set(jsonString(theme), forKey: "theme") }
             let old = shell; shell = o
+            if first || old?.s("pc") != o.s("pc") || old?.s("os") != o.s("os") { rememberPC(o.s("pc"), o.s("os")) }
             if restyle { colours(); renderer.reset(); buildChrome(); showPage() }
             else {
                 if jsonString(old?["instances"] ?? []) != jsonString(o["instances"] ?? []) || old?.b("game") != o.b("game") || jsonString(old?["music"] ?? NSNull()) != jsonString(o["music"] ?? NSNull()) { buildSide() }
@@ -548,6 +572,34 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
                                { let b = Kit.button("Connect", icon: "link", primary: true, height: 40, action: go); b.margin = UIEdgeInsets(top: 10, left: 0, bottom: 0, right: 0); return b }(), Leaf(st)])
         body.margin = UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
         let card = BoxView(); card.style(bg: Th.main, edge: Th.out, radius: 12); card.addSubview(Kit.col(0, [headRow, lineV, body]))
+        // the PCs connected to before: one tap to connect again
+        var saved: [NV] = []
+        let pcs = savedPCs()
+        if !pcs.isEmpty {
+            var rows: [NV] = []
+            for (n, pc) in pcs.enumerated() {
+                let os = pc.s("os"), host = pc.s("host")
+                let icon = os == "mac" ? "apple" : os == "linux" ? "server" : "monitor"
+                let kind = os == "mac" ? "Mac" : os == "linux" ? "Linux" : os == "windows" ? "Windows PC" : "PC"
+                let texts = Kit.col(1, [Kit.text(pc.s("name").isEmpty ? host : pc.s("name"), 14, bold: true), Kit.text("\(kind) · \(host)", 11, op: 0.55)]); texts.flex = true
+                let rm = Kit.iconButton("x") { [weak self] in self?.forgetPC(host); self?.showConnect("", error: false) }
+                let row = TapBox(); row.style(bg: Th.bg, edge: Th.out, radius: 10); row.pad = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 8)
+                row.addSubview(Kit.row(10, [Kit.icon(icon, 20, Th.acc), texts, rm]))
+                row.onTap = { [weak self] in
+                    guard let self else { return }
+                    self.defaults.set(host, forKey: "host"); self.defaults.set(pc.s("code"), forKey: "code")
+                    hostF.text = host; codeF.text = pc.s("code")
+                    st.text = "Connecting to \(pc.s("name").isEmpty ? host : pc.s("name"))…"; st.textColor = Th.font.a(0.7); st.isHidden = false
+                    self.connect()
+                }
+                if n > 0 { row.margin = UIEdgeInsets(top: 6, left: 0, bottom: 0, right: 0) }
+                rows.append(row)
+            }
+            let head = Kit.row(8, [Kit.icon("history", 16, Th.acc), { let t = Kit.text("Saved PCs", 15); t.flex = true; return t }()])
+            let box = BoxView(); box.style(bg: Th.main, edge: Th.out, radius: 12); box.pad = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+            box.addSubview(Kit.col(10, [head, Kit.col(0, rows)]))
+            saved.append(box)
+        }
         var tips: [NV] = []
         for tip in ["On the PC: Rhyolite > Settings > Options > Device linking > Rhyolite Remote.", "Its Copy button copies both: paste it into the address box.", "Both need to be on the same Wi-Fi."] {
             let t = Kit.text(tip, 13, op: 0.8, wrap: true); t.flex = true
@@ -559,7 +611,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         let hero = Kit.col(4, [{ let f = Fixed(logo, 64, 64); f.centered = true; return f }(), { let t = Kit.text("Rhyolite", 22, bold: true); t.natural = true; t.centered = true; return t }(),
                                { let t = Kit.text("Rhyolite on your phone", 13, op: 0.6); t.natural = true; t.centered = true; return t }()])
         hero.margin = UIEdgeInsets(top: 30, left: 0, bottom: 14, right: 0)
-        let col = Kit.col(10, [hero, card] + tips + [verTap])
+        let col = Kit.col(10, [hero] + saved + [card] + tips + [verTap])
         let s = PageScroll(); s.keyboardDismissMode = .interactive; s.content = col; s.inset = UIEdgeInsets(top: 10, left: 16, bottom: 30, right: 16)
         content.addSubview(s); s.frame = content.bounds; pageScroll = s
         view.setNeedsLayout()
@@ -577,11 +629,11 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         liveLayer.addSubview(v); v.frame = liveLayer.bounds
         liveLayer.isHidden = false
         Frames.shared.full = pid
-        if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() }
+        if UIDevice.current.userInterfaceIdiom == .phone { turn(.landscape) }
     }
     private func closeLive() {
         liveLayer.isHidden = true; liveLayer.subviews.forEach { $0.removeFromSuperview() }; Frames.shared.fullView = nil; Frames.shared.full = 0
-        if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() }
+        if UIDevice.current.userInterfaceIdiom == .phone { turn(.portrait) }
     }
 
     /* ======================= PageHost / LoadedHost ======================= */

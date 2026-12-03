@@ -13,6 +13,8 @@ public sealed class RemoteCtx {
     public Action<string> OpenUrl = _ => { };
     /// a list to pick from on the phone (title, options) -> the index picked
     public Action<string, string, List<string>, Action<int>> Ask = (_, _, _, _) => { };
+    /// the same, with what to do when it's closed without picking
+    public Action<string, string, List<string>, Action<int>, Action?> AskOr = (_, _, _, _, _) => { };
     public Action Dirty = () => { };
     public string A(string key, Action<JsonNode?> f) { Acts[key] = f; return key; }
     public string A(string key, Action f) { Acts[key] = _ => f(); return key; }
@@ -68,7 +70,7 @@ public static class RemotePages {
             return N.Col(0, head, N.Box(N.Txt("No Roblox windows open. Launch accounts from Accounts and each one shows up here.", 13, .5, wrap: true), "Main", "Out", 12, 16));
         var note = ScreenMirror.MacPermissionNote();
         var tiles = list.Select(p => (JsonNode?)Tile(c, p, list.Count)).ToList();
-        return N.Col(0, head, note != "" ? N.Txt(note, 12, fg: "#ffb347", wrap: true).M(0, 0, 0, 8) : null, N.Grid(cols == "2" ? 150 : 9999, 10, tiles));
+        return N.Col(0, head, note != "" ? N.Txt(note, 12, fg: "#ffb347", wrap: true).M(0, 0, 0, 8) : null, N.Grid(150, 10, tiles, cols == "2" ? 2 : 1));
     }
 
     static JsonObject Tile(RemoteCtx c, Proc p, int count) {
@@ -267,6 +269,7 @@ public static class RemotePages {
         else go = N.Btn("Launch", c.A("launch:" + id, () => LaunchOne(c, a)), primary: true, icon: "play");
         var kids = new List<JsonNode?> { N.Av(id, 64, 32).Center(), N.Txt(Name(a), 14, bold: true).Center(), N.Txt("ID " + id, 11, .5).Center() };
         if (a.Expired) kids.Add(N.Chip("Login expired", "Risky", "Bg", "Risky").Center());
+        else if (starting && !running) kids.Add(N.Chip("Starting…", "Acc", "Bg", "Acc").Center());
         else if (running) kids.Add(N.Chip("Running", "#3ad46a", "Bg", "Out").Center());
         kids.Add(tools); kids.Add(go);
         return N.Box(N.Col(8, kids), "Main", "Out", 14, 12);
@@ -288,7 +291,7 @@ public static class RemotePages {
     }
 
     /// two or more Robloxes installed: asks which (newest first); otherwise goes straight on
-    static void PickVersion(RemoteCtx c, string title, Action<string?> go) {
+    static void PickVersion(RemoteCtx c, string title, Action<string?> go, Action? cancelled = null) {
         Task.Run(() => {
             List<Installer.Installed> players; try { players = Installer.Find().Where(i => i.Kind == "Player").ToList(); } catch { players = new(); }
             string Key(Installer.Installed i) => i.Version != "" ? i.Version : i.Number;
@@ -296,28 +299,37 @@ public static class RemotePages {
             var distinct = players.GroupBy(Key).Select(g => g.First()).OrderByDescending(Num).ToList();
             if (distinct.Count < 2) { go(null); return; }
             var opts = distinct.Select((i, n) => (n == 0 ? "Latest · " : "Old · ") + (i.Source != "Roblox" ? i.Source + " · " : "") + Key(i)).ToList();
-            c.Ask(title, "Pick which Roblox to start", opts, k => go(distinct[k].Exe));
+            c.AskOr(title, "Pick which Roblox to start", opts, k => go(distinct[k].Exe), cancelled);
         });
     }
     static async Task Run(RemoteCtx c, SavedAccount a, string? exe) {
         var (place, job) = AccountsPage.CurrentTarget();
         if (AccountsPage.Picked == -1 && place == 0) { c.Toast("Enter a place ID first"); return; }
         lock (Starting) Starting.Add(a.UserId); c.Dirty(); AccountsPage.Refresh();
+        Remote.Notify("Launching Roblox", Name(a) + (AccountsPage.CurrentLabel() is { Length: > 0 } g ? " → " + g : ""));
         try { await AccountLauncher.Start(a, place, job, exe); }
         catch (AccountException e) when (e.Expired) { c.Toast($"{Name(a)}: login expired (E401). Sign in again on the PC"); }
         catch (AccountException e) { c.Toast($"{Name(a)}: {e.Message} ({e.Code})"); }
         catch (Exception e) { c.Toast($"{Name(a)}: {e.Message}"); }
         finally { lock (Starting) Starting.Remove(a.UserId); c.Dirty(); AccountsPage.Refresh(); }
     }
-    static void LaunchOne(RemoteCtx c, SavedAccount a) =>
-        PickVersion(c, "Launch " + Name(a), exe => { c.Toast("Starting Roblox as " + Name(a) + "…"); _ = Run(c, a, exe); });
+    /// shows "Starting…" straight away (so it's clear the press worked) and ignores more presses until it's done
+    static void LaunchOne(RemoteCtx c, SavedAccount a) {
+        lock (Starting) { if (!Starting.Add(a.UserId)) { c.Toast(Name(a) + " is already starting"); return; } }
+        c.Toast("Starting Roblox as " + Name(a) + "…"); c.Dirty(); AccountsPage.Refresh();
+        void Undo() { lock (Starting) Starting.Remove(a.UserId); c.Dirty(); AccountsPage.Refresh(); }
+        PickVersion(c, "Launch " + Name(a), exe => { lock (Starting) Starting.Remove(a.UserId); _ = Run(c, a, exe); }, Undo);
+    }
     static void LaunchMany(RemoteCtx c, List<SavedAccount> list) {
         List<SavedAccount> todo; lock (Starting) todo = list.Where(a => !a.Expired && !Starting.Contains(a.UserId)).ToList();
         if (todo.Count == 0) { c.Toast(list.Count > 0 ? "Those accounts need signing in again" : "No accounts to start"); return; }
+        lock (Starting) foreach (var a in todo) Starting.Add(a.UserId);
+        c.Toast($"Starting {todo.Count} account{(todo.Count == 1 ? "" : "s")}…"); c.Dirty(); AccountsPage.Refresh();
+        void Undo() { lock (Starting) foreach (var a in todo) Starting.Remove(a.UserId); c.Dirty(); AccountsPage.Refresh(); }
         PickVersion(c, $"Launch {todo.Count} account{(todo.Count == 1 ? "" : "s")}", exe => {
-            c.Toast($"Starting {todo.Count} account{(todo.Count == 1 ? "" : "s")}…");
-            Task.Run(async () => { foreach (var a in todo) { await Run(c, a, exe); if (a != todo[^1]) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000)); } });
-        });
+            // each stays "Starting…" until its turn has gone
+            Task.Run(async () => { foreach (var a in todo) { lock (Starting) Starting.Remove(a.UserId); await Run(c, a, exe); if (a != todo[^1]) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000)); } });
+        }, Undo);
     }
 
     /* ===================== Account settings ===================== */

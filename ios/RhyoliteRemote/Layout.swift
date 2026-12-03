@@ -119,9 +119,9 @@ final class FlowView: NV {
 
 /// cards in as many columns as fit (each at least min wide), each under the shortest column
 final class GridView: NV {
-    var minW: CGFloat = 160, gap: CGFloat = 10
+    var minW: CGFloat = 160, gap: CGFloat = 10, n = 0
     private func place(_ w: CGFloat) -> ([CGRect], CGFloat) {
-        let cols = max(1, Int((w + gap) / (minW + gap)))
+        let cols = n > 0 ? n : max(1, Int((w + gap) / (minW + gap)))
         let cw = (w - gap * CGFloat(cols - 1)) / CGFloat(cols)
         var colY = [CGFloat](repeating: 0, count: cols); var rects: [CGRect] = []
         for k in kids {

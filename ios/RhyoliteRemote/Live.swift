@@ -135,8 +135,9 @@ final class LiveFullView: UIView {
     private func nx(_ p: CGPoint) -> Double { Double(min(max((p.x - img.minX) / max(img.width, 1), 0), 1)) }
     private func ny(_ p: CGPoint) -> Double { Double(min(max((p.y - img.minY) / max(img.height, 1), 0), 1)) }
 
+    private func mine(_ event: UIEvent?, _ touches: Set<UITouch>) -> Set<UITouch> { (event?.allTouches ?? touches).filter { $0.view === self } }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let all = event?.allTouches ?? touches
+        let all = mine(event, touches)
         if all.count >= 2 {
             hold?.cancel()
             if pressed { send("up", nx(downAt), ny(downAt), 0, ""); pressed = false }
@@ -155,7 +156,7 @@ final class LiveFullView: UIView {
         hold = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: w)
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let all = event?.allTouches ?? touches
+        let all = mine(event, touches)
         if twoFinger && all.count >= 2 {
             let y = all.map { $0.location(in: self).y }.reduce(0, +) / CGFloat(all.count)
             let dy = y - lastY2
@@ -171,45 +172,141 @@ final class LiveFullView: UIView {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         hold?.cancel()
         if pressed, let t = touches.first { let p = t.location(in: self); send("up", nx(p), ny(p), 0, ""); pressed = false }
-        if (event?.allTouches?.filter { $0.phase != .ended && $0.phase != .cancelled }.count ?? 0) == 0 { twoFinger = false }
+        if mine(event, touches).filter({ $0.phase != .ended && $0.phase != .cancelled }).isEmpty { twoFinger = false }
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }
 }
 
-/// the big view with its bar of keys: close, keyboard, Esc / Tab / Space / Enter / ⌫ / "/"
+/// the big view: the picture as big as the screen allows, with the controls over it: close, the keys, typing,
+/// and (on by default) a joystick for walking (W A S D) and a jump button (Space), like Roblox on a phone
 enum LiveScreen {
     static func build(pid: Int64, name: String, send: @escaping (String, Double, Double, Double, String) -> Void, close: @escaping () -> Void, type: @escaping () -> Void) -> UIView {
         let root = LiveRoot(); root.backgroundColor = .black
         let view = LiveFullView(pid: pid, send: send)
         Frames.shared.fullView = view
-        let top = Kit.row(6, [Kit.iconButton("x", action: close), { let t = Kit.text(name, 13, bold: true); t.flex = true; return t }(), Kit.iconButton("keyboard", action: type)])
         var keys: [NV] = []
         for (label, key) in [("Esc", "Escape"), ("Tab", "Tab"), ("Space", "Space"), ("Enter", "Return"), ("⌫", "Backspace"), ("/", "Slash")] {
-            let b = TapBox(); b.style(bg: Th.main, edge: Th.out, radius: 6); b.stretch = false; b.fixedH = 32; b.pad = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+            let b = TapBox(); b.style(bg: Th.main.withAlphaComponent(0.85), edge: Th.out, radius: 6); b.stretch = false; b.fixedH = 32; b.pad = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
             let l = Kit.text(label, 12); l.natural = true; b.addSubview(l)
             b.onTap = { send("key", 0, 0, 0, key) }
             keys.append(b)
         }
         let keyRow = FlowView(); keyRow.gap = 6; keys.forEach { keyRow.addSubview($0) }
+        let stick = Joystick { k, down in send(down ? "keydown" : "keyup", 0, 0, 0, k) }
+        let jump = JumpButton { down in send(down ? "keydown" : "keyup", 0, 0, 0, "Space") }
+        let d = UserDefaults.standard
+        root.pad = d.object(forKey: "livePad") as? Bool ?? true
+        root.keysShown = d.bool(forKey: "liveKeys")
+        let padBtn = Kit.iconButton("gamepad-2", on: root.pad) {}
+        let keysBtn = Kit.iconButton("keyboard-music", on: root.keysShown) {}
+        padBtn.onTap = { [weak root, weak padBtn] in
+            guard let root else { return }
+            root.pad.toggle(); d.set(root.pad, forKey: "livePad"); if !root.pad { stick.release(); jump.release() }
+            padBtn?.layer.borderColor = (root.pad ? Th.acc : Th.out).cgColor; padBtn?.alpha = root.pad ? 1 : 0.8; root.setNeedsLayout()
+        }
+        keysBtn.onTap = { [weak root, weak keysBtn] in
+            guard let root else { return }
+            root.keysShown.toggle(); d.set(root.keysShown, forKey: "liveKeys")
+            keysBtn?.layer.borderColor = (root.keysShown ? Th.acc : Th.out).cgColor; keysBtn?.alpha = root.keysShown ? 1 : 0.8; root.setNeedsLayout()
+        }
+        let title = Kit.text(name, 13, bold: true); title.flex = true
+        let top = Kit.row(6, [Kit.iconButton("x") { stick.release(); jump.release(); close() }, title, padBtn, keysBtn, Kit.iconButton("keyboard", action: type)])
         let hint = Kit.text("Tap to click · drag to drag · hold to right-click · two fingers to scroll", 11, op: 0.5, wrap: true)
-        root.top = top; root.view = view; root.bottom = Kit.col(6, [hint, keyRow])
-        root.addSubview(view); root.addSubview(top); root.addSubview(root.bottom!)
+        root.top = top; root.view = view; root.keys = keyRow; root.hint = hint; root.stick = stick; root.jump = jump
+        for v in [view, top, hint, keyRow, stick, jump] as [UIView] { root.addSubview(v) }
         return root
     }
 }
 
+/// lays the big view out: in landscape the picture takes the whole screen and the rest floats over it;
+/// upright, the bar sits above the picture and the keys below
 final class LiveRoot: UIView {
-    var top: NV?, view: UIView?, bottom: NV?
+    var top: NV?, view: UIView?, keys: NV?, hint: NV?, stick: Joystick?, jump: JumpButton?
+    var pad = true, keysShown = false
     override func layoutSubviews() {
         let safe = safeAreaInsets
-        let w = bounds.width - 16 - safe.left - safe.right
+        let wide = bounds.width > bounds.height
+        let inner = bounds.inset(by: UIEdgeInsets(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right))
+        let w = inner.width - 16
         let th = top?.measure(w).height ?? 0
-        top?.frame = CGRect(x: 8 + safe.left, y: safe.top + 6, width: w, height: th)
-        let bh = bottom?.measure(w).height ?? 0
-        bottom?.frame = CGRect(x: 8 + safe.left, y: bounds.height - safe.bottom - 8 - bh, width: w, height: bh)
-        view?.frame = CGRect(x: safe.left, y: safe.top + th + 12, width: bounds.width - safe.left - safe.right, height: bounds.height - safe.top - th - 12 - bh - 16 - safe.bottom)
-        top?.setNeedsLayout(); bottom?.setNeedsLayout()
+        top?.frame = CGRect(x: inner.minX + 8, y: inner.minY + 6, width: w, height: th)
+        keys?.isHidden = !keysShown; hint?.isHidden = wide
+        let kh = keysShown ? (keys?.measure(w).height ?? 0) : 0
+        let hh = wide ? 0 : (hint?.measure(w).height ?? 0)
+        if wide {
+            // the whole screen for the picture (edge to edge, under the notch), the bar and keys over it
+            view?.frame = bounds
+            keys?.frame = CGRect(x: inner.minX + 8, y: inner.maxY - 8 - kh, width: w, height: kh)
+        } else {
+            let y0 = inner.minY + th + 12, bottomH = kh + hh + (kh > 0 && hh > 0 ? 6 : 0)
+            view?.frame = CGRect(x: inner.minX, y: y0, width: inner.width, height: max(40, inner.maxY - y0 - bottomH - 16))
+            hint?.frame = CGRect(x: inner.minX + 8, y: inner.maxY - 8 - bottomH, width: w, height: hh)
+            keys?.frame = CGRect(x: inner.minX + 8, y: inner.maxY - 8 - kh, width: w, height: kh)
+        }
+        // the joystick and jump button over the bottom corners of the picture
+        let s: CGFloat = wide ? 150 : 128, j: CGFloat = wide ? 84 : 72
+        let lift: CGFloat = wide ? kh + 12 : (kh + hh + 24)
+        stick?.isHidden = !pad; jump?.isHidden = !pad
+        stick?.frame = CGRect(x: inner.minX + (wide ? 24 : 12), y: inner.maxY - lift - s, width: s, height: s)
+        jump?.frame = CGRect(x: inner.maxX - (wide ? 36 : 20) - j, y: inner.maxY - lift - j - (s - j) / 2, width: j, height: j)
         func all(_ v: UIView) { v.setNeedsLayout(); v.layoutIfNeeded(); v.subviews.forEach(all) }
-        if let t = top { all(t) }; if let b = bottom { all(b) }
+        for v in [top, keys, hint] as [UIView?] { if let v { all(v) } }
     }
+}
+
+/// a Roblox-style thumbstick: drag from its middle to walk; held keys W A S D follow the direction
+final class Joystick: UIView {
+    private let onKey: (String, Bool) -> Void
+    private var held = Set<String>()
+    private var knob = CGPoint.zero
+    private var finger: UITouch?
+    init(_ onKey: @escaping (String, Bool) -> Void) { self.onKey = onKey; super.init(frame: .zero); backgroundColor = .clear; isMultipleTouchEnabled = false; contentMode = .redraw }
+    required init?(coder: NSCoder) { fatalError() }
+    override func draw(_ rect: CGRect) {
+        let c = CGPoint(x: bounds.midX, y: bounds.midY), r = min(bounds.width, bounds.height) / 2 - 2
+        let ring = UIBezierPath(arcCenter: c, radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        UIColor.black.withAlphaComponent(0.28).setFill(); ring.fill()
+        UIColor.white.withAlphaComponent(0.45).setStroke(); ring.lineWidth = 2; ring.stroke()
+        let k = UIBezierPath(arcCenter: CGPoint(x: c.x + knob.x * r * 0.55, y: c.y + knob.y * r * 0.55), radius: r * 0.42, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        UIColor.white.withAlphaComponent(finger == nil ? 0.35 : 0.6).setFill(); k.fill()
+    }
+    private func update(_ p: CGPoint) {
+        let r = min(bounds.width, bounds.height) / 2
+        var x = (p.x - bounds.midX) / r, y = (p.y - bounds.midY) / r
+        let m = hypot(x, y); if m > 1 { x /= m; y /= m }
+        knob = CGPoint(x: x, y: y); setNeedsDisplay()
+        var want = Set<String>()
+        if hypot(x, y) > 0.25 {
+            if y < -0.38 { want.insert("W") }; if y > 0.38 { want.insert("S") }
+            if x < -0.38 { want.insert("A") }; if x > 0.38 { want.insert("D") }
+        }
+        for k in held.subtracting(want) { onKey(k, false) }
+        for k in want.subtracting(held) { onKey(k, true) }
+        held = want
+    }
+    func release() { for k in held { onKey(k, false) }; held = []; finger = nil; knob = .zero; setNeedsDisplay() }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { guard finger == nil, let f = t.first else { return }; finger = f; update(f.location(in: self)) }
+    override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { if let f = finger, t.contains(f) { update(f.location(in: self)) } }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { if let f = finger, t.contains(f) { release() } }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { touchesEnded(t, with: e) }
+}
+
+/// held while pressed: Space down, then up
+final class JumpButton: UIView {
+    private let onPress: (Bool) -> Void
+    private var down = false
+    private let arrow = IconView("arrow-big-up", UIColor.white.withAlphaComponent(0.85))
+    init(_ onPress: @escaping (Bool) -> Void) { self.onPress = onPress; super.init(frame: .zero); backgroundColor = .clear; contentMode = .redraw; addSubview(arrow) }
+    override func layoutSubviews() { super.layoutSubviews(); let a = bounds.width * 0.42; arrow.frame = CGRect(x: bounds.midX - a / 2, y: bounds.midY - a / 2, width: a, height: a) }
+    required init?(coder: NSCoder) { fatalError() }
+    override func draw(_ rect: CGRect) {
+        let c = UIBezierPath(ovalIn: bounds.insetBy(dx: 2, dy: 2))
+        UIColor.black.withAlphaComponent(down ? 0.45 : 0.28).setFill(); c.fill()
+        UIColor.white.withAlphaComponent(0.5).setStroke(); c.lineWidth = 2; c.stroke()
+    }
+    private func set(_ d: Bool) { if d == down { return }; down = d; onPress(d); setNeedsDisplay() }
+    func release() { set(false) }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { set(true) }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { set(false) }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { set(false) }
 }

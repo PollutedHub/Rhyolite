@@ -165,6 +165,16 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
 
     /* ======================= connection ======================= */
 
+    /* ---------- saved PCs: every PC connected to, to pick again without typing ---------- */
+    private fun savedPCs(): List<JSONObject> = try { JSONArray(prefs.getString("pcs", "[]")).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } } catch (_: Exception) { emptyList() }
+    private fun rememberPC(name: String, os: String) {
+        val (host, code) = savedPair() ?: return
+        val list = savedPCs().filter { it.optString("host") != host }.toMutableList()
+        list.add(0, JSONObject().put("host", host).put("code", code).put("name", name).put("os", os).put("at", System.currentTimeMillis()))
+        prefs.edit().putString("pcs", JSONArray(list.take(12)).toString()).apply()
+    }
+    private fun forgetPC(host: String) = prefs.edit().putString("pcs", JSONArray(savedPCs().filter { it.optString("host") != host }).toString()).apply()
+
     private fun savedPair(): Pair<String, String>? {
         val h = prefs.getString("host", "") ?: ""; val c = prefs.getString("code", "") ?: ""
         return if (h.isNotEmpty() && c.isNotEmpty()) h to c else null
@@ -226,6 +236,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
                 if (theme != null && Th.apply(theme)) { restyle = true; prefs.edit().putString("theme", theme.toString()).apply() }
                 if (o.optString("pc") != prefs.getString("pc", "")) prefs.edit().putString("pc", o.optString("pc")).apply()
                 val oldShell = shell; shell = o
+                if (first || oldShell?.optString("pc") != o.optString("pc") || oldShell?.optString("os") != o.optString("os")) rememberPC(o.optString("pc"), o.optString("os"))
                 if (restyle) { colours(); renderer.reset(); buildChrome(); showPage() }
                 else {
                     if (oldShell?.optJSONArray("instances")?.toString() != o.optJSONArray("instances")?.toString() || oldShell?.optBoolean("game") != o.optBoolean("game")) buildSide()
@@ -569,6 +580,33 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
         gap(Kit.button(this, "Connect", "link", primary = true, heightDp = 40.0) { go() }, 18)
         gap(st, 12)
         card.addView(body)
+        // the PCs connected to before: one tap to connect again
+        val pcs = savedPCs()
+        if (pcs.isNotEmpty()) {
+            val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL; box.background = Kit.bgOf(Th.main, Th.out, 12.0); box.setPadding(Th.dp(12), Th.dp(12), Th.dp(12), Th.dp(12))
+            val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.gravity = Gravity.CENTER_VERTICAL
+            h.addView(Icons.view(this, "history", 16.0, Th.acc)); h.addView(Kit.text(this, "Saved PCs", 15.0).also { it.setPadding(Th.dp(8), 0, 0, 0) })
+            box.addView(h)
+            for (pc in pcs) {
+                val host = pc.optString("host"); val os = pc.optString("os"); val nm = pc.optString("name").ifEmpty { host }
+                val kind = when (os) { "mac" -> "Mac"; "linux" -> "Linux"; "windows" -> "Windows PC"; else -> "PC" }
+                val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
+                row.background = Kit.bgOf(Th.bg, Th.out, 10.0); row.setPadding(Th.dp(10), Th.dp(8), Th.dp(8), Th.dp(8))
+                row.addView(Icons.view(this, when (os) { "mac" -> "apple"; "linux" -> "server"; else -> "monitor" }, 20.0, Th.acc), LinearLayout.LayoutParams(Th.dp(20), Th.dp(20)))
+                val texts = LinearLayout(this); texts.orientation = LinearLayout.VERTICAL; texts.setPadding(Th.dp(10), 0, Th.dp(8), 0)
+                texts.addView(Kit.text(this, nm, 14.0, bold = true)); texts.addView(Kit.text(this, "$kind · $host", 11.0, .55))
+                row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(Kit.iconButton(this, "x") { forgetPC(host); showConnect("", false) })
+                Kit.pressable(row) {
+                    prefs.edit().putString("host", host).putString("code", pc.optString("code")).apply()
+                    hostIn.setText(host); codeIn.setText(pc.optString("code"))
+                    st.text = "Connecting to $nm…"; st.setTextColor(Th.withAlpha(Th.font, .7)); st.visibility = View.VISIBLE
+                    connect()
+                }
+                box.addView(row, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(8) })
+            }
+            col.addView(box, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(18) })
+        }
         col.addView(card, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(18) })
         val tips = LinearLayout(this); tips.orientation = LinearLayout.VERTICAL; tips.setPadding(Th.dp(4), Th.dp(14), Th.dp(4), 0)
         for (tip in listOf("On the PC: Rhyolite > Settings > Options > Device linking > Rhyolite Remote (Android).", "Its Copy button copies both: paste it into the address box.", "Both need to be on the same Wi-Fi."))
@@ -591,7 +629,8 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
             }), FrameLayout.LayoutParams(-1, -1))
         liveLayer.visibility = View.VISIBLE
         Frames.full = pid
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        // a phone turns sideways for it (the picture's shape); a tablet goes either way
+        requestedOrientation = if (resources.configuration.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
     }
     private fun closeLive() {
         liveLayer.visibility = View.GONE; liveLayer.removeAllViews(); Frames.fullView = null; Frames.full = 0

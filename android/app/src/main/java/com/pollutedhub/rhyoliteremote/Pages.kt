@@ -123,7 +123,7 @@ class PageRenderer(private val ctx: Context, private val host: PageHost) {
                 return f
             }
             "grid" -> {
-                val g = CardGrid(ctx, Th.dp(o.optDouble("min", 160.0)), Th.dp(o.optDouble("g", 10.0)))
+                val g = CardGrid(ctx, Th.dp(o.optDouble("min", 160.0)), Th.dp(o.optDouble("g", 10.0)), o.optInt("n", 0))
                 val k = kids(o)
                 for (i in 0 until k.length()) { val c = k.optJSONObject(i) ?: continue; val v = build(c, "$path/$i", next); v.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); g.addView(v) }
                 return g
@@ -242,7 +242,7 @@ class PageRenderer(private val ctx: Context, private val host: PageHost) {
                 return iv
             }
             "line" -> { val v = View(ctx); v.setBackgroundColor(Th.out); v.minimumHeight = Th.dp(1); v.layoutParams = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Th.dp(1)); return LineHolder(ctx).also { it.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Th.dp(1))) } }
-            "sp" -> return View(ctx)
+            "sp" -> return Filler(ctx)
             "chip" -> return Kit.chip(ctx, o.optString("s"), Th.c(o.optString("c", "Font")), Th.c(o.optString("bg", "Main")), Th.c(o.optString("ed", "Out")))
             "menu" -> {
                 val row = LinearLayout(ctx); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
@@ -351,4 +351,9 @@ class ThemeSwatch(ctx: Context, private val id: String, private val cols: JSONAr
         }
         c.restore()
     }
+}
+
+/** room to fill in a row: takes the width it's given, no height of its own */
+class Filler(ctx: android.content.Context) : View(ctx) {
+    override fun onMeasure(ws: Int, hs: Int) = setMeasuredDimension(if (MeasureSpec.getMode(ws) == MeasureSpec.EXACTLY) MeasureSpec.getSize(ws) else 0, 0)
 }

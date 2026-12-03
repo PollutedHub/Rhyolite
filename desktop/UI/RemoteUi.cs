@@ -17,7 +17,8 @@ public static class N {
     public static JsonObject Wrap(double gap, IEnumerable<JsonNode?> kids) { var o = O("wrap"); o["g"] = gap; o["k"] = Kids(kids); return o; }
     public static JsonObject Wrap(double gap, params JsonNode?[] kids) => Wrap(gap, (IEnumerable<JsonNode?>)kids);
     /// cards in as many columns as fit, each at least min wide (CardGrid)
-    public static JsonObject Grid(double min, double gap, IEnumerable<JsonNode?> kids) { var o = O("grid"); o["min"] = min; o["g"] = gap; o["k"] = Kids(kids); return o; }
+    /// cards in columns at least min wide; cols > 0: exactly that many (the phone shrinks them to fit)
+    public static JsonObject Grid(double min, double gap, IEnumerable<JsonNode?> kids, int cols = 0) { var o = O("grid"); o["min"] = min; o["g"] = gap; if (cols > 0) o["n"] = cols; o["k"] = Kids(kids); return o; }
 
     public static JsonObject Box(JsonNode? kid, string bg = "Main", string edge = "Out", double r = 12, double pad = 0, string? act = null, double border = 1) {
         var o = O("box"); o["bg"] = bg; o["ed"] = edge; o["r"] = r; o["p"] = pad; o["bw"] = border; if (kid != null) o["k"] = kid; if (act != null) o["a"] = act; return o;

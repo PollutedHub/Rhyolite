@@ -195,9 +195,9 @@ class FlowLayout(ctx: Context, private val gap: Int) : ViewGroup(ctx) {
 }
 
 /** cards in as many columns as fit, each at least min wide; each card goes under the shortest column (CardGrid) */
-class CardGrid(ctx: Context, private val minW: Int, private val gap: Int) : ViewGroup(ctx) {
+class CardGrid(ctx: Context, private val minW: Int, private val gap: Int, private val n: Int = 0) : ViewGroup(ctx) {
     private val rects = ArrayList<IntArray>()
-    private fun cols(w: Int) = max(1, (w + gap) / (minW + gap))
+    private fun cols(w: Int) = if (n > 0) n else max(1, (w + gap) / (minW + gap))
     override fun onMeasure(ws: Int, hs: Int) {
         val w = MeasureSpec.getSize(ws)
         val cols = cols(w); val cw = (w - gap * (cols - 1)) / cols

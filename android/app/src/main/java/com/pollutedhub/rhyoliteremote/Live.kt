@@ -160,18 +160,24 @@ class LiveFullView(ctx: Context, val pid: Long, private val send: (String, Doubl
     }
 }
 
-/** the big view with its bar of keys: close, keyboard, Esc / Tab / Space / Enter / ⌫ / "/" */
+/**
+ * the big view: the picture as big as the screen allows (sideways on a phone), with its controls over it: close,
+ * the keys, typing, and (on by default) a joystick for walking (W A S D) and a jump button (Space), like Roblox on a phone
+ */
 object LiveScreen {
     fun build(ctx: Context, pid: Long, name: String, send: (String, Double, Double, Double, String) -> Unit, close: () -> Unit, typeText: () -> Unit): View {
-        val root = LinearLayout(ctx); root.orientation = LinearLayout.VERTICAL; root.setBackgroundColor(Color.BLACK)
+        val prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
+        val root = FrameLayout(ctx); root.setBackgroundColor(Color.BLACK)
         val view = LiveFullView(ctx, pid, send)
         Frames.fullView = view
-        val bar = LinearLayout(ctx); bar.orientation = LinearLayout.HORIZONTAL; bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setPadding(Th.dp(8), Th.dp(6), Th.dp(8), Th.dp(6)); bar.setBackgroundColor(Th.opaque(Th.bg))
+        root.addView(view, FrameLayout.LayoutParams(-1, -1))
+
+        val stick = Joystick(ctx) { k, down -> send(if (down) "keydown" else "keyup", 0.0, 0.0, 0.0, k) }
+        val jump = JumpButton(ctx) { down -> send(if (down) "keydown" else "keyup", 0.0, 0.0, 0.0, "Space") }
+        root.addView(stick, FrameLayout.LayoutParams(Th.dp(140), Th.dp(140), Gravity.BOTTOM or Gravity.START).apply { leftMargin = Th.dp(28); bottomMargin = Th.dp(28) })
+        root.addView(jump, FrameLayout.LayoutParams(Th.dp(78), Th.dp(78), Gravity.BOTTOM or Gravity.END).apply { rightMargin = Th.dp(40); bottomMargin = Th.dp(58) })
+
         fun gap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Th.dp(6) }
-        bar.addView(Kit.iconButton(ctx, "x") { close() }, gap())
-        bar.addView(Kit.text(ctx, name, 13.0, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(Kit.iconButton(ctx, "keyboard") { typeText() }, gap())
         val keys = LinearLayout(ctx); keys.orientation = LinearLayout.HORIZONTAL
         for ((label, key) in listOf("Esc" to "Escape", "Tab" to "Tab", "Space" to "Space", "Enter" to "Return", "⌫" to "Backspace", "/" to "Slash")) {
             val b = Kit.chip(ctx, label, Th.font, Th.main, Th.out); b.setPadding(Th.dp(10), Th.dp(7), Th.dp(10), Th.dp(7))
@@ -179,13 +185,88 @@ object LiveScreen {
             keys.addView(b, gap())
         }
         val keyScroll = android.widget.HorizontalScrollView(ctx); keyScroll.isHorizontalScrollBarEnabled = false; keyScroll.addView(keys)
-        val bottom = FrameLayout(ctx); bottom.setBackgroundColor(Th.opaque(Th.bg)); bottom.setPadding(Th.dp(8), Th.dp(4), Th.dp(8), Th.dp(8))
-        bottom.addView(keyScroll)
-        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(Kit.text(ctx, "Tap to click · drag to drag · hold to right-click · two fingers to scroll", 11.0, .5, wrap = true).also { it.gravity = Gravity.CENTER; it.setPadding(Th.dp(8), Th.dp(4), Th.dp(8), 0); it.setBackgroundColor(Th.opaque(Th.bg)) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(keyScroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Th.dp(10) })
+
+        var pad = prefs.getBoolean("livePad", true); var keysOn = prefs.getBoolean("liveKeys", false)
+        fun apply() {
+            stick.visibility = if (pad) View.VISIBLE else View.GONE; jump.visibility = stick.visibility
+            keyScroll.visibility = if (keysOn) View.VISIBLE else View.GONE
+            // with the keys showing, the joystick and jump sit above them
+            val lift = if (keysOn) Th.dp(48) else 0
+            (stick.layoutParams as FrameLayout.LayoutParams).bottomMargin = Th.dp(28) + lift; (jump.layoutParams as FrameLayout.LayoutParams).bottomMargin = Th.dp(58) + lift
+            stick.requestLayout(); jump.requestLayout()
+        }
+        val bar = LinearLayout(ctx); bar.orientation = LinearLayout.HORIZONTAL; bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(Th.dp(8), Th.dp(6), Th.dp(8), Th.dp(6))
+        bar.addView(Kit.iconButton(ctx, "x") { stick.release(); jump.release(); close() }, gap())
+        bar.addView(Kit.text(ctx, name, 13.0, bold = true).also { it.setShadowLayer(4f, 0f, 1f, Color.BLACK) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        lateinit var padBtn: View; lateinit var keysBtn: View
+        fun mark(v: View, on: Boolean) { v.background = Kit.bgOf(Th.bg, if (on) Th.acc else Th.out, 8.0); v.alpha = if (on) 1f else .8f }
+        padBtn = Kit.iconButton(ctx, "gamepad-2", on = pad) { pad = !pad; prefs.edit().putBoolean("livePad", pad).apply(); if (!pad) { stick.release(); jump.release() }; mark(padBtn, pad); apply() }
+        keysBtn = Kit.iconButton(ctx, "keyboard-music", on = keysOn) { keysOn = !keysOn; prefs.edit().putBoolean("liveKeys", keysOn).apply(); mark(keysBtn, keysOn); apply() }
+        bar.addView(padBtn, gap()); bar.addView(keysBtn, gap())
+        bar.addView(Kit.iconButton(ctx, "keyboard") { typeText() }, gap())
+        root.addView(bar, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        apply()
         return root
+    }
+}
+
+/** a Roblox-style thumbstick: drag from its middle to walk; held keys W A S D follow the direction */
+class Joystick(ctx: Context, private val onKey: (String, Boolean) -> Unit) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var held = setOf<String>()
+    private var kx = 0f; private var ky = 0f; private var active = false
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val r = min(width, height) / 2f - Th.dpf(2.0)
+        p.style = Paint.Style.FILL; p.color = Color.argb(72, 0, 0, 0); c.drawCircle(cx, cy, r, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = Th.dpf(2.0); p.color = Color.argb(115, 255, 255, 255); c.drawCircle(cx, cy, r, p)
+        p.style = Paint.Style.FILL; p.color = Color.argb(if (active) 150 else 90, 255, 255, 255); c.drawCircle(cx + kx * r * .55f, cy + ky * r * .55f, r * .42f, p)
+    }
+    private fun update(x0: Float, y0: Float) {
+        val r = min(width, height) / 2f
+        var x = (x0 - width / 2f) / r; var y = (y0 - height / 2f) / r
+        val m = Math.hypot(x.toDouble(), y.toDouble()).toFloat(); if (m > 1) { x /= m; y /= m }
+        kx = x; ky = y; invalidate()
+        val want = HashSet<String>()
+        if (Math.hypot(x.toDouble(), y.toDouble()) > .25) { if (y < -.38f) want.add("W"); if (y > .38f) want.add("S"); if (x < -.38f) want.add("A"); if (x > .38f) want.add("D") }
+        for (k in held - want) onKey(k, false)
+        for (k in want - held) onKey(k, true)
+        held = want
+    }
+    fun release() { for (k in held) onKey(k, false); held = emptySet(); kx = 0f; ky = 0f; active = false; invalidate() }
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { active = true; parent?.requestDisallowInterceptTouchEvent(true); update(e.x, e.y) }
+            MotionEvent.ACTION_MOVE -> update(e.x, e.y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release()
+        }
+        return true
+    }
+}
+
+/** held while pressed: Space down, then up */
+class JumpButton(ctx: Context, private val onPress: (Boolean) -> Unit) : FrameLayout(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var down = false
+    init {
+        setWillNotDraw(false)
+        addView(Icons.view(ctx, "arrow-big-up", 30.0, Color.argb(220, 255, 255, 255)), LayoutParams(Th.dp(30), Th.dp(30), Gravity.CENTER))
+    }
+    override fun onDraw(c: Canvas) {
+        val r = min(width, height) / 2f - Th.dpf(2.0)
+        p.style = Paint.Style.FILL; p.color = Color.argb(if (down) 115 else 72, 0, 0, 0); c.drawCircle(width / 2f, height / 2f, r, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = Th.dpf(2.0); p.color = Color.argb(128, 255, 255, 255); c.drawCircle(width / 2f, height / 2f, r, p)
+    }
+    private fun set(d: Boolean) { if (d == down) return; down = d; onPress(d); invalidate() }
+    fun release() = set(false)
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> set(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> set(false)
+        }
+        return true
     }
 }

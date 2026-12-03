@@ -72,16 +72,29 @@ enum Kit {
 }
 
 /// a box you can tap: shrinks a touch while pressed, like the app's buttons
+/// a box you can tap. One without an action of its own (a card) is see-through to touches, but what's
+/// inside it (its buttons) still gets them
 class TapBox: BoxView {
-    var onTap: (() -> Void)? { didSet { isUserInteractionEnabled = onTap != nil } }
-    override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
+    var onTap: (() -> Void)?
+    override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = true }
     required init?(coder: NSCoder) { fatalError() }
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { UIView.animate(withDuration: 0.07) { self.transform = CGAffineTransform(scaleX: 0.97, y: 0.97) } }
+    override func hitTest(_ p: CGPoint, with e: UIEvent?) -> UIView? {
+        let v = super.hitTest(p, with: e)
+        return v === self && onTap == nil ? nil : v
+    }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
+        guard onTap != nil else { super.touchesBegan(t, with: e); return }
+        UIView.animate(withDuration: 0.07) { self.transform = CGAffineTransform(scaleX: 0.97, y: 0.97) }
+    }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
+        guard onTap != nil else { super.touchesEnded(t, with: e); return }
         UIView.animate(withDuration: 0.09) { self.transform = .identity }
         if let p = t.first?.location(in: self), bounds.contains(p) { onTap?() }
     }
-    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { UIView.animate(withDuration: 0.09) { self.transform = .identity } }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) {
+        guard onTap != nil else { super.touchesCancelled(t, with: e); return }
+        UIView.animate(withDuration: 0.09) { self.transform = .identity }
+    }
 }
 
 /// a row you can tap anywhere on (a switch row, a menu)

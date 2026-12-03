@@ -31,6 +31,7 @@ public static class Remote {
         public readonly RemoteCtx Ctx = new();
         public volatile bool Dirty = true;
         public readonly Dictionary<int, Action<int>> Asks = new();
+        public readonly Dictionary<int, Action> Cancels = new();
         public int AskN;
         public List<uint> Tiles = new(); public uint Full;
         public int InFlight; public DateTime LastAck = DateTime.UtcNow;
@@ -38,6 +39,8 @@ public static class Remote {
         public double Rtt = 150;
         public volatile bool Quiet;
         public readonly SemaphoreSlim InputGate = new(1, 1);
+        /// keys the phone is holding down (walking, jumping): let go of them if the phone goes away
+        public readonly HashSet<(uint pid, string key)> Held = new();
         public string LastArt = "";
         public Session(IConn conn) { Conn = conn; }
         public void Send(JsonObject o) => Conn.Send(o.ToJsonString());
@@ -50,8 +53,9 @@ public static class Remote {
         c.Copy = t => s.Send(new JsonObject { ["type"] = "copy", ["text"] = t });
         c.OpenUrl = u => s.Send(new JsonObject { ["type"] = "open", ["url"] = u });
         c.Dirty = () => s.Dirty = true;
-        c.Ask = (title, sub, opts, pick) => {
-            int id; lock (s.Asks) { id = ++s.AskN; s.Asks[id] = pick; }
+        c.Ask = (title, sub, opts, pick) => c.AskOr(title, sub, opts, pick, null);
+        c.AskOr = (title, sub, opts, pick, cancel) => {
+            int id; lock (s.Asks) { id = ++s.AskN; s.Asks[id] = pick; if (cancel != null) s.Cancels[id] = cancel; }
             s.Send(new JsonObject { ["type"] = "ask", ["id"] = id, ["title"] = title, ["sub"] = sub, ["opts"] = new JsonArray(opts.Select(o => (JsonNode)o).ToArray()) });
         };
         lock (sessions) { sessions.Add(s); if (bgStop == null) { bgStop = new(); _ = Background(bgStop.Token); } }
@@ -80,6 +84,8 @@ public static class Remote {
             stop.Cancel();
             lock (sessions) { sessions.Remove(s); if (sessions.Count == 0) { bgStop?.Cancel(); bgStop = null; } }
             conn.Close();
+            List<(uint pid, string key)> held; lock (s.Held) { held = s.Held.ToList(); s.Held.Clear(); }
+            foreach (var (pid, key) in held) try { ScreenMirror.Input(pid, "keyup", 0, 0, 0, key); } catch { }
             try { await push; } catch { }
             try { await frames; } catch { }
         }
@@ -103,7 +109,9 @@ public static class Remote {
             case "ask": {
                 Action<int>? f; lock (s.Asks) { s.Asks.Remove((int)m.Long("id"), out f); }
                 var i = (int)m.Long("i", -1);
+                Action? no; lock (s.Asks) { s.Cancels.Remove((int)m.Long("id"), out no); }
                 if (f != null && i >= 0) await UI(() => f(i));
+                else if (no != null) await UI(no);
                 s.Dirty = true; break;
             }
             case "watch":
@@ -118,6 +126,8 @@ public static class Remote {
             case "input": {
                 var pid = (uint)m.Long("pid"); var ev = m.Str("ev");
                 double x = m.Num("x"), y = m.Num("y"), dy = m.Num("dy"); var text = m.Str("s");
+                if (ev == "keydown") lock (s.Held) s.Held.Add((pid, text));
+                else if (ev == "keyup") lock (s.Held) s.Held.Remove((pid, text));
                 // in order, one at a time (a drag is down, moves, up)
                 await s.InputGate.WaitAsync();
                 try {

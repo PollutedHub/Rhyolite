@@ -345,6 +345,7 @@ public static class Options {
                     var cfg = new JsonObject { ["mcpServers"] = new JsonObject { [Mcp.Name] = Mcp.ServerConfig() } };
                     _ = W.Clipboard?.SetTextAsync(Mcp.Pretty(cfg)); W.Toast("Copied: paste it into the app's MCP settings");
                 }, height: 32),
+                U.Btn("Check Claude's logs", () => { Mcp.LastSetup = Mcp.ClaudeLogs(); Draw(); }, height: 32),
                 U.Btn("Copy Claude Code command", () => { _ = W.Clipboard?.SetTextAsync($"claude mcp add {Mcp.Name} -- \"{Mcp.Exe}\" --mcp"); W.Toast("Copied"); }, height: 32)));
             if (Mcp.LastSetup != "") box.Children.Add(U.Box(new SelectableTextBlock { Text = "Last setup:\n" + Mcp.LastSetup, TextWrapping = TextWrapping.Wrap, FontSize = 11 }, "Bg", "Out", 8, 8));
             var line = new SelectableTextBlock { Text = $"Command: \"{Mcp.Exe}\" --mcp\nOr over HTTP: {Mcp.Url}  (header Authorization: Bearer {Mcp.Key})", TextWrapping = TextWrapping.Wrap, FontSize = 12 };

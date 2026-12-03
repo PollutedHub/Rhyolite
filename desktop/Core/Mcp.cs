@@ -172,6 +172,25 @@ public static class Mcp {
             File.WriteAllText(file, cfg.ToJsonString());
         } catch { }
     }
+    /// what Claude Desktop's own logs say about RhyoliteMcp (and its config): why it is or isn't loading it
+    public static string ClaudeLogs() {
+        var lines = new List<string>();
+        foreach (var d in ClaudeDirs()) {
+            var logs = Path.Combine(d, "logs");
+            if (!Directory.Exists(logs)) continue;
+            foreach (var f in Directory.GetFiles(logs, "*.log").OrderByDescending(File.GetLastWriteTime).Take(8)) {
+                try {
+                    using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var r = new StreamReader(fs);
+                    var all = r.ReadToEnd().Split('\n');
+                    foreach (var l in all.TakeLast(4000).Where(l => l.Contains("Rhyolite", StringComparison.OrdinalIgnoreCase) || l.Contains("claude_desktop_config", StringComparison.OrdinalIgnoreCase) || (l.Contains("mcp", StringComparison.OrdinalIgnoreCase) && (l.Contains("error", StringComparison.OrdinalIgnoreCase) || l.Contains("invalid", StringComparison.OrdinalIgnoreCase) || l.Contains("skip", StringComparison.OrdinalIgnoreCase)))).TakeLast(25))
+                        lines.Add(Path.GetFileName(f) + ": " + l.Trim());
+                } catch { }
+            }
+        }
+        return lines.Count == 0 ? "Nothing about RhyoliteMcp in Claude Desktop's logs" : string.Join("\n", lines.TakeLast(40));
+    }
+
     /// what the last "Add to Claude Desktop" did, shown under the button
     public static string LastSetup = "";
 

@@ -3,8 +3,8 @@
   "notes": "RhyoliteMcp: install it once in Claude Desktop, then the switch turns it on and off",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f468281c346d-RhyoliteLoader.exe", "sha256": "f468281c346d999d6f0013a5aa4bc5778f953c65acbf082170baa5adf337d3d6", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-78ac5303d6a0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "78ac5303d6a0cb520f6ae81e2ab3fa0422efc662cc5c685131c7ba4540df54a2", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-988bfaf324e6-RhyoliteLoader-macOS-Intel.zip", "sha256": "988bfaf324e6395c5ff57366ca395c2f8c075a50c00715ba9f870cf23ff8038f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b93912a74447d1cd55cd1f153fe4b526d04d5c6b/desktop/dist/u-f468281c346d-RhyoliteLoader.exe", "sha256": "f468281c346d999d6f0013a5aa4bc5778f953c65acbf082170baa5adf337d3d6", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b93912a74447d1cd55cd1f153fe4b526d04d5c6b/desktop/dist/u-78ac5303d6a0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "78ac5303d6a0cb520f6ae81e2ab3fa0422efc662cc5c685131c7ba4540df54a2", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b93912a74447d1cd55cd1f153fe4b526d04d5c6b/desktop/dist/u-988bfaf324e6-RhyoliteLoader-macOS-Intel.zip", "sha256": "988bfaf324e6395c5ff57366ca395c2f8c075a50c00715ba9f870cf23ff8038f", "kind": "zip" }
   }
 }

@@ -36,11 +36,14 @@ jobs:
           REMOTE_KEYSTORE_PASSWORD: ${{ secrets.REMOTE_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$REMOTE_KEYSTORE" ] || [ -z "$REMOTE_KEYSTORE_PASSWORD" ]; then
-            echo "::error::Add the REMOTE_KEYSTORE and REMOTE_KEYSTORE_PASSWORD secrets (repo Settings > Secrets and variables > Actions) so every build is signed with the same key"
-            exit 1
+            # still builds (so a broken change shows up), but nothing gets published without the real key
+            echo "::warning::No REMOTE_KEYSTORE / REMOTE_KEYSTORE_PASSWORD secrets (repo Settings > Secrets and variables > Actions): built, but not published"
+            echo "PUBLISH=false" >> "$GITHUB_ENV"
+          else
+            printf '%s' "$REMOTE_KEYSTORE" | base64 -d > "$RUNNER_TEMP/remote.jks"
+            export REMOTE_KEYSTORE_FILE="$RUNNER_TEMP/remote.jks"
+            echo "PUBLISH=true" >> "$GITHUB_ENV"
           fi
-          printf '%s' "$REMOTE_KEYSTORE" | base64 -d > "$RUNNER_TEMP/remote.jks"
-          export REMOTE_KEYSTORE_FILE="$RUNNER_TEMP/remote.jks"
           export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
           export VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
@@ -54,6 +57,7 @@ jobs:
           }
 
       - name: Publish to the "android" release
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ github.event.head_commit.message }}

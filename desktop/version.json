@@ -3,8 +3,8 @@
   "notes": "Add to Claude Desktop now also finds the Microsoft Store version of Claude Desktop",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d72b5fdb91f0-RhyoliteLoader.exe", "sha256": "d72b5fdb91f056fc227d3117825a31a94f27a7820cd88e88418c6bd4cb3b5a89", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8b88141ff6af-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8b88141ff6afea1a6735d0997bc4ecf78af7a697b58801d7839992dcbea2fbea", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bf5273dc73f7-RhyoliteLoader-macOS-Intel.zip", "sha256": "bf5273dc73f7504c502bc52b8308964d57809971d768dff11f906a88211941d7", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b824f725b1d2ea9e52db467e9193fadd54a0d871/desktop/dist/u-d72b5fdb91f0-RhyoliteLoader.exe", "sha256": "d72b5fdb91f056fc227d3117825a31a94f27a7820cd88e88418c6bd4cb3b5a89", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b824f725b1d2ea9e52db467e9193fadd54a0d871/desktop/dist/u-8b88141ff6af-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8b88141ff6afea1a6735d0997bc4ecf78af7a697b58801d7839992dcbea2fbea", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b824f725b1d2ea9e52db467e9193fadd54a0d871/desktop/dist/u-bf5273dc73f7-RhyoliteLoader-macOS-Intel.zip", "sha256": "bf5273dc73f7504c502bc52b8308964d57809971d768dff11f906a88211941d7", "kind": "zip" }
   }
 }

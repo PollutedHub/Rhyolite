@@ -347,7 +347,7 @@ class MirrorView(ctx: Context, val entry: String, private val fill: Boolean, pri
 
     init { tp.typeface = Typeface.DEFAULT }
 
-    fun changed() { if (queued) return; queued = true; main.postOnAnimation { queued = false; requestLayout(); invalidate() } }
+    fun changed() { if (queued) return; queued = true; postOnAnimation { queued = false; requestLayout(); invalidate() } }
     private fun model() = Loaded.mirrors[entry]
 
     override fun onMeasure(ws: Int, hs: Int) {

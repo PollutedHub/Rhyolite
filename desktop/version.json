@@ -1,10 +1,10 @@
 {
-  "version": "2.0.63",
-  "notes": "RhyoliteMcp connects in Claude Desktop (it was closing straight away)",
+  "version": "2.0.64",
+  "notes": "RhyoliteMcp: new Claude extension that connects reliably (install it again from Settings once)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d19b1679b1cc3f9d1608ae360028d5cded1b93bf/desktop/dist/u-2a3f3e8b0991-RhyoliteLoader.exe", "sha256": "2a3f3e8b09918a943c3e543ca7acf7fdb56fd5c87af14943990f7338b6df4555", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d19b1679b1cc3f9d1608ae360028d5cded1b93bf/desktop/dist/u-4f35fd6fe705-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4f35fd6fe70588699d729eeb4374b1e3a7f12f47d79f4354fcca5fd5cf14f0c9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d19b1679b1cc3f9d1608ae360028d5cded1b93bf/desktop/dist/u-0df088466a78-RhyoliteLoader-macOS-Intel.zip", "sha256": "0df088466a785325f0f8dfbc2dbda7f2f158141d4b49e5ed595c04bab0b9cb9f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8ee58b651d73-RhyoliteLoader.exe", "sha256": "8ee58b651d73409bece75a1f3100ca81837574147eb12006c68f0884c5a98666", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0a94005a3cad-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0a94005a3cadfc976afe5ffd1cd30b4def79f149fc15eaf132a031085da5c9ed", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1a40b68dbcd6-RhyoliteLoader-macOS-Intel.zip", "sha256": "1a40b68dbcd6d5f60ecbc2350b931f9f05a0e5ab4656b1eceb8280dd8c3a95f9", "kind": "zip" }
   }
 }

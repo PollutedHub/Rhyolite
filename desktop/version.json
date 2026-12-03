@@ -3,8 +3,8 @@
   "notes": "Fixed a crash while streaming Roblox to the phone. Errors in the window no longer close the app, and crashes are written to crash.log",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7ac68b904265-RhyoliteLoader.exe", "sha256": "7ac68b904265377064bd34507b4be928a3de04df6b03ab69e5d977a68196bf88", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c731427e6a87-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c731427e6a87d234e5fd624d95a438f8bb75eac96a7223f09383e00079fd7b99", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-57a116cddeb1-RhyoliteLoader-macOS-Intel.zip", "sha256": "57a116cddeb1ad92d90962b671d132a5855bba4eb93ba695c778a8ef37d82e90", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e211750942ceb4aaf6a0ff41ff3e46158694910d/desktop/dist/u-7ac68b904265-RhyoliteLoader.exe", "sha256": "7ac68b904265377064bd34507b4be928a3de04df6b03ab69e5d977a68196bf88", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e211750942ceb4aaf6a0ff41ff3e46158694910d/desktop/dist/u-c731427e6a87-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c731427e6a87d234e5fd624d95a438f8bb75eac96a7223f09383e00079fd7b99", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e211750942ceb4aaf6a0ff41ff3e46158694910d/desktop/dist/u-57a116cddeb1-RhyoliteLoader-macOS-Intel.zip", "sha256": "57a116cddeb1ad92d90962b671d132a5855bba4eb93ba695c778a8ef37d82e90", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "The phone controls a Roblox even when it's behind other windows or not focused, without taking over the PC's mouse. Taps click the right thing (the pointer gets there first). Two fingers held = right button held (turn the camera). Game controllers on the phone",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4c72c368c71a-RhyoliteLoader.exe", "sha256": "4c72c368c71a43e1540ea589e8e4949528de617016cc75355888ec7ad0a4985c", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4dbc1b7de498-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4dbc1b7de4989e3c570c24a1b1c8a1ef2358423bd59fd17c56a7d0cd9c6166f9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bd029ea52edd-RhyoliteLoader-macOS-Intel.zip", "sha256": "bd029ea52eddcd92de832abc8f1652d7e136adc8d3adabfd8971e7a5154073d2", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7ea9b62933a866aaaa470e072987145dc90a6cc4/desktop/dist/u-4c72c368c71a-RhyoliteLoader.exe", "sha256": "4c72c368c71a43e1540ea589e8e4949528de617016cc75355888ec7ad0a4985c", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7ea9b62933a866aaaa470e072987145dc90a6cc4/desktop/dist/u-4dbc1b7de498-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4dbc1b7de4989e3c570c24a1b1c8a1ef2358423bd59fd17c56a7d0cd9c6166f9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7ea9b62933a866aaaa470e072987145dc90a6cc4/desktop/dist/u-bd029ea52edd-RhyoliteLoader-macOS-Intel.zip", "sha256": "bd029ea52eddcd92de832abc8f1652d7e136adc8d3adabfd8971e7a5154073d2", "kind": "zip" }
   }
 }

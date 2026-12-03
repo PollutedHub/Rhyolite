@@ -26,7 +26,7 @@ sheet), downloads the new APK and hands it to Android's installer — no reinsta
 
 Published builds are all signed with one key, kept in the repo's Actions secrets
 (`REMOTE_KEYSTORE` = the keystore as base64, `REMOTE_KEYSTORE_PASSWORD`), never in the repo, so each
-update installs over the last. A copy installed some other way (an Android Studio build) has a
+update installs over the last (add them under Settings → Secrets and variables → Actions). A copy installed some other way (an Android Studio build) has a
 different key and has to be uninstalled once first.
 
 ## Building it yourself

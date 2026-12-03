@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.RhyoliteRemote" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#8b5cf6</item>
+        <item name="colorPrimaryDark">#0e0e12</item>
+        <item name="colorAccent">#8b5cf6</item>
+        <item name="android:windowBackground">#0e0e12</item>
+    </style>
+</resources>

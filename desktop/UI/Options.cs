@@ -268,6 +268,10 @@ public static class Options {
             var codeLine = new SelectableTextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             box.Children.Add(U.Box(U.Row(10, codeLine.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync(line); W.Toast("Copied"); }, height: 30)), "Main", "Out", 8, 10));
             if (st.Addresses.Count > 1) box.Children.Add(U.T("Other addresses for this PC: " + string.Join(", ", st.Addresses.Skip(1)), 12, .5));
+            box.Children.Add(H("Rhyolite Remote (Android)"));
+            box.Children.Add(U.T("No Roblox needed on the phone — enter these in the Remote app to see accounts and what's running, and to launch accounts from there.", 13, wrap: true));
+            var remoteLine = new SelectableTextBlock { Text = $"{addr}:{st.Port}  ·  code {st.Code}", TextWrapping = TextWrapping.Wrap, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+            box.Children.Add(U.Box(U.Row(10, remoteLine.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync($"{addr}:{st.Port} {st.Code}"); W.Toast("Copied"); }, height: 30)), "Main", "Out", 8, 10));
         }
         Draw(Lan.Get());
         return page;

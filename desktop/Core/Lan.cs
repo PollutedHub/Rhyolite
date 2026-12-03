@@ -75,6 +75,7 @@ public static class Lan {
             var a = b.Build();
             a.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
             a.Map("/game", (Func<HttpContext, Task>)Game);
+            a.Map("/control", (Func<HttpContext, Task>)Control);
             a.StartAsync().GetAwaiter().GetResult();
             app = a; error = "";
         } catch (Exception e) { error = $"Couldn't open port {Paths.LanPort}: {e.Message}"; app = null; }
@@ -91,5 +92,19 @@ public static class Lan {
         if (!c.WebSockets.IsWebSocketRequest) { c.Response.StatusCode = 400; return; }
         var ws = await c.WebSockets.AcceptWebSocketAsync();
         await Hub.Instance.HandleGame(new WsConn(ws), true, c.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "", CancellationToken.None);
+    }
+
+    // same pairing code and port as /game, but for the Remote app (phone) rather than a Roblox bridge:
+    // no executor involved, just a read+launch channel onto the account launcher — see Remote.cs
+    static async Task Control(HttpContext c) {
+        string code; lock (mu) code = Load().Code;
+        var given = c.Request.Query["code"].ToString().Trim().ToUpperInvariant();
+        if (c.Request.Headers.Origin.Count > 0 || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(given), System.Text.Encoding.UTF8.GetBytes(code))) {
+            await Task.Delay(700);
+            c.Response.StatusCode = 403; await c.Response.WriteAsync("wrong pairing code"); return;
+        }
+        if (!c.WebSockets.IsWebSocketRequest) { c.Response.StatusCode = 400; return; }
+        var ws = await c.WebSockets.AcceptWebSocketAsync();
+        await Remote.Handle(new WsConn(ws), CancellationToken.None);
     }
 }

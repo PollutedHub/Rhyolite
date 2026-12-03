@@ -45,6 +45,8 @@ public static class AccountsPage {
     }
     /// 0 = Roblox's main menu, -1 = a place ID typed in
     static long Picked => long.TryParse(Prefs.Get("accountsGame", "0"), out var v) ? v : 0;
+    /// whatever place/job the Accounts tab is currently set to launch into — used by phone/remote launches too
+    public static (long place, string job) CurrentTarget() => Target();
     static (long place, string job) Target() {
         var p = Picked;
         if (p == -1) return (Launch.ParsePlace(customPlace), "");

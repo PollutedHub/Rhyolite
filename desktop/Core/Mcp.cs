@@ -578,6 +578,22 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
             return Text(act.StartsWith("min") ? "Minimised" : "Shown");
         }),
 
+        new("get_crash_log", "Why Rhyolite closed or hit an error: its own crash log, and (Windows) the last times Windows recorded Rhyolite stopping.", P(), [], async _ => {
+            var sb = new StringBuilder();
+            var f = Paths.File("crash.log");
+            sb.AppendLine(File.Exists(f) ? "== crash.log (newest last)\n" + string.Join("\n", File.ReadAllLines(f).TakeLast(150)) : "== crash.log: empty (nothing caught)");
+            if (OperatingSystem.IsWindows()) {
+                try {
+                    var psi = new ProcessStartInfo("wevtutil", "qe Application /q:\"*[System[(Provider[@Name='Application Error'] or Provider[@Name='.NET Runtime'] or Provider[@Name='Windows Error Reporting'])]]\" /c:30 /rd:true /f:text") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+                    using var p = Process.Start(psi)!;
+                    var text = await p.StandardOutput.ReadToEndAsync();
+                    var events = text.Split("Event[", StringSplitOptions.RemoveEmptyEntries).Where(e => e.Contains("RhyoliteLoader", StringComparison.OrdinalIgnoreCase)).Take(6).ToList();
+                    sb.AppendLine("\n== Windows' records of Rhyolite stopping (" + events.Count + ")");
+                    foreach (var e in events) sb.AppendLine("Event[" + (e.Length > 2500 ? e[..2500] + "…" : e));
+                } catch (Exception e) { sb.AppendLine("Windows' event log: " + e.Message); }
+            }
+            return Text(sb.ToString());
+        }),
         new("screenshot_instance", "A picture of one Roblox's window right now (works while it's behind other windows).", P(("pid", "integer", "pid"), ("account", "string", "or the account's name"), ("max_width", "integer", "Largest width in pixels (default 1024)")), [], async a => {
             var p = FindProc(a);
             var f = await Task.Run(() => ScreenMirror.Capture(p.Pid, a["max_width"] != null ? Math.Clamp((int)a.Num("max_width"), 160, 1920) : 1024, 80)) ?? throw new Exception("No picture: the window may be minimised");

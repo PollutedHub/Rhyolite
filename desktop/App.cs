@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.64";
+    public const string Version = "2.0.65";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -36,6 +36,8 @@ public class App : Application {
     }
 
     public override void OnFrameworkInitializationCompleted() {
+        // a mistake in the window's own code is written down and the app carries on, instead of closing
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => { Program.LogCrash("window (kept running)", e.Exception); e.Handled = true; };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d) {
             var args = Environment.GetCommandLineArgs();
             bool started = Core.Server.Start();

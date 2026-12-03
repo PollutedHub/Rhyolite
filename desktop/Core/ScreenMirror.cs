@@ -81,10 +81,20 @@ public static class ScreenMirror {
     }
     static readonly Dictionary<(int, int), Dib> dibs = new();
     static readonly object capLock = new();
+    static readonly Dictionary<(int, int), DateTime> dibUsed = new();
+    /// a buffer of this size (kept for next time). Old sizes are freed only before a picture starts (Trim), never
+    /// while one is being made: freeing a buffer still being drawn into crashed the app.
     static Dib DibOf(int w, int h) {
+        dibUsed[(w, h)] = DateTime.UtcNow;
         if (dibs.TryGetValue((w, h), out var d)) return d;
-        if (dibs.Count > 6) { foreach (var x in dibs.Values) x.Free(); dibs.Clear(); }
         return dibs[(w, h)] = new Dib(w, h);
+    }
+    static void TrimDibs() {
+        if (dibs.Count <= 6) return;
+        foreach (var k in dibUsed.OrderBy(kv => kv.Value).Take(dibs.Count - 4).Select(kv => kv.Key).ToList()) {
+            if (dibs.Remove(k, out var x)) x.Free();
+            dibUsed.Remove(k);
+        }
     }
     /// Roblox windows whose on-screen copy came out black (some graphics setups): PrintWindow for them for a while
     static readonly Dictionary<uint, DateTime> blackUntil = new();
@@ -129,6 +139,7 @@ public static class ScreenMirror {
         double k = Math.Min(1, maxW / (double)w);
         int tw = Math.Max(1, (int)(w * k)), th = Math.Max(1, (int)(ht * k));
         lock (capLock) {
+            TrimDibs();
             var small = DibOf(tw, th);
             bool ok = false;
             if (!(blackUntil.TryGetValue(pid, out var until) && until > DateTime.UtcNow) && Uncovered(h, pid, w, ht)) {

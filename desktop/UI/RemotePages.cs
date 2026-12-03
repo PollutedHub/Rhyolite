@@ -342,11 +342,14 @@ public static class RemotePages {
             SetRow("Delay between launches", "How long to wait after starting an account before the next one, when starting several (seconds)", N.Num(s.LaunchDelay, 0, 120, c.A("delay", v => { s.LaunchDelay = v.Num(); Save(); }))),
             N.Sw("Multi Roblox", "Lets Roblox open more than once, so accounts can run at the same time (also with Roblox already open).", s.Multi, c.A("multi", () => { s.Multi = !s.Multi; Save(); Task.Run(AccountLauncher.AllowMultiple); })),
         };
-        if (OperatingSystem.IsWindows()) {
-            rows.Add(N.Sw("Recover Roblox", "If Roblox crashes, or stops responding for a long time, close it and start that account again in the game it was in", s.Recover, c.A("recover", () => { s.Recover = !s.Recover; Save(); })));
-            if (s.Recover) rows.Add(SetRow("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", N.Num(s.RecoverAfter, 10, 600, c.A("recoverAfter", v => { s.RecoverAfter = (int)v.Num(); Save(); }))));
-            rows.Add(N.Sw("Unlock window size", "Drag Roblox's window as small as you like: Roblox's own minimum size no longer stops it", s.UnlockSize, c.A("unlockSize", () => { s.UnlockSize = !s.UnlockSize; Save(); })));
-        } else rows.Add(SetRow("Recover Roblox and Unlock window size", "Windows only for now", null));
+        rows.Add(N.Sw("Recover Roblox", OperatingSystem.IsWindows()
+            ? "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...), crashes, or stops responding: close it and start that account again in the game it was in. No bridge needed"
+            : "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...): close it and start that account again in the game it was in. No bridge needed",
+            s.Recover, c.A("recover", () => { s.Recover = !s.Recover; Save(); })));
+        if (s.Recover && OperatingSystem.IsWindows()) rows.Add(SetRow("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", N.Num(s.RecoverAfter, 10, 600, c.A("recoverAfter", v => { s.RecoverAfter = (int)v.Num(); Save(); }))));
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            rows.Add(N.Sw("Unlock window size", OperatingSystem.IsMacOS() ? "Drag Roblox's window as small as you like. Needs Rhyolite allowed in Accessibility on the Mac" : "Drag Roblox's window as small as you like: Roblox's own minimum size no longer stops it",
+                s.UnlockSize, c.A("unlockSize", () => { s.UnlockSize = !s.UnlockSize; Save(); })));
         col.Add(Card(rows.ToArray()));
 
         col.Add(N.Head("Roblox quality"));

@@ -92,6 +92,8 @@ public static class Accounts {
         return user;
     }
     public static void SetUser(uint pid, long id) { lock (mu) pidUsers[pid] = id; }
+    /// the log matched to this Roblox (empty until it's been matched)
+    public static string LogOf(uint pid) { lock (mu) return pidLogs.GetValueOrDefault(pid, ""); }
     public static long Known(uint pid) { lock (mu) return pidUsers.GetValueOrDefault(pid); }
 
     static long UserInLog(string path) {

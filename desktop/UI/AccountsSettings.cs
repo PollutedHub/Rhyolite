@@ -47,15 +47,17 @@ public static class AccountsSettings {
             Row("Delay between launches", "How long to wait after starting an account before the next one, when starting several (seconds)", Num(s.LaunchDelay, 0, 120, v => { s.LaunchDelay = v; Save(); })),
             Switch("Multi Roblox", "Lets Roblox open more than once, so accounts can run at the same time (also with Roblox already open).", s.Multi, on => { s.Multi = on; Save(); Task.Run(AccountLauncher.AllowMultiple); }),
         };
-        // crash/hang detection and the forced window resize both read and move real OS windows: built on
-        // Windows APIs only so far. Hidden rather than left as switches that would quietly do nothing.
-        if (OperatingSystem.IsWindows()) {
-            rows.Add(Switch("Recover Roblox", "If Roblox crashes, or stops responding for a long time, close it and start that account again in the game it was in", s.Recover, on => { s.Recover = on; Save(); redraw(); }));
-            if (s.Recover) rows.Add(Row("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", Num(s.RecoverAfter, 10, 600, v => { s.RecoverAfter = (int)v; Save(); })));
-            rows.Add(Switch("Unlock window size", "Drag Roblox's window as small as you like: Roblox's own minimum size no longer stops it", s.UnlockSize, on => { s.UnlockSize = on; Save(); }));
-        } else {
-            rows.Add(Row("Recover Roblox and Unlock window size", "Windows only for now", null));
-        }
+        // rejoining after a disconnect / kick reads Roblox's own log (Windows and Mac); spotting a frozen Roblox
+        // reads the window's state, which only Windows gives: that part (and its timer) is Windows only
+        rows.Add(Switch("Recover Roblox", OperatingSystem.IsWindows()
+            ? "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...), crashes, or stops responding for a long time: close it and start that account again in the game it was in. No bridge needed"
+            : "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...): close it and start that account again in the game it was in. No bridge needed",
+            s.Recover, on => { s.Recover = on; Save(); redraw(); }));
+        if (s.Recover && OperatingSystem.IsWindows()) rows.Add(Row("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", Num(s.RecoverAfter, 10, 600, v => { s.RecoverAfter = (int)v; Save(); })));
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            rows.Add(Switch("Unlock window size", OperatingSystem.IsMacOS()
+                ? "Drag Roblox's window as small as you like: Roblox's own minimum size no longer stops it. Needs Rhyolite allowed in System Settings > Privacy & Security > Accessibility"
+                : "Drag Roblox's window as small as you like: Roblox's own minimum size no longer stops it", s.UnlockSize, on => { s.UnlockSize = on; Save(); }));
         page.Children.Add(Card(rows.ToArray()));
 
         /* quality (the same launch settings Roblox gets from Settings) */

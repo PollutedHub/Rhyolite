@@ -13,7 +13,8 @@ public static class AccountServices {
     [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32")] static extern bool IsZoomed(IntPtr h);
 
-    sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); }
+    sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen, Told; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); }
+    static string NameOf(long id) { var a = AccountStore.All().FirstOrDefault(x => x.UserId == id); return a == null ? "Roblox" : a.Display != "" ? a.Display : a.Name; }
     static readonly object mu = new();
     static readonly Dictionary<long, Track> tracked = new();
     static readonly Dictionary<long, DateTime> refreshTried = new();
@@ -27,6 +28,7 @@ public static class AccountServices {
         AccountStore.Saved += () => { if (AccountSettings.Get() is { AutoBackup: true, BackupMode: "change" }) ChangedSoon(); };
         _ = Task.Run(async () => { while (true) { try { await Watch(); } catch { } await Task.Delay(4000); } });
         if (OperatingSystem.IsWindows()) new Thread(ResizeLoop) { IsBackground = true, Name = "RobloxResize" }.Start();
+        if (OperatingSystem.IsMacOS()) new Thread(MacResize.Loop) { IsBackground = true, Name = "RobloxResize" }.Start();
         _ = Task.Run(async () => { await Task.Delay(20000); while (true) { try { await RefreshLoop(); } catch { } await Task.Delay(TimeSpan.FromMinutes(5)); } });
         _ = Task.Run(async () => { await Task.Delay(60000); while (true) { try { if (AccountSettings.Get() is { AutoBackup: true, BackupMode: "timer" }) Backup(); } catch { } await Task.Delay(TimeSpan.FromMinutes(10)); } });
     }
@@ -56,15 +58,33 @@ public static class AccountServices {
 
     static async Task Watch() {
         var s = AccountSettings.Get();
-        List<Track> list; lock (mu) list = tracked.Values.ToList();
         if (!s.Recover) return;
         if (OperatingSystem.IsWindows() && Process.GetProcessesByName("RobloxCrashHandler").Length > 0) crashSeen = DateTime.UtcNow;
         var procs = Manager.List();
+        // a saved account's Roblox opened some other way (Roblox's website, its own app) is looked after too
+        var saved = AccountStore.All().Select(a => a.UserId).ToHashSet();
+        lock (mu) foreach (var p in procs)
+            if (p.UserId != 0 && saved.Contains(p.UserId) && !tracked.ContainsKey(p.UserId))
+                tracked[p.UserId] = new Track { UserId = p.UserId, Place = p.PlaceId, Seen = true };
+        List<Track> list; lock (mu) list = tracked.Values.ToList();
         foreach (var t in list) {
             var p = procs.FirstOrDefault(x => x.UserId == t.UserId);
             if (p != null) {
                 t.Seen = true; t.Last = DateTime.UtcNow;
                 if (p.PlaceId != 0) t.Place = p.PlaceId; // the game it is in now (teleports count)
+                // disconnected / kicked / lost connection (Roblox's own log says so; no bridge needed)
+                var d = Disconnect.Check(p.Pid);
+                if (d is { } dc && t.Place != 0) {
+                    var name = NameOf(t.UserId);
+                    if (dc.final) {
+                        if (!t.Told) { t.Told = true; Notify("Not rejoining", $"{name}: {dc.why}. Rejoin yourself when you want."); }
+                    } else {
+                        Disconnect.Forget(p.Pid);
+                        Manager.Kill(p.Pid);
+                        await Relaunch(t, dc.why);
+                        continue;
+                    }
+                }
                 var h = OperatingSystem.IsWindows() ? Win32.RobloxWindow(p.Pid) : IntPtr.Zero;
                 if (h != IntPtr.Zero && IsHungAppWindow(h)) {
                     t.HungSince ??= DateTime.UtcNow;
@@ -78,14 +98,14 @@ public static class AccountServices {
     }
 
     static async Task Relaunch(Track t, string why) {
-        t.Seen = false; t.HungSince = null; t.Last = DateTime.UtcNow;
+        t.Seen = false; t.Told = false; t.HungSince = null; t.Last = DateTime.UtcNow;
         t.Restarts.RemoveAll(x => (DateTime.UtcNow - x).TotalMinutes > 10);
         var a = AccountStore.All().FirstOrDefault(x => x.UserId == t.UserId); if (a == null) { lock (mu) tracked.Remove(t.UserId); return; }
         var name = a.Display != "" ? a.Display : a.Name;
         if (t.Restarts.Count >= 3) { lock (mu) tracked.Remove(t.UserId); Notify("Recover stopped", $"{name}'s Roblox kept failing, not relaunching it again."); return; }
         t.Restarts.Add(DateTime.UtcNow);
         await Task.Delay(3000);
-        try { await AccountLauncher.Start(a, t.Place, t.Job); Notify("Roblox recovered", $"{name}'s Roblox {why} and was started again."); }
+        try { await AccountLauncher.Start(a, t.Place, t.Job); Notify("Roblox recovered", $"{name}'s Roblox {why} and was started again in the same game."); }
         catch (Exception e) { Notify("Couldn't recover Roblox", $"{name}: {e.Message}"); lock (mu) tracked.Remove(t.UserId); }
     }
 

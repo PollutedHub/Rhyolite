@@ -3,8 +3,8 @@
   "notes": "Keep desktop awake now keeps the screen on too (can be switched off)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4a938d9bb9ef-RhyoliteLoader.exe", "sha256": "4a938d9bb9ef92bb6ade00dab12fcc95080c0b1c68993bae694829dea13228a4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f0d51f4b0349-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f0d51f4b03493ad406c3070b006ff844c1d9eed7bec6418271819705100608b1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8ce1f2dcabc6-RhyoliteLoader-macOS-Intel.zip", "sha256": "8ce1f2dcabc628fe707bb5f33ecb6b6b7aac30d9083d74b67829a56d2f664b9e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/12478d9938f1243eba649425a705ce0a6edf5d25/desktop/dist/u-4a938d9bb9ef-RhyoliteLoader.exe", "sha256": "4a938d9bb9ef92bb6ade00dab12fcc95080c0b1c68993bae694829dea13228a4", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/12478d9938f1243eba649425a705ce0a6edf5d25/desktop/dist/u-f0d51f4b0349-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f0d51f4b03493ad406c3070b006ff844c1d9eed7bec6418271819705100608b1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/12478d9938f1243eba649425a705ce0a6edf5d25/desktop/dist/u-8ce1f2dcabc6-RhyoliteLoader-macOS-Intel.zip", "sha256": "8ce1f2dcabc628fe707bb5f33ecb6b6b7aac30d9083d74b67829a56d2f664b9e", "kind": "zip" }
   }
 }

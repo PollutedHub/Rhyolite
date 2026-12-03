@@ -11,12 +11,15 @@ public static class Gpu {
     [DllImport("pdh.dll")] static extern int PdhCollectQueryData(IntPtr query);
     [DllImport("pdh.dll")] static extern int PdhGetFormattedCounterArray(IntPtr counter, int format, ref int size, ref int count, [Out] byte[] buf);
     [DllImport("pdh.dll")] static extern int PdhCloseQuery(IntPtr query);
+    [DllImport("pdh.dll")] static extern int PdhGetRawCounterArrayW(IntPtr counter, ref int size, ref int count, [Out] byte[] buf);
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct ItemDouble { public IntPtr Name; public int Status; public double V; }
 
     static IntPtr query = IntPtr.Zero, counter = IntPtr.Zero;
     static readonly object mu = new();
     static Dictionary<uint, double> last = new();
     static DateTime sampledAt, retryAt, builtAt;
+    static bool raw;
+    static readonly Dictionary<string, (long busy, long at)> prev = new();
     public static int LastError { get; private set; } // for diagnosing a stuck-at-0% report
 
     /// On any failure this must leave `query` back at Zero, or Sample() would see "already set up"
@@ -29,7 +32,10 @@ public static class Gpu {
         try {
             int r = PdhOpenQuery(null, IntPtr.Zero, out q);
             if (r != 0) { LastError = r; retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
-            r = PdhAddEnglishCounter(q, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out counter);
+            // "Running Time": how long each engine has been busy, 100 ns units. Worked out here between two
+            // readings (Windows' own % gave nothing whenever the list of engines changed between readings)
+            raw = PdhAddEnglishCounter(q, @"\GPU Engine(*)\Running Time", IntPtr.Zero, out counter) == 0;
+            r = raw ? 0 : PdhAddEnglishCounter(q, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out counter);
             if (r != 0) { LastError = r; PdhCloseQuery(q); retryAt = DateTime.UtcNow.AddSeconds(10); return false; }
             PdhCollectQueryData(q); // the first sample is always 0; it just primes the counter
             query = q; LastError = 0; builtAt = DateTime.UtcNow; return true;
@@ -60,6 +66,7 @@ public static class Gpu {
                     if (unchecked((uint)cr) is 0xC0000BB8 or 0xC0000BBB) { try { PdhCloseQuery(query); } catch { } query = IntPtr.Zero; }
                     return;
                 }
+                if (raw) { ReadRaw(); return; }
                 int size = 0, count = 0;
                 int r = PdhGetFormattedCounterArray(counter, PDH_FMT_DOUBLE, ref size, ref count, Array.Empty<byte>());
                 if (r != PDH_MORE_DATA && r != 0) { LastError = r; return; }
@@ -82,6 +89,41 @@ public static class Gpu {
                 last = byPid;
             } catch { }
         }
+    }
+
+    /// each engine's busy time against the clock since the last reading; a process shows its busiest
+    /// engine (like Task Manager's GPU column)
+    static void ReadRaw() {
+        int size = 0, count = 0;
+        int r = PdhGetRawCounterArrayW(counter, ref size, ref count, Array.Empty<byte>());
+        if (r != PDH_MORE_DATA && r != 0) { LastError = r; return; }
+        var buf = new byte[size + 4096];
+        size = buf.Length;
+        r = PdhGetRawCounterArrayW(counter, ref size, ref count, buf);
+        if (r != 0) { LastError = r; return; }
+        LastError = 0;
+        long now = DateTime.UtcNow.Ticks; // 100 ns
+        var byPid = new Dictionary<uint, double>(); var seen = new HashSet<string>();
+        unsafe {
+            fixed (byte* p0 = buf) {
+                for (int i = 0; i < count; i++) {
+                    byte* item = p0 + i * 48; // PDH_RAW_COUNTER_ITEM_W: name, then CStatus, TimeStamp, FirstValue (at 24)...
+                    int status = *(int*)(item + 8);
+                    if (status != 0 && status != 1) continue;
+                    var name = Marshal.PtrToStringUni(*(IntPtr*)item) ?? "";
+                    long busy = *(long*)(item + 24);
+                    seen.Add(name);
+                    if (prev.TryGetValue(name, out var pv) && now > pv.at && busy >= pv.busy) {
+                        var pid = PidFromInstance(name);
+                        double pct = (busy - pv.busy) * 100.0 / (now - pv.at);
+                        if (pid != 0) byPid[pid] = Math.Max(byPid.GetValueOrDefault(pid), Math.Min(100, pct));
+                    }
+                    prev[name] = (busy, now);
+                }
+            }
+        }
+        foreach (var k in prev.Keys.Where(k => !seen.Contains(k)).ToList()) prev.Remove(k);
+        last = byPid;
     }
 
     /// 0-100-ish (several engines can add past 100 on a busy GPU; callers clamp for display if they want)

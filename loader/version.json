@@ -1,18 +1,18 @@
 {
-  "version": "2.0.43",
-  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54a62b6cebd04df0fa951ea79dfb5f1447578b65/desktop/dist/u-4441b0192171-RhyoliteLoader.exe",
-  "sha256": "4441b01921712eb7a6bd0ee4b7ed10281575a62c4f55d0bb81dcc26918c22c19",
+  "version": "2.0.44",
+  "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ddbc52c2afec09c3af91f518d20d38316af1d759/desktop/dist/u-3556144125c2-RhyoliteLoader.exe",
+  "sha256": "3556144125c29f4757ba87acc860bb3bac2aad1300e966d615471f8cdc830554",
   "notes": "The new RhyoliteLoader: rebuilt as a native app (faster, Installation tab, Executors list, mute buttons and more)",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "darwin-arm64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54a62b6cebd04df0fa951ea79dfb5f1447578b65/desktop/dist/u-885d78378318-RhyoliteLoader-macOS-AppleSilicon.zip",
-      "sha256": "885d7837831894bb677e4b4818d53e816899175501c7426d2b99a97b4fd4cb82",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ddbc52c2afec09c3af91f518d20d38316af1d759/desktop/dist/u-a5a46b2b6df1-RhyoliteLoader-macOS-AppleSilicon.zip",
+      "sha256": "a5a46b2b6df1dc3b8ae73a651f057b473db08e89bbe460c39d2526711c48c51d",
       "kind": "zip"
     },
     "darwin-amd64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54a62b6cebd04df0fa951ea79dfb5f1447578b65/desktop/dist/u-b7b65d4d2214-RhyoliteLoader-macOS-Intel.zip",
-      "sha256": "b7b65d4d221407d26c776354bd95cc47aef735659d54172f814a89cd84b6dff8",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ddbc52c2afec09c3af91f518d20d38316af1d759/desktop/dist/u-31df73ed926b-RhyoliteLoader-macOS-Intel.zip",
+      "sha256": "31df73ed926b6f1d67601e5e96ac3dc61bb58f43ab188a49358152cd3594b411",
       "kind": "zip"
     }
   }

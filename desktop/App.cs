@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.69";
+    public const string Version = "2.0.70";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -60,6 +60,21 @@ public class App : Application {
                 } catch { }
                 Environment.Exit(0);
             } else {
+                // the loading screen first (painted before the rest of the start-up runs), then everything else
+                Splash? splash = null;
+                if (!Program.Testing) { splash = new Splash(); splash.Show(); splash.Status(args.Contains("--after-update") ? "Finishing the update…" : "Starting…"); }
+                Dispatcher.UIThread.Post(() => {
+                    try { StartUp(d, args, splash); }
+                    catch (Exception e) { Program.LogCrash(1, "start-up", e); splash?.Close(); d.Shutdown(1); }
+                }, DispatcherPriority.Background);
+            }
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    void StartUp(IClassicDesktopStyleApplicationLifetime d, string[] args, Splash? splash) {
+        {
+            {
                 Core.Manager.Start();
                 Core.Lan.StartFromSaved();
                 Core.Alerts.Start();
@@ -79,9 +94,11 @@ public class App : Application {
                 if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(d.MainWindow, (IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (msg is 0x0216 or 0x0047 or 0x0231 or 0x0232) Docking.OnAppMessage(hwnd, msg, lp); return IntPtr.Zero; });
                 Core.Update.Restart += () => Dispatcher.UIThread.Post(() => d.Shutdown());
                 Core.Server.ShowRequested += () => Dispatcher.UIThread.Post(() => { var w = d.MainWindow; if (w == null) return; if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Show(); w.Activate(); });
+                // the window shows (set after start-up, so it's shown here), then the loading screen goes
+                d.MainWindow.Opened += (_, _) => Dispatcher.UIThread.Post(() => splash?.Close(), DispatcherPriority.Background);
+                d.MainWindow.Show();
             }
             if (Program.Testing) TestHooks.Attach((MainWindow?)(d.MainWindow as MainWindow));
         }
-        base.OnFrameworkInitializationCompleted();
     }
 }

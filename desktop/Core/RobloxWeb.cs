@@ -91,7 +91,16 @@ public static class RobloxWeb {
     static readonly ConcurrentDictionary<string, Task<byte[]?>> images = new();
     static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" && (u.Host.EndsWith(".rbxcdn.com") || u.Host == "cdn.weao.gg");
     public static Task<byte[]?> Image(string url) => !SafeImage(url) ? Task.FromResult<byte[]?>(null) : images.GetOrAdd(url, async u => {
-        try { return await Http.GetByteArrayAsync(u); } catch { images.TryRemove(u, out Task<byte[]?>? _); return null; }
+        try { return await Http.GetByteArrayAsync(u); } catch { }
+        // some image hosts turn away anything that doesn't look like a browser: once more as one, asking for an image
+        try {
+            using var req = new HttpRequestMessage(HttpMethod.Get, u);
+            req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
+            req.Headers.TryAddWithoutValidation("Accept", "image/avif,image/webp,image/png,image/*;q=0.8,*/*;q=0.5");
+            using var r = await Http.SendAsync(req);
+            if (r.IsSuccessStatusCode) return await r.Content.ReadAsByteArrayAsync();
+        } catch { }
+        images.TryRemove(u, out Task<byte[]?>? _); return null;
     });
     public static Task<byte[]?> Avatar(long user) => images.GetOrAdd("avatar:" + user, async _ => {
         try {

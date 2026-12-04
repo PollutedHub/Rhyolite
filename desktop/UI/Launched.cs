@@ -96,9 +96,27 @@ public static class Launched {
     public static Image RemoteImage(Task<byte[]?> load, double size, double radius) {
         var img = new Image { Width = size, Height = size, Stretch = Stretch.UniformToFill };
         img.Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
-        load.ContinueWith(t => { if (t.Result is { } bytes) Dispatcher.UIThread.Post(() => { try { img.Source = new Bitmap(new MemoryStream(bytes)); } catch { } }); });
+        load.ContinueWith(t => { if (t.Result is { } bytes && Decode(bytes) is { } bmp) Dispatcher.UIThread.Post(() => img.Source = bmp); });
         img.Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius);
         return img;
+    }
+    /// a picture from the web: shows `until` (a letter, say) until it's loaded, and keeps it if it never does
+    public static Control RemoteImageOr(Task<byte[]?> load, double size, double radius, Control until) {
+        var holder = new ContentControl { Width = size, Height = size, Content = until };
+        load.ContinueWith(t => {
+            if (t.Result is not { } bytes || Decode(bytes) is not { } bmp) return;
+            Dispatcher.UIThread.Post(() => holder.Content = new Image { Width = size, Height = size, Stretch = Stretch.UniformToFill, Source = bmp, Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius) });
+        });
+        return holder;
+    }
+    /// PNG / JPEG, and WebP (what some sites send even when the name says .png), which is turned into PNG first
+    static Bitmap? Decode(byte[] bytes) {
+        try { return new Bitmap(new MemoryStream(bytes)); } catch { }
+        try {
+            using var sk = SkiaSharp.SKBitmap.Decode(bytes); if (sk == null) return null;
+            using var img = SkiaSharp.SKImage.FromBitmap(sk); using var png = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            return new Bitmap(new MemoryStream(png.ToArray()));
+        } catch { return null; }
     }
 
     static (Control, Action<Proc>) Card(Proc p, int count) {

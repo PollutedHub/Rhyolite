@@ -406,7 +406,8 @@ public static class Installation {
     }
     static Control ExecutorCard(JsonObject e) {
         var logo = e.Obj("slug").Str("logo");
-        Control pic = logo != "" ? Launched.RemoteImage(RobloxWeb.Image(logo), 40, 10) : LetterIcon(e.Str("title"));
+        // the executor's own logo; its first letter until (and unless) that loads, never Rhyolite's logo
+        Control pic = logo != "" ? Launched.RemoteImageOr(RobloxWeb.Image(logo), 40, 10, LetterIcon(e.Str("title"))) : LetterIcon(e.Str("title"));
         var title = U.V(1, U.T(e.Str("title"), 15, bold: true), U.T(string.Join(" · ", new[] { e.Str("version") is { Length: > 0 } v0 ? (char.IsDigit(v0[0]) ? "v" + v0 : v0) : "", e.Str("platform"), Weao.External(e) ? "External" : "Internal" }.Where(x => x != "")), 11, .55));
         var chips = new WrapPanel();
         void C(Control c) { c.Margin = new Thickness(0, 0, 5, 5); chips.Children.Add(c); }

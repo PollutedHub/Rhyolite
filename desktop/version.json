@@ -1,10 +1,10 @@
 {
-  "version": "2.0.76",
-  "notes": "Spotify ads are caught more often, restarting Spotify no longer leaves extra Spotifys or dead tray icons, and the music player has a spinning record of the cover behind it",
+  "version": "2.0.77",
+  "notes": "Rhyolite stays quick when the docked Robloxes are slow (low FPS caps, busy): they no longer share the app's input",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bb5a34b6570a4ea460cb979ebcfee558216ef7cc/desktop/dist/u-563d27accb4f-RhyoliteLoader.exe", "sha256": "563d27accb4f96f61cb920b4e51ff9665cdd44203caa7cacb61bd89050f48b82", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bb5a34b6570a4ea460cb979ebcfee558216ef7cc/desktop/dist/u-e5e710ddbb26-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e5e710ddbb260ff9a8ff2825c63ab6067cec698202423fd001284993a6a2804a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bb5a34b6570a4ea460cb979ebcfee558216ef7cc/desktop/dist/u-e73aefc89986-RhyoliteLoader-macOS-Intel.zip", "sha256": "e73aefc899862ffa5fedf1e601456954504efef83b106e686e230d7b2025c4fc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6cd3a99575a6-RhyoliteLoader.exe", "sha256": "6cd3a99575a6118a6627ef8a130626d0050a54cd95eb6e3534affbc73141e030", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9863c9c43b93-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9863c9c43b93598f89dd2a1c15a0c70bd1cc97a887040862a64508a7107f98c7", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9068da51ca25-RhyoliteLoader-macOS-Intel.zip", "sha256": "9068da51ca259c961c2e6acaf03083f8ae1bbf5b610f5606074130214c7c05c0", "kind": "zip" }
   }
 }

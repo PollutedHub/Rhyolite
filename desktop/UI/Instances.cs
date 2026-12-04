@@ -162,6 +162,12 @@ public static class Instances {
             mb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(mb, head.ColumnDefinitions.Count - 1); head.Children.Add(mb);
             Look();
         }
+        // Anti-AFK's countdown for this Roblox (click: do it now)
+        var afkText = U.T("", 11, bold: true);
+        var afk = U.Box(U.H(4, Icons.Make("timer", 13, "Acc"), afkText), "Bg", "Out", 8); afk.Padding = new Thickness(7, 0); afk.Height = 28; afk.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        afk.Margin = new Thickness(4, 0, 0, 0); afk.VerticalAlignment = VerticalAlignment.Center;
+        { var pid0 = p.Pid; afk.PointerPressed += (_, _) => { AntiAfk.Now(pid0); W.Toast("Anti-AFK: doing it now"); }; }
+        head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(afk, head.ColumnDefinitions.Count - 1); head.Children.Add(afk);
         if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
         Btn("external-link", "Back to the desktop", () => { outside.Add(p.Pid); Draw(); W.Toast("Moved back to your desktop"); });
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");
@@ -180,6 +186,9 @@ public static class Instances {
             l1.Text = string.Join(" · ", new[] { q.Fps > 0 ? q.Fps + " FPS" : "", $"{q.Cpu:0.0}% CPU", OperatingSystem.IsWindows() ? Launched.FmtGpu(q.Gpu) + " GPU" : "" }.Where(x => x != ""));
             l2.Text = Launched.FmtRam(q.Ram) + " · up " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - q.Started);
             tile.Edge(q.Focused ? "Acc" : "Out");
+            var next = q.Headless ? null : AntiAfk.Next(q.Pid);
+            afk.IsVisible = next != null;
+            if (next is { } n) { afkText.Text = n.TotalSeconds < 1 ? "now" : $"{(int)n.TotalMinutes}:{n.Seconds:00}"; ToolTip.SetTip(afk, "Anti-AFK: next one in " + afkText.Text + ". Last: " + AntiAfk.LastFor(q.Pid) + ". Click to do it now"); }
         }
         Update(p);
         // a narrow tile drops the stats (then the name's second line) so nothing spills out of its box

@@ -362,7 +362,7 @@ public static class Options {
             var every = new NumericUpDown { Minimum = 1, Maximum = 19, Value = afk.AntiAfkMinutes, Increment = 1, FormatString = "0", Width = 130, Height = 32 };
             every.ValueChanged += (_, _) => { afk.AntiAfkMinutes = (int)(every.Value ?? 15); AccountSettings.Save(); };
             more.Children.Add(U.Row(10, U.T("Every (minutes)", 13).Star(), every));
-            more.Children.Add(SwitchRow("Without bringing Roblox up", "Sends the jump / turn to each Roblox where it is: nothing on screen changes. Some games may not count it; if an account still gets kicked for being idle, turn this off (Roblox then comes to the front for a split second instead).", afk.AntiAfkBackground, v => { afk.AntiAfkBackground = v; AccountSettings.Save(); }));
+            more.Children.Add(SwitchRow("Without bringing Roblox up (may not work)", "Off (best): each Roblox comes to the front for a split second, gets the key, and what you were using comes back. On: the key is sent to the window where it is, nothing on screen changes, but Roblox often ignores it. Each Roblox's countdown shows on its tile in Instances (click it to do it now).", afk.AntiAfkQuiet, v => { afk.AntiAfkQuiet = v; AccountSettings.Save(); }));
             more.Children.Add(Launched.Seg(new List<(string, string, string)> { ("jump", "Jump", "Space"), ("turn", "Camera turn", "Left arrow"), ("both", "Both", "Jump and a camera turn") }, afk.AntiAfkAction, v => { afk.AntiAfkAction = v; AccountSettings.Save(); }));
             m.Children.Add(more);
         }

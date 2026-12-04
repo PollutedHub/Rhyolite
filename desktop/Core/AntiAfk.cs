@@ -16,8 +16,26 @@ public static class AntiAfk {
     [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public KEYBDINPUT Ki; }
 
     static readonly Dictionary<uint, DateTime> last = new();
+    static readonly Dictionary<uint, string> lastHow = new();
     public static DateTime LastRun { get; private set; }
     public static string LastNote { get; private set; } = "";
+
+    /// how long until this Roblox's next nudge (null: Anti-AFK is off); shown on its tile in Instances
+    public static TimeSpan? Next(uint pid) {
+        var s = AccountSettings.Get(); if (!s.AntiAfk) return null;
+        lock (last) return last.TryGetValue(pid, out var at) ? (at + TimeSpan.FromMinutes(Math.Clamp(s.AntiAfkMinutes, 1, 19)) - DateTime.UtcNow) is var l && l > TimeSpan.Zero ? l : TimeSpan.Zero : TimeSpan.Zero;
+    }
+    /// what happened the last time (for the tile's tooltip)
+    public static string LastFor(uint pid) { lock (last) return lastHow.GetValueOrDefault(pid, "Not yet"); }
+    /// do it now (the tile's timer, clicked)
+    public static void Now(uint pid) => Task.Run(() => { lock (busy) Run(pid, AccountSettings.Get()); });
+    static readonly object busy = new();
+    static void Run(uint pid, AccountSettings s) {
+        lock (last) last[pid] = DateTime.UtcNow;
+        bool ok;
+        try { ok = s.AntiAfkQuiet ? Nudge(pid, s.AntiAfkAction) : Poke(pid, s.AntiAfkAction); } catch { ok = false; }
+        lock (last) lastHow[pid] = (ok ? (s.AntiAfkAction == "turn" ? "Turned the camera" : s.AntiAfkAction == "both" ? "Jumped and turned" : "Jumped") : "Couldn't reach it (minimised?)") + " at " + DateTime.Now.ToString("HH:mm:ss");
+    }
 
     public static void Start() => new Thread(Loop) { IsBackground = true, Name = "anti-afk" }.Start();
 
@@ -30,22 +48,24 @@ public static class AntiAfk {
 
     static void Loop() {
         while (true) {
-            Thread.Sleep(15000);
+            Thread.Sleep(3000);
             try {
                 var s = AccountSettings.Get();
                 if (!s.AntiAfk) continue;
                 var every = TimeSpan.FromMinutes(Math.Clamp(s.AntiAfkMinutes, 1, 19));
-                var due = Manager.List().Where(p => p.HasWindow && !p.Headless && (!last.TryGetValue(p.Pid, out var at) || DateTime.UtcNow - at >= every)).ToList();
-                foreach (var gone in last.Keys.Where(k => due.All(p => p.Pid != k) && !Procs.IsRoblox(k)).ToList()) last.Remove(gone);
+                var list = Manager.List().Where(p => p.HasWindow && !p.Headless).ToList();
+                List<Proc> due;
+                lock (last) {
+                    // a Roblox seen for the first time starts its countdown now (its timer shows on its tile)
+                    foreach (var p in list) if (!last.ContainsKey(p.Pid)) last[p.Pid] = DateTime.UtcNow;
+                    foreach (var gone in last.Keys.Where(k => list.All(p => p.Pid != k)).ToList()) { last.Remove(gone); lastHow.Remove(gone); }
+                    due = list.Where(p => DateTime.UtcNow - last[p.Pid] >= every).ToList();
+                }
                 if (due.Count == 0) continue;
                 // not in the middle of the person typing or clicking: wait (up to a minute) for a pause
                 for (int i = 0; i < 12 && IdleSeconds() < 2; i++) Thread.Sleep(5000);
                 int done = 0;
-                foreach (var p in due) {
-                    last[p.Pid] = DateTime.UtcNow;
-                    if (s.AntiAfkBackground ? Nudge(p.Pid, s.AntiAfkAction) : Poke(p.Pid, s.AntiAfkAction)) done++;
-                    Thread.Sleep(250);
-                }
+                lock (busy) foreach (var p in due) { Run(p.Pid, s); done++; Thread.Sleep(250); }
                 LastRun = DateTime.UtcNow; LastNote = $"{done} Roblox{(done == 1 ? "" : "es")} kept active at {DateTime.Now:HH:mm}";
             } catch { }
         }

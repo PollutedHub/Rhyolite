@@ -100,6 +100,11 @@ public static class RobloxWeb {
             using var r = await Http.SendAsync(req);
             if (r.IsSuccessStatusCode) return await r.Content.ReadAsByteArrayAsync();
         } catch { }
+        // still turned away (some networks / the host's bot protection): through an image relay, as a plain PNG
+        if (!u.Contains("rbxcdn.com")) try {
+            var relay = "https://images.weserv.nl/?output=png&w=128&url=" + Uri.EscapeDataString(u.Replace("https://", ""));
+            return await Http.GetByteArrayAsync(relay);
+        } catch { }
         images.TryRemove(u, out Task<byte[]?>? _); return null;
     });
     public static Task<byte[]?> Avatar(long user) => images.GetOrAdd("avatar:" + user, async _ => {

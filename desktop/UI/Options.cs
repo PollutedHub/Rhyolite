@@ -353,6 +353,18 @@ public static class Options {
     /* ---------- app settings ---------- */
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
+        m.Children.Add(H("Anti-AFK"));
+        {
+            var afk = AccountSettings.Get();
+            var more = new StackPanel { Spacing = 6, IsVisible = afk.AntiAfk };
+            m.Children.Add(SwitchRow("Anti-AFK", "Stops Roblox kicking accounts for being idle (after 20 minutes): every few minutes each Roblox gets a quick jump or camera turn. It comes to the front for a split second, then whatever you were using goes back. No bridge needed. A Roblox you're playing in is left alone.",
+                afk.AntiAfk, v => { afk.AntiAfk = v; AccountSettings.Save(); more.IsVisible = v; W.Toast(v ? $"Anti-AFK on: every {afk.AntiAfkMinutes} minutes" : "Anti-AFK off"); }));
+            var every = new NumericUpDown { Minimum = 1, Maximum = 19, Value = afk.AntiAfkMinutes, Increment = 1, FormatString = "0", Width = 130, Height = 32 };
+            every.ValueChanged += (_, _) => { afk.AntiAfkMinutes = (int)(every.Value ?? 15); AccountSettings.Save(); };
+            more.Children.Add(U.Row(10, U.T("Every (minutes)", 13).Star(), every));
+            more.Children.Add(Launched.Seg(new List<(string, string, string)> { ("jump", "Jump", "Space"), ("turn", "Camera turn", "Left arrow"), ("both", "Both", "Jump and a camera turn") }, afk.AntiAfkAction, v => { afk.AntiAfkAction = v; AccountSettings.Save(); }));
+            m.Children.Add(more);
+        }
         m.Children.Add(H("Power"));
         var screenRow = SwitchRow("Keep the screen on too", "The screen doesn't turn off or lock by itself either", KeepAwake.Screen, v => { KeepAwake.Screen = v; W.Toast(v ? "The screen stays on" : "The screen can turn off (the computer still stays awake)"); });
         screenRow.IsVisible = KeepAwake.On;

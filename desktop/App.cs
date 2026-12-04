@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.70";
+    public const string Version = "2.0.71";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -83,6 +83,7 @@ public class App : Application {
                 Core.Update.Start();
                 Core.AccountServices.Start();
                 Core.KeepAwake.Start();
+                Core.AntiAfk.Start();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked") || Environment.GetCommandLineArgs().Contains("--after-update"));
                 Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
                 d.MainWindow = new MainWindow();

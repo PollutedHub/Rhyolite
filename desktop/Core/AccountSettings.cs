@@ -9,6 +9,9 @@ public sealed class AccountSettings {
     public bool Recover { get; set; }                  // relaunch a Roblox that crashed or stopped responding
     public int RecoverAfter { get; set; } = 60;        // seconds not responding before it is closed and relaunched
     public bool UnlockSize { get; set; }               // set launched Roblox windows to any size
+    public bool AntiAfk { get; set; }                  // a moment of input to each Roblox every few minutes (no AFK kick)
+    public int AntiAfkMinutes { get; set; } = 15;
+    public string AntiAfkAction { get; set; } = "jump"; // jump, turn (camera), both
     public int WinW { get; set; } = 800;
     public int WinH { get; set; } = 600;
     public bool AutoRefresh { get; set; }              // refresh saved cookies now and then

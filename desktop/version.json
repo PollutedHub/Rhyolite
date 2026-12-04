@@ -3,8 +3,8 @@
   "notes": "Rhyolite stays quick when the docked Robloxes are slow (low FPS caps, busy): they no longer share the app's input",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6cd3a99575a6-RhyoliteLoader.exe", "sha256": "6cd3a99575a6118a6627ef8a130626d0050a54cd95eb6e3534affbc73141e030", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9863c9c43b93-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9863c9c43b93598f89dd2a1c15a0c70bd1cc97a887040862a64508a7107f98c7", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9068da51ca25-RhyoliteLoader-macOS-Intel.zip", "sha256": "9068da51ca259c961c2e6acaf03083f8ae1bbf5b610f5606074130214c7c05c0", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4e7da1895ebea946b8bd43151ad92d08079dc28c/desktop/dist/u-6cd3a99575a6-RhyoliteLoader.exe", "sha256": "6cd3a99575a6118a6627ef8a130626d0050a54cd95eb6e3534affbc73141e030", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4e7da1895ebea946b8bd43151ad92d08079dc28c/desktop/dist/u-9863c9c43b93-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9863c9c43b93598f89dd2a1c15a0c70bd1cc97a887040862a64508a7107f98c7", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4e7da1895ebea946b8bd43151ad92d08079dc28c/desktop/dist/u-9068da51ca25-RhyoliteLoader-macOS-Intel.zip", "sha256": "9068da51ca259c961c2e6acaf03083f8ae1bbf5b610f5606074130214c7c05c0", "kind": "zip" }
   }
 }

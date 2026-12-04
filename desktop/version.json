@@ -1,10 +1,10 @@
 {
-  "version": "2.0.69",
-  "notes": "Updates now show an updating screen (with % and time left) and the Robloxes stay docked through it. Fixed Roblox windows not being placed when the app is maximised, the game still showing at Roblox's main menu, and the Launched cards flickering",
+  "version": "2.0.70",
+  "notes": "A loading screen while Rhyolite opens",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b40c26595f1068caa186bdb8ef81d2e9ecbfce31/desktop/dist/u-a0d967a5f97e-RhyoliteLoader.exe", "sha256": "a0d967a5f97e8627b24b0595a4f1fbfbb39d560aaea7d1581b31d0428ce7c1d5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b40c26595f1068caa186bdb8ef81d2e9ecbfce31/desktop/dist/u-201ce502be08-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "201ce502be08a4daeb874c76a9e92a72af42b3008546666c893bb327e1e97c44", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b40c26595f1068caa186bdb8ef81d2e9ecbfce31/desktop/dist/u-09504c50e495-RhyoliteLoader-macOS-Intel.zip", "sha256": "09504c50e4959da38b4140bc04e9f37e8033b4adb6054f336239f8f36d83579f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-565043480835-RhyoliteLoader.exe", "sha256": "565043480835b070f7ff3926fad49a65a409a2efa78a3599ead504c440310516", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b36e20db407a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b36e20db407a62289c2a40d24057d9c758947f0f6da1a2136ed036987b1165f3", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-af3526972164-RhyoliteLoader-macOS-Intel.zip", "sha256": "af35269721645df36cac5e0437340286c1ebb85a13258e83bcdbf5d98ab3d554", "kind": "zip" }
   }
 }

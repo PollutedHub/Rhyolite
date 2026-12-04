@@ -43,12 +43,27 @@ public static class AntiAfk {
                 int done = 0;
                 foreach (var p in due) {
                     last[p.Pid] = DateTime.UtcNow;
-                    if (Poke(p.Pid, s.AntiAfkAction)) done++;
+                    if (s.AntiAfkBackground ? Nudge(p.Pid, s.AntiAfkAction) : Poke(p.Pid, s.AntiAfkAction)) done++;
                     Thread.Sleep(250);
                 }
                 LastRun = DateTime.UtcNow; LastNote = $"{done} Roblox{(done == 1 ? "" : "es")} kept active at {DateTime.Now:HH:mm}";
             } catch { }
         }
+    }
+
+    /// the same without bringing it up: the key and a small mouse move go to its window as messages (what the phone
+    /// uses for a Roblox behind other windows), so nothing on the screen changes
+    static bool Nudge(uint pid, string action) {
+        if (!OperatingSystem.IsWindows()) return Poke(pid, action);
+        var h = Win32.RobloxWindow(pid); if (h == IntPtr.Zero) return false;
+        var top = GetAncestor(h, 2);
+        if (Win32.GetForegroundWindow() == top && IdleSeconds() < 60) return true; // being played
+        string In(string ev, double x = .5, double y = .5, string k = "") => ScreenMirror.Input(pid, ev, x, y, 0, k);
+        In("move", .5, .5); Thread.Sleep(40); In("move", .52, .5); Thread.Sleep(40); In("move", .5, .5);
+        foreach (var k in action == "both" ? new[] { "Space", "Left" } : new[] { action == "turn" ? "Left" : "Space" }) {
+            In("keydown", k: k); Thread.Sleep(120); In("keyup", k: k); Thread.Sleep(150);
+        }
+        return true;
     }
 
     /// one moment of input to this Roblox; false if it couldn't

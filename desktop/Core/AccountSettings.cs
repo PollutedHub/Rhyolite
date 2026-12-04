@@ -12,6 +12,7 @@ public sealed class AccountSettings {
     public bool AntiAfk { get; set; }                  // a moment of input to each Roblox every few minutes (no AFK kick)
     public int AntiAfkMinutes { get; set; } = 15;
     public string AntiAfkAction { get; set; } = "jump"; // jump, turn (camera), both
+    public bool AntiAfkBackground { get; set; } = true;  // sent to the window where it is, without bringing it up
     public int WinW { get; set; } = 800;
     public int WinH { get; set; } = 600;
     public bool AutoRefresh { get; set; }              // refresh saved cookies now and then

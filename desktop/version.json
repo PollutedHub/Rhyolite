@@ -1,10 +1,10 @@
 {
-  "version": "2.0.75",
-  "notes": "Anti-AFK works again (brings each Roblox up for a split second by default) and shows a countdown on each Roblox in Instances; click it to do it now. Executor logos load through a relay when needed",
+  "version": "2.0.76",
+  "notes": "Spotify ads are caught more often, restarting Spotify no longer leaves extra Spotifys or dead tray icons, and the music player has a spinning record of the cover behind it",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5a1d1451f67b66f6cfb53c09f83171068f5fc0c9/desktop/dist/u-996964c77003-RhyoliteLoader.exe", "sha256": "996964c7700327fc22b36a25d44fb8a9ee7d2032c049de8cbb18f8ab84ca767d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5a1d1451f67b66f6cfb53c09f83171068f5fc0c9/desktop/dist/u-c04282cf027a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c04282cf027a455c9a107a3854626243f7d6d9170096139b75b8782bcc08c9ed", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5a1d1451f67b66f6cfb53c09f83171068f5fc0c9/desktop/dist/u-eeefa61a2f43-RhyoliteLoader-macOS-Intel.zip", "sha256": "eeefa61a2f43a6067074b4e69216cc72962b8efb8b3a14aee9174f7d07df8c1e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-563d27accb4f-RhyoliteLoader.exe", "sha256": "563d27accb4f96f61cb920b4e51ff9665cdd44203caa7cacb61bd89050f48b82", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e5e710ddbb26-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e5e710ddbb260ff9a8ff2825c63ab6067cec698202423fd001284993a6a2804a", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e73aefc89986-RhyoliteLoader-macOS-Intel.zip", "sha256": "e73aefc899862ffa5fedf1e601456954504efef83b106e686e230d7b2025c4fc", "kind": "zip" }
   }
 }

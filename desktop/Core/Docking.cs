@@ -12,6 +12,20 @@ public static class Docking {
     [DllImport("user32")] static extern IntPtr SetWindowLongPtrW(IntPtr h, int i, IntPtr v);
     [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
     [DllImport("user32")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32")] static extern bool AttachThreadInput(uint attach, uint to, bool on);
+
+    /// Making the app's window a Roblox window's owner joins their input queues (Windows does that for windows of
+    /// different programs tied together): then a slow Roblox (15 FPS, busy) held up every click, key and repaint of
+    /// the app too. They're un-joined straight after, so the app stays quick whatever the Robloxes are doing.
+    static void Unjoin(IntPtr roblox) {
+        try {
+            uint rt = GetWindowThreadProcessId(roblox, out _), at = GetWindowThreadProcessId(AppWindow, out _);
+            if (rt == 0 || at == 0 || rt == at) return;
+            AttachThreadInput(rt, at, false); AttachThreadInput(at, rt, false);
+        } catch { }
+    }
     [DllImport("user32")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
@@ -47,6 +61,7 @@ public static class Docking {
         [JsonIgnore] public string Region = "";
         [JsonIgnore] public (int x, int y)? Offset; // where it sits in the app (client pixels), while shown
         [JsonIgnore] public DateTime Placed;          // when it was last told where to go
+        [JsonIgnore] public DateTime Unjoined;        // when its input queue was last un-joined from the app's
     }
 
     /// what the Instances page wants: each tile in the app window's client pixels
@@ -123,6 +138,7 @@ public static class Docking {
         SetWindowLongPtrW(h, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
         // owned by the app's window: always just above it, and under any other app's window that's in front of it
         SetWindowLongPtrW(h, GwlpOwner, AppWindow);
+        Unjoin(h);
         ShowWindow(h, 4); // SW_SHOWNOACTIVATE
         SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged);
         return d;
@@ -204,8 +220,10 @@ public static class Docking {
             }
             var hw = (IntPtr)d.Hwnd; hwnds.Add(hw);
             // a docked Roblox that got minimised (Win+D, minimise all, its own button) can't be placed: back up, without focus
-            if (!parked && !s.Hide && IsIconic(hw)) { ShowWindow(hw, 4); lock (mu) d.Last = (int.MinValue, 0, 0, 0); }
-            if (GetWindowLongPtrW(hw, GwlpOwner) != app) SetWindowLongPtrW(hw, GwlpOwner, app); // (kept docked over a restart)
+            // (asynchronous: the app's dock never waits on a busy Roblox)
+            if (!parked && !s.Hide && IsIconic(hw)) { ShowWindowAsync(hw, 4); lock (mu) d.Last = (int.MinValue, 0, 0, 0); }
+            if (GetWindowLongPtrW(hw, GwlpOwner) != app) { SetWindowLongPtrW(hw, GwlpOwner, app); Unjoin(hw); } // (kept docked over a restart)
+            else if ((DateTime.UtcNow - d.Unjoined).TotalSeconds > 5) { d.Unjoined = DateTime.UtcNow; Unjoin(hw); } // (and kept un-joined)
             (int x, int y, int w, int h) r;
             if (parked || s.Hide) { int w = d.Last.w > 0 ? d.Last.w : 640, h = d.Last.h > 0 ? d.Last.h : 360; r = (-32000, -32000, w, h); }
             else r = (o.X + s.X, o.Y + s.Y, s.W, s.H);
@@ -218,7 +236,7 @@ public static class Docking {
                 else if ((DateTime.UtcNow - d.Placed).TotalMilliseconds > 400 && GetWindowRect(hw, out var now)
                          && (Math.Abs(now.L - r.x) > 1 || Math.Abs(now.T - r.y) > 1 || Math.Abs(now.R - now.L - r.w) > 1 || Math.Abs(now.B - now.T - r.h) > 1)) {
                     d.Placed = DateTime.UtcNow;
-                    if (!IsWindowVisible(hw)) ShowWindow(hw, 4);
+                    if (!IsWindowVisible(hw)) ShowWindowAsync(hw, 4);
                     SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async);
                 }
             }

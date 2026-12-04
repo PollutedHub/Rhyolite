@@ -299,6 +299,13 @@ public static class Media {
                 if (key != artKey && thumb != IntPtr.Zero) { cover = ReadStream(Await(Get(thumb, 6))); artKey = key; art = cover; }
                 Release(thumb);
                 if (title == "" && artist == "") return null;
+                // a video or a recording open in Windows' own players (Media Player, Photos, Films & TV, Clipchamp), or any
+                // file name with no artist: not music, so not shown in the player
+                bool winPlayer = aumid.Contains("Zune", StringComparison.OrdinalIgnoreCase) || aumid.Contains("Photos", StringComparison.OrdinalIgnoreCase)
+                    || aumid.Contains("Clipchamp", StringComparison.OrdinalIgnoreCase) || aumid.StartsWith("Microsoft.Media", StringComparison.OrdinalIgnoreCase);
+                bool fileName = System.Text.RegularExpressions.Regex.IsMatch(title, @"\.(mp4|mkv|mov|avi|webm|wmv|m4v|gif)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    || title.Contains("RhyoliteLoader", StringComparison.OrdinalIgnoreCase);
+                if (artist == "" && (winPlayer || fileName)) return null;
                 // GetTimelineProperties (slot 8): StartTime/EndTime/Position on it are slots 6/7/10, each 100ns ticks
                 double pos = -1, dur = -1;
                 var tl = Get(s, 8);

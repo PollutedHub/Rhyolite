@@ -254,7 +254,8 @@ public static class Instances {
         bool over = Settings.IsOpen || Games.Busy;
         // Keep Docked off: something over the page (Settings, Games) counts as leaving it: back on the desktop until it closes
         if (over && !KeepDocked) { Docking.Set(new Docking.Layout(false, false, false, new(), new())); return; }
-        bool parked = over || W.WindowState == WindowState.Minimized;
+        // the updating screen is over everything: the Roblox windows step out of sight (still docked) meanwhile
+        bool parked = over || W.WindowState == WindowState.Minimized || UpdateScreen.Showing;
         var view = scroll.TranslatePoint(new Point(0, 0), W) is { } vp ? new Rect(vp, scroll.Bounds.Size) : default;
         var slots = new List<Docking.Slot>();
         foreach (var (pid, t) in tiles) {

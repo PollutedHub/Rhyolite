@@ -12,6 +12,7 @@ namespace Rhyolite.UI;
 public static class UpdateScreen {
     static Border? root; static Border? fill; static TextBlock? pct, left, title, step;
     static DateTime started; static string forVersion = "";
+    public static bool Showing => root != null;
 
     public static void Init() => Update.Changed += m => Avalonia.Threading.Dispatcher.UIThread.Post(() => Show(m));
 

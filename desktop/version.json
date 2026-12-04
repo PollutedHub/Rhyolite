@@ -3,8 +3,8 @@
   "notes": "Docked Robloxes no longer cover the updating screen. The music player ignores videos and recordings open in Windows' own players",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-70f5e800c2e7-RhyoliteLoader.exe", "sha256": "70f5e800c2e772e032380c55c5d8f1dc40623d84d7a1447d3951dd7b30689ea0", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5d5dbfbaef12-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5d5dbfbaef1235faca7e3eb4d4a99f62e28d3839c760332027cdbaf4e1760e4b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7ba92dd357ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "7ba92dd357ab9aa37d8eb0cd78077d2ee48a0dc09711f1e510981c4717f35d93", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ebe840202cee15ecf6f013a26bec581f3c1733e4/desktop/dist/u-70f5e800c2e7-RhyoliteLoader.exe", "sha256": "70f5e800c2e772e032380c55c5d8f1dc40623d84d7a1447d3951dd7b30689ea0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ebe840202cee15ecf6f013a26bec581f3c1733e4/desktop/dist/u-5d5dbfbaef12-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5d5dbfbaef1235faca7e3eb4d4a99f62e28d3839c760332027cdbaf4e1760e4b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ebe840202cee15ecf6f013a26bec581f3c1733e4/desktop/dist/u-7ba92dd357ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "7ba92dd357ab9aa37d8eb0cd78077d2ee48a0dc09711f1e510981c4717f35d93", "kind": "zip" }
   }
 }

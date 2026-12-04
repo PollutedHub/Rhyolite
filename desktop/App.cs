@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.68";
+    public const string Version = "2.0.69";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -68,11 +68,13 @@ public class App : Application {
                 Core.Update.Start();
                 Core.AccountServices.Start();
                 Core.KeepAwake.Start();
-                Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked"));
+                Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked") || Environment.GetCommandLineArgs().Contains("--after-update"));
                 Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
                 d.MainWindow = new MainWindow();
                 d.Exit += (_, _) => { MultiRoblox.BeforeExit(); Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
+                // after an update with Robloxes docked: straight back to Instances, so they go back in place
+                if (Docking.DockedPids.Count > 0 && d.MainWindow is UI.MainWindow mw0) d.MainWindow.Opened += (_, _) => { mw0.S.View = "robloxes"; mw0.RenderAll(); };
                 // docked Roblox windows move with the app in the same moment
                 if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(d.MainWindow, (IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp, ref bool handled) => { if (msg is 0x0216 or 0x0047 or 0x0231 or 0x0232) Docking.OnAppMessage(hwnd, msg, lp); return IntPtr.Zero; });
                 Core.Update.Restart += () => Dispatcher.UIThread.Post(() => d.Shutdown());

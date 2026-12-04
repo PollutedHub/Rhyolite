@@ -65,7 +65,7 @@ public static class Launched {
 
     // what decides whether a card is rebuilt (uptime / RAM / CPU and Auto's numbers update in place)
     static string Sig(Proc p) {
-        var c = p.Copy(); c.Started = 0; c.Ram = 0; c.Cpu = 0; c.AutoNote = ""; c.AutoCores = 0; c.AutoFps = 0; c.AutoWhy = ""; c.AutoLean = false; c.Fps = 0; c.Focused = false;
+        var c = p.Copy(); c.Started = 0; c.Ram = 0; c.Cpu = 0; c.AutoNote = ""; c.AutoCores = 0; c.AutoFps = 0; c.AutoWhy = ""; c.AutoLean = false; c.Fps = 0; c.Focused = false; c.Gpu = 0; // (GPU changes every second: it made the card rebuild, a flicker)
         return System.Text.Json.JsonSerializer.Serialize(c);
     }
 

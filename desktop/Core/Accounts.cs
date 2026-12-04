@@ -15,7 +15,8 @@ public static class Accounts {
     static readonly Dictionary<uint, (long place, DateTime at, long read)> pidPlaces = new();
     static readonly Dictionary<uint, DateTime> pidChecked = new();
     static readonly Regex UserIdRe = new(@"(?i)(?:""userId""\s*:\s*|userid[:= ]+)(\d{3,})");
-    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})");
+    /// joining a game (its place id), or leaving one: back at Roblox's main menu (no game), disconnected or kicked
+    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason)");
     static readonly Regex Stamp = new(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z");
 
     public static void Forget(uint pid) { lock (mu) { pidUsers.Remove(pid); pidChecked.Remove(pid); pidLogs.Remove(pid); pidPlaces.Remove(pid); } }
@@ -109,8 +110,9 @@ public static class Accounts {
     /// the place this Roblox is in now: the last one its log says it joined (so teleports count)
     public static long PlaceFor(uint pid) {
         if (Procs.Fake) return FakeProcs.PlaceOf(pid);
-        string path; long place = 0, read = 0;
+        string path; long place = 0, read = 0; bool left = false;
         lock (mu) {
+            left = pidLeft.GetValueOrDefault(pid);
             path = pidLogs.GetValueOrDefault(pid, "");
             if (path == "") return 0;
             if (pidPlaces.TryGetValue(pid, out var c)) {
@@ -128,15 +130,19 @@ public static class Accounts {
                 f.Seek(from, SeekOrigin.Begin);
                 int n = f.Read(buf, 0, buf.Length); if (n <= 0) break;
                 var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
-                if (all.Count > 0 && long.TryParse(all[^1].Groups[1].Value, out var pl)) place = pl;
+                // the last thing that happened: joined (that game) or left (main menu: no game)
+                if (all.Count > 0) { left = all[^1].Groups[2].Success; place = left ? 0 : long.TryParse(all[^1].Groups[1].Value, out var pl) ? pl : place; }
                 read = from + n;
                 if (read >= f.Length) break;
                 from = read - 512;
             }
         } catch { }
-        lock (mu) pidPlaces[pid] = (place, DateTime.UtcNow, read);
+        lock (mu) { pidPlaces[pid] = (place, DateTime.UtcNow, read); pidLeft[pid] = left; }
         return place;
     }
+    /// its log says it left its game (it's at Roblox's main menu)
+    static readonly Dictionary<uint, bool> pidLeft = new();
+    public static bool LeftGame(uint pid) { lock (mu) return pidLeft.GetValueOrDefault(pid); }
 
     /// Robloxes still without an account: the bridges on this PC say which accounts are in game.
     /// One left over for one Roblox (or one in the same game as it) must be that one.

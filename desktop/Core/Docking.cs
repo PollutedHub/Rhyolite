@@ -102,8 +102,7 @@ public static class Docking {
                 foreach (var (k, d) in saved) {
                     docked[uint.Parse(k)] = d;
                     int w = d.Rect.Rt - d.Rect.L, h = d.Rect.B - d.Rect.T; if (w <= 0) (w, h) = (640, 360);
-                    d.Last = (-32000, -32000, w, h);
-                    SetWindowPos((IntPtr)d.Hwnd, IntPtr.Zero, -32000, -32000, w, h, NoZOrder | NoActivate);
+                    d.Last = (int.MinValue, 0, 0, 0); // placed again as soon as the Instances page reports (they stay where they are until then)
                 }
                 Save();
             }
@@ -141,7 +140,18 @@ public static class Docking {
         ShowWindow(h, 4);
         if (d.WasMax) ShowWindow(h, 3);
     }
+    /// the app is closing to update: the Roblox windows stay as they are (no longer tied to the app's window, which
+    /// is about to close) and the new version takes them back as it opens
+    public static void HoldForUpdate() {
+        if (!OperatingSystem.IsWindows()) return;
+        lock (mu) {
+            foreach (var d in docked.Values) try { SetWindowLongPtrW((IntPtr)d.Hwnd, GwlpOwner, IntPtr.Zero); } catch { }
+            Save(); held = true;
+        }
+    }
+    static bool held;
     public static void UndockAll() {
+        if (held) return; // (closing for an update: see HoldForUpdate)
         if (!OperatingSystem.IsWindows()) return;
         Dictionary<uint, Docked> list;
         lock (mu) { list = new(docked); docked.Clear(); Save(); }
@@ -155,7 +165,9 @@ public static class Docking {
         var o = new Pt(); ClientToScreen(app, ref o);
         // while the window is being dragged, its own messages place the Roblox windows; using the same
         // position here stops the two from fighting (the windows jumping back and forth)
-        lock (mu) if (moving) o = movingAt;
+        // (only while it's really being dragged: a drag whose end Windows never reported, e.g. snapped to full
+        // screen, left every Roblox placed where the window used to be, until the app was un-maximised)
+        lock (mu) if (moving && (DateTime.UtcNow - movingSeen).TotalMilliseconds < 400) o = movingAt;
         var want = l.Slots.ToDictionary(s => s.Pid);
         if (l.Hold) lock (mu) foreach (var pid in docked.Keys) want[pid] = new Slot(pid, 0, 0, 0, 0, Hide: true);
         var gone = new List<Docked>();
@@ -191,6 +203,8 @@ public static class Docking {
                 continue;
             }
             var hw = (IntPtr)d.Hwnd; hwnds.Add(hw);
+            // a docked Roblox that got minimised (Win+D, minimise all, its own button) can't be placed: back up, without focus
+            if (!parked && !s.Hide && IsIconic(hw)) { ShowWindow(hw, 4); lock (mu) d.Last = (int.MinValue, 0, 0, 0); }
             if (GetWindowLongPtrW(hw, GwlpOwner) != app) SetWindowLongPtrW(hw, GwlpOwner, app); // (kept docked over a restart)
             (int x, int y, int w, int h) r;
             if (parked || s.Hide) { int w = d.Last.w > 0 ? d.Last.w : 640, h = d.Last.h > 0 ? d.Last.h : 360; r = (-32000, -32000, w, h); }
@@ -234,9 +248,9 @@ public static class Docking {
 
     /// the app's window is moving: its Roblox windows go with it in the same moment (called from the
     /// window's own messages, with where its client area is about to be)
-    static bool moving; static Pt movingAt;
+    static bool moving; static Pt movingAt; static DateTime movingSeen;
     public static void Follow(int clientX, int clientY) {
-        lock (mu) movingAt = new Pt { X = clientX, Y = clientY };
+        lock (mu) { movingAt = new Pt { X = clientX, Y = clientY }; movingSeen = DateTime.UtcNow; }
         lock (mu) foreach (var d in docked.Values) {
             if (d.Offset is not { } o) continue;
             int x = clientX + o.x, y = clientY + o.y;
@@ -252,7 +266,7 @@ public static class Docking {
             GetWindowRect(hwnd, out var wr); var o = new Pt(); ClientToScreen(hwnd, ref o);
             Follow(nr.L + (o.X - wr.L), nr.T + (o.Y - wr.T));
         } else if (msg == 0x0047) { var o = new Pt(); ClientToScreen(hwnd, ref o); Follow(o.X, o.Y); }
-        else if (msg == 0x0231) { var o = new Pt(); ClientToScreen(hwnd, ref o); lock (mu) { moving = true; movingAt = o; } } // started dragging / resizing
+        else if (msg == 0x0231) { var o = new Pt(); ClientToScreen(hwnd, ref o); lock (mu) { moving = true; movingAt = o; movingSeen = DateTime.UtcNow; } } // started dragging / resizing
         else if (msg == 0x0232) { lock (mu) moving = false; wake.Set(); }
     }
 }

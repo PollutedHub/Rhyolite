@@ -67,7 +67,7 @@ public static class Manager {
                 var d = devs.FirstOrDefault(x => !x.Remote && x.UserId == p.UserId);
                 if (d != null) {
                     p.Fps = DateTime.UtcNow - d.FpsAt < TimeSpan.FromSeconds(5) ? d.Fps : 0;
-                    if (p.PlaceId == 0 && d.Place != 0) p.PlaceId = d.Place; // its log didn't say: the game the bridge is in
+                    if (p.PlaceId == 0 && d.Place != 0 && !Accounts.LeftGame(p.Pid)) p.PlaceId = d.Place; // its log didn't say: the game the bridge is in
                     if (p.Name == "") p.Name = d.Player;
                     if (p.Display == "") p.Display = d.Display;
                 }

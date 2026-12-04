@@ -22,6 +22,7 @@ public static class Notifications {
         Badge.Bg("Acc");
         DrawUpdate = DrawUpdateRow;
         Core.Update.Changed += m => Avalonia.Threading.Dispatcher.UIThread.Post(() => OnUpdate(m));
+        UpdateScreen.Init();
         if (Core.Update.Last is { } last) Update = last;
         Refresh();
     }

@@ -1,10 +1,10 @@
 {
-  "version": "2.0.72",
-  "notes": "Anti-AFK can now work without bringing Roblox to the front",
+  "version": "2.0.73",
+  "notes": "Docked Robloxes no longer cover the updating screen. The music player ignores videos and recordings open in Windows' own players",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/559f44907e92b7e843b51879a168009f24a24cf6/desktop/dist/u-4377a4ea8eb4-RhyoliteLoader.exe", "sha256": "4377a4ea8eb481f42896039c46023a55e9faaa2f17be339a8dfed2107b2a9ff7", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/559f44907e92b7e843b51879a168009f24a24cf6/desktop/dist/u-bfada561d49c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bfada561d49cf75579deeb3cf2f1fffb3ff5f522268590f629d8aa0d75f6b282", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/559f44907e92b7e843b51879a168009f24a24cf6/desktop/dist/u-a2cd20404e93-RhyoliteLoader-macOS-Intel.zip", "sha256": "a2cd20404e932a47a0f42ced6d7be2ca94197934347016f52053ad7cf1f3e48d", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-70f5e800c2e7-RhyoliteLoader.exe", "sha256": "70f5e800c2e772e032380c55c5d8f1dc40623d84d7a1447d3951dd7b30689ea0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5d5dbfbaef12-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5d5dbfbaef1235faca7e3eb4d4a99f62e28d3839c760332027cdbaf4e1760e4b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7ba92dd357ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "7ba92dd357ab9aa37d8eb0cd78077d2ee48a0dc09711f1e510981c4717f35d93", "kind": "zip" }
   }
 }

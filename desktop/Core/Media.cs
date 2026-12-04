@@ -37,8 +37,16 @@ public static class Media {
         try {
             if (OperatingSystem.IsWindows()) {
                 string? exe = null;
-                foreach (var p in Process.GetProcessesByName("Spotify")) { try { exe ??= p.MainModule?.FileName; p.Kill(); } catch { } p.Dispose(); }
-                await Task.Delay(800);
+                // every Spotify process (it runs several), until none is left: a leftover made a second Spotify each time
+                for (int round = 0; round < 10; round++) {
+                    var ps = Process.GetProcessesByName("Spotify");
+                    if (ps.Length == 0) break;
+                    foreach (var p in ps) { try { exe ??= p.MainModule?.FileName; p.Kill(true); } catch { } p.Dispose(); }
+                    await Task.Delay(400);
+                }
+                Tray.Clean(); // (the killed Spotify's icon would stay in the tray until the mouse went over it)
+                await Task.Delay(500);
+                if (Process.GetProcessesByName("Spotify") is { Length: > 0 } still) { foreach (var p in still) p.Dispose(); goto play; } // it came back by itself
                 // the Microsoft Store version can't be started from its file: its link opens it instead
                 var psi = exe != null && !exe.Contains("WindowsApps") ? new ProcessStartInfo(exe) { UseShellExecute = false, ArgumentList = { "--minimized" } } : new ProcessStartInfo("spotify:") { UseShellExecute = true };
                 Process.Start(psi)?.Dispose();
@@ -50,6 +58,7 @@ public static class Media {
                 Run("pkill", "-x", "spotify"); await Task.Delay(800);
                 Process.Start(new ProcessStartInfo("spotify") { UseShellExecute = false })?.Dispose();
             }
+            play:
             // wait for it to be back, then play
             for (int i = 0; i < 40; i++) {
                 await Task.Delay(500);
@@ -276,6 +285,20 @@ public static class Media {
             return manager;
         }
         static IntPtr Session() => Get(Manager(), 6); // GetCurrentSession (null when nothing plays)
+        /// Spotify's window is titled "Artist - Song" while music plays, and "Spotify" / "Advertisement" during an ad
+        /// (it has to say so for two looks in a row, a few seconds apart: between songs it can be "Spotify" for a moment)
+        static DateTime adSince;
+        static bool SpotifyWindowSaysAd() {
+            bool now = false;
+            try {
+                foreach (var p in Process.GetProcessesByName("Spotify")) {
+                    using (p) { var t = p.MainWindowTitle; if (t != "") { now = !t.Contains(" - "); break; } }
+                }
+            } catch { }
+            if (!now) { adSince = default; return false; }
+            if (adSince == default) adSince = DateTime.UtcNow;
+            return (DateTime.UtcNow - adSince).TotalSeconds >= 2.5;
+        }
 
         public static Now? Get() {
             RoInitialize(1);
@@ -283,8 +306,8 @@ public static class Media {
             try {
                 var aumid = Str(s, 6);
                 var props = Await(Get(s, 7));
-                string title = "", artist = ""; IntPtr thumb = IntPtr.Zero;
-                if (props != IntPtr.Zero) { title = Str(props, 6); artist = Str(props, 9); thumb = Get(props, 15); Release(props); }
+                string title = "", artist = "", album = ""; IntPtr thumb = IntPtr.Zero;
+                if (props != IntPtr.Zero) { title = Str(props, 6); artist = Str(props, 9); album = Str(props, 10); thumb = Get(props, 15); Release(props); }
                 bool playing = false; int shuf = -1, rep = -1;
                 var pb = Get(s, 9);
                 if (pb != IntPtr.Zero) {
@@ -320,7 +343,10 @@ public static class Media {
                     Release(tl);
                 }
                 var appName = AppName(aumid);
-                bool ad = appName == "Spotify" && (title == "Advertisement" || title.StartsWith("Spotify") && artist == "" || artist == "" && dur > 0 && dur <= 35 && title != "");
+                // Spotify ads: "Advertisement", no artist, no album on a short track (sponsored ones have an advertiser
+                // as the artist but no album), or Spotify's window not showing "Artist - Song" while it plays
+                bool ad = appName == "Spotify" && (title == "Advertisement" || title.StartsWith("Spotify") && artist == "" || artist == "" && dur > 0 && dur <= 35 && title != ""
+                    || album == "" && dur > 0 && dur <= 65 || playing && SpotifyWindowSaysAd());
                 return new Now(appName, title, artist, playing, Mute.AppVolume(aumid), key, cover, pos, dur, shuf, rep, ad);
             } finally { Release(s); }
         }

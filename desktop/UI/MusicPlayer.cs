@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -25,6 +26,15 @@ public static class MusicPlayer {
     // the blurred cover behind everything: a Border (a Brush never affects a Border's own layout size the
     // way an Image control sizing itself to the bitmap would — that blew the card up to the cover's pixels)
     static readonly Border bg = new() { Opacity = .25, IsHitTestVisible = false };
+    // the song's cover as a record, spinning behind the player while it plays (like Spotify's own spinning disc)
+    const double DiscSize = 190;
+    static readonly RotateTransform spin = new();
+    static readonly Image discArt = new() { Width = DiscSize, Height = DiscSize, Stretch = Stretch.UniformToFill };
+    static readonly Panel disc = new() {
+        Width = DiscSize, Height = DiscSize, IsHitTestVisible = false, Opacity = .42,
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, -70, 0),
+        RenderTransform = spin, RenderTransformOrigin = RelativePoint.Center,
+    };
     public static readonly Border Box = U.Box(null, "Main", "Out", 12, 10);
     static string shownArt = ""; static bool dragging, dragPos, playing; static DateTime holdVolume, holdPos;
     static double duration = -1, lastKnownPos; static DateTime lastKnownAt;
@@ -60,7 +70,20 @@ public static class MusicPlayer {
         var timeRow = U.Row(6, elapsed.Star(), remaining); // (time left on the right)
         posRow = U.V(2, pos, timeRow);
         var fg = U.V(0, top, controls, posRow, volRow);
-        Box.Child = new Panel { Children = { bg, fg } };
+        // the record: the cover in a circle with a dark rim and a hole in the middle; only its grooves move with the turn
+        discArt.Clip = new EllipseGeometry(new Rect(0, 0, DiscSize, DiscSize));
+        disc.Children.Add(new Ellipse { Width = DiscSize, Height = DiscSize, Fill = new SolidColorBrush(Color.Parse("#111111")) });
+        disc.Children.Add(new Border { Width = DiscSize - 22, Height = DiscSize - 22, CornerRadius = new CornerRadius(DiscSize), ClipToBounds = true, Child = discArt, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        discArt.Width = discArt.Height = DiscSize - 22; discArt.Clip = null;
+        disc.Children.Add(new Ellipse { Width = DiscSize, Height = DiscSize, Stroke = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), StrokeThickness = 1 });
+        disc.Children.Add(new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(Color.Parse("#111111")), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        disc.IsVisible = false;
+        Box.Child = new Panel { Children = { bg, disc, fg } };
+        // one turn every 6 seconds while playing; stops where it is when paused (and when the window's minimised)
+        new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => {
+            if (!playing || !disc.IsVisible || !Box.IsVisible || W.WindowState == WindowState.Minimized) return;
+            spin.Angle = (spin.Angle + 360.0 / (6000 / 33.0)) % 360;
+        }).Start();
         Box.ClipToBounds = true; Box.Margin = new Thickness(6, 6, 6, 0); Box.IsVisible = false;
         DrawPlay();
         new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background, (_, _) => Poll()).Start();
@@ -152,6 +175,7 @@ public static class MusicPlayer {
                 shownArt = now.ArtKey;
                 try { art.Source = now.Art != null ? new Bitmap(new MemoryStream(now.Art)) : null; } catch { art.Source = null; }
                 bg.Background = art.Source is Bitmap b ? new ImageBrush(Blur(b)) { Stretch = Stretch.UniformToFill } : null;
+                discArt.Source = art.Source; disc.IsVisible = art.Source != null;
             }
         } finally { polling = false; }
     }

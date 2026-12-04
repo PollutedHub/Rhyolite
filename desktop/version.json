@@ -3,8 +3,8 @@
   "notes": "New in Options: Anti-AFK (no bridge) - a quick jump or camera turn in each Roblox every few minutes so idle accounts aren't kicked",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-753b4df70b2d-RhyoliteLoader.exe", "sha256": "753b4df70b2d475f7714de2c7787a07c5266c9996596f785bdea373b4e0cdab8", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5449d393eee3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5449d393eee30205895a42b551877e29c6b38fc20effcbbf9815ee02d1147a1e", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7f68c8c1b5ef-RhyoliteLoader-macOS-Intel.zip", "sha256": "7f68c8c1b5efc57a5539e84fc73ee2eed69c523c5359be4597d936566601a145", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/96d1502d9a1f6f00156edab98a20bf63e3b34ee6/desktop/dist/u-753b4df70b2d-RhyoliteLoader.exe", "sha256": "753b4df70b2d475f7714de2c7787a07c5266c9996596f785bdea373b4e0cdab8", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/96d1502d9a1f6f00156edab98a20bf63e3b34ee6/desktop/dist/u-5449d393eee3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5449d393eee30205895a42b551877e29c6b38fc20effcbbf9815ee02d1147a1e", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/96d1502d9a1f6f00156edab98a20bf63e3b34ee6/desktop/dist/u-7f68c8c1b5ef-RhyoliteLoader-macOS-Intel.zip", "sha256": "7f68c8c1b5efc57a5539e84fc73ee2eed69c523c5359be4597d936566601a145", "kind": "zip" }
   }
 }

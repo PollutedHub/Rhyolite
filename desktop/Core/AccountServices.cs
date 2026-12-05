@@ -86,9 +86,9 @@ public static class AccountServices {
                 if (d is { } dc && t.Place != 0) {
                     var name = NameOf(t.UserId);
                     if (dc.final) {
-                        if (!t.Told) { t.Told = true; Notify("Not rejoining", $"{name}: {dc.why}. Rejoin yourself when you want."); }
+                        if (!t.Told) { t.Told = true; Notify("Kicked", $"{name}\nReason: {dc.why}\nNot rejoining this one: rejoin yourself when you want."); }
                     } else {
-                        Notify("Kicked", $"{name} {dc.why} — rejoining now.");
+                        Notify("Kicked", $"{name}\nReason: {dc.why}\nRejoining now.");
                         Disconnect.Forget(p.Pid);
                         if (Rejoin.TrySilent(p.Pid, t.Place, t.Job)) { t.SilentSince = DateTime.UtcNow; continue; }
                         Manager.Kill(p.Pid);
@@ -116,7 +116,7 @@ public static class AccountServices {
         if (t.Restarts.Count >= 3) { lock (mu) tracked.Remove(t.UserId); Notify("Recover stopped", $"{name}'s Roblox kept failing, not relaunching it again."); return; }
         t.Restarts.Add(DateTime.UtcNow);
         await Task.Delay(3000);
-        try { await AccountLauncher.Start(a, t.Place, t.Job); Notify("Roblox recovered", $"{name}'s Roblox {why} and was started again in the same game."); }
+        try { await AccountLauncher.Start(a, t.Place, t.Job); Notify("Roblox recovered", $"{name} was started again in the same game.\nWhy: {char.ToUpper(why[0]) + why[1..]}"); }
         catch (Exception e) { Notify("Couldn't recover Roblox", $"{name}: {e.Message}"); lock (mu) tracked.Remove(t.UserId); }
     }
 

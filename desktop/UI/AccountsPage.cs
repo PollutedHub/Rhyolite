@@ -30,6 +30,7 @@ public static class AccountsPage {
 
     public static Control Render() {
         host = new Panel();
+        drawnOnce = false; prevShown.Clear();
         Draw();
         CheckLogins();
         return host;
@@ -117,6 +118,20 @@ public static class AccountsPage {
     static readonly Dictionary<long, DateTime> launching = new();
     static DispatcherTimer? runTimer;
     static bool checking, killHooked;
+    // not known yet which are running (just opened, e.g. after Rhyolite restarted with Robloxes still open): no cards
+    // until it is, instead of showing the running ones for a second and then hiding them
+    static bool checkedOnce;
+    // the cards on screen by account, and which were shown last time (for their fade in / out)
+    static readonly Dictionary<long, Control> cardsById = new();
+    static readonly HashSet<long> prevShown = new();
+    static bool drawnOnce;
+    /// fades these accounts' cards out, then redraws without them (launched, or seen running)
+    static void HideThen(IEnumerable<long> ids) {
+        var cs = ids.Select(id => cardsById.TryGetValue(id, out var c) && c.GetVisualRoot() != null ? c : null).OfType<Control>().ToList();
+        if (cs.Count == 0) { Redraw(); return; }
+        int left = cs.Count;
+        foreach (var c in cs) { c.IsHitTestVisible = false; Anim.Out(c, () => { if (--left == 0) Redraw(); }, 0, .9, 200); }
+    }
     public static bool IsRunning(long id) => running.Contains(id);
     static bool Hidden(long id) => running.Contains(id) || (launching.TryGetValue(id, out var at) && (DateTime.UtcNow - at).TotalSeconds < 40);
     static void Check() {
@@ -125,10 +140,12 @@ public static class AccountsPage {
         Launched.Bg(Manager.List, l => {
             checking = false;
             var s = l.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet();
-            bool changed = !s.SetEquals(running);
+            bool changed = !s.SetEquals(running) || !checkedOnce;
+            var newlyHidden = s.Where(id => !Hidden(id)).ToList(); // (opened some other way: faded out too)
             foreach (var id in s) if (launching.Remove(id)) changed = true;
             foreach (var id in launching.Where(kv => (DateTime.UtcNow - kv.Value).TotalSeconds >= 40).Select(kv => kv.Key).ToList()) { launching.Remove(id); changed = true; }
-            if (changed) { running = s; Redraw(); }
+            bool first = !checkedOnce; checkedOnce = true;
+            if (changed) { running = s; if (!first && newlyHidden.Count > 0) HideThen(newlyHidden); else Redraw(); }
         }, _ => checking = false);
     }
     static void WatchRunning() {
@@ -147,8 +164,10 @@ public static class AccountsPage {
         var all = AccountStore.All();
         if (group != "" && !Groups().Contains(group)) group = "";
         WatchRunning();
+        if (!checkedOnce && Manager.Peek() is { } known) { running = known.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet(); checkedOnce = true; }
+        if (!checkedOnce) Check();
         var inGroup = all.Where(a => group == "" || a.Group == group).ToList();
-        var shown = inGroup.Where(a => !Hidden(a.UserId)).ToList();
+        var shown = checkedOnce ? inGroup.Where(a => !Hidden(a.UserId)).ToList() : new List<SavedAccount>();
         int hiddenRunning = inGroup.Count - shown.Count;
 
         // top row: title, which game, launch them all
@@ -204,10 +223,16 @@ public static class AccountsPage {
         }
 
         var grid = new CardGrid(190, 12);
-        foreach (var a in shown) grid.Children.Add(AccountCard(a));
+        foreach (var a in shown) {
+            var card = AccountCard(a); cardsById[a.UserId] = card;
+            // back (its Roblox closed) or newly added: fades in instead of popping up
+            if (drawnOnce && !prevShown.Contains(a.UserId)) Anim.In(card, 10, .94, 220);
+            grid.Children.Add(card);
+        }
+        if (checkedOnce) { prevShown.Clear(); prevShown.UnionWith(shown.Select(a => a.UserId)); drawnOnce = true; }
         grid.Children.Add(AddTile());
         body.Children.Add(grid);
-        if (hiddenRunning > 0) body.Children.Add(U.T(hiddenRunning == 1 ? "1 account is running, so it's hidden here (it comes back when its Roblox closes). See it in Instances." : hiddenRunning + " accounts are running, so they're hidden here (they come back when their Roblox closes). See them in Instances.", 12, .55, wrap: true));
+        if (checkedOnce && hiddenRunning > 0) body.Children.Add(U.T(hiddenRunning == 1 ? "1 account is running, so it's hidden here (it comes back when its Roblox closes). See it in Instances." : hiddenRunning + " accounts are running, so they're hidden here (they come back when their Roblox closes). See them in Instances.", 12, .55, wrap: true));
         var note = U.T("Logins are saved encrypted on this computer and only used to sign in to Roblox.", 11, .4, wrap: true);
         body.Children.Add(note);
 
@@ -409,7 +434,7 @@ public static class AccountsPage {
     static async Task<bool> Run(SavedAccount a, string? exe = null) {
         var (place, job) = TargetFor(a);
         if (Picked == -1 && place == 0 && GameOf(a.Group).place == 0) { Dispatcher.UIThread.Post(() => W.Toast("Enter a place ID first")); return false; }
-        Dispatcher.UIThread.Post(() => { starting.Add(a.UserId); launching[a.UserId] = DateTime.UtcNow; Redraw(); });
+        Dispatcher.UIThread.Post(() => { starting.Add(a.UserId); launching[a.UserId] = DateTime.UtcNow; HideThen([a.UserId]); });
         try { await AccountLauncher.Start(a, place, job, exe); return true; }
         catch (AccountException e) when (e.Expired) {
             Dispatcher.UIThread.Post(() => {

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia.Controls.Primitives;
 using Rhyolite.Core;
 namespace Rhyolite.UI;
@@ -154,7 +155,12 @@ public static class Instances {
             if (focus != 0 && !list.Any(p => p.Pid == focus)) { focus = 0; if (full) { full = false; W.FullContent(false); if (bar != null) bar.IsVisible = true; } }
             bool changed = Sig(list) != Sig(procs);
             procs = list;
-            if (changed) Draw(); else foreach (var p in list) if (tiles.TryGetValue(p.Pid, out var t)) t.update(p);
+            if (changed) {
+                // a Roblox that closed: its tile fades out first, then the rest move up
+                var gone = tiles.Where(kv => !list.Any(p => p.Pid == kv.Key) && kv.Value.tile.GetVisualRoot() != null && kv.Value.tile.IsHitTestVisible).Select(kv => kv.Value.tile).ToList();
+                if (gone.Count > 0 && list.Count > 0) { int left = gone.Count; foreach (var g in gone) { g.IsHitTestVisible = false; Anim.Out(g, () => { if (--left == 0) Draw(); }, 0, .92, 200); } }
+                else Draw();
+            } else foreach (var p in list) if (tiles.TryGetValue(p.Pid, out var t)) t.update(p);
             if (count != null) count.Text = list.Count == 1 ? "1 open" : list.Count + " open";
             if (full && focus == 0) Show(0);
             var ss = string.Join(",", list.Select(p => $"{p.Pid}:{p.Display}:{p.Name}:{p.UserId}"));
@@ -182,7 +188,9 @@ public static class Instances {
         foreach (var p in list) {
             var sig = $"{p.Headless}|{p.UserId}|{outside.Contains(p.Pid)}|{focus}|{full}|{procs.Count > 1}|{InputLink.IsLinked(p.Pid)}";
             if (tiles.TryGetValue(p.Pid, out var t) && tileSig.GetValueOrDefault(p.Pid) == sig) { t.update(p); want.Add(t.tile); continue; }
-            want.Add(Tile(p)); tileSig[p.Pid] = sig;
+            bool isNew = !tiles.ContainsKey(p.Pid) && grid.Children.Count > 0 && grid.Children[0] is Border; // (a new one, not a rebuilt one or the first drawing)
+            var nt = Tile(p); if (isNew) Anim.In(nt, 10, .95, 220);
+            want.Add(nt); tileSig[p.Pid] = sig;
         }
         foreach (var pid in tiles.Keys.Where(k => !list.Any(p => p.Pid == k)).ToList()) { tiles.Remove(pid); tileSig.Remove(pid); }
         if (!grid.Children.SequenceEqual(want)) { grid.Children.Clear(); foreach (var c in want) grid.Children.Add(c); }

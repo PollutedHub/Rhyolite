@@ -55,7 +55,7 @@ public static class ScriptSources {
             var s = new HubScript {
                 Source = "Rscripts", Id = o.Str("_id"), Title = o.Str("title"), Game = g?.Str("title") ?? "", Description = o.Str("description"),
                 PlaceId = long.TryParse(g?.Str("placeId"), out var pid) ? pid : 0,
-                Image = o.Str("image") is { Length: > 0 } im ? im : g?.Str("imgurl") ?? "",
+                Image = (o.Str("image") is { Length: > 0 } im ? im : g?.Str("imgurl") ?? "") is var ri && ri.StartsWith("/") && !ri.StartsWith("//") ? "https://rscripts.net" + ri : ri,
                 Page = "https://rscripts.net/script/" + o.Str("slug"), Raw = raw,
                 Loadstring = raw != "" ? $"loadstring(game:HttpGet(\"{raw}\"))()" : "",
                 Views = o.Long("views"), Likes = o.Long("likes"), Dislikes = o.Long("dislikes"), Key = o.Bool("keySystem"), Mobile = o.Bool("mobileReady"), Paid = o.Bool("paid"),

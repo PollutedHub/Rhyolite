@@ -93,23 +93,37 @@ public static class RobloxWeb {
     static readonly ConcurrentDictionary<string, Task<byte[]?>> images = new();
     static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https"
         && (u.Host.EndsWith(".rbxcdn.com") || u.Host == "cdn.weao.gg" || u.Host is "scriptblox.com" or "rscripts.net" || u.Host.EndsWith(".rscripts.net"));
-    public static Task<byte[]?> Image(string url) => !SafeImage(url) ? Task.FromResult<byte[]?>(null) : images.GetOrAdd(url, async u => {
-        try { return await Http.GetByteArrayAsync(u); } catch { }
-        // some image hosts turn away anything that doesn't look like a browser: once more as one, asking for an image
-        try {
-            using var req = new HttpRequestMessage(HttpMethod.Get, u);
-            req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
-            req.Headers.TryAddWithoutValidation("Accept", "image/avif,image/webp,image/png,image/*;q=0.8,*/*;q=0.5");
-            using var r = await Http.SendAsync(req);
-            if (r.IsSuccessStatusCode) return await r.Content.ReadAsByteArrayAsync();
-        } catch { }
-        // still turned away (some networks / the host's bot protection): through an image relay, as a plain PNG
-        if (!u.Contains("rbxcdn.com")) try {
-            var relay = "https://images.weserv.nl/?output=png&w=128&url=" + Uri.EscapeDataString(u.Replace("https://", ""));
-            return await Http.GetByteArrayAsync(relay);
-        } catch { }
-        images.TryRemove(u, out Task<byte[]?>? _); return null;
-    });
+    /// PNG, JPEG, GIF or WebP (what the app can draw); a "picture" that's really a web page (a host's bot check) isn't
+    static bool IsPic(byte[]? b) => b is { Length: > 12 } && ((b[0] == 0x89 && b[1] == 0x50) || (b[0] == 0xFF && b[1] == 0xD8) || (b[0] == 'G' && b[1] == 'I' && b[2] == 'F')
+        || (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E'));
+    /// a script's / game's picture. Known image hosts are fetched directly; any other host (imgur, Discord, a script
+    /// site's own CDN...) only through an image relay, so this PC's address isn't handed to random sites, which also
+    /// turns AVIF / odd formats into a PNG. (Unknown hosts used to be skipped: those scripts showed Rhyolite's logo.)
+    public static Task<byte[]?> Image(string url) {
+        url = url.Trim();
+        if (url.StartsWith("//")) url = "https:" + url;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) return Task.FromResult<byte[]?>(null);
+        bool known = SafeImage(url);
+        return images.GetOrAdd(url, async u => {
+            if (known) {
+                try { var b = await Http.GetByteArrayAsync(u); if (IsPic(b)) return b; } catch { }
+                // some image hosts turn away anything that doesn't look like a browser: once more as one, asking for an image
+                try {
+                    using var req = new HttpRequestMessage(HttpMethod.Get, u);
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
+                    req.Headers.TryAddWithoutValidation("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5");
+                    using var r = await Http.SendAsync(req);
+                    if (r.IsSuccessStatusCode && await r.Content.ReadAsByteArrayAsync() is var b2 && IsPic(b2)) return b2;
+                } catch { }
+            }
+            // unknown host, or a known one that still turned it away (bot protection, odd format): through the relay, as a PNG
+            if (!u.Contains("rbxcdn.com")) try {
+                var relay = "https://images.weserv.nl/?output=png&w=256&url=" + Uri.EscapeDataString(u.Replace("https://", "").Replace("http://", ""));
+                var b = await Http.GetByteArrayAsync(relay); if (IsPic(b)) return b;
+            } catch { }
+            images.TryRemove(u, out Task<byte[]?>? _); return null;
+        });
+    }
     public static Task<byte[]?> Avatar(long user) => images.GetOrAdd("avatar:" + user, async _ => {
         try {
             var b = await Get($"https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={user}&size=150x150&format=Png&isCircular=false");

@@ -298,6 +298,6 @@ public static class Telegram {
         if (!On || !Notify || cts == null || Token == "") return;
         var ct = cts.Token; var chats = Chats;
         if (chats.Count == 0) return;
-        _ = Task.Run(async () => { foreach (var (id, _) in chats) try { await Say(id, "🔔 " + title + (text != "" ? "\n" + text : ""), ct); } catch { } });
+        _ = Task.Run(async () => { foreach (var (id, _) in chats) try { await Say(id, title + (text != "" ? "\n" + text : ""), ct); } catch { } });
     }
 }

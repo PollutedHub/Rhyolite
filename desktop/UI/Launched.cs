@@ -32,8 +32,9 @@ public static class Launched {
         DateTime lastTouch = default;
         grid.AddHandler(InputElement.PointerPressedEvent, (_, _) => lastTouch = DateTime.UtcNow, RoutingStrategies.Tunnel, true);
         var empty = U.T("Roblox isn't running", 13, .5);
+        bool drewOnce = false;
         void Draw(List<Proc> procs) {
-            if (procs.Count == 0) { cards.Clear(); grid.Children.Clear(); grid.Children.Add(empty); return; }
+            if (procs.Count == 0) { cards.Clear(); grid.Children.Clear(); grid.Children.Add(empty); drewOnce = true; return; }
             grid.Children.Remove(empty);
             var seen = new HashSet<uint>();
             for (int i = 0; i < procs.Count; i++) {
@@ -42,12 +43,19 @@ public static class Launched {
                 if (cards.TryGetValue(p.Pid, out var item) && item.sig == sig) item.update(p);
                 else {
                     var (c, upd) = Card(p, procs.Count);
+                    bool isNew = !cards.ContainsKey(p.Pid) && drewOnce; // (a newly opened Roblox fades in; a rebuilt card doesn't)
                     if (cards.TryGetValue(p.Pid, out var old)) grid.Children.Remove(old.card);
                     cards[p.Pid] = item = (c, sig, upd);
+                    if (isNew) Anim.In(c, 10, .95, 220);
                 }
                 if (grid.Children.IndexOf(item.card) != i) { grid.Children.Remove(item.card); grid.Children.Insert(Math.Min(i, grid.Children.Count), item.card); }
             }
-            foreach (var pid in cards.Keys.Where(k => !seen.Contains(k)).ToList()) { grid.Children.Remove(cards[pid].card); cards.Remove(pid); }
+            // a Roblox that closed: its card fades out, then goes
+            foreach (var pid in cards.Keys.Where(k => !seen.Contains(k)).ToList()) {
+                var gc = cards[pid].card; cards.Remove(pid);
+                gc.IsHitTestVisible = false; Anim.Out(gc, () => grid.Children.Remove(gc), 0, .92, 200);
+            }
+            drewOnce = true;
         }
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         bool busy = false;

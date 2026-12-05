@@ -43,7 +43,9 @@ public static class Manager {
             return new List<Proc>(l);
         } finally { Monitor.Exit(listGate); }
     }
-    static void ForgetList() { listCache = null; } // (no waiting: whoever's working it out sets it again)
+    static void ForgetList() { listCache = null; }
+    /// the last list if it's recent (a few seconds), without waiting for a new one: null otherwise
+    public static List<Proc>? Peek() { var l = listCache; return l != null && Environment.TickCount64 - listAt < 5000 ? new List<Proc>(l) : null; } // (no waiting: whoever's working it out sets it again)
     static List<Proc> ListNow() {
         var raw = Procs.Os.List();
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

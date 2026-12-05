@@ -47,6 +47,14 @@ public static class Docking {
         return hung;
     }
     /// pulls the docked Roblox back above the app's window (it can end up behind it, showing "Placing the Roblox window")
+    public static bool Owned => Data.Options.Bool("dockOwned");
+    /// the app came to the front: its docked Robloxes go straight back above it (without waiting on any of them)
+    public static void AppActivated() {
+        if (!OperatingSystem.IsWindows() || Owned) return;
+        List<IntPtr> hs; lock (mu) hs = docked.Values.Select(d => (IntPtr)d.Hwnd).ToList();
+        if (hs.Count == 0) return;
+        ThreadPool.QueueUserWorkItem(_ => { foreach (var h in hs) try { Raise(h); } catch { } wake.Set(); });
+    }
     static void Raise(IntPtr hw) => SetWindowPos(hw, AboveApp(), 0, 0, 0, 0, NoMove | NoSize | NoActivate | NoOwnerZ | Async);
     [DllImport("user32")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32")] static extern bool IsIconic(IntPtr h);
@@ -168,7 +176,10 @@ public static class Docking {
         SetWindowLongPtrW(h, GwlStyle, (IntPtr)((style & ~(WsCaption | WsThickFrame | WsMaximize)) | WsPopup));
         SetWindowLongPtrW(h, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
         // owned by the app's window: always just above it, and under any other app's window that's in front of it
-        SetWindowLongPtrW(h, GwlpOwner, AppWindow);
+        // not owned by the app's window any more: an owner waits for every window it owns when it's clicked, moved
+        // or brought forward, so laggy Robloxes made the app slow to react. They're kept above it with calls that
+        // never wait instead. ("dockOwned" in the options brings the old way back.)
+        SetWindowLongPtrW(h, GwlpOwner, Owned ? AppWindow : IntPtr.Zero);
         Unjoin(h);
         ShowWindowAsync(h, 4); // SW_SHOWNOACTIVATE (asynchronous: never waits on a busy Roblox)
         SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged | Async);
@@ -312,7 +323,8 @@ public static class Docking {
             // a docked Roblox that got minimised (Win+D, minimise all, its own button) can't be placed: back up, without focus
             // (asynchronous: the app's dock never waits on a busy Roblox)
             if (!parked && !s.Hide && IsIconic(hw)) { ShowWindowAsync(hw, 4); lock (mu) d.Last = (int.MinValue, 0, 0, 0); }
-            if (GetWindowLongPtrW(hw, GwlpOwner) != app) { SetWindowLongPtrW(hw, GwlpOwner, app); Unjoin(hw); } // (kept docked over a restart)
+            if (Owned && GetWindowLongPtrW(hw, GwlpOwner) != app) { SetWindowLongPtrW(hw, GwlpOwner, app); Unjoin(hw); } // (kept docked over a restart)
+            else if (!Owned && GetWindowLongPtrW(hw, GwlpOwner) == app && !Busy(hw)) SetWindowLongPtrW(hw, GwlpOwner, IntPtr.Zero);
             else if ((DateTime.UtcNow - d.Unjoined).TotalSeconds > 1) { d.Unjoined = DateTime.UtcNow; Unjoin(hw); } // (and kept un-joined: a laggy Roblox held up the app in between)
             (int x, int y, int w, int h) r;
             if (parked || s.Hide) { int w = d.Last.w > 0 ? d.Last.w : 640, h = d.Last.h > 0 ? d.Last.h : 360; r = (-32000, -32000, w, h); }
@@ -332,7 +344,7 @@ public static class Docking {
                 }
                 // in view but behind the app's window ("Placing the Roblox window" until the app was clicked or
                 // maximised): brought back above it
-                if (!parked && !s.Hide && (DateTime.UtcNow - d.ZChecked).TotalMilliseconds > 500) {
+                if (!parked && !s.Hide && (DateTime.UtcNow - d.ZChecked).TotalMilliseconds > (Owned ? 500 : 100)) {
                     d.ZChecked = DateTime.UtcNow;
                     if (!IsWindowVisible(hw)) ShowWindowAsync(hw, 4);
                     if (!IsAboveApp(hw)) Raise(hw);

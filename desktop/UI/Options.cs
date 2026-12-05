@@ -16,38 +16,83 @@ public static class Options {
     static State S => W.S;
     static string page = Prefs.Get("optPage", "game");
 
-    public static Control Render() {
-        var pages = new WrapPanel();
-        foreach (var (id, label, icon) in new[] { ("game", "Game settings", "gamepad-2"), ("account", "Account settings", "circle-user"), ("devices", "Device linking", "monitor-smartphone"), ("app", "App settings", "settings") }) {
-            bool on = page == id;
-            var b = U.Box(U.H(8, Icons.Make(icon, 16, on ? "Acc" : "Font"), U.T(label, 13)), on ? "Main" : "Bg", on ? "Acc" : "Out", 10); b.Height = 38; b.Padding = new Thickness(14, 0); b.Margin = new Thickness(0, 0, 8, 8);
-            if (!on) b.Hover();
-            pages.Children.Add(b.Click(() => { page = id; Prefs.Set("optPage", id); Settings.Render(); }));
+    /// the pages on Settings' left: the four main ones, and the parts of App settings that have their own page now
+    public static readonly (string id, string label, string icon)[] Pages = {
+        ("game", "Game settings", "gamepad-2"), ("account", "Account settings", "circle-user"), ("devices", "Device linking", "monitor-smartphone"),
+        ("app", "App settings", "settings"), ("theme", "Theme", "palette"), ("music", "Music player", "music"), ("alerts", "Notifications", "bell"),
+        ("mcp", "AI control (MCP)", "bot"), ("telegram", "Telegram bot", "send"), ("discord", "Discord", "message-circle"),
+    };
+    // pages made of App settings' sections (by their heading)
+    static readonly Dictionary<string, string> fromApp = new() {
+        ["theme"] = "Theme", ["music"] = "Music player", ["alerts"] = "Notifications", ["mcp"] = "RhyoliteMcp (AI control)", ["telegram"] = "Telegram bot", ["discord"] = "Discord Rich Presence",
+    };
+    public static string Page { get => page; set { page = value; Prefs.Set("optPage", value); } }
+
+    static Control PageBody(string id) {
+        switch (id) {
+            case "account": return Accounts();
+            case "devices": return Devices();
+            case "game": return Game();
         }
-        Control Page(string id) => id switch { "account" => Accounts(), "devices" => Devices(), "app" => App(), _ => Game() };
+        var app = App();
+        if (app is not StackPanel m) return app;
+        var kids = m.Children.ToList();
+        // the sections each page takes: a heading and everything up to the next heading
+        List<Control> Section(string heading) {
+            var outp = new List<Control>(); bool on = false;
+            foreach (var k in kids) {
+                if (IsHeading(k)) { if (on) break; on = (k as TextBlock)?.Text == heading; if (on) continue; }
+                if (on) outp.Add(k);
+            }
+            return outp;
+        }
+        if (fromApp.TryGetValue(id, out var head)) {
+            var part = Section(head);
+            foreach (var k in part) m.Children.Remove(k);
+            var sp = new StackPanel { Spacing = 4 };
+            foreach (var k in part) sp.Children.Add(k);
+            return sp;
+        }
+        // App settings: what's left once the other pages have taken theirs
+        foreach (var h in fromApp.Values) {
+            var part = Section(h);
+            foreach (var k in part) m.Children.Remove(k);
+            foreach (var k in kids.Where(k => IsHeading(k) && (k as TextBlock)?.Text == h).ToList()) m.Children.Remove(k);
+        }
+        return m;
+    }
+
+    public static Control Render() {
+        if (!Pages.Any(p => p.id == page)) page = "game";
         // search: every page's settings, only the ones that match (a matching heading shows its whole section)
         var holder = new ContentControl();
+        var title = U.T(Pages.First(p => p.id == page).label, 20, bold: true);
         void Show() {
             var q = query.Trim();
-            if (q == "") { holder.Content = Page(page); pages.IsVisible = true; return; }
-            pages.IsVisible = false;
+            if (q == "") { title.Text = Pages.First(p => p.id == page).label; holder.Content = PageBody(page); return; }
+            title.Text = "Search";
             var found = new StackPanel { Spacing = 6 };
-            foreach (var (id, label) in new[] { ("game", "Game settings"), ("account", "Account settings"), ("devices", "Device linking"), ("app", "App settings") }) {
-                Control body; try { body = Page(id); } catch { continue; }
-                if (!Keep(body, q)) continue;
-                found.Children.Add(U.T(label, 12, .5).Margin(0, 8, 0, 0));
+            foreach (var (id, label, _) in Pages) {
+                Control body; try { body = PageBody(id); } catch { continue; }
+                if (!Keep(body, q) && !label.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
+                if (label.Contains(q, StringComparison.OrdinalIgnoreCase)) Unhide(body);
+                var pid = id;
+                var go = U.T(label + "  →", 12, .55); go.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+                go.PointerPressed += (_, _) => { query = ""; Page = pid; Settings.Render(); };
+                found.Children.Add(go.Margin(0, 10, 0, 0));
                 found.Children.Add(body);
             }
             if (found.Children.Count == 0) found.Children.Add(U.T("No settings match \"" + q + "\"", 13, .6).Margin(0, 10, 0, 0));
             holder.Content = found;
         }
-        var search = new TextBox { Text = query, Watermark = "Search settings", Width = 260, Height = 34, MinHeight = 34, CornerRadius = new CornerRadius(999), Padding = new Thickness(34, 6, 10, 6), VerticalContentAlignment = VerticalAlignment.Center };
+        var search = new TextBox { Text = query, Watermark = "Search all settings", Width = 260, Height = 34, MinHeight = 34, CornerRadius = new CornerRadius(999), Padding = new Thickness(34, 6, 10, 6), VerticalContentAlignment = VerticalAlignment.Center };
         var sIcon = Icons.Make("search", 15, "Font"); sIcon.HorizontalAlignment = HorizontalAlignment.Left; sIcon.Margin = new Thickness(12, 0, 0, 0); sIcon.IsHitTestVisible = false; sIcon.Opacity = .6;
         var searchBox = new Panel { Children = { search, sIcon }, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 44, 0) }; // (clear of the close button)
         search.TextChanged += (_, _) => { query = search.Text ?? ""; Show(); };
         Show();
-        return U.V(14, U.Row(10, U.T("Options", 20, bold: true).Star(), searchBox), pages, holder);
+        return U.V(14, U.Row(10, title.Star(), searchBox), holder);
     }
+    static void Unhide(Control c) { c.IsVisible = true; if (c is Panel p) foreach (var k in p.Children) Unhide(k); else if (c is Decorator d && d.Child != null) Unhide(d.Child); }
     static string query = "";
 
     /// shows only the parts of a settings page whose words contain the search
@@ -130,6 +175,20 @@ public static class Options {
             }, primary: true, height: 32, icon: "gauge", tip: "Sets FPS, graphics and Auto Limit to suit this PC's memory, CPU and graphics");
             best.HorizontalAlignment = HorizontalAlignment.Left; best.Margin = new Thickness(0, 4, 0, 4);
             box.Children.Add(best);
+            {
+                // CPU temperature protection
+                var reading = U.T("", 12, .6, wrap: true);
+                void ShowTemp() => reading.Text = double.IsNaN(TempGuard.Now)
+                    ? (OperatingSystem.IsMacOS() ? "macOS doesn't give apps the CPU temperature, so this can't work on a Mac." : "Reading the temperature… (if this stays, this PC doesn't report it to Windows)")
+                    : $"Now: {TempGuard.Now:0}°C" + (TempGuard.Level > 0 ? $" · limiting Robloxes (step {TempGuard.Level} of 5)" : "") + " · from Windows' thermal sensors; some desktop boards report a rough or fixed value";
+                ShowTemp();
+                var tt = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (t, _) => { if (reading.GetVisualRoot() == null) ((DispatcherTimer)t!).Stop(); else ShowTemp(); });
+                tt.Start();
+                box.Children.Add(SwitchRow("CPU temperature protection", "When the CPU gets hotter than the limit, every Roblox's CPU use is lowered a step at a time until it cools down, then put back how it was", TempGuard.On, v => TempGuard.On = v));
+                var lim = Launched.Seg([("70", "70°C", ""), ("75", "75°C", ""), ("80", "80°C", ""), ("85", "85°C", ""), ("90", "90°C", "")], TempGuard.Limit.ToString(), v => TempGuard.Limit = int.Parse(v));
+                box.Children.Add(U.Row(10, U.T("Limit", 13).Star(), lim));
+                box.Children.Add(reading);
+            }
             box.Children.Add(SwitchRow("Auto Limit", "Shares RAM between running Robloxes. When another one is starting and memory is short, the ones already running are limited a little so it has room; the limits come off when there's plenty free again. Robloxes you've given a limit yourself are left alone.", Optimise.AutoLimit, v => Optimise.AutoLimit = v));
             box.Children.Add(SwitchRow("Launch in fullscreen", "", st.Fullscreen, v => { st.Fullscreen = v; Save(); }));
             if (S.F("exclusive")) box.Children.Add(SwitchRow("Exclusive fullscreen with Alt+Enter", "", st.Exclusive, v => { st.Exclusive = v; Save(); }));

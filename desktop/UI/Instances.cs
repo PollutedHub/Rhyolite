@@ -308,13 +308,15 @@ public static class Instances {
     }
 
     /// three to a row when there's room, 16:9
+    // a size is never below this (a window squeezed very small, or minimising, made it negative: RHY-108)
+    static double Sz(double v, double min = 40) => double.IsFinite(v) ? Math.Max(min, v) : min;
     static void Layout() {
         if (grid == null || scroll == null) return;
         double W0 = scroll.Bounds.Width - 2;
-        if (W0 <= 0) return;
+        if (W0 < 120 || scroll.Bounds.Height < 60) return; // too small to lay out (minimising, snapping)
         double H0 = scroll.Bounds.Height - 2;
-        if (full) { foreach (var (_, t) in tiles) { t.tile.Width = W0 + 2; t.tile.Height = H0 + 2; } return; }
-        if (focus != 0) { foreach (var (_, t) in tiles) { t.tile.Width = W0 - Gap; t.tile.Height = Math.Max(200, H0 - Gap); } return; }
+        if (full) { foreach (var (_, t) in tiles) { t.tile.Width = Sz(W0 + 2); t.tile.Height = Sz(H0 + 2); } return; }
+        if (focus != 0) { foreach (var (_, t) in tiles) { t.tile.Width = Sz(W0 - Gap); t.tile.Height = Sz(Math.Max(200, H0 - Gap)); } return; }
         int n = Math.Max(1, tiles.Count);
         if (GridKind == "fit") {
             // every one on the page with no scrolling: the column count that gives the biggest picture
@@ -327,14 +329,14 @@ public static class Instances {
             }
             int rows = (int)Math.Ceiling(n / (double)bestC);
             double fw = Math.Floor((W0 - Gap * bestC) / bestC), fh = Math.Max(140, Math.Floor((H0 - Gap * rows) / rows));
-            foreach (var (_, t) in tiles) { t.tile.Width = fw; t.tile.Height = fh; }
+            foreach (var (_, t) in tiles) { t.tile.Width = Sz(fw); t.tile.Height = Sz(fh); }
             return;
         }
         int cols = GridKind is "1" or "2" or "3" or "4" ? int.Parse(GridKind) : W0 >= 3 * 300 + 3 * Gap ? 3 : W0 >= 2 * 280 + 2 * Gap ? 2 : 1;
         double w = Math.Floor((W0 - Gap * cols) / cols), h = Math.Round((w - Pad * 2) * 9 / 16) + Head + Pad;
         foreach (var (_, t) in tiles) {
             var sz = GridKind == "auto" ? Sizes[(string)t.tile.Tag!] as JsonObject : null;
-            t.tile.Width = Math.Min(sz != null ? sz.Num("w") : w, W0 - Gap); t.tile.Height = sz != null ? sz.Num("h") : h;
+            t.tile.Width = Sz(Math.Min(sz != null ? sz.Num("w") : w, W0 - Gap)); t.tile.Height = Sz(sz != null ? sz.Num("h") : h);
         }
     }
 

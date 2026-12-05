@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.86";
+    public const string Version = "2.0.87";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -89,6 +89,7 @@ public class App : Application {
                 Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
                 Core.Optimise.Start();
                 Core.DecompService.Start();
+                Core.TempGuard.Start();
                 // every few minutes, the memory the app no longer uses is tidied up and handed back (big buffers left it
                 // spread out, and the app's memory crept up over hours even though little of it was in use)
                 new Thread(() => {

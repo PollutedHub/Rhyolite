@@ -17,14 +17,15 @@ public static class Settings {
     public static void Open(string? tab = null) {
         if (tab != null) Tab = tab;
         if (overlay == null) Build();
-        bool was = overlay!.IsVisible;
-        overlay.IsVisible = true;
+        bool was = overlay!.IsVisible && !IsClosing;
+        overlay.IsVisible = true; overlay.IsHitTestVisible = true; IsClosing = false;
         Render();
         if (!was) Anim.In(overlay, 0, .985);
     }
     public static void Close() {
         if (overlay == null || !overlay.IsVisible) return;
         IsClosing = true;
+        overlay.IsHitTestVisible = false; // nothing in it can be clicked while it fades (or if the fade never finishes)
         Anim.Out(overlay, () => { overlay.IsVisible = false; main!.Content = null; IsClosing = false; }, 0, .985);
     }
     public static bool IsClosing { get; private set; }
@@ -64,7 +65,11 @@ public static class Settings {
         if (nav == null || main == null) return;
         nav.Children.Clear();
         Tab = "options";
-        nav.Children.Add(Tab2("sliders-horizontal", "Options", true, () => Render()));
+        nav.Children.Add(U.T("Options", 11, .45).Margin(12, 0, 0, 4));
+        foreach (var (id, label, icon) in Options.Pages) {
+            var pid = id;
+            nav.Children.Add(Tab2(icon, label, Options.Page == id, () => { Options.Page = pid; Render(); }));
+        }
         main.Content = Options.Render();
     }
 }

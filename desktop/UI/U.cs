@@ -197,15 +197,21 @@ public static class Anim {
     /// fades in (and slides up dy / grows from scale) as it appears
     public static void In(Control c, double dy = 8, double scale = 1, int ms = 180) {
         Setup(c, ms);
+        Next(c); // (a hide still fading out doesn't finish after this)
         c.Opacity = 0; c.RenderTransform = Ops(dy, scale);
         void Go() => Dispatcher.UIThread.Post(() => { c.Opacity = 1; c.RenderTransform = Ops(0, 1); }, DispatcherPriority.Background);
         if (c.GetVisualRoot() != null) Go();
         else { EventHandler<VisualTreeAttachmentEventArgs>? h = null; h = (_, _) => { c.AttachedToVisualTree -= h; Go(); }; c.AttachedToVisualTree += h; }
     }
     /// fades out, then done()
+    // which show / hide is the latest for each control (reading Opacity mid-fade could miss 0, so a hidden panel
+    // sometimes stayed in place, invisible but still clickable)
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> gen = new();
+    static int Next(Control c) { int g = (gen.TryGetValue(c, out var o) ? (int)o : 0) + 1; gen.AddOrUpdate(c, g); return g; }
     public static void Out(Control c, Action done, double dy = 8, double scale = 1, int ms = 140) {
         Setup(c, ms);
+        int me = Next(c);
         c.Opacity = 0; c.RenderTransform = Ops(dy, scale);
-        DispatcherTimer.RunOnce(() => { if (c.Opacity == 0) done(); }, TimeSpan.FromMilliseconds(ms));
+        DispatcherTimer.RunOnce(() => { if (gen.TryGetValue(c, out var o) && (int)o == me) done(); }, TimeSpan.FromMilliseconds(ms));
     }
 }

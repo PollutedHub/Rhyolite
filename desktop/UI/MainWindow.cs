@@ -65,6 +65,7 @@ public sealed class MainWindow : Window {
         ApplyAppTheme();
         RenderAll();
         WatchRunning();
+        Activated += (_, _) => Docking.AppActivated(); // docked Robloxes straight back above the app
         Pad.Start();
         // what you're doing, for Discord Rich Presence
         new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => { var (a, d) = Activity(); Discord.SetApp(a, d); }).Start();
@@ -181,8 +182,8 @@ public sealed class MainWindow : Window {
     /// LB / RB on a controller: the previous / next tab (Settings' own tabs while it's open)
     public void CycleTab(int d) {
         if (Settings.IsOpen) {
-            string[] ids = ["options"];
-            int i = Array.IndexOf(ids, Settings.Tab); Settings.Tab = ids[((i < 0 ? 0 : i) + d + ids.Length) % ids.Length]; Settings.Render(); return;
+            var ids = Options.Pages.Select(p => p.id).ToArray(); // (controller bumpers: the options pages on the left)
+            int i = Array.IndexOf(ids, Options.Page); Options.Page = ids[((i < 0 ? 0 : i) + d + ids.Length) % ids.Length]; Settings.Render(); return;
         }
         var names = S.Layout?.Arr("tabs").OfType<JsonObject>().Select(t => t.Str("name")).ToList() ?? new();
         if (S.View != "ui" || names.Count == 0) return;

@@ -3,8 +3,8 @@
   "notes": "The app stays responsive with many Robloxes (docked Robloxes no longer hold it up), fixes a crash when the window got very small, a theme being picked after closing Settings, Options split into pages with search across all of them, and CPU temperature protection",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-72008d670f8c-RhyoliteLoader.exe", "sha256": "72008d670f8c0fd67019f182cae3b67873cd27fe3c0f4e0d3d561c7f8d93331b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-58c3d1f8992f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "58c3d1f8992f182bfe18c7b9b540ad6e72d19c215cfcbf0cfc9faef498ae4f0f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7616ae528f2d-RhyoliteLoader-macOS-Intel.zip", "sha256": "7616ae528f2d68814295b42b08c7e07065834df584d51e2bb5ed3aa10f412f68", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0baa39695af334a920b0c8ad17ce48050580e1b3/desktop/dist/u-72008d670f8c-RhyoliteLoader.exe", "sha256": "72008d670f8c0fd67019f182cae3b67873cd27fe3c0f4e0d3d561c7f8d93331b", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0baa39695af334a920b0c8ad17ce48050580e1b3/desktop/dist/u-58c3d1f8992f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "58c3d1f8992f182bfe18c7b9b540ad6e72d19c215cfcbf0cfc9faef498ae4f0f", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0baa39695af334a920b0c8ad17ce48050580e1b3/desktop/dist/u-7616ae528f2d-RhyoliteLoader-macOS-Intel.zip", "sha256": "7616ae528f2d68814295b42b08c7e07065834df584d51e2bb5ed3aa10f412f68", "kind": "zip" }
   }
 }

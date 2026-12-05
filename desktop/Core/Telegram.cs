@@ -193,25 +193,33 @@ public static class Telegram {
         var body = new JsonObject { ["chat_id"] = chat, ["text"] = text, ["reply_markup"] = new JsonObject { ["inline_keyboard"] = rows } };
         if (editId != 0) { body["message_id"] = editId; await Post("editMessageText", body, ct); } else await Post("sendMessage", body, ct);
     }
+    /// what's running now: the list Rhyolite already has if it's recent, otherwise a fresh one (bounded)
+    static async Task<List<Proc>> Running() {
+        if (Manager.Peek() is { } l) return l;
+        var t = Task.Run(Manager.List);
+        return await Task.WhenAny(t, Task.Delay(3000)) == t ? await t : new();
+    }
+    // (read straight from the saved accounts: going through the AI-control layer for a list of names held every tap up)
     static async Task PickAccount(long chat, CancellationToken ct, long edit = 0) {
-        var list = (Json(await Mcp.Call("list_accounts", new())) as JsonArray ?? new()).OfType<JsonObject>().ToList();
+        var list = AccountStore.All();
         if (list.Count == 0) { await Say(chat, "No saved accounts. Add them in Rhyolite's Accounts tab.", ct); return; }
-        var buttons = list.Select(a => Btn((a.Bool("running") ? "🟢 " : a.Bool("loginExpired") ? "🔴 " : "") + (a.Str("display") != "" ? a.Str("display") : a.Str("name")), "L|" + a.Long("userId"))).ToList();
+        var on = (await Running()).Where(p => p.HasWindow || p.Headless).Select(p => p.UserId).ToHashSet();
+        var buttons = list.Select(a => Btn((on.Contains(a.UserId) ? "🟢 " : a.Expired ? "🔴 " : "") + (a.Display != "" ? a.Display : a.Name), "L|" + a.UserId)).ToList();
         var rows = Rows(buttons, 2);
         rows.Add(new JsonArray(Btn("▶️ All accounts", "L|all")));
         await Ask(chat, "Who should I start? (🟢 already running)", rows, ct, edit);
     }
     static async Task PickGame(long chat, long edit, string who, string label, CancellationToken ct) {
-        var gt = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => Rhyolite.UI.AccountsPage.Games().Select(g => (g.place, g.name)).Distinct().Take(8).ToList()).GetTask();
-        var games = await Task.WhenAny(gt, Task.Delay(4000, ct)) == gt ? await gt : new();
+        // (saved data, read here directly: waiting for the app's window to hand it over could stall this for seconds)
+        List<(long place, string name)> games; try { games = Rhyolite.UI.AccountsPage.Games().Select(g => (g.place, g.name)).Distinct().Take(8).ToList(); } catch { games = new(); }
         var buttons = new List<JsonObject> { Btn("🎮 Usual game", "G|" + who + "|0") };
         buttons.AddRange(games.Select(g => Btn(g.name.Length > 28 ? g.name[..28] + "…" : g.name, "G|" + who + "|" + g.place)));
         await Ask(chat, "Start " + label + " in which game? (send /launch " + (who == "all" ? "all" : label) + " <place ID or link> for another)", Rows(buttons, 1), ct, edit);
     }
     static async Task PickRunning(long chat, string kind, string text, bool all, CancellationToken ct) {
-        var list = (Json(await Mcp.Call("list_instances", new())) as JsonArray ?? new()).OfType<JsonObject>().ToList();
+        var list = (await Running()).Where(p => p.HasWindow || p.Headless).ToList();
         if (list.Count == 0) { await Say(chat, "No Roblox is running.", ct); return; }
-        var buttons = list.Select(p => Btn(p.Str("display") != "" ? p.Str("display") : "Roblox " + p.Long("pid"), kind + "|" + p.Long("pid"))).ToList();
+        var buttons = list.Select(p => Btn(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox " + p.Pid, kind + "|" + p.Pid)).ToList();
         var rows = Rows(buttons, 2);
         if (all) rows.Add(new JsonArray(Btn("⏹ All of them", kind + "|all")));
         await Ask(chat, text, rows, ct);
@@ -233,7 +241,9 @@ public static class Telegram {
                 case "G": {
                     var args = new JsonObject { ["accounts"] = new JsonArray((JsonNode)(p[1] == "all" ? "all" : p[1])) };
                     if (p.Length > 2 && p[2] != "0") args["place_id"] = p[2];
-                    await Edit(chat, mid, "Starting…", ct);
+                    var who = p[1] == "all" ? "every account" : await AccountName(p[1]);
+                    var where = p.Length > 2 && p[2] != "0" ? Rhyolite.UI.AccountsPage.Games().FirstOrDefault(g => g.place.ToString() == p[2]).name ?? p[2] : "the usual game";
+                    await Edit(chat, mid, $"Starting {who} in {where}…", ct);
                     await Edit(chat, mid, Friendly(TextOf(await Mcp.Call("launch_accounts", args))), ct); return;
                 }
                 case "C": {
@@ -252,10 +262,9 @@ public static class Telegram {
     static string p0(string d) => d.Split('|')[0];
     static async Task Edit(long chat, long mid, string text, CancellationToken ct) =>
         await Post("editMessageText", new JsonObject { ["chat_id"] = chat, ["message_id"] = mid, ["text"] = text == "" ? "(nothing)" : text[..Math.Min(4000, text.Length)] }, ct);
-    static async Task<string> AccountName(string userId) {
-        var list = Json(await Mcp.Call("list_accounts", new())) as JsonArray;
-        var a = list?.OfType<JsonObject>().FirstOrDefault(x => x.Long("userId").ToString() == userId);
-        return a == null ? userId : a.Str("display") != "" ? a.Str("display") : a.Str("name");
+    static Task<string> AccountName(string userId) {
+        var a = AccountStore.All().FirstOrDefault(x => x.UserId.ToString() == userId);
+        return Task.FromResult(a == null ? userId : a.Display != "" ? a.Display : a.Name);
     }
     /// launch results read nicely ("started" -> ✅)
     static string Friendly(string t) => string.Join("\n", t.Split('\n').Where(l => !l.StartsWith("(")).Select(l => l.EndsWith(": started") ? "✅ " + l[..^9] + " is starting" : "⚠️ " + l));

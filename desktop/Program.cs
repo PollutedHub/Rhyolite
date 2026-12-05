@@ -23,6 +23,11 @@ static class Program {
         if (args.Length >= 3 && args[0] == "--apply-update") { Core.Update.Apply(args[1], int.TryParse(args[2], out var pid) ? pid : 0); return; }
         // RhyoliteMcp over stdio, for AI apps that start their MCP servers themselves: passes messages to the running app
         if (args.Contains("--mcp")) { Core.Mcp.Bridge(); return; }
+        // plenty of threads ready from the start: lots of the app waits on Robloxes, files and Windows on background
+        // threads, and .NET only adds about one more every half second once they're all busy, so with many Robloxes
+        // open anything else (the Telegram bot's replies most of all) queued behind them for seconds at a time
+        ThreadPool.GetMinThreads(out var w0, out var io0);
+        ThreadPool.SetMinThreads(Math.Max(w0, Math.Max(64, Environment.ProcessorCount * 8)), Math.Max(io0, 64));
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

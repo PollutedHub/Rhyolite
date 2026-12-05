@@ -12,9 +12,14 @@ public static class Fx {
     /// how often a background animation draws: smooth while you're using Rhyolite, a few times a second while it's
     /// behind other windows, and hardly at all when minimised (a full-window redraw 30 times a second kept laptops,
     /// Macs especially, warm even with Rhyolite in the background)
+    /// App settings > Performance (on unless switched off)
+    public static bool SlowWhenUnfocused {
+        get => Core.Data.Options["fxSlowUnfocused"] is not System.Text.Json.Nodes.JsonValue v || !v.TryGetValue<bool>(out var b) || b;
+        set { Core.Data.Options["fxSlowUnfocused"] = value; Core.Data.Save(); }
+    }
     public static TimeSpan Frame(Window w, int activeMs = 33) {
         if (w.WindowState == WindowState.Minimized || !w.IsVisible) return TimeSpan.FromMilliseconds(1000);
-        if (!w.IsActive) return TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? 200 : 125);
+        if (!w.IsActive && SlowWhenUnfocused) return TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? 200 : 125);
         return TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? Math.Max(activeMs, 40) : activeMs);
     }
     public static readonly Panel Layer = new() { IsHitTestVisible = false, ClipToBounds = true };

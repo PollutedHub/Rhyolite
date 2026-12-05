@@ -10,7 +10,53 @@ namespace Rhyolite.Core;
 public static class Telegram {
     // short long-polls: many routers quietly drop a connection that's idle for ~30 s, and a dropped poll used to sit
     // waiting up to a minute before the next message got through
-    static readonly HttpClient http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2), KeepAlivePingDelay = TimeSpan.FromSeconds(10), KeepAlivePingTimeout = TimeSpan.FromSeconds(5) }) { Timeout = TimeSpan.FromSeconds(25) };
+    // TCP keep-alive on every connection (a probe after 5 s idle, every 2 s, given up after 3): a router that quietly
+    // drops the connection is noticed in ~11 s instead of the poll sitting there until it times out. (The old HTTP/2
+    // keep-alive pings did nothing: Telegram's API talks HTTP/1.1.) Polling has its own client, so replies never wait on it.
+    static SocketsHttpHandler Handler() => new() {
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2), PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
+        ConnectCallback = async (ctx, token) => {
+            var sock = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
+            try {
+                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Socket, System.Net.Sockets.SocketOptionName.KeepAlive, true);
+                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveTime, 5);
+                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveInterval, 2);
+                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveRetryCount, 3);
+            } catch { }
+            try { await sock.ConnectAsync(ctx.DnsEndPoint, token); return new System.Net.Sockets.NetworkStream(sock, true); }
+            catch { sock.Dispose(); throw; }
+        },
+    };
+    static readonly HttpClient http = new(Handler()) { Timeout = TimeSpan.FromSeconds(20) };
+    static readonly HttpClient poll = new(Handler()) { Timeout = TimeSpan.FromSeconds(22) };
+
+    /* ---------- the bot's log (Options > Telegram bot > Copy log, /log in the chat, or get_log for AI apps) ---------- */
+    static readonly object logMu = new();
+    static string LogPath => Paths.File("telegram.log");
+    /// one line: time, what happened, how long it took, and how busy the app was (threads in use / waiting work)
+    public static void Log(string what) {
+        try {
+            ThreadPool.GetAvailableThreads(out var free, out _); ThreadPool.GetMaxThreads(out var max, out _);
+            var line = $"{DateTime.Now:HH:mm:ss.fff}  {what}  [threads {ThreadPool.ThreadCount} busy {max - free} queued {ThreadPool.PendingWorkItemCount}]";
+            lock (logMu) {
+                var f = new FileInfo(LogPath);
+                if (f.Exists && f.Length > 1_000_000) { File.Move(LogPath, LogPath + ".old", true); }
+                File.AppendAllText(LogPath, line + Environment.NewLine);
+            }
+        } catch { }
+    }
+    /// the last lines of the log (newest last)
+    public static string LogTail(int lines = 200) {
+        try { lock (logMu) { var all = File.ReadAllLines(LogPath); return string.Join("\n", all.Skip(Math.Max(0, all.Length - lines))); } }
+        catch { return "(nothing logged yet)"; }
+    }
+    public static string LogFile => LogPath;
+    /// how long the app's window takes to get round to something right now (a busy window holds up some commands)
+    static async Task<string> WindowLag() {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var t = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }).GetTask();
+        return await Task.WhenAny(t, Task.Delay(3000)) == t ? sw.ElapsedMilliseconds + " ms" : "over 3000 ms";
+    }
     static CancellationTokenSource? cts;
     static string status = "Off";
     public static string Status => status;
@@ -50,6 +96,7 @@ public static class Telegram {
         Stop();
         if (Token == "") { SetStatus("Paste the bot's token first"); return; }
         var me = cts = new CancellationTokenSource();
+        Log($"--- bot starting (Rhyolite {Rhyolite.App.Version}, {Environment.ProcessorCount} cores)");
         _ = Task.Run(() => Loop(me.Token));
     }
     static void Stop() { cts?.Cancel(); cts = null; SetStatus("Off"); }
@@ -68,18 +115,31 @@ public static class Telegram {
                 Cmd("status", "Rhyolite and what's running"), Cmd("instances", "Running Robloxes"), Cmd("accounts", "Saved accounts"),
                 Cmd("launch", "Start an account (pick from a list)"), Cmd("close", "Close a Roblox (pick from a list)"),
                 Cmd("screenshot", "A picture of a Roblox (pick from a list)"), Cmd("run", "Run Luau (bridge): /run [@name] code"),
-                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("update", "Check for a Rhyolite update"), Cmd("help", "What I can do")) }, ct);
+                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("update", "Check for a Rhyolite update"), Cmd("log", "The bot's log, to find out why something was slow"), Cmd("help", "What I can do")) }, ct);
         } catch (Exception e) when (!ct.IsCancellationRequested) { SetStatus("Couldn't connect: check the token (" + e.Message + ")"); return; }
         while (!ct.IsCancellationRequested) {
+            var pollSw = System.Diagnostics.Stopwatch.StartNew();
             try {
-                var res = JsonNode.Parse(await http.GetStringAsync(Api($"getUpdates?timeout=15&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), ct)) as JsonObject;
+                var res = JsonNode.Parse(await poll.GetStringAsync(Api($"getUpdates?timeout=10&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), ct)) as JsonObject;
                 fails = 0;
-                foreach (var u in (res?["result"] as JsonArray ?? new()).OfType<JsonObject>()) {
+                var got = (res?["result"] as JsonArray ?? new()).OfType<JsonObject>().ToList();
+                if (got.Count > 0 || pollSw.ElapsedMilliseconds > 12000) Log($"poll: {got.Count} update(s) after {pollSw.ElapsedMilliseconds} ms");
+                foreach (var u in got) {
                     offset = Math.Max(offset, u.Long("update_id") + 1);
-                    if (u["message"] is JsonObject m) _ = Task.Run(async () => { try { await Handle(m, ct); } catch (Exception e) { Problem("message: " + e.Message); } });
-                    if (u["callback_query"] is JsonObject q) _ = Task.Run(async () => { try { await Button(q, ct); } catch (Exception e) { Problem("button: " + e.Message); } });
+                    var arrived = DateTime.UtcNow;
+                    if (u["message"] is JsonObject m) {
+                        // (Telegram stamps when it got the message: the gap is how late it reached Rhyolite)
+                        var sent = DateTimeOffset.FromUnixTimeSeconds(m.Long("date")).UtcDateTime;
+                        Log($"got message #{u.Long("update_id")} \"{Short(m.Str("text"))}\" sent {(arrived - sent).TotalSeconds:0.0} s ago");
+                        _ = Task.Run(async () => { Log($"  message #{u.Long("update_id")} handling starts after {(DateTime.UtcNow - arrived).TotalMilliseconds:0} ms"); try { await Handle(m, ct); } catch (Exception e) { Problem("message: " + e.Message); } });
+                    }
+                    if (u["callback_query"] is JsonObject q) {
+                        Log($"got button #{u.Long("update_id")} \"{q.Str("data")}\"");
+                        _ = Task.Run(async () => { Log($"  button #{u.Long("update_id")} handling starts after {(DateTime.UtcNow - arrived).TotalMilliseconds:0} ms"); try { await Button(q, ct); } catch (Exception e) { Problem("button: " + e.Message); } });
+                    }
                 }
-            } catch (Exception) when (!ct.IsCancellationRequested) {
+            } catch (Exception e) when (!ct.IsCancellationRequested) {
+                Log($"poll FAILED after {pollSw.ElapsedMilliseconds} ms: {e.GetType().Name}: {Short(e.Message, 160)}");
                 fails++; SetStatus(fails > 3 ? "Can't reach Telegram, trying again…" : status);
                 await Task.Delay(fails <= 2 ? 300 : Math.Min(10000, 1000 * fails), ct).ContinueWith(_ => { }); // a dropped poll: straight back
             }
@@ -108,7 +168,9 @@ public static class Telegram {
             return;
         }
         _ = Post("sendChatAction", new JsonObject { ["chat_id"] = chat, ["action"] = "typing" }, ct);
-        var work = Command(chat, cmd, rest, ct);
+        var cmdSw = System.Diagnostics.Stopwatch.StartNew();
+        Log($"  command {cmd} starts (window answers in {await WindowLag()})");
+        var work = Command(chat, cmd, rest, ct).ContinueWith(t => { Log($"  command {cmd} done in {cmdSw.ElapsedMilliseconds} ms{(t.IsFaulted ? " FAILED: " + t.Exception?.InnerException?.Message : "")}"); return t; }).Unwrap();
         try {
             if (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(40), ct)) != work) { await Say(chat, "⏳ Rhyolite is busy, it'll answer when it can.", ct); await work; }
             else await work;
@@ -121,6 +183,17 @@ public static class Telegram {
                 await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n/ram name – clear its RAM\n/update – check for an update\n/unpair – unlink this chat", ct);
                 return;
             case "/unpair": Forget(chat); await Say(chat, "Unlinked. Bye 👋", ct); return;
+            case "/log": {
+                // the bot's log, as a file (the last 400 lines)
+                var tail = LogTail(400);
+                using var form = new MultipartFormDataContent();
+                form.Add(new StringContent(chat.ToString()), "chat_id");
+                form.Add(new StringContent("Rhyolite's Telegram log (newest at the bottom)"), "caption");
+                form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(tail)), "document", "rhyolite-telegram-log.txt");
+                using var r = await http.PostAsync(Api("sendDocument"), form, ct);
+                Log($"  /log sent: {(int)r.StatusCode}");
+                return;
+            }
             case "/status": {
                 var st = Json(await Mcp.Call("get_status", new()));
                 var inst = (Json(await Mcp.Call("list_instances", new())) as JsonArray ?? new()).Count;
@@ -228,7 +301,12 @@ public static class Telegram {
     static async Task Button(JsonObject q, CancellationToken ct) {
         var msg = q["message"] as JsonObject; long chat = msg?["chat"]?["id"]?.GetValue<long>() ?? 0; long mid = msg?.Long("message_id") ?? 0;
         var data = q.Str("data");
+        var bsw = System.Diagnostics.Stopwatch.StartNew();
         try { await Post("answerCallbackQuery", new JsonObject { ["callback_query_id"] = q.Str("id") }, ct); } catch { }
+        Log($"  button {data}: tap acknowledged after {bsw.ElapsedMilliseconds} ms (window answers in {await WindowLag()})");
+        try { await ButtonWork(q, msg, chat, mid, data, ct); } finally { Log($"  button {data}: done in {bsw.ElapsedMilliseconds} ms"); }
+    }
+    static async Task ButtonWork(JsonObject q, JsonObject? msg, long chat, long mid, string data, CancellationToken ct) {
         if (chat == 0 || !Chats.Any(c => c.id == chat)) return;
         _ = Post("sendChatAction", new JsonObject { ["chat_id"] = chat, ["action"] = p0(data) == "S" ? "upload_photo" : "typing" }, ct);
         var p = data.Split('|');
@@ -275,8 +353,10 @@ public static class Telegram {
     public static string LastProblem { get; private set; } = "";
     static async Task Post(string method, JsonObject body, CancellationToken ct) {
         for (int attempt = 0; attempt < 3; attempt++) {
+            var psw = System.Diagnostics.Stopwatch.StartNew();
             try {
                 using var res = await http.PostAsync(Api(method), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), ct);
+                if (method != "sendChatAction" || psw.ElapsedMilliseconds > 1500 || !res.IsSuccessStatusCode) Log($"    {method}{(attempt > 0 ? " (try " + (attempt + 1) + ")" : "")}: {(int)res.StatusCode} in {psw.ElapsedMilliseconds} ms");
                 if (res.IsSuccessStatusCode) return;
                 var text = await res.Content.ReadAsStringAsync(ct);
                 if ((int)res.StatusCode == 429) { // too fast: Telegram says how long to wait
@@ -285,10 +365,11 @@ public static class Telegram {
                 }
                 if (text.Contains("message is not modified")) return;
                 Problem(method + ": " + text); return;
-            } catch (Exception e) when (!ct.IsCancellationRequested) { Problem(method + ": " + e.Message); await Task.Delay(500, ct); }
+            } catch (Exception e) when (!ct.IsCancellationRequested) { Log($"    {method} FAILED after {psw.ElapsedMilliseconds} ms: {e.GetType().Name}: {Short(e.Message, 160)}"); Problem(method + ": " + e.Message); await Task.Delay(500, ct); }
         }
     }
-    static void Problem(string p) { LastProblem = DateTime.Now.ToString("HH:mm:ss") + " " + (p.Length > 200 ? p[..200] : p); try { Changed?.Invoke(); } catch { } }
+    static string Short(string t, int n = 60) { t = t.Replace("\n", " ").Replace("\r", ""); return t.Length > n ? t[..n] + "…" : t; }
+    static void Problem(string p) { Log("  problem: " + Short(p, 200)); LastProblem = DateTime.Now.ToString("HH:mm:ss") + " " + (p.Length > 200 ? p[..200] : p); try { Changed?.Invoke(); } catch { } }
     static async Task Say(long chat, string text, CancellationToken ct) {
         if (text == "") text = "(nothing)";
         for (int i = 0; i < text.Length; i += 4000) await Post("sendMessage", new JsonObject { ["chat_id"] = chat, ["text"] = text.Substring(i, Math.Min(4000, text.Length - i)) }, ct);

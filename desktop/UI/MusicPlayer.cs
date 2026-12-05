@@ -81,7 +81,7 @@ public static class MusicPlayer {
         Box.Child = new Panel { Children = { bg, disc, fg } };
         // one turn every 6 seconds while playing; stops where it is when paused (and when the window's minimised)
         new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => {
-            if (!playing || !disc.IsVisible || !Box.IsVisible || W.WindowState == WindowState.Minimized || !W.IsActive) return; // (still while Rhyolite is in the background)
+            if (!playing || !disc.IsVisible || !Box.IsVisible || W.WindowState == WindowState.Minimized || (!W.IsActive && Fx.SlowWhenUnfocused)) return; // (still while Rhyolite is in the background)
             spin.Angle = (spin.Angle + 360.0 / (6000 / 33.0)) % 360;
         }).Start();
         Box.ClipToBounds = true; Box.Margin = new Thickness(6, 6, 6, 0); Box.IsVisible = false;

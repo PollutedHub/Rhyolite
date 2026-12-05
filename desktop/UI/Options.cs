@@ -421,6 +421,10 @@ public static class Options {
             var save = U.Btn("Save token", () => { Telegram.SetToken(tok.Text ?? ""); W.Toast("Saved"); Draw(); }, height: 34);
             box.Children.Add(U.Row(8, tok.Star(), save));
             box.Children.Add(SwitchRow("Telegram bot", Telegram.Status + (Telegram.LastProblem != "" ? " · last problem: " + Telegram.LastProblem : ""), Telegram.On, v => { if (v && Telegram.Token == "" && (tok.Text ?? "").Trim() != "") Telegram.SetToken(tok.Text!); Telegram.Set(v); Draw(); }));
+            // the bot's log: every message / tap, when it arrived, each step and how long it took
+            box.Children.Add(U.Row(8, U.T("Log: every message and tap, when it arrived and how long each step took. Also /log in the chat.", 12, .55, wrap: true).Star(),
+                U.Btn("Copy log", () => { _ = W.Clipboard?.SetTextAsync(Telegram.LogTail(400)); W.Toast("Copied the last 400 lines"); }, height: 30),
+                U.Btn("Open folder", () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetDirectoryName(Telegram.LogFile)!) { UseShellExecute = true }); } catch { } }, height: 30)));
             if (Telegram.On) {
                 var line = "/pair " + Telegram.Code;
                 var code = new SelectableTextBlock { Text = line, FontSize = 16, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }; code.Fg("Acc");
@@ -472,6 +476,10 @@ public static class Options {
     /* ---------- app settings ---------- */
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
+        m.Children.Add(H("Performance"));
+        m.Children.Add(SwitchRow("Slow down backgrounds when Rhyolite isn't focused",
+            "On (saves CPU and heat): animated theme backgrounds (snow, fireworks, synthwave) and the music player's record run at a few frames a second while you're in another window. Off: they stay smooth all the time. Minimised, they always pause.",
+            Fx.SlowWhenUnfocused, v => { Fx.SlowWhenUnfocused = v; W.Toast(v ? "Backgrounds slow down when Rhyolite isn't focused" : "Backgrounds stay smooth when Rhyolite isn't focused"); }));
         m.Children.Add(H("Anti-AFK"));
         {
             var afk = AccountSettings.Get();

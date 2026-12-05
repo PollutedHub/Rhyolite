@@ -648,6 +648,11 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
             return Text(act.StartsWith("min") ? "Minimised" : "Shown");
         }),
 
+        new("get_log", "One of Rhyolite's logs: \"telegram\" (the Telegram bot: every message / button tap, when it arrived, each step and request with timings, and how busy the app was).",
+            P(("name", "string", "telegram"), ("lines", "integer", "How many of the newest lines (default 300)")), [], a => {
+            var n = a["lines"] != null ? Math.Clamp((int)a.Num("lines"), 10, 3000) : 300;
+            return Task.FromResult(Text(a.Str("name") is "" or "telegram" ? Core.Telegram.LogTail(n) : "Unknown log: " + a.Str("name")));
+        }),
         new("get_crash_log", "Why Rhyolite closed or hit an error: its own crash log, and (Windows) the last times Windows recorded Rhyolite stopping.", P(), [], async _ => {
             var sb = new StringBuilder();
             var logs = Directory.Exists(Errors.LogDir) ? new DirectoryInfo(Errors.LogDir).GetFiles("*.txt").OrderByDescending(x => x.LastWriteTime).Take(5).ToList() : new();

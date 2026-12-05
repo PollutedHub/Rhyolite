@@ -1,10 +1,10 @@
 {
-  "version": "2.0.95",
-  "notes": "Telegram bot answers straight away (no more stuck pickers)",
+  "version": "2.0.96",
+  "notes": "Telegram bot log (/log, Copy log in Options), faster recovery from dropped connections, setting for slow backgrounds when unfocused",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/39259f6c932d15c4846f3339d6aac274dfa011a1/desktop/dist/u-920cbcc2707a-RhyoliteLoader.exe", "sha256": "920cbcc2707a2bd3e992aaf09f62f385de213867b7d7d40f6040344ec0fa6ae9", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/39259f6c932d15c4846f3339d6aac274dfa011a1/desktop/dist/u-b67632179e79-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b67632179e79fba2ae1f8bd8164d9c451b6fa3698979946f99840db6d86b6b3c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/39259f6c932d15c4846f3339d6aac274dfa011a1/desktop/dist/u-ba5b993bd04a-RhyoliteLoader-macOS-Intel.zip", "sha256": "ba5b993bd04a6be2b1f141b10250bea0399c860a417d87c4a25edf14f0f03130", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4f1418f2f554-RhyoliteLoader.exe", "sha256": "4f1418f2f554c4ab302b56c8a36ebb59d1e8e38d7abf5946a70e5a2618103a63", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-62347e91b93b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "62347e91b93b2e8b4cee01ec196ae24a4b573a67714a8ac62ce1cfb05138986c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a9871d14e665-RhyoliteLoader-macOS-Intel.zip", "sha256": "a9871d14e66595a673348632c1220651f52f2473f2ea84a70b13eeedd96700b9", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "Closing a Roblox yourself (power button, X, Close all) is no longer taken for a crash",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b11c64c06b78-RhyoliteLoader.exe", "sha256": "b11c64c06b78b75d114b4e021077ce0eef4c9c320a535cd934f9ce71f65d2ec2", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4e63383cb66f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4e63383cb66f3ff6dd9aed2770823494631c1bbefbcffcc17f2f53478f64117d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7c6fbf48d4a5-RhyoliteLoader-macOS-Intel.zip", "sha256": "7c6fbf48d4a517be638a93964d02e9957e4219abc339351a6df5661d728e3d0b", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bd9e4b76eb7a35e0e194ea11cedf6c9c227542be/desktop/dist/u-b11c64c06b78-RhyoliteLoader.exe", "sha256": "b11c64c06b78b75d114b4e021077ce0eef4c9c320a535cd934f9ce71f65d2ec2", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bd9e4b76eb7a35e0e194ea11cedf6c9c227542be/desktop/dist/u-4e63383cb66f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4e63383cb66f3ff6dd9aed2770823494631c1bbefbcffcc17f2f53478f64117d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bd9e4b76eb7a35e0e194ea11cedf6c9c227542be/desktop/dist/u-7c6fbf48d4a5-RhyoliteLoader-macOS-Intel.zip", "sha256": "7c6fbf48d4a517be638a93964d02e9957e4219abc339351a6df5661d728e3d0b", "kind": "zip" }
   }
 }

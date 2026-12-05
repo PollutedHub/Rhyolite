@@ -3,8 +3,8 @@
   "notes": "Telegram bot: no more stalls on dead connections",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ee7bb3fbc91a-RhyoliteLoader.exe", "sha256": "ee7bb3fbc91a6a000701dc93abd6d8666dc9d599e2d989c027e4e55860303264", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b5e689be9342-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b5e689be93424eced7a0283df675f9baa98bd16a0a23a804682e7c015411f3eb", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-82dffa7248ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "82dffa7248abc7cc585e7c14445fcde8a8124b81f9109b7024ccc457b6e7c1ea", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/373d5b532a7c72a30fa7442720de45e3544b8bd5/desktop/dist/u-ee7bb3fbc91a-RhyoliteLoader.exe", "sha256": "ee7bb3fbc91a6a000701dc93abd6d8666dc9d599e2d989c027e4e55860303264", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/373d5b532a7c72a30fa7442720de45e3544b8bd5/desktop/dist/u-b5e689be9342-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b5e689be93424eced7a0283df675f9baa98bd16a0a23a804682e7c015411f3eb", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/373d5b532a7c72a30fa7442720de45e3544b8bd5/desktop/dist/u-82dffa7248ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "82dffa7248abc7cc585e7c14445fcde8a8124b81f9109b7024ccc457b6e7c1ea", "kind": "zip" }
   }
 }

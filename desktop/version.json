@@ -1,10 +1,10 @@
 {
-  "version": "2.0.96",
-  "notes": "Telegram bot log (/log, Copy log in Options), faster recovery from dropped connections, setting for slow backgrounds when unfocused",
+  "version": "2.0.97",
+  "notes": "Telegram bot: no more stalls on dead connections",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b1067d0bb86576902039fcf48f48c8ef7c5a5e/desktop/dist/u-4f1418f2f554-RhyoliteLoader.exe", "sha256": "4f1418f2f554c4ab302b56c8a36ebb59d1e8e38d7abf5946a70e5a2618103a63", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b1067d0bb86576902039fcf48f48c8ef7c5a5e/desktop/dist/u-62347e91b93b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "62347e91b93b2e8b4cee01ec196ae24a4b573a67714a8ac62ce1cfb05138986c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3b1067d0bb86576902039fcf48f48c8ef7c5a5e/desktop/dist/u-a9871d14e665-RhyoliteLoader-macOS-Intel.zip", "sha256": "a9871d14e66595a673348632c1220651f52f2473f2ea84a70b13eeedd96700b9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ee7bb3fbc91a-RhyoliteLoader.exe", "sha256": "ee7bb3fbc91a6a000701dc93abd6d8666dc9d599e2d989c027e4e55860303264", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b5e689be9342-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b5e689be93424eced7a0283df675f9baa98bd16a0a23a804682e7c015411f3eb", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-82dffa7248ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "82dffa7248abc7cc585e7c14445fcde8a8124b81f9109b7024ccc457b6e7c1ea", "kind": "zip" }
   }
 }

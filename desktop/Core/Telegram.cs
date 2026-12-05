@@ -10,25 +10,18 @@ namespace Rhyolite.Core;
 public static class Telegram {
     // short long-polls: many routers quietly drop a connection that's idle for ~30 s, and a dropped poll used to sit
     // waiting up to a minute before the next message got through
-    // TCP keep-alive on every connection (a probe after 5 s idle, every 2 s, given up after 3): a router that quietly
-    // drops the connection is noticed in ~11 s instead of the poll sitting there until it times out. (The old HTTP/2
-    // keep-alive pings did nothing: Telegram's API talks HTTP/1.1.) Polling has its own client, so replies never wait on it.
+    // (from the bot's log on a PC where it was slow: replies failed after 5-20 s on connections that had quietly died
+    // while unused, then went through straight away on a new one; and TCP keep-alive probes went unanswered on that
+    // network, which cut off healthy polls at 11 s. So: no keep-alive probes; a connection unused for 3 s is never used
+    // again (the next request opens a new one, ~100 ms); each try is cut short quickly and tried again on a new one.)
     static SocketsHttpHandler Handler() => new() {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2), PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
-        ConnectCallback = async (ctx, token) => {
-            var sock = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
-            try {
-                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Socket, System.Net.Sockets.SocketOptionName.KeepAlive, true);
-                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveTime, 5);
-                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveInterval, 2);
-                sock.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveRetryCount, 3);
-            } catch { }
-            try { await sock.ConnectAsync(ctx.DnsEndPoint, token); return new System.Net.Sockets.NetworkStream(sock, true); }
-            catch { sock.Dispose(); throw; }
-        },
+        PooledConnectionLifetime = TimeSpan.FromSeconds(60), PooledConnectionIdleTimeout = TimeSpan.FromSeconds(3),
+        ConnectTimeout = TimeSpan.FromSeconds(5),
     };
-    static readonly HttpClient http = new(Handler()) { Timeout = TimeSpan.FromSeconds(20) };
-    static readonly HttpClient poll = new(Handler()) { Timeout = TimeSpan.FromSeconds(22) };
+    static readonly HttpClient http = new(Handler()) { Timeout = Timeout.InfiniteTimeSpan }; // (each try has its own short limit)
+    static readonly HttpClient poll = new(Handler()) { Timeout = Timeout.InfiniteTimeSpan };
+    /// why a request failed, all the way down (".. while sending the request" says nothing on its own)
+    static string Why(Exception e) { var w = e.GetType().Name + ": " + e.Message; for (var x = e.InnerException; x != null; x = x.InnerException) w += " <- " + x.GetType().Name + ": " + x.Message; return Short(w, 300); }
 
     /* ---------- the bot's log (Options > Telegram bot > Copy log, /log in the chat, or get_log for AI apps) ---------- */
     static readonly object logMu = new();
@@ -107,7 +100,13 @@ public static class Telegram {
     static async Task Loop(CancellationToken ct) {
         long offset = 0; int fails = 0;
         try {
-            var me = JsonNode.Parse(await http.GetStringAsync(Api("getMe"), ct)) as JsonObject;
+            JsonObject? me = null;
+            for (int i = 0; i < 3 && me == null; i++) {
+                using var gcts = CancellationTokenSource.CreateLinkedTokenSource(ct); gcts.CancelAfter(TimeSpan.FromSeconds(8));
+                try { me = JsonNode.Parse(await http.GetStringAsync(Api("getMe"), gcts.Token)) as JsonObject; }
+                catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.NotFound) { throw; } // (a wrong token: no point trying again)
+                catch (Exception e) when (!ct.IsCancellationRequested && i < 2) { Log($"getMe FAILED: {Why(e)}"); }
+            }
             var user = me?["result"]?["username"]?.ToString() ?? "";
             SetStatus("Running as @" + user);
             Cfg["botName"] = user; Data.Save();
@@ -120,7 +119,8 @@ public static class Telegram {
         while (!ct.IsCancellationRequested) {
             var pollSw = System.Diagnostics.Stopwatch.StartNew();
             try {
-                var res = JsonNode.Parse(await poll.GetStringAsync(Api($"getUpdates?timeout=10&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), ct)) as JsonObject;
+                using var pcts = CancellationTokenSource.CreateLinkedTokenSource(ct); pcts.CancelAfter(TimeSpan.FromSeconds(14)); // (Telegram answers within 8 s)
+                var res = JsonNode.Parse(await poll.GetStringAsync(Api($"getUpdates?timeout=8&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), pcts.Token)) as JsonObject;
                 fails = 0;
                 var got = (res?["result"] as JsonArray ?? new()).OfType<JsonObject>().ToList();
                 if (got.Count > 0 || pollSw.ElapsedMilliseconds > 12000) Log($"poll: {got.Count} update(s) after {pollSw.ElapsedMilliseconds} ms");
@@ -139,9 +139,9 @@ public static class Telegram {
                     }
                 }
             } catch (Exception e) when (!ct.IsCancellationRequested) {
-                Log($"poll FAILED after {pollSw.ElapsedMilliseconds} ms: {e.GetType().Name}: {Short(e.Message, 160)}");
+                Log($"poll FAILED after {pollSw.ElapsedMilliseconds} ms: {Why(e)}");
                 fails++; SetStatus(fails > 3 ? "Can't reach Telegram, trying again…" : status);
-                await Task.Delay(fails <= 2 ? 300 : Math.Min(10000, 1000 * fails), ct).ContinueWith(_ => { }); // a dropped poll: straight back
+                await Task.Delay(fails <= 3 ? 100 : Math.Min(5000, 500 * fails), ct).ContinueWith(_ => { }); // a dropped poll: straight back
             }
         }
     }
@@ -190,7 +190,8 @@ public static class Telegram {
                 form.Add(new StringContent(chat.ToString()), "chat_id");
                 form.Add(new StringContent("Rhyolite's Telegram log (newest at the bottom)"), "caption");
                 form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(tail)), "document", "rhyolite-telegram-log.txt");
-                using var r = await http.PostAsync(Api("sendDocument"), form, ct);
+                using var dcts = CancellationTokenSource.CreateLinkedTokenSource(ct); dcts.CancelAfter(TimeSpan.FromSeconds(30));
+                using var r = await http.PostAsync(Api("sendDocument"), form, dcts.Token);
                 Log($"  /log sent: {(int)r.StatusCode}");
                 return;
             }
@@ -352,10 +353,11 @@ public static class Telegram {
 
     public static string LastProblem { get; private set; } = "";
     static async Task Post(string method, JsonObject body, CancellationToken ct) {
-        for (int attempt = 0; attempt < 3; attempt++) {
+        for (int attempt = 0; attempt < 4; attempt++) {
             var psw = System.Diagnostics.Stopwatch.StartNew();
+            using var tcts = CancellationTokenSource.CreateLinkedTokenSource(ct); tcts.CancelAfter(TimeSpan.FromSeconds(attempt == 0 ? 6 : 10)); // (normally ~50-300 ms)
             try {
-                using var res = await http.PostAsync(Api(method), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), ct);
+                using var res = await http.PostAsync(Api(method), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), tcts.Token);
                 if (method != "sendChatAction" || psw.ElapsedMilliseconds > 1500 || !res.IsSuccessStatusCode) Log($"    {method}{(attempt > 0 ? " (try " + (attempt + 1) + ")" : "")}: {(int)res.StatusCode} in {psw.ElapsedMilliseconds} ms");
                 if (res.IsSuccessStatusCode) return;
                 var text = await res.Content.ReadAsStringAsync(ct);
@@ -365,7 +367,7 @@ public static class Telegram {
                 }
                 if (text.Contains("message is not modified")) return;
                 Problem(method + ": " + text); return;
-            } catch (Exception e) when (!ct.IsCancellationRequested) { Log($"    {method} FAILED after {psw.ElapsedMilliseconds} ms: {e.GetType().Name}: {Short(e.Message, 160)}"); Problem(method + ": " + e.Message); await Task.Delay(500, ct); }
+            } catch (Exception e) when (!ct.IsCancellationRequested) { Log($"    {method} FAILED after {psw.ElapsedMilliseconds} ms: {Why(e)}"); Problem(method + ": " + e.Message); await Task.Delay(100, ct); }
         }
     }
     static string Short(string t, int n = 60) { t = t.Replace("\n", " ").Replace("\r", ""); return t.Length > n ? t[..n] + "…" : t; }
@@ -380,7 +382,10 @@ public static class Telegram {
         if (caption != "") form.Add(new StringContent(caption), "caption");
         var file = new ByteArrayContent(jpeg); file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
         form.Add(file, "photo", "roblox.jpg");
-        using var res = await http.PostAsync(Api("sendPhoto"), form, ct);
+        using var pcts = CancellationTokenSource.CreateLinkedTokenSource(ct); pcts.CancelAfter(TimeSpan.FromSeconds(30));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try { using var res = await http.PostAsync(Api("sendPhoto"), form, pcts.Token); Log($"    sendPhoto: {(int)res.StatusCode} in {sw.ElapsedMilliseconds} ms"); }
+        catch (Exception e) when (!ct.IsCancellationRequested) { Log($"    sendPhoto FAILED after {sw.ElapsedMilliseconds} ms: {Why(e)}"); throw; }
     }
 
     /// Rhyolite's notifications go to linked chats too (if turned on)

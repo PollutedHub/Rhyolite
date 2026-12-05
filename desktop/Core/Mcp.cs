@@ -91,6 +91,12 @@ public static class Mcp {
         } catch (Exception e) { return Err(id, -32603, e.Message); }
     }
 
+    /// runs one of the tools from inside the app (the Telegram bot uses the same actions as AI apps)
+    public static async Task<JsonObject> Call(string name, JsonObject args) {
+        var tool = Tools.FirstOrDefault(t => t.Name == name) ?? throw new Exception("Unknown action: " + name);
+        try { return await tool.Run(args); } catch (Exception e) { return Text(e.Message, true); }
+    }
+
     /* ======================= stdio (RhyoliteLoader.exe --mcp) ======================= */
     public static int Bridge() {
         // the raw pipes: this is a window program, it has no console (setting the console's encoding would throw)

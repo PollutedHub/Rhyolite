@@ -1,0 +1,199 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+namespace Rhyolite.Core;
+
+/// A Telegram bot for Rhyolite: make a bot with @BotFather, paste its token in Options, then send /pair <code> to it.
+/// Linked chats can see what's running, launch and close accounts, take screenshots, run scripts (bridge) and get
+/// Rhyolite's notifications (kicks, expired logins...). It uses the same actions as AI apps (MCP).
+public static class Telegram {
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(70) };
+    static CancellationTokenSource? cts;
+    static string status = "Off";
+    public static string Status => status;
+    public static event Action? Changed;
+
+    static JsonObject Cfg => Data.Options["telegram"] as JsonObject ?? (JsonObject)(Data.Options["telegram"] = new JsonObject());
+    public static bool On => Cfg.Bool("on");
+    public static string Token => Cfg.Str("token");
+    public static bool Notify { get => Cfg.Bool("notify", true); set { Cfg["notify"] = value; Data.Save(); } }
+    public static string Code {
+        get { var c = Cfg.Str("code"); if (c.Length != 6) { c = NewCode(); Cfg["code"] = c; Data.Save(); } return c; }
+    }
+    public static List<(long id, string name)> Chats => (Cfg["chats"] as JsonArray ?? new()).OfType<JsonObject>().Select(o => (o.Long("id"), o.Str("name"))).ToList();
+    static string NewCode() { const string L = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return new string(RandomNumberGenerator.GetBytes(6).Select(b => L[b % L.Length]).ToArray()); }
+
+    public static void SetToken(string t) { Cfg["token"] = t.Trim(); Data.Save(); if (On) Start(); }
+    public static void Set(bool on) { Cfg["on"] = on; Data.Save(); if (on) Start(); else Stop(); }
+    public static void NewPairingCode() { Cfg["code"] = NewCode(); Data.Save(); Changed?.Invoke(); }
+    public static void Forget(long id) {
+        var arr = new JsonArray(); foreach (var (i, n) in Chats.Where(c => c.id != id)) arr.Add(new JsonObject { ["id"] = i, ["name"] = n });
+        Cfg["chats"] = arr; Data.Save(); Changed?.Invoke();
+    }
+    static void AddChat(long id, string name) {
+        if (Chats.Any(c => c.id == id)) return;
+        var arr = Cfg["chats"] as JsonArray ?? new JsonArray(); arr.Add(new JsonObject { ["id"] = id, ["name"] = name }); Cfg["chats"] = arr;
+        Cfg["code"] = NewCode(); // a code only links one chat
+        Data.Save(); Changed?.Invoke();
+    }
+
+    public static void StartFromSaved() { if (On && Token != "") Start(); }
+    static void Start() {
+        Stop();
+        if (Token == "") { SetStatus("Paste the bot's token first"); return; }
+        var me = cts = new CancellationTokenSource();
+        _ = Task.Run(() => Loop(me.Token));
+    }
+    static void Stop() { cts?.Cancel(); cts = null; SetStatus("Off"); }
+    static void SetStatus(string s) { status = s; try { Changed?.Invoke(); } catch { } }
+
+    static string Api(string method) => $"https://api.telegram.org/bot{Token}/{method}";
+
+    static async Task Loop(CancellationToken ct) {
+        long offset = 0; int fails = 0;
+        try {
+            var me = JsonNode.Parse(await http.GetStringAsync(Api("getMe"), ct)) as JsonObject;
+            var user = me?["result"]?["username"]?.ToString() ?? "";
+            SetStatus("Running as @" + user);
+            Cfg["botName"] = user; Data.Save();
+            await Post("setMyCommands", new JsonObject { ["commands"] = new JsonArray(
+                Cmd("status", "Rhyolite and what's running"), Cmd("instances", "Running Robloxes"), Cmd("accounts", "Saved accounts"),
+                Cmd("launch", "Start accounts: /launch all, /launch name [place]"), Cmd("close", "Close Robloxes: /close all, /close name"),
+                Cmd("screenshot", "A picture of a Roblox: /screenshot name"), Cmd("run", "Run Luau (bridge): /run [@name] code"),
+                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("update", "Check for a Rhyolite update"), Cmd("help", "What I can do")) }, ct);
+        } catch (Exception e) when (!ct.IsCancellationRequested) { SetStatus("Couldn't connect: check the token (" + e.Message + ")"); return; }
+        while (!ct.IsCancellationRequested) {
+            try {
+                var res = JsonNode.Parse(await http.GetStringAsync(Api($"getUpdates?timeout=50&offset={offset}&allowed_updates=%5B%22message%22%5D"), ct)) as JsonObject;
+                fails = 0;
+                foreach (var u in (res?["result"] as JsonArray ?? new()).OfType<JsonObject>()) {
+                    offset = Math.Max(offset, u.Long("update_id") + 1);
+                    if (u["message"] is JsonObject m) _ = Task.Run(() => Handle(m, ct));
+                }
+            } catch (Exception) when (!ct.IsCancellationRequested) {
+                fails++; SetStatus(fails > 3 ? "Can't reach Telegram, trying again…" : status);
+                await Task.Delay(Math.Min(30000, 2000 * fails), ct).ContinueWith(_ => { });
+            }
+        }
+    }
+    static JsonObject Cmd(string c, string d) => new() { ["command"] = c, ["description"] = d };
+
+    static async Task Handle(JsonObject m, CancellationToken ct) {
+        long chat = m["chat"]?["id"]?.GetValue<long>() ?? 0; if (chat == 0) return;
+        var text = (m.Str("text")).Trim();
+        if (text == "") return;
+        var from = m["from"] as JsonObject;
+        var name = from?.Str("username") is { Length: > 0 } un ? "@" + un : from?.Str("first_name") ?? "chat " + chat;
+        var parts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var cmd = parts[0].ToLowerInvariant(); var at = cmd.IndexOf('@'); if (at > 0) cmd = cmd[..at];
+        var rest = parts.Length > 1 ? parts[1].Trim() : "";
+        if (!Chats.Any(c => c.id == chat)) {
+            if ((cmd is "/pair" or "/start") && rest.Equals(Code, StringComparison.OrdinalIgnoreCase)) {
+                AddChat(chat, name);
+                await Say(chat, "Linked to Rhyolite ✅\nSend /help to see what I can do.", ct);
+                Rhyolite.UI.Notifications.Notify("Telegram linked", name + " can now control Rhyolite from Telegram");
+            } else {
+                await Task.Delay(800, ct); // slows guessing
+                await Say(chat, "This chat isn't linked to Rhyolite. Open Rhyolite > Options > Telegram bot and send me:\n/pair CODE", ct);
+            }
+            return;
+        }
+        try { await Command(chat, cmd, rest, ct); }
+        catch (Exception e) { await Say(chat, "⚠️ " + e.Message, ct); }
+    }
+
+    static async Task Command(long chat, string cmd, string rest, CancellationToken ct) {
+        switch (cmd) {
+            case "/start": case "/help":
+                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch all · /launch name [place ID or link]\n/close all · /close name\n/screenshot name – a picture of that Roblox\n/run [@name|all] code – run Luau through the bridge\n/ram name – clear its RAM\n/update – check for an update\n/unpair – unlink this chat", ct);
+                return;
+            case "/unpair": Forget(chat); await Say(chat, "Unlinked. Bye 👋", ct); return;
+            case "/status": {
+                var st = Json(await Mcp.Call("get_status", new()));
+                var inst = (Json(await Mcp.Call("list_instances", new())) as JsonArray ?? new()).Count;
+                await Say(chat, $"Rhyolite {st?["version"]} ({st?["os"]})\nRobloxes running: {inst}\nAccounts: {st?["accounts"]}\nUpdate: {st?["update"]}\nLaunch goes to: {st?["launchTarget"]?["game"]}", ct);
+                return;
+            }
+            case "/instances": {
+                var list = Json(await Mcp.Call("list_instances", new())) as JsonArray ?? new();
+                if (list.Count == 0) { await Say(chat, "No Roblox is running.", ct); return; }
+                var sb = new StringBuilder($"{list.Count} running:\n");
+                foreach (var p in list.OfType<JsonObject>())
+                    sb.Append($"\n• {(p.Str("display") != "" ? p.Str("display") : "Roblox")} (@{p.Str("account")}) · {p.Long("fps")} FPS · {p.Long("ramMB")} MB · {p.Long("upMinutes")} min{(p.Bool("bridge") ? " · bridge" : "")}");
+                await Say(chat, sb.ToString(), ct); return;
+            }
+            case "/accounts": {
+                var list = Json(await Mcp.Call("list_accounts", new())) as JsonArray ?? new();
+                if (list.Count == 0) { await Say(chat, "No saved accounts.", ct); return; }
+                var sb = new StringBuilder($"{list.Count} accounts:\n");
+                foreach (var a in list.OfType<JsonObject>())
+                    sb.Append($"\n{(a.Bool("running") ? "🟢" : a.Bool("loginExpired") ? "🔴" : "⚪")} {a.Str("display")} (@{a.Str("name")}){(a.Str("group") != "" ? " · " + a.Str("group") : "")}");
+                await Say(chat, sb.ToString(), ct); return;
+            }
+            case "/launch": {
+                if (rest == "") { await Say(chat, "Who? /launch all, or /launch name [place]", ct); return; }
+                var bits = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+                string place = "";
+                if (bits.Count > 1 && (Launch.ParsePlace(bits[^1]) > 0 || long.TryParse(bits[^1], out _))) { place = bits[^1]; bits.RemoveAt(bits.Count - 1); }
+                var args = new JsonObject { ["accounts"] = new JsonArray(bits.Select(b => (JsonNode)b.TrimStart('@')).ToArray()) };
+                if (place != "") args["place_id"] = place;
+                await Say(chat, "Starting…", ct);
+                await Say(chat, TextOf(await Mcp.Call("launch_accounts", args)), ct); return;
+            }
+            case "/close":
+                if (rest == "") { await Say(chat, "Which? /close all, or /close name", ct); return; }
+                await Say(chat, TextOf(await Mcp.Call("close_instances", rest.Equals("all", StringComparison.OrdinalIgnoreCase) ? new JsonObject { ["all"] = true } : new JsonObject { ["account"] = rest.TrimStart('@') })), ct);
+                return;
+            case "/ram":
+                if (rest == "") { await Say(chat, "Which? /ram name", ct); return; }
+                await Say(chat, TextOf(await Mcp.Call("clear_ram", new JsonObject { ["account"] = rest.TrimStart('@'), ["now"] = true })), ct); return;
+            case "/update": await Say(chat, TextOf(await Mcp.Call("check_update", new())), ct); return;
+            case "/run": {
+                if (rest == "") { await Say(chat, "Send: /run [@name|all] print('hi')", ct); return; }
+                string account = "";
+                if (rest.StartsWith('@') || rest.StartsWith("all ", StringComparison.OrdinalIgnoreCase)) { var sp = rest.Split(' ', 2); account = sp[0].TrimStart('@'); rest = sp.Length > 1 ? sp[1] : ""; }
+                var args = new JsonObject { ["source"] = rest.Trim().Trim('`'), ["wait_seconds"] = 3 };
+                if (account != "") args["account"] = account;
+                await Say(chat, TextOf(await Mcp.Call("execute_script", args)), ct); return;
+            }
+            case "/screenshot": case "/shot": {
+                var args = new JsonObject { ["max_width"] = 1280 };
+                if (rest != "") args["account"] = rest.TrimStart('@');
+                else { var list = Json(await Mcp.Call("list_instances", new())) as JsonArray; var first = list?.OfType<JsonObject>().FirstOrDefault(); if (first == null) { await Say(chat, "No Roblox is running.", ct); return; } args["pid"] = first.Long("pid"); }
+                var r = await Mcp.Call("screenshot_instance", args);
+                var img = (r["content"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(c => c.Str("type") == "image");
+                if (img == null) { await Say(chat, TextOf(r), ct); return; }
+                await Photo(chat, Convert.FromBase64String(img.Str("data")), rest == "" ? "" : rest, ct); return;
+            }
+            default: await Say(chat, "I don't know that one. Send /help", ct); return;
+        }
+    }
+
+    static JsonNode? Json(JsonObject r) { var t = TextOf(r); try { return JsonNode.Parse(t); } catch { return null; } }
+    static string TextOf(JsonObject r) => string.Join("\n", (r["content"] as JsonArray ?? new()).OfType<JsonObject>().Where(c => c.Str("type") == "text").Select(c => c.Str("text")));
+
+    static async Task Post(string method, JsonObject body, CancellationToken ct) {
+        using var res = await http.PostAsync(Api(method), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), ct);
+    }
+    static async Task Say(long chat, string text, CancellationToken ct) {
+        if (text == "") text = "(nothing)";
+        for (int i = 0; i < text.Length; i += 4000) await Post("sendMessage", new JsonObject { ["chat_id"] = chat, ["text"] = text.Substring(i, Math.Min(4000, text.Length - i)) }, ct);
+    }
+    static async Task Photo(long chat, byte[] jpeg, string caption, CancellationToken ct) {
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(chat.ToString()), "chat_id");
+        if (caption != "") form.Add(new StringContent(caption), "caption");
+        var file = new ByteArrayContent(jpeg); file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "photo", "roblox.jpg");
+        using var res = await http.PostAsync(Api("sendPhoto"), form, ct);
+    }
+
+    /// Rhyolite's notifications go to linked chats too (if turned on)
+    public static void Forward(string title, string text) {
+        if (!On || !Notify || cts == null || Token == "") return;
+        var ct = cts.Token; var chats = Chats;
+        if (chats.Count == 0) return;
+        _ = Task.Run(async () => { foreach (var (id, _) in chats) try { await Say(id, "🔔 " + title + (text != "" ? "\n" + text : ""), ct); } catch { } });
+    }
+}

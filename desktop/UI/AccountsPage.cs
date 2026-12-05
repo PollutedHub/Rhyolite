@@ -113,16 +113,28 @@ public static class AccountsPage {
 
     /* ---------- running accounts (hidden from the list while their Roblox is open) ---------- */
     static HashSet<long> running = new();
+    // launched but not seen running yet: hidden straight away (until it shows up, the launch fails, or 40 seconds)
+    static readonly Dictionary<long, DateTime> launching = new();
     static DispatcherTimer? runTimer;
+    static bool checking, killHooked;
     public static bool IsRunning(long id) => running.Contains(id);
+    static bool Hidden(long id) => running.Contains(id) || (launching.TryGetValue(id, out var at) && (DateTime.UtcNow - at).TotalSeconds < 40);
+    static void Check() {
+        if (checking || host?.GetVisualRoot() == null) return;
+        checking = true;
+        Launched.Bg(Manager.List, l => {
+            checking = false;
+            var s = l.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet();
+            bool changed = !s.SetEquals(running);
+            foreach (var id in s) if (launching.Remove(id)) changed = true;
+            foreach (var id in launching.Where(kv => (DateTime.UtcNow - kv.Value).TotalSeconds >= 40).Select(kv => kv.Key).ToList()) { launching.Remove(id); changed = true; }
+            if (changed) { running = s; Redraw(); }
+        }, _ => checking = false);
+    }
     static void WatchRunning() {
-        runTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => {
-            if (host?.GetVisualRoot() == null) return;
-            Launched.Bg(Manager.List, l => {
-                var s = l.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet();
-                if (!s.SetEquals(running)) { running = s; Redraw(); }
-            });
-        });
+        // a Roblox closed from Instances (or anywhere in the app) shows its account again straight away
+        if (!killHooked) { killHooked = true; Manager.Killed += pid => Dispatcher.UIThread.Post(() => { checking = false; Check(); DispatcherTimer.RunOnce(() => { checking = false; Check(); }, TimeSpan.FromMilliseconds(350)); }); }
+        runTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(800), DispatcherPriority.Background, (_, _) => Check());
         runTimer.Start();
     }
 
@@ -136,7 +148,7 @@ public static class AccountsPage {
         if (group != "" && !Groups().Contains(group)) group = "";
         WatchRunning();
         var inGroup = all.Where(a => group == "" || a.Group == group).ToList();
-        var shown = inGroup.Where(a => !running.Contains(a.UserId)).ToList();
+        var shown = inGroup.Where(a => !Hidden(a.UserId)).ToList();
         int hiddenRunning = inGroup.Count - shown.Count;
 
         // top row: title, which game, launch them all
@@ -397,17 +409,18 @@ public static class AccountsPage {
     static async Task<bool> Run(SavedAccount a, string? exe = null) {
         var (place, job) = TargetFor(a);
         if (Picked == -1 && place == 0 && GameOf(a.Group).place == 0) { Dispatcher.UIThread.Post(() => W.Toast("Enter a place ID first")); return false; }
-        Dispatcher.UIThread.Post(() => { starting.Add(a.UserId); Redraw(); });
+        Dispatcher.UIThread.Post(() => { starting.Add(a.UserId); launching[a.UserId] = DateTime.UtcNow; Redraw(); });
         try { await AccountLauncher.Start(a, place, job, exe); return true; }
         catch (AccountException e) when (e.Expired) {
             Dispatcher.UIThread.Post(() => {
+                launching.Remove(a.UserId);
                 W.Toast($"{Name(a)}: login expired (E401). Sign in again");
                 Notifications.Notify("Login expired (E401)", $"{Name(a)}'s Roblox login ended. Open Accounts and press Sign in again.");
             });
             return false;
         }
-        catch (AccountException e) { Dispatcher.UIThread.Post(() => W.Toast($"{Name(a)}: {e.Message} ({e.Code})")); return false; }
-        catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast($"{Name(a)}: {e.Message}")); return false; }
+        catch (AccountException e) { Dispatcher.UIThread.Post(() => { launching.Remove(a.UserId); W.Toast($"{Name(a)}: {e.Message} ({e.Code})"); }); return false; }
+        catch (Exception e) { Dispatcher.UIThread.Post(() => { launching.Remove(a.UserId); W.Toast($"{Name(a)}: {e.Message}"); }); return false; }
         finally { Dispatcher.UIThread.Post(() => { starting.Remove(a.UserId); Redraw(); }); }
     }
     static void LaunchOne(SavedAccount a) {

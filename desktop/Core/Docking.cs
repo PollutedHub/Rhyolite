@@ -173,6 +173,7 @@ public static class Docking {
         ShowWindowAsync(h, 4); // SW_SHOWNOACTIVATE (asynchronous: never waits on a busy Roblox)
         SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged | Async);
         Raise(h); // shown again where it was in the Z order: possibly behind the app, so it's brought above it
+        Taskbar.Hide(h); // no button of its own on the taskbar (some taskbars kept showing one after the style change)
         return d;
     }
     /// Roblox windows that couldn't be put back yet (they weren't answering): tried again for a while
@@ -210,6 +211,7 @@ public static class Docking {
         SetWindowPos(h, IntPtr.Zero, r.L, r.T, r.Rt - r.L, r.B - r.T, NoZOrder | NoActivate | FrameChanged | Async);
         ShowWindowAsync(h, 4);
         if (d.WasMax) ShowWindowAsync(h, 3);
+        Taskbar.Show(h);
     }
     /// brings this Roblox to the front with the keyboard on it (the Instances shortcut: it can be played straight away)
     [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
@@ -248,6 +250,7 @@ public static class Docking {
         foreach (var (pid, d) in list) if (IsWindow((IntPtr)d.Hwnd) && Win32.Pid((IntPtr)d.Hwnd) == pid) PutBack(d);
     }
 
+    static DateTime taskbarChecked;
     static void Tick(Layout l) {
         var app = AppWindow;
         if (app == IntPtr.Zero || !IsWindow(app)) return;
@@ -266,6 +269,16 @@ public static class Docking {
             if (!want.ContainsKey(pid) || !alive) { docked.Remove(pid); if (alive) gone.Add(d); }
         }
         foreach (var d in gone) PutBack(d);
+        // every few seconds: docked ones stay off the taskbar (Roblox can put its button back when it redraws its window)
+        if ((DateTime.UtcNow - taskbarChecked).TotalSeconds > 3) {
+            taskbarChecked = DateTime.UtcNow;
+            List<IntPtr> mine; lock (mu) mine = docked.Values.Select(x => (IntPtr)x.Hwnd).ToList();
+            foreach (var hw in mine) {
+                long ex = (long)GetWindowLongPtrW(hw, GwlExStyle);
+                if ((ex & WsExAppWindow) != 0 || (ex & WsExToolWindow) == 0) SetWindowLongPtrW(hw, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
+                Taskbar.Hide(hw);
+            }
+        }
         var hwnds = new HashSet<IntPtr>();
         foreach (var (pid, s) in want) {
             Docked? d; lock (mu) docked.TryGetValue(pid, out d);
@@ -370,5 +383,35 @@ public static class Docking {
         } else if (msg == 0x0047) { var o = new Pt(); ClientToScreen(hwnd, ref o); Follow(o.X, o.Y); }
         else if (msg == 0x0231) { var o = new Pt(); ClientToScreen(hwnd, ref o); lock (mu) { moving = true; movingAt = o; movingSeen = DateTime.UtcNow; } } // started dragging / resizing
         else if (msg == 0x0232) { lock (mu) moving = false; wake.Set(); }
+    }
+}
+
+
+/// the taskbar's own list of buttons (ITaskbarList): docked Robloxes are taken off it, and put back when undocked
+static class Taskbar {
+    [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList { void HrInit(); void AddTab(IntPtr h); void DeleteTab(IntPtr h); void ActivateTab(IntPtr h); void SetActiveAlt(IntPtr h); }
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")] class TaskbarListClass { }
+    static readonly System.Collections.Concurrent.BlockingCollection<(IntPtr h, bool show)> work = new();
+    static Thread? thread;
+    static readonly HashSet<IntPtr> hidden = new();
+    public static void Hide(IntPtr h) => Queue(h, false);
+    public static void Show(IntPtr h) { lock (hidden) if (!hidden.Remove(h)) return; Queue(h, true); }
+    static void Queue(IntPtr h, bool show) {
+        if (!OperatingSystem.IsWindows()) return;
+        if (!show) lock (hidden) hidden.Add(h);
+        if (thread == null) {
+            thread = new Thread(() => {
+                ITaskbarList? list = null;
+                try { list = (ITaskbarList)new TaskbarListClass(); list.HrInit(); } catch { list = null; }
+                foreach (var (hw, sh) in work.GetConsumingEnumerable()) {
+                    if (list == null) continue;
+                    try { if (sh) list.AddTab(hw); else list.DeleteTab(hw); } catch { }
+                }
+            }) { IsBackground = true, Name = "taskbar" };
+            thread.SetApartmentState(ApartmentState.STA); // (the taskbar list is a single-threaded COM object)
+            thread.Start();
+        }
+        work.Add((h, show));
     }
 }

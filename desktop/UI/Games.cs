@@ -20,6 +20,7 @@ public static class Games {
     static Panel? host;
 
     public static string? Viewing => view?.Name;
+    public static long? ViewingPlace => view?.PlaceId;
     /// back from a game's page to the list (false: nothing to go back from)
     public static bool Back() { if (MainWindow.I?.S.View != "games" || (view == null && !viewLoading)) return false; view = null; viewLoading = false; Redraw(); return true; }
     public static string FmtNum(long n) => n >= 1_000_000 ? $"{n / 1e6:0.0}M" : n >= 1000 ? $"{n / 1e3:0.0}K" : n.ToString();
@@ -123,7 +124,14 @@ public static class Games {
         }, primary: true, height: 38, icon: "users", tip: "Accounts (or one group of them) join this game when launched from Accounts");
         var launch = U.Btn("Launch", () => Start(g.PlaceId, "", "", g), height: 38, icon: "play", tip: "Open it in Roblox as whoever is signed in there");
         var copy = U.Btn("Copy ID", () => { _ = W.Clipboard?.SetTextAsync(g.PlaceId.ToString()); W.Toast("Copied " + g.PlaceId); }, height: 38, icon: "copy");
-        var acts = U.Row(10, use.Star(), launch, copy);
+        var move = U.Btn("Move running here", () => {
+            Launched.Bg(Manager.List, l => {
+                var run = l.Where(p => p.HasWindow || p.Headless).ToList();
+                if (run.Count == 0) { W.Toast("No Roblox is running"); return; }
+                foreach (var p in run) GamePick.Move(p.Pid, p.UserId, U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox"), g.PlaceId, U.Clean(g.Name));
+            });
+        }, height: 38, icon: "move-right", tip: "Every running Roblox joins this game (teleports with the bridge, otherwise starts again here)");
+        var acts = U.Row(10, use.Star(), launch, move, copy);
         var page = U.V(14, back, top, acts);
         if (g.Desc != "") page.Children.Add(U.T(U.Clean(g.Desc), 13, .75, wrap: true));
         page.Margin = new Thickness(0, 0, 8, 20);

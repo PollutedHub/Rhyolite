@@ -25,6 +25,7 @@ public static class Guide {
             new("Volume", "The speaker button opens a slider for that Roblox's own volume, with a mute switch. On Windows it changes only that Roblox's sound; elsewhere it uses the bridge."),
             new("Shortcuts under Instances", "Each running Roblox gets a shortcut under the Instances tab. One click brings that Roblox to the front. Drag a shortcut up or down to change the order (the tiles follow)."),
             new("Control several at once", "Press Link (the chain button) on two or more tiles, or Shift+click their names. Then play in any one of them: with the bridge (1.36 or newer) running in each, the others move and jump the same way, and your other keys and clicks are pressed in them too. Roblox ignores keys sent to a window that isn't in front, so without the bridge only some input gets through. Unlink them with the button at the top of Instances."),
+            new("Join another game", "The gamepad button on a tile sends that Roblox to another game: a saved game, a group's game, or a place ID / link. With the bridge (1.37+) it teleports there inside Roblox (and the bridge comes along if your executor can queue it); without it, a saved account's Roblox is closed and started again in that game. On a game's page in Games, Move running here sends every running Roblox there."),
             new("Docked grid", "Docked Robloxes sit inside the app and move with it. If one stops responding, the app carries on and lets go of it when it can."),
             new("Limits", "Per Roblox: a RAM limit (memory is trimmed when it goes over), a CPU limit or FPS cap, priority, and which CPU cores it may use. Auto clear trims RAM on a timer."),
         }),
@@ -94,6 +95,7 @@ public static class Guide {
             new("Themes", "Pick a colour theme or make your own. Animated backgrounds include Christmas snow and the New Year 2027 fireworks."),
             new("Spotify", "The music card shows what's playing. Lyrics adds the song's lyrics under the card, following along. Close when an ad plays restarts Spotify past the ad."),
             new("Discord", "Show what you're doing (games, Studio, scripts) on your Discord profile."),
+            new("Telegram bot", "Control Rhyolite from Telegram. Make a bot with @BotFather (/newbot), paste its token in Options > App > Telegram bot, turn it on and send your bot the /pair message shown there. Then: /status, /instances, /accounts, /launch all or /launch name [place], /close, /screenshot name, /run code (through the bridge), /ram name and /update. Rhyolite's notifications can go there too. Only chats you've paired can use it."),
             new("AI apps (MCP)", "Let Claude, Cursor and other MCP apps control Rhyolite from this PC: launch accounts, see and close Robloxes, change limits and graphics, install Roblox versions, and run scripts on linked accounts through execute_script."),
         }),
     };

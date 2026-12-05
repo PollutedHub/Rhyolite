@@ -64,6 +64,7 @@ public static class Notifications {
         while (Items.Count > 30) Items.RemoveAt(Items.Count - 1);
         Prefs.Save(); Refresh();
         Core.Remote.Notify(title, text);
+        Core.Telegram.Forward(title, text);
     }
     /// an "alert" from the app (over / under a limit, RAM cleared), unless switched off in App settings
     public static void Alert(JsonObject m) {

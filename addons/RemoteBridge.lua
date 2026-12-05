@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.36" }
+local Bridge = { Running = true, Version = "1.37" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -3668,6 +3668,28 @@ local function OnMessage(Raw)
         DecompWaiting[Data.tag] = tostring(Data.text or "")
     elseif Type == "spy" then
         pcall(SpyCommand, Data)
+    elseif Type == "teleport" then
+        -- RhyoliteLoader moving this account to another game: the bridge comes along if the executor can queue it
+        pcall(function()
+            local Queue = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+            if Queue then
+                Queue('loadstring(game:HttpGet("https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/addons/RemoteBridge.lua"))()')
+            end
+        end)
+        task.spawn(function()
+            local Teleports = cloneref(game:GetService("TeleportService"))
+            local Place, Job = tonumber(Data.place), tostring(Data.job or "")
+            local Ok, Err = pcall(function()
+                if Job ~= "" then
+                    Teleports:TeleportToPlaceInstance(Place, Job, Players.LocalPlayer)
+                else
+                    Teleports:Teleport(Place, Players.LocalPlayer)
+                end
+            end)
+            if not Ok then
+                Send({ type = "hint", text = "Couldn't teleport: " .. tostring(Err) })
+            end
+        end)
     elseif Type == "link" then
         pcall(SetLinkRole, tostring(Data.role or "off"))
     elseif Type == "linkmove" then

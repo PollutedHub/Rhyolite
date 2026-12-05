@@ -320,8 +320,8 @@ public sealed class MainWindow : Window {
         var av = Launched.RemoteImage(p.UserId != 0 ? RobloxWeb.Avatar(p.UserId) : Task.FromResult<byte[]?>(null), 20, 10);
         var t = U.T(name, 12, on ? 1 : .75); t.TextTrimming = TextTrimming.CharacterEllipsis;
         var grip = Icons.Make("grip-vertical", 12, "Font"); grip.Opacity = .35;
-        var row = U.Row(8, av, t.Star());
-        if (linked) { var l = Icons.Make("link", 12, "Acc"); row = U.Row(8, av, t.Star(), l); }
+        // (each control can only be put in one place: building the row twice for a linked one crashed the side panel)
+        var row = linked ? U.Row(8, av, t.Star(), Icons.Make("link", 12, "Acc")) : U.Row(8, av, t.Star());
         row = U.Row(4, grip, row.Star());
         var b = new Border { MinHeight = 32, Padding = new Thickness(6, 0, 8, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = row, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Classes = { "pad" } };
         b.Bg("Bg"); b.Edge(on || linked ? "Acc" : "Out");
@@ -436,7 +436,7 @@ public sealed class MainWindow : Window {
             if (open.Count > 0) {
                 var list = new StackPanel { Spacing = 2, Margin = new Thickness(14, 2, 6, 6) };
                 var ordered = Instances.Ordered(open);
-                foreach (var p in ordered) list.Children.Add(InstanceTab(p, list, ordered));
+                foreach (var p in ordered) { try { list.Children.Add(InstanceTab(p, list, ordered)); } catch { } } // (one shortcut failing never empties the side panel)
                 sideTabs.Children.Add(list);
             }
         }

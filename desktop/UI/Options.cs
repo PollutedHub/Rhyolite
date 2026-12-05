@@ -346,6 +346,35 @@ public static class Options {
     }
 
     /* ---------- RhyoliteMcp: AI apps controlling Rhyolite ---------- */
+    static Action? tgChanged;
+    static Control TelegramBox() {
+        var box = new StackPanel { Spacing = 8, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        void Draw() {
+            box.Children.Clear();
+            box.Children.Add(U.T("Control Rhyolite from Telegram: see what's running, launch and close accounts, get screenshots, run scripts, and get Rhyolite's notifications on your phone.", 12, .6, wrap: true));
+            box.Children.Add(U.T("1. In Telegram, message @BotFather, send /newbot and follow the steps. 2. Paste the token it gives you here. 3. Turn the bot on and send it the pair message below.", 12, .6, wrap: true));
+            var tok = new TextBox { Text = Telegram.Token, PasswordChar = '•', Watermark = "Bot token (123456:ABC...)", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center };
+            var save = U.Btn("Save token", () => { Telegram.SetToken(tok.Text ?? ""); W.Toast("Saved"); Draw(); }, height: 34);
+            box.Children.Add(U.Row(8, tok.Star(), save));
+            box.Children.Add(SwitchRow("Telegram bot", Telegram.Status, Telegram.On, v => { if (v && Telegram.Token == "" && (tok.Text ?? "").Trim() != "") Telegram.SetToken(tok.Text!); Telegram.Set(v); Draw(); }));
+            if (Telegram.On) {
+                var line = "/pair " + Telegram.Code;
+                var code = new SelectableTextBlock { Text = line, FontSize = 16, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }; code.Fg("Acc");
+                box.Children.Add(U.T("Send this to your bot to link your Telegram (each code links one chat):", 13));
+                box.Children.Add(U.Box(U.Row(10, code.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync(line); W.Toast("Copied"); }, height: 30), U.Btn("New code", () => { Telegram.NewPairingCode(); Draw(); }, height: 30)), "Main", "Out", 8, 10));
+                box.Children.Add(SwitchRow("Send me Rhyolite's notifications", "Kicks, expired logins, limits and other alerts go to the linked chats too", Telegram.Notify, v => Telegram.Notify = v));
+                foreach (var (id, name) in Telegram.Chats) {
+                    var cid = id;
+                    box.Children.Add(U.Box(U.Row(10, Icons.Make("send", 15, "Acc"), U.T("Linked: " + name, 13).Star(), U.Btn("Unlink", () => { Telegram.Forget(cid); Draw(); }, risky: true, height: 28)), "Main", "Out", 8, 8));
+                }
+            }
+        }
+        if (tgChanged != null) Telegram.Changed -= tgChanged;
+        tgChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (box.GetVisualRoot() != null) Draw(); });
+        Telegram.Changed += tgChanged;
+        Draw();
+        return box;
+    }
     static Control McpBox() {
         var box = new StackPanel { Spacing = 6 };
         void Draw() {
@@ -398,6 +427,7 @@ public static class Options {
         m.Children.Add(SwitchRow("Keep desktop awake", "Stops this computer going to sleep while Rhyolite is open, so Robloxes keep running when you're away", KeepAwake.On, v => { KeepAwake.On = v; screenRow.IsVisible = v; W.Toast(v ? "This computer won't go to sleep while Rhyolite is open" : "Sleep is back to normal"); }));
         m.Children.Add(screenRow);
         m.Children.Add(H("RhyoliteMcp (AI control)")); m.Children.Add(McpBox());
+        m.Children.Add(H("Telegram bot")); m.Children.Add(TelegramBox());
         m.Children.Add(H("Discord Rich Presence")); m.Children.Add(DiscordBox());
         m.Children.Add(H("Notifications"));
         JsonObject Al() { if (Data.Options["alerts"] is not JsonObject a) Data.Options["alerts"] = a = new JsonObject(); return a; }

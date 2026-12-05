@@ -221,6 +221,10 @@ public static class Instances {
         { var pid0 = p.Pid; afk.PointerPressed += (_, _) => { AntiAfk.Now(pid0); W.Toast("Anti-AFK: doing it now"); }; }
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(afk, head.ColumnDefinitions.Count - 1); head.Children.Add(afk);
         if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
+        { var pidJ = p.Pid; var uidJ = p.UserId; var nameJ = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
+          Border? jb = null;
+          jb = IconBtn("gamepad-2", "Join another game (teleports with the bridge, otherwise starts the account again there)", () => GamePick.Show(jb!, nameJ, (place, game) => GamePick.Move(pidJ, uidJ, nameJ, place, game)));
+          jb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(jb, head.ColumnDefinitions.Count - 1); head.Children.Add(jb); }
         Btn("external-link", "Back to the desktop", () => { outside.Add(p.Pid); Draw(); W.Toast("Moved back to your desktop"); });
         if (InputLink.Supported && !p.Headless) {
             // link: what you do in one linked Roblox goes to all of them (same as Shift+clicking the name)

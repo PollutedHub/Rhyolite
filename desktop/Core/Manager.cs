@@ -145,7 +145,9 @@ public static class Manager {
         return Procs.Os.Trim(pid, targetMB, lim);
     }
 
-    public static void Kill(uint pid) { Procs.Os.Kill(pid); lock (mu) limits.Remove(pid); }
+    /// a Roblox was closed by the app (Accounts shows that account again straight away)
+    public static event Action<uint>? Killed;
+    public static void Kill(uint pid) { Procs.Os.Kill(pid); lock (mu) limits.Remove(pid); try { Killed?.Invoke(pid); } catch { } }
     public static void CloseAll() => Procs.Os.CloseAll();
 
     /* ---------- Auto CPU: steered every second (FPS through the bridge, then cores, then 3D off) ---------- */

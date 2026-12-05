@@ -78,18 +78,19 @@ public static class ScriptHub {
     static Control Badge(string text, string fg) { var b = U.Box(U.T(text, 10, bold: true, fg: fg), "Bg", "Out", 6); b.Padding = new Thickness(6, 1); return b; }
     static string Num(long n) => Games.FmtNum(n);
 
+    // every card is the same height (title always two lines, one row of badges) so the grid has no gaps
     static Control Card(HubScript s) {
         var img = Launched.RemoteImage(s.Image != "" ? RobloxWeb.Image(s.Image) : Task.FromResult<byte[]?>(null), 200, 10);
         img.Width = double.NaN; img.Height = double.NaN; img.Stretch = Stretch.UniformToFill;
         var pic = new Border { Child = img, Height = 118, CornerRadius = new CornerRadius(10), ClipToBounds = true };
-        var badges = new WrapPanel();
-        void B(Control c) { c.Margin = new Thickness(0, 0, 5, 4); badges.Children.Add(c); }
-        B(Badge(s.Key ? "KEY" : "KEYLESS", s.Key ? "Risky" : "Acc"));
-        if (s.Patched) B(Badge("PATCHED", "Risky"));
-        if (s.Verified) B(Badge("VERIFIED", "Acc"));
-        if (s.Universal) B(Badge("UNIVERSAL", "Font"));
+        var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Height = 20, ClipToBounds = true };
+        badges.Children.Add(Badge(s.Key ? "KEY" : "KEYLESS", s.Key ? "Risky" : "Acc"));
+        if (s.Patched) badges.Children.Add(Badge("PATCHED", "Risky"));
+        if (s.Verified) badges.Children.Add(Badge("VERIFIED", "Acc"));
+        if (s.Universal) badges.Children.Add(Badge("UNIVERSAL", "Font"));
         var title = U.T(U.Clean(s.Title), 13, bold: true); title.TextTrimming = TextTrimming.CharacterEllipsis; title.MaxLines = 2; title.TextWrapping = TextWrapping.Wrap;
-        var game = U.T(s.Game == "" ? "Any game" : U.Clean(s.Game), 11, .55); game.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.Height = 36; title.Tip(U.Clean(s.Title));
+        var game = U.T(s.Game == "" ? "Any game" : U.Clean(s.Game), 11, .55); game.TextTrimming = TextTrimming.CharacterEllipsis; game.Height = 16;
         var stats = U.Row(10, U.T("👁 " + Num(s.Views), 11, .6), U.T("👍 " + Num(s.Likes), 11, .6), new Panel().Star(), U.T(s.Source, 10, .4));
         var col = U.V(7, pic, title, game, badges, stats);
         var c = U.Box(col, "Main", "Out", 14, 8).Hover();

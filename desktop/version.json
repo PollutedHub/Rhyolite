@@ -1,9 +1,9 @@
 {
-  "version": "2.0.90",
-  "notes": "Fixed stuttering instances showing through other tabs; auto-recovers kicked accounts (all kinds) with bridge rejoin when possible, notifies in-app and Telegram; faster, more reliable Telegram bot",
+  "version": "2.0.91",
+  "notes": "Added Emulator tab — run the EAC/EOS emulator directly from the app with Setup and Play buttons; live server health indicator shows whether EACServer is running",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/87147016aee6b9225cfec673b2b06a508f8a0ccf/desktop/dist/u-d7b463da293f-RhyoliteLoader.exe", "sha256": "d7b463da293ff9aad2166b7045c445556d7281795b5f63d3cd0160a3b9c73803", "kind": "exe" },
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1bbeb7b646d81e399f03da439ccbeb37379a1670/desktop/dist/u-97d084901b53269b-RhyoliteLoader.exe", "sha256": "97d084901b53269b32b0714347fc0b2cbf9d01525e602d0d6a29257306d78fbd", "kind": "exe" },
     "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/87147016aee6b9225cfec673b2b06a508f8a0ccf/desktop/dist/u-e0550dd4c86a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e0550dd4c86ad9bf5acf332c23eb7941703c600e52680a9fe714f51b3e88ada6", "kind": "zip" },
     "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/87147016aee6b9225cfec673b2b06a508f8a0ccf/desktop/dist/u-46cf848e7cec-RhyoliteLoader-macOS-Intel.zip", "sha256": "46cf848e7cece07f49edb6b897b6f1ee2129dbb354924d52eda4c81878880431", "kind": "zip" }
   }

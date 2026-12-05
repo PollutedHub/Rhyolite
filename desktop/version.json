@@ -3,8 +3,8 @@
   "notes": "Docked Robloxes no longer show their icons by the clock (they come back when undocked)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-93b55d895fb9-RhyoliteLoader.exe", "sha256": "93b55d895fb9b8c137d60c74227f152f683f54ec4b7678cde3d8a5a0c3daad74", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cb5362129f8b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "cb5362129f8b765f4addc821f20328097aec1db93a259c0c6d84de6dc46b81e6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-16adec7425d9-RhyoliteLoader-macOS-Intel.zip", "sha256": "16adec7425d92c31fa5cc0846bb3e7dad63ad30c37c27fc2ec601338ffe39981", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0341a242b376a0ffaf5808aceaabbbe7149dad4a/desktop/dist/u-93b55d895fb9-RhyoliteLoader.exe", "sha256": "93b55d895fb9b8c137d60c74227f152f683f54ec4b7678cde3d8a5a0c3daad74", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0341a242b376a0ffaf5808aceaabbbe7149dad4a/desktop/dist/u-cb5362129f8b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "cb5362129f8b765f4addc821f20328097aec1db93a259c0c6d84de6dc46b81e6", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0341a242b376a0ffaf5808aceaabbbe7149dad4a/desktop/dist/u-16adec7425d9-RhyoliteLoader-macOS-Intel.zip", "sha256": "16adec7425d92c31fa5cc0846bb3e7dad63ad30c37c27fc2ec601338ffe39981", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "Kick alerts say why (no emoji), leaving yourself isn't a kick, smooth card and tile animations, Script Hub pictures, no flash of running accounts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4471558ad3cf-RhyoliteLoader.exe", "sha256": "4471558ad3cf9a959cb1d60febb121bec40f78a0721eeb4fa15a1158514b31f5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f061047d5165-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f061047d5165944961c8a8afe82d9afe27d3dd2e1ee0307d181b1f6741f58522", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-968499c4d80b-RhyoliteLoader-macOS-Intel.zip", "sha256": "968499c4d80b96fdc0955ee932f59820a68f38105276f3671907f7d2e1290ca4", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/08585f046dafa84f672d2f7e69aa80a342c57e03/desktop/dist/u-4471558ad3cf-RhyoliteLoader.exe", "sha256": "4471558ad3cf9a959cb1d60febb121bec40f78a0721eeb4fa15a1158514b31f5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/08585f046dafa84f672d2f7e69aa80a342c57e03/desktop/dist/u-f061047d5165-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f061047d5165944961c8a8afe82d9afe27d3dd2e1ee0307d181b1f6741f58522", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/08585f046dafa84f672d2f7e69aa80a342c57e03/desktop/dist/u-968499c4d80b-RhyoliteLoader-macOS-Intel.zip", "sha256": "968499c4d80b96fdc0955ee932f59820a68f38105276f3671907f7d2e1290ca4", "kind": "zip" }
   }
 }

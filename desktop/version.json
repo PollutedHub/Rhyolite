@@ -3,8 +3,8 @@
   "notes": "Discord shows how many Robloxes are running, and shows your game again after reconnecting",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0fa7f18f6a8b-RhyoliteLoader.exe", "sha256": "0fa7f18f6a8b850b7841cc50daba9e13a3e48f279ef9252c721bd5dfd8481de7", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-856a1af10050-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "856a1af100503f91fb55f1d1ee05896c5bfa8acf720cd6a6a80f01b5c8ee7df3", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e2833e08c2e6-RhyoliteLoader-macOS-Intel.zip", "sha256": "e2833e08c2e66296e97a2925818a74ee938cb4b9081e73366b547128a470250a", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3be384592d51553d48149903f1440f57836cc5f/desktop/dist/u-0fa7f18f6a8b-RhyoliteLoader.exe", "sha256": "0fa7f18f6a8b850b7841cc50daba9e13a3e48f279ef9252c721bd5dfd8481de7", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3be384592d51553d48149903f1440f57836cc5f/desktop/dist/u-856a1af10050-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "856a1af100503f91fb55f1d1ee05896c5bfa8acf720cd6a6a80f01b5c8ee7df3", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3be384592d51553d48149903f1440f57836cc5f/desktop/dist/u-e2833e08c2e6-RhyoliteLoader-macOS-Intel.zip", "sha256": "e2833e08c2e66296e97a2925818a74ee938cb4b9081e73366b547128a470250a", "kind": "zip" }
   }
 }

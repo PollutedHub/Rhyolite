@@ -3,8 +3,8 @@
   "notes": "Telegram bot answers straight away (no more stuck pickers)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-920cbcc2707a-RhyoliteLoader.exe", "sha256": "920cbcc2707a2bd3e992aaf09f62f385de213867b7d7d40f6040344ec0fa6ae9", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b67632179e79-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b67632179e79fba2ae1f8bd8164d9c451b6fa3698979946f99840db6d86b6b3c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ba5b993bd04a-RhyoliteLoader-macOS-Intel.zip", "sha256": "ba5b993bd04a6be2b1f141b10250bea0399c860a417d87c4a25edf14f0f03130", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/39259f6c932d15c4846f3339d6aac274dfa011a1/desktop/dist/u-920cbcc2707a-RhyoliteLoader.exe", "sha256": "920cbcc2707a2bd3e992aaf09f62f385de213867b7d7d40f6040344ec0fa6ae9", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/39259f6c932d15c4846f3339d6aac274dfa011a1/desktop/dist/u-b67632179e79-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b67632179e79fba2ae1f8bd8164d9c451b6fa3698979946f99840db6d86b6b3c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/39259f6c932d15c4846f3339d6aac274dfa011a1/desktop/dist/u-ba5b993bd04a-RhyoliteLoader-macOS-Intel.zip", "sha256": "ba5b993bd04a6be2b1f141b10250bea0399c860a417d87c4a25edf14f0f03130", "kind": "zip" }
   }
 }

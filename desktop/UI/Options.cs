@@ -392,6 +392,7 @@ public static class Options {
             box.Children.Add(SwitchRow("Instance names", "", st.ShowInstances, v => { st.ShowInstances = v; Save(); }));
             box.Children.Add(SwitchRow("What I'm doing in Rhyolite", "", st.ShowApp, v => { st.ShowApp = v; Save(); }));
             box.Children.Add(SwitchRow("Executor", "", st.ShowExecutor, v => { st.ShowExecutor = v; Save(); }));
+            box.Children.Add(SwitchRow("How many Robloxes are running", "Adds \"5 Robloxes running\" when more than one is open", st.ShowCount, v => { st.ShowCount = v; Save(); }));
             // Studio plugin
             bool inst = Discord.PluginInstalled;
             var row = U.H(8, U.Btn(inst ? "Reinstall Studio plugin" : "Install Studio plugin", () => {

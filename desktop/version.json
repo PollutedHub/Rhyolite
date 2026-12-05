@@ -1,10 +1,10 @@
 {
-  "version": "2.0.88",
-  "notes": "CPU temperature protection reads the real temperature from Core Temp or HWiNFO when they're open, and its settings are easier to see",
+  "version": "2.0.89",
+  "notes": "Discord shows how many Robloxes are running, and shows your game again after reconnecting",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/576639a4d0304a77934e2cb0e64823638d6af4be/desktop/dist/u-bb8ab3566bff-RhyoliteLoader.exe", "sha256": "bb8ab3566bffe7defbfdfe63e952ad64ec4598392f02d01b1892bad5e64d167f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/576639a4d0304a77934e2cb0e64823638d6af4be/desktop/dist/u-42941cfd8ac6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "42941cfd8ac6adad2a691c0560cc563c7fdac966f05ae0b53c75dbf1923e7a75", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/576639a4d0304a77934e2cb0e64823638d6af4be/desktop/dist/u-4aa4cc3b9b3f-RhyoliteLoader-macOS-Intel.zip", "sha256": "4aa4cc3b9b3fde77af6662d41a2a230c5f4d8d8ea221a7ef2272962e494a18b0", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0fa7f18f6a8b-RhyoliteLoader.exe", "sha256": "0fa7f18f6a8b850b7841cc50daba9e13a3e48f279ef9252c721bd5dfd8481de7", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-856a1af10050-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "856a1af100503f91fb55f1d1ee05896c5bfa8acf720cd6a6a80f01b5c8ee7df3", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e2833e08c2e6-RhyoliteLoader-macOS-Intel.zip", "sha256": "e2833e08c2e66296e97a2925818a74ee938cb4b9081e73366b547128a470250a", "kind": "zip" }
   }
 }

@@ -16,7 +16,10 @@ public static class Accounts {
     static readonly Dictionary<uint, DateTime> pidChecked = new();
     static readonly Regex UserIdRe = new(@"(?i)(?:""userId""\s*:\s*|userid[:= ]+)(\d{3,})");
     /// joining a game (its place id), or leaving one: back at Roblox's main menu (no game), disconnected or kicked
-    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason|Lost connection due to)");
+    // joined a game (its place) | left it | connected to a game server (back in the game it last joined: a
+    // reconnect, where Roblox logs the old connection closing after the new join, used to read as "left")
+    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason|Lost connection due to)|(Connection accepted from|Replicator created|ClientReplicator ?created)");
+    static readonly Dictionary<uint, long> pidJoined = new(); // the last game each Roblox's log said it joined
     static readonly Regex Stamp = new(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z");
 
     public static void Forget(uint pid) { lock (mu) { pidUsers.Remove(pid); pidChecked.Remove(pid); pidLogs.Remove(pid); pidPlaces.Remove(pid); } }
@@ -115,9 +118,10 @@ public static class Accounts {
     /// the place this Roblox is in now: the last one its log says it joined (so teleports count)
     public static long PlaceFor(uint pid) {
         if (Procs.Fake) return FakeProcs.PlaceOf(pid);
-        string path; long place = 0, read = 0; bool left = false;
+        string path; long place = 0, read = 0, joined = 0; bool left = false;
         lock (mu) {
             left = pidLeft.GetValueOrDefault(pid);
+            joined = pidJoined.GetValueOrDefault(pid);
             path = pidLogs.GetValueOrDefault(pid, "");
             if (path == "") return 0;
             if (pidPlaces.TryGetValue(pid, out var c)) {
@@ -137,14 +141,18 @@ public static class Accounts {
                     int n = f.Read(buf, 0, 1 << 20); if (n <= 0) break;
                     var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
                     // the last thing that happened: joined (that game) or left (main menu: no game)
-                    if (all.Count > 0) { left = all[^1].Groups[2].Success; place = left ? 0 : long.TryParse(all[^1].Groups[1].Value, out var pl) ? pl : place; }
+                    foreach (Match mt in all) {
+                        if (mt.Groups[1].Success && long.TryParse(mt.Groups[1].Value, out var pl)) { joined = pl; place = pl; left = false; }
+                        else if (mt.Groups[2].Success) { left = true; place = 0; }
+                        else if (mt.Groups[3].Success && joined != 0) { left = false; place = joined; } // connected again
+                    }
                     read = from + n;
                     if (read >= f.Length) break;
                     from = read - 512;
                 }
             } finally { System.Buffers.ArrayPool<byte>.Shared.Return(buf); }
         } catch { }
-        lock (mu) { pidPlaces[pid] = (place, DateTime.UtcNow, read); pidLeft[pid] = left; }
+        lock (mu) { pidPlaces[pid] = (place, DateTime.UtcNow, read); pidLeft[pid] = left; if (joined != 0) pidJoined[pid] = joined; }
         return place;
     }
     /// its log says it left its game (it's at Roblox's main menu)

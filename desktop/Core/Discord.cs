@@ -22,6 +22,7 @@ public static class Discord {
         public bool ShowButton { get; set; } = true;
         public bool ShowApp { get; set; } = true;
         public bool ShowExecutor { get; set; } = true;
+        public bool ShowCount { get; set; } = true; // "5 Robloxes running"
     }
     static readonly JsonSerializerOptions JO = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     static string SettingsPath => Paths.File("discord.json");
@@ -236,11 +237,13 @@ public static class Discord {
                     foreach (var g in games.Values) if (g.place == dev.Place) best.since = g.since;
                 }
             }
+            int running = procs.Count(p => p.HasWindow || p.Headless);
+            string count = s.ShowCount && running > 1 ? running + " Robloxes running" : "";
             if (best.place != 0) {
                 string name = $"Place {best.place}", creator = "", icon = "";
                 if (RobloxWeb.PlaceInfo(best.place) is { } gi) { name = gi.Name; creator = gi.Creator; icon = gi.Icon; }
                 var details = "Playing " + name;
-                var state = string.Join(" · ", new[] { appText, executor }.Where(x => x != ""));
+                var state = string.Join(" · ", new[] { count, appText, executor }.Where(x => x != ""));
                 if (state == "") state = creator != "" ? "by " + creator : "In game";
                 var (ld, _) = Loading.Current;
                 if (ld != null && bestPid != 0 && ld.Pid == bestPid && ld.Loaded == 0) { details = "Joining " + name; state = "Loading..."; }
@@ -249,6 +252,12 @@ public static class Discord {
                 if (s.ShowButton) act["buttons"] = new JsonArray(new JsonObject { ["label"] = "View game", ["url"] = $"https://www.roblox.com/games/{best.place}" });
                 return act;
             }
+        }
+        // Robloxes open but no game known right now (between games, reconnecting): say they're running
+        if (s.ShowGame) {
+            int open = Manager.List().Count(p => p.HasWindow || p.Headless);
+            if (open > 0) return new JsonObject { ["type"] = 0, ["details"] = open == 1 ? "Playing Roblox" : $"Playing Roblox · {open} running", ["state"] = Cut(appText != "" ? appText : "Rhyolite", 128),
+                ["assets"] = new JsonObject { ["large_image"] = Logo, ["large_text"] = "Rhyolite" } };
         }
         // not in a game: what you're doing in the app
         if (appText != "") return new JsonObject { ["type"] = 0, ["details"] = Cut(appText, 128), ["state"] = "Rhyolite",

@@ -3,8 +3,8 @@
   "notes": "Much lighter on Macs and laptops: no more helper programs started every second, music checks only open apps, and animations slow right down while Rhyolite is in the background",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-edb2d49df1c5-RhyoliteLoader.exe", "sha256": "edb2d49df1c568c381b1abdd1317d8be49e274359d24a974ee25b43d89ae0dd1", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-45a4e5223a18-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "45a4e5223a182832c95f41cb182503b5f972ce0b87ec1ece0a8903884a40b5fc", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-57cfa33119d4-RhyoliteLoader-macOS-Intel.zip", "sha256": "57cfa33119d4377680ede84c35b7472ed0220b6de1198f669d2c7f5ba3220ee4", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/eff901cb97dfac72d93ea4dc651621b1ae7a538f/desktop/dist/u-edb2d49df1c5-RhyoliteLoader.exe", "sha256": "edb2d49df1c568c381b1abdd1317d8be49e274359d24a974ee25b43d89ae0dd1", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/eff901cb97dfac72d93ea4dc651621b1ae7a538f/desktop/dist/u-45a4e5223a18-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "45a4e5223a182832c95f41cb182503b5f972ce0b87ec1ece0a8903884a40b5fc", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/eff901cb97dfac72d93ea4dc651621b1ae7a538f/desktop/dist/u-57cfa33119d4-RhyoliteLoader-macOS-Intel.zip", "sha256": "57cfa33119d4377680ede84c35b7472ed0220b6de1198f669d2c7f5ba3220ee4", "kind": "zip" }
   }
 }

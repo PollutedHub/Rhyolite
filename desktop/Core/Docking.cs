@@ -174,6 +174,7 @@ public static class Docking {
         SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged | Async);
         Raise(h); // shown again where it was in the Z order: possibly behind the app, so it's brought above it
         Taskbar.Hide(h); // no button of its own on the taskbar (some taskbars kept showing one after the style change)
+        RobloxTray.Hide(Win32.Pid(h)); // nor its icon by the clock (18 Robloxes = 18 icons when Windows shows them all)
         return d;
     }
     /// Roblox windows that couldn't be put back yet (they weren't answering): tried again for a while
@@ -212,6 +213,7 @@ public static class Docking {
         ShowWindowAsync(h, 4);
         if (d.WasMax) ShowWindowAsync(h, 3);
         Taskbar.Show(h);
+        RobloxTray.Show(Win32.Pid(h));
     }
     /// brings this Roblox to the front with the keyboard on it (the Instances shortcut: it can be played straight away)
     [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
@@ -277,6 +279,7 @@ public static class Docking {
                 long ex = (long)GetWindowLongPtrW(hw, GwlExStyle);
                 if ((ex & WsExAppWindow) != 0 || (ex & WsExToolWindow) == 0) SetWindowLongPtrW(hw, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
                 Taskbar.Hide(hw);
+                RobloxTray.Hide(Win32.Pid(hw), again: true); // (Roblox puts its icon back now and then)
             }
         }
         var hwnds = new HashSet<IntPtr>();
@@ -413,5 +416,53 @@ static class Taskbar {
             thread.Start();
         }
         work.Add((h, show));
+    }
+}
+
+
+/// Roblox's own icon in the notification area (by the clock): taken away while a Roblox is docked, and Roblox is
+/// asked to put it back when it's undocked
+static class RobloxTray {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct NotifyIconData {
+        public uint cbSize; public IntPtr hWnd; public uint uID; public uint uFlags; public uint uCallbackMessage; public IntPtr hIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szTip;
+        public uint dwState, dwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string szInfo;
+        public uint uVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string szInfoTitle;
+        public uint dwInfoFlags; public Guid guidItem; public IntPtr hBalloonIcon;
+    }
+    [DllImport("shell32", CharSet = CharSet.Unicode)] static extern bool Shell_NotifyIconW(uint msg, ref NotifyIconData d);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessageW(string name);
+    [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    static readonly HashSet<uint> hidden = new();
+
+    /// every window of that Roblox (its tray icon belongs to a hidden one) and the icon ids apps use
+    static void Each(uint pid, Action<IntPtr> f) { foreach (var h in Win32.All(h => Win32.Pid(h) == pid)) f(h); }
+    static readonly Dictionary<uint, long> lastHide = new();
+    /// again: at most every 15 seconds per Roblox (each try is a message to the taskbar per window)
+    public static void Hide(uint pid, bool again = false) {
+        if (!OperatingSystem.IsWindows() || pid == 0) return;
+        lock (hidden) {
+            if (again && lastHide.TryGetValue(pid, out var at) && Environment.TickCount64 - at < 15000) return;
+            hidden.Add(pid); lastHide[pid] = Environment.TickCount64;
+        }
+        ThreadPool.QueueUserWorkItem(_ => {
+            try {
+                Each(pid, h => {
+                    for (uint id = 0; id <= 12; id++) {
+                        var d = new NotifyIconData { cbSize = (uint)Marshal.SizeOf<NotifyIconData>(), hWnd = h, uID = id, szTip = "", szInfo = "", szInfoTitle = "" };
+                        Shell_NotifyIconW(2 /* NIM_DELETE */, ref d);
+                    }
+                });
+            } catch { }
+        });
+    }
+    public static void Show(uint pid) {
+        if (!OperatingSystem.IsWindows()) return;
+        lock (hidden) { lastHide.Remove(pid); if (!hidden.Remove(pid)) return; }
+        // the message the taskbar sends when it restarts: apps answer by adding their tray icons again
+        ThreadPool.QueueUserWorkItem(_ => { try { var m = RegisterWindowMessageW("TaskbarCreated"); Each(pid, h => PostMessageW(h, m, IntPtr.Zero, IntPtr.Zero)); } catch { } });
     }
 }

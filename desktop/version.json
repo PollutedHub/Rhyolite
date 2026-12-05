@@ -1,10 +1,10 @@
 {
-  "version": "2.0.84",
-  "notes": "Telegram bot always answers (shows typing straight away, says when Rhyolite is busy) and no longer goes quiet after closing a Roblox",
+  "version": "2.0.85",
+  "notes": "Docked Robloxes no longer show their icons by the clock (they come back when undocked)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6e49f318d4f14e1bb60150e32aa8d79ffe809aa/desktop/dist/u-381c18a7a108-RhyoliteLoader.exe", "sha256": "381c18a7a1084a3399c3807322b9fa809bcd722fc69ddd73fc71c192b7940824", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6e49f318d4f14e1bb60150e32aa8d79ffe809aa/desktop/dist/u-3b4ec763440a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "3b4ec763440a30c1997b797ef226523bcf0a0a39195cbd8b7b3f49c701d12bf4", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6e49f318d4f14e1bb60150e32aa8d79ffe809aa/desktop/dist/u-a1e675df17dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "a1e675df17dd6aa591efdb805f3e092ebd06b4ade7155a89c284b100c95b6cbc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-93b55d895fb9-RhyoliteLoader.exe", "sha256": "93b55d895fb9b8c137d60c74227f152f683f54ec4b7678cde3d8a5a0c3daad74", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cb5362129f8b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "cb5362129f8b765f4addc821f20328097aec1db93a259c0c6d84de6dc46b81e6", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-16adec7425d9-RhyoliteLoader-macOS-Intel.zip", "sha256": "16adec7425d92c31fa5cc0846bb3e7dad63ad30c37c27fc2ec601338ffe39981", "kind": "zip" }
   }
 }

@@ -114,8 +114,19 @@ public static class Discord {
     /* ---------- the Discord IPC connection ---------- */
     sealed class Conn : IDisposable {
         public Stream S = null!; public string AppId = "", User = ""; public bool Alive = true;
+        public Me? Who;
         public void Dispose() { Alive = false; try { S.Dispose(); } catch { } }
     }
+    /// the Discord account signed in on this PC (from Discord's own hello, READY): for the card in the sidebar
+    public sealed record Me(string Id, string Name, string Username, string Avatar) {
+        public string AvatarUrl => Avatar != "" ? $"https://cdn.discordapp.com/avatars/{Id}/{Avatar}.png?size=64"
+            : $"https://cdn.discordapp.com/embed/avatars/{(ulong.TryParse(Id, out var n) ? (n >> 22) % 6 : 0)}.png";
+    }
+    static Me? me; static DateTime peekAt;
+    /// null until Discord's been reached once (it's open on this PC)
+    public static Me? User { get { lock (gate) return me; } }
+    public static event Action? UserChanged;
+    static void SetMe(Me? m) { bool ch; lock (gate) { ch = m != me; me = m; } if (ch) try { UserChanged?.Invoke(); } catch { } }
     sealed class Refused(string msg) : Exception("Discord said: " + msg) { }
     static readonly object gate = new();
     static Conn? conn; static string last = "", note = ""; static DateTime retryAt;
@@ -164,7 +175,8 @@ public static class Discord {
                     throw new Exception((msg == "" ? "Discord didn't accept it" : msg) + " (check the Application ID)");
                 }
                 var user = ready.Obj("data").Obj("user");
-                return new Conn { S = s, AppId = appId, User = user.Str("global_name") is { Length: > 0 } g ? g : user.Str("username") };
+                var name = user.Str("global_name") is { Length: > 0 } g ? g : user.Str("username");
+                return new Conn { S = s, AppId = appId, User = name, Who = new Me(user.Str("id"), name, user.Str("username"), user.Str("avatar")) };
             } catch (IOException) { s.Dispose(); throw new Exception("Discord closed the connection (check the Application ID)"); }
             catch { s.Dispose(); throw; }
         });
@@ -278,13 +290,20 @@ public static class Discord {
         Conn? c; lock (gate) c = conn;
         if (!s.Enabled) {
             if (c != null) { try { SetActivity(c, null); } catch { } Drop(); }
-            Status = "Off"; return;
+            Status = "Off";
+            // Rich Presence off: still says hello now and then (shows nothing on your profile) just to know who's
+            // signed in, for the sidebar card
+            if (DateTime.UtcNow >= peekAt) {
+                peekAt = DateTime.UtcNow.AddSeconds(me == null ? 20 : 120);
+                try { using var p = Dial(appId); SetMe(p.Who); } catch { SetMe(null); }
+            }
+            return;
         }
         if (c != null && (!c.Alive || c.AppId != appId)) { Drop(); c = null; }
         if (c == null) {
             lock (gate) if (DateTime.UtcNow < retryAt) return;
-            try { c = Dial(appId); }
-            catch (Exception e) { Status = e.Message; lock (gate) retryAt = DateTime.UtcNow.AddSeconds(15); return; }
+            try { c = Dial(appId); SetMe(c.Who); }
+            catch (Exception e) { Status = e.Message; SetMe(null); lock (gate) retryAt = DateTime.UtcNow.AddSeconds(15); return; }
             lock (gate) { conn = c; last = ""; }
         }
         var act = Build(s); var key = act?.ToJsonString() ?? "null";
@@ -298,7 +317,7 @@ public static class Discord {
                     var plain = (JsonObject)act.DeepClone(); plain.Remove("assets"); plain.Remove("buttons");
                     SetActivity(c, plain); refusedNote = " (" + r.Message + "; showing it without pictures)";
                 }
-            } catch (Exception e) { Status = "Couldn't update Discord: " + e.Message; Drop(); lock (gate) retryAt = DateTime.UtcNow.AddSeconds(10); return; }
+            } catch (Exception e) { Status = "Couldn't update Discord: " + e.Message; Drop(); SetMe(null); lock (gate) retryAt = DateTime.UtcNow.AddSeconds(10); return; }
             lock (gate) { last = key; note = refusedNote; }
         }
         var status = "Connected to Discord" + (c.User != "" ? " as " + c.User : "");

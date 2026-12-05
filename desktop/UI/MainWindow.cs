@@ -80,7 +80,6 @@ public sealed class MainWindow : Window {
             case "explorer": return ("Exploring the game", "");
             case "spy": return ("Watching remotes", "");
             case "guide": return ("Reading the guide", "");
-            case "emulator": return ("Managing the emulator", "");
             case "player": return ("Changing player settings", "");
             case "editor": return ("Writing a script", Editor.Activity());
             case "robloxes": return ("Managing Instances", "");
@@ -154,8 +153,8 @@ public sealed class MainWindow : Window {
         Drag(topBox);
         Grid.SetColumn(topBox, 1); app.Children.Add(topBox);
         // sidebar
-        var load = U.Btn("Load UI", () => { S.View = S.View == "loader" && HasUI ? "ui" : "loader"; RenderAll(); }, height: 36, icon: "plus");
-        load.Margin = new Thickness(6);
+        // (Load UI stays in the top bar; the bottom of the sidebar shows your Discord account)
+        var load = DiscordCard.Build();
         var side = new DockPanel();
         DockPanel.SetDock(load, Dock.Bottom); side.Children.Add(load);
         var music = MusicPlayer.Build(); DockPanel.SetDock(music, Dock.Bottom); side.Children.Add(music);
@@ -196,7 +195,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide" or "emulator")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -456,7 +455,6 @@ public sealed class MainWindow : Window {
             sideTabs.Children.Add(SideTab("radar", "Remote Spy", S.View == "spy", () => { S.View = "spy"; RenderAll(); }));
         }
         sideTabs.Children.Add(SideTab("book-open", "Guide", S.View == "guide", () => { S.View = "guide"; RenderAll(); }));
-        sideTabs.Children.Add(SideTab("cpu", "Emulator", S.View == "emulator", () => { S.View = "emulator"; RenderAll(); }));
         // each OffLoad (a UI loaded from the app) gets its own tab, so you can go back to it; double-click renames it
         foreach (var l in S.Libs.OfType<JsonObject>().Where(l => l.Str("kind") == "mirror")) sideTabs.Children.Add(OffLoadTab(l));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
@@ -497,7 +495,6 @@ public sealed class MainWindow : Window {
             "spy" when S.Game => RemoteSpy.Render(),
             "explorer" or "spy" => Placeholder(S.View == "spy" ? "Remote Spy" : "Explorer", S.View == "spy" ? "radar" : "folder-tree", "Connect Roblox first: run the bridge line in your executor. This tab shows up while it's connected."),
             "guide" => Guide.Render(),
-            "emulator" => Emulator.Render(),
             "editor" => Editor.Render(),
             "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),

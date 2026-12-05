@@ -63,7 +63,8 @@ public static class Media {
             for (int i = 0; i < 40; i++) {
                 await Task.Delay(500);
                 var now = await Get();
-                if (now != null && now.App.StartsWith("Spotify")) { await Task.Delay(700); await Do("play"); return; }
+                // (keeps asking until it's really playing: right after starting it ignores "play" while it loads the song)
+                if (now != null && now.App.StartsWith("Spotify")) { if (now.Playing) return; if (i % 3 == 0) { await Task.Delay(500); await Do("play"); } }
             }
         } catch { }
     });
@@ -295,6 +296,40 @@ public static class Media {
             return manager;
         }
         static IntPtr Session() => Get(Manager(), 6); // GetCurrentSession (null when nothing plays)
+        /// the app the player is showing: its buttons go to that one, not whatever Windows calls "current" now (a paused
+        /// Spotify stops being current as soon as a browser tab or Discord makes a sound, and play went there instead)
+        static string shownAumid = "";
+        static unsafe IntPtr Shown() {
+            if (shownAumid != "") {
+                var v = Get(Manager(), 7); // GetSessions: IVectorView (GetAt 6, Size 7)
+                if (v != IntPtr.Zero) try {
+                    uint n = 0; ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Fn(v, 7))(v, &n);
+                    for (uint i = 0; i < n && i < 32; i++) {
+                        IntPtr x = IntPtr.Zero;
+                        if (((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)Fn(v, 6))(v, i, &x) != 0 || x == IntPtr.Zero) continue;
+                        if (Str(x, 6) == shownAumid) return x;
+                        Release(x);
+                    }
+                } finally { Release(v); }
+            }
+            return Session();
+        }
+        static unsafe bool IsPlaying(IntPtr s) {
+            var pb = Get(s, 9); if (pb == IntPtr.Zero) return false;
+            try { int st = 0; ((delegate* unmanaged[Stdcall]<IntPtr, int*, int>)Fn(pb, 7))(pb, &st); return st == 4; } finally { Release(pb); }
+        }
+        [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        /// Spotify's own window takes the media "play" command even when it ignores the system controls (it does
+        /// that now and then after being idle, or right after starting)
+        static void SpotifyPlay() {
+            try {
+                foreach (var p in Process.GetProcessesByName("Spotify")) using (p) {
+                    var h = p.MainWindowHandle; if (h == IntPtr.Zero) continue;
+                    PostMessageW(h, 0x0319 /* WM_APPCOMMAND */, h, (IntPtr)(46 << 16) /* APPCOMMAND_MEDIA_PLAY */);
+                    return;
+                }
+            } catch { }
+        }
         /// Spotify's window is titled "Artist - Song" while music plays, and "Spotify" / "Advertisement" during an ad
         /// (it has to say so for two looks in a row, a few seconds apart: between songs it can be "Spotify" for a moment)
         static DateTime adSince;
@@ -353,6 +388,7 @@ public static class Media {
                     Release(tl);
                 }
                 var appName = AppName(aumid);
+                shownAumid = aumid;
                 // Spotify ads: "Advertisement", no artist, no album on a short track (sponsored ones have an advertiser
                 // as the artist but no album), or Spotify's window not showing "Artist - Song" while it plays
                 bool ad = appName == "Spotify" && (title == "Advertisement" || title.StartsWith("Spotify") && artist == "" || artist == "" && dur > 0 && dur <= 35 && title != ""
@@ -386,21 +422,30 @@ public static class Media {
         }
         public static void Do(string what, double value) {
             RoInitialize(1);
-            if (what == "volume") { var s0 = Session(); if (s0 != IntPtr.Zero) { var id = Str(s0, 6); Release(s0); Mute.SetAppVolume(id, value); } return; }
+            if (what == "volume") { var s0 = Shown(); if (s0 != IntPtr.Zero) { var id = Str(s0, 6); Release(s0); Mute.SetAppVolume(id, value); } return; }
             if (what == "seek") {
-                var s1 = Session(); if (s1 == IntPtr.Zero) return;
+                var s1 = Shown(); if (s1 == IntPtr.Zero) return;
                 try { long target = TimelineStart(s1) + (long)(value * 1e7); Await(CallLong(s1, 24, target), result: false); } finally { Release(s1); }
                 return;
             }
             if (what is "shuffle" or "repeat") {
-                var s2 = Session(); if (s2 == IntPtr.Zero) return;
+                var s2 = Shown(); if (s2 == IntPtr.Zero) return;
                 // TryChangeShuffleActiveAsync (23, a bool) / TryChangeAutoRepeatModeAsync (21: 0 none, 1 track, 2 list)
                 try { Await(what == "shuffle" ? CallByte(s2, 23, (byte)(value != 0 ? 1 : 0)) : CallInt(s2, 21, (int)value), result: false); } finally { Release(s2); }
                 return;
             }
             int slot = what switch { "toggle" => 20, "play" => 10, "next" => 16, "prev" => 17, _ => 0 };
-            var s = Session(); if (s == IntPtr.Zero || slot == 0) { Release(s); return; }
-            try { Await(Get(s, slot), result: false); } finally { Release(s); }
+            var s = Shown();
+            if (s == IntPtr.Zero) { if (what is "play" or "toggle" && Process.GetProcessesByName("Spotify").Length > 0) SpotifyPlay(); return; }
+            if (slot == 0) { Release(s); return; }
+            try {
+                // resuming: a plain "play" (not toggle, which a late-reporting app could turn straight back into pause)
+                bool resume = what == "play" || (what == "toggle" && !IsPlaying(s));
+                Await(Get(s, resume ? 10 : slot), result: false);
+                if (!resume || AppName(Str(s, 6)) != "Spotify") return;
+                for (int i = 0; i < 8; i++) { Thread.Sleep(200); if (IsPlaying(s)) return; }
+                SpotifyPlay(); // it didn't start: ask its window directly
+            } finally { Release(s); }
         }
     }
 }

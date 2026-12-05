@@ -1,10 +1,10 @@
 {
-  "version": "2.0.91",
-  "notes": "Emulator tab; fixes the .NET error after updating (back to the normal self-contained build)",
+  "version": "2.0.92",
+  "notes": "Discord account card in the sidebar, Spotify resumes reliably, Emulator tab removed",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/14e66ab8eb3d01ca7afbbf00e5ddbb8d3929d675/desktop/dist/u-796b997c8d4c-RhyoliteLoader.exe", "sha256": "796b997c8d4cb7189de1deb7183079acde642f99875094cede218e6a29068404", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/14e66ab8eb3d01ca7afbbf00e5ddbb8d3929d675/desktop/dist/u-2e17047db635-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2e17047db635937020d357d24a2a7151bb6e8b062a36fd1c4c774b6c4cb20e98", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/14e66ab8eb3d01ca7afbbf00e5ddbb8d3929d675/desktop/dist/u-c0b30fb88796-RhyoliteLoader-macOS-Intel.zip", "sha256": "c0b30fb887969d43387ffff31655b9b83380b14cf9a204ab2650b3e43cea0647", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ee0953eba977-RhyoliteLoader.exe", "sha256": "ee0953eba97747ccc59acf2626ed0d7dab8113aef4fe9db97b31fc26ea5a3f6e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6a2c8b4c9b64-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6a2c8b4c9b648b748486a9082435f6ee104f07d10ce7a88e18a1a290ec14f97b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7a52676ef376-RhyoliteLoader-macOS-Intel.zip", "sha256": "7a52676ef3761d2d1e9eee348a2dc0d2a0bd8c7a91f0c11ccab5ac4377cc6743", "kind": "zip" }
   }
 }

@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.0.77";
+    public const string Version = "2.0.78";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -86,8 +86,18 @@ public class App : Application {
                 Core.AntiAfk.Start();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked") || Environment.GetCommandLineArgs().Contains("--after-update"));
                 Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
+                Core.Optimise.Start();
+                Core.DecompService.Start();
+                // every few minutes, the memory the app no longer uses is tidied up and handed back (big buffers left it
+                // spread out, and the app's memory crept up over hours even though little of it was in use)
+                new Thread(() => {
+                    while (true) {
+                        Thread.Sleep(TimeSpan.FromMinutes(4));
+                        try { System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(2, GCCollectionMode.Forced, true, true); GC.WaitForPendingFinalizers(); } catch { }
+                    }
+                }) { IsBackground = true, Name = "memory tidy", Priority = ThreadPriority.BelowNormal }.Start();
                 d.MainWindow = new MainWindow();
-                d.Exit += (_, _) => { MultiRoblox.BeforeExit(); Docking.UndockAll(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
+                d.Exit += (_, _) => { MultiRoblox.BeforeExit(); Docking.UndockAllBounded(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
                 // after an update with Robloxes docked: straight back to Instances, so they go back in place
                 if (Docking.DockedPids.Count > 0 && d.MainWindow is UI.MainWindow mw0) d.MainWindow.Opened += (_, _) => { mw0.S.View = "robloxes"; mw0.RenderAll(); };

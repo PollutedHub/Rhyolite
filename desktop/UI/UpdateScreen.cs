@@ -35,7 +35,7 @@ public static class UpdateScreen {
     static void Set(double f) { if (fill?.Parent is Border track && track.Bounds.Width > 0) fill.Width = Math.Max(8, track.Bounds.Width * f); else if (fill != null) fill.Tag = f; }
 
     static void Build(MainWindow w, string version) {
-        Bitmap? logo = null; try { logo = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png"))); } catch { }
+        Bitmap? logo = null; try { logo = U.LogoBitmap; } catch { }
         title = U.T("Updating Rhyolite" + (version != "" ? " to " + version : ""), 18, bold: true); title.HorizontalAlignment = HorizontalAlignment.Center;
         step = U.T("Downloading", 13, .7); step.HorizontalAlignment = HorizontalAlignment.Center;
         pct = U.T("0%", 30, bold: true, fg: "Acc"); pct.HorizontalAlignment = HorizontalAlignment.Center;

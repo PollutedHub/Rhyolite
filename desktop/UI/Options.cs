@@ -120,6 +120,17 @@ public static class Options {
                 gc.Tip("The same per-app setting as Windows Settings > Display > Graphics. It'll show up there too.");
                 box.Children.Add(gc);
             }
+            box.Children.Add(H("Optimisation"));
+            var specs = U.T("Looking at this PC…", 12, .55, wrap: true); specs.MaxWidth = 640; specs.HorizontalAlignment = HorizontalAlignment.Left;
+            Launched.Bg(Optimise.Specs, sp => specs.Text = $"This PC: {sp.TotalMB / 1024.0:0.#} GB RAM ({sp.FreeMB / 1024.0:0.#} GB free), {sp.Cores} CPU threads" + (sp.Cpu != "" ? " · " + sp.Cpu : "") + (sp.Gpu != "" ? " · " + sp.Gpu : ""), _ => specs.Text = "");
+            box.Children.Add(specs);
+            var best = U.Btn("Choose best settings for PC", () => {
+                W.Toast("Working out the best settings…");
+                Launched.Bg(Optimise.ChooseBest, msg => { st = Launch.Load(); Draw(); W.Toast(msg); Notifications.Notify("Best settings chosen", msg); }, _ => W.Toast("Couldn't work them out"));
+            }, primary: true, height: 32, icon: "gauge", tip: "Sets FPS, graphics and Auto Limit to suit this PC's memory, CPU and graphics");
+            best.HorizontalAlignment = HorizontalAlignment.Left; best.Margin = new Thickness(0, 4, 0, 4);
+            box.Children.Add(best);
+            box.Children.Add(SwitchRow("Auto Limit", "Shares RAM between running Robloxes. When another one is starting and memory is short, the ones already running are limited a little so it has room; the limits come off when there's plenty free again. Robloxes you've given a limit yourself are left alone.", Optimise.AutoLimit, v => Optimise.AutoLimit = v));
             box.Children.Add(SwitchRow("Launch in fullscreen", "", st.Fullscreen, v => { st.Fullscreen = v; Save(); }));
             if (S.F("exclusive")) box.Children.Add(SwitchRow("Exclusive fullscreen with Alt+Enter", "", st.Exclusive, v => { st.Exclusive = v; Save(); }));
             box.Children.Add(H("Graphics")); box.Children.Add(U.T("Set when Roblox starts, no executor needed", 12, .5));
@@ -268,6 +279,21 @@ public static class Options {
             var codeLine = new SelectableTextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             box.Children.Add(U.Box(U.Row(10, codeLine.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync(line); W.Toast("Copied"); }, height: 30)), "Main", "Out", 8, 10));
             if (st.Addresses.Count > 1) box.Children.Add(U.T("Other addresses for this PC: " + string.Join(", ", st.Addresses.Skip(1)), 12, .5));
+            // works on a phone's hotspot but not on home Wi-Fi: almost always the firewall (home Wi-Fi set to Public) or the router
+            var fwText = U.T(OperatingSystem.IsWindows() ? "Checking the firewall…" : "", 12, .6, wrap: true);
+            var help = U.V(8, U.T("Can't connect on your home Wi-Fi?", 13, bold: true), fwText,
+                U.T("If it still can't connect: make sure the phone is on the same Wi-Fi (not a guest network), and turn off \"AP / client isolation\" in your router's Wi-Fi settings if it's on. A phone's hotspot works because it has neither.", 12, .55, wrap: true));
+            if (OperatingSystem.IsWindows()) {
+                Border? fix = null;
+                fix = U.Btn("Fix firewall", () => {
+                    W.Toast("Windows will ask for permission…");
+                    Launched.Bg(Lan.FixFirewall, ok => { W.Toast(ok ? "Firewall fixed: phones can connect now" : "The firewall wasn't changed"); fwText.Text = ok ? "The firewall lets phones in. ✓" : fwText.Text; }, _ => W.Toast("The firewall wasn't changed"));
+                }, primary: true, height: 30, icon: "shield", tip: "Lets other devices reach Rhyolite on port " + st.Port + ", on any network (asks for admin once)");
+                fix.HorizontalAlignment = HorizontalAlignment.Left;
+                help.Children.Insert(2, fix);
+                Launched.Bg(Lan.FirewallOpen, open => fwText.Text = open == true ? "The firewall lets phones in. ✓" : "Windows' firewall may be blocking phones, especially when this Wi-Fi is set to Public. Fix firewall allows Rhyolite through.");
+            }
+            box.Children.Add(U.Box(help, "Main", "Out", 10, 12));
             box.Children.Add(H("Rhyolite Remote (Android)"));
             box.Children.Add(U.T("No Roblox needed on the phone — enter these in the Remote app to see accounts and what's running, and to launch accounts from there.", 13, wrap: true));
             var remoteLine = new SelectableTextBlock { Text = $"{addr}:{st.Port}  ·  code {st.Code}", TextWrapping = TextWrapping.Wrap, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
@@ -357,7 +383,7 @@ public static class Options {
         {
             var afk = AccountSettings.Get();
             var more = new StackPanel { Spacing = 6, IsVisible = afk.AntiAfk };
-            m.Children.Add(SwitchRow("Anti-AFK", "Stops Roblox kicking accounts for being idle (after 20 minutes): every few minutes each Roblox gets a quick jump or camera turn. No bridge needed. A Roblox you're playing in is left alone.",
+            m.Children.Add(SwitchRow("Anti-AFK", "Stops Roblox kicking accounts for being idle (after 20 minutes). Robloxes running the bridge (1.35+) are kept active inside the game, so no window comes up. Others get a quick jump or camera turn every few minutes, saved for when you stop using the PC for a bit (unless one is close to being kicked). A Roblox you're playing in is left alone.",
                 afk.AntiAfk, v => { afk.AntiAfk = v; AccountSettings.Save(); more.IsVisible = v; W.Toast(v ? $"Anti-AFK on: every {afk.AntiAfkMinutes} minutes" : "Anti-AFK off"); }));
             var every = new NumericUpDown { Minimum = 1, Maximum = 19, Value = afk.AntiAfkMinutes, Increment = 1, FormatString = "0", Width = 130, Height = 32 };
             every.ValueChanged += (_, _) => { afk.AntiAfkMinutes = (int)(every.Value ?? 15); AccountSettings.Save(); };
@@ -466,6 +492,16 @@ public static class Options {
             var lights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0) };
             foreach (var col in new[] { "#ff3b52", "#ffd166", "#3ddc84", "#5aa9ff", "#ff8a3d", "#ff3b52", "#ffd166" }) lights.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 8, Fill = new SolidColorBrush(Color.Parse(col)) });
             sw = new Grid { Height = 54, Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#2a1418"), 0), new(Color.Parse("#0d2318"), .5), new(Color.Parse("#061009"), 1) } }, Children = { snow, lights } };
+        } else if (id == "newyear") {
+            var sky = new Canvas { Height = 54 };
+            var rnd = new Random(27);
+            for (int i = 0; i < 18; i++) { var e = new Avalonia.Controls.Shapes.Ellipse { Width = 1.6, Height = 1.6, Fill = new SolidColorBrush(Color.FromArgb((byte)(80 + rnd.Next(170)), 255, 255, 255)) }; Canvas.SetLeft(e, rnd.NextDouble() * 140); Canvas.SetTop(e, rnd.NextDouble() * 50); sky.Children.Add(e); }
+            // two little bursts
+            foreach (var (bx, by, col) in new[] { (28.0, 16.0, "#ff4d6d"), (118.0, 14.0, "#4dd0ff") })
+                for (int k = 0; k < 12; k++) { double a = k * Math.PI / 6; var d = new Avalonia.Controls.Shapes.Ellipse { Width = 2.4, Height = 2.4, Fill = new SolidColorBrush(Color.Parse(col)) }; Canvas.SetLeft(d, bx + Math.Cos(a) * 9); Canvas.SetTop(d, by + Math.Sin(a) * 9); sky.Children.Add(d); }
+            var year = new TextBlock { Text = "2027", FontSize = 26, FontWeight = FontWeight.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#ffc44d"), 0), new(Color.Parse("#fff3c4"), .5), new(Color.Parse("#e69632"), 1) } } };
+            sw = new Grid { Height = 54, Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#0b1033"), 0), new(Color.Parse("#140b2e"), .6), new(Color.Parse("#05040d"), 1) } }, Children = { sky, year } };
         } else for (int i = 0; i < 4; i++) { var c = AppTheme.Parse(cols[i]); var b = new Border { Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)) }; Grid.SetColumn(b, i); sw.Children.Add(b); }
         var pic = new Border { Child = sw, CornerRadius = new CornerRadius(8), ClipToBounds = true };
         var card = U.Box(U.V(8, pic, U.T(name, 13, bold: true)), "Main", on ? "Acc" : "Out", 12, 8); card.Width = 150; card.Margin = new Thickness(0, 0, 8, 8);

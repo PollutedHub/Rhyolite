@@ -95,7 +95,7 @@ public static class Launched {
     }
     public static Image RemoteImage(Task<byte[]?> load, double size, double radius) {
         var img = new Image { Width = size, Height = size, Stretch = Stretch.UniformToFill };
-        img.Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+        img.Source = U.LogoBitmap;
         load.ContinueWith(t => { if (t.Result is { } bytes && Decode(bytes) is { } bmp) Dispatcher.UIThread.Post(() => img.Source = bmp); });
         img.Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius);
         return img;
@@ -109,8 +109,17 @@ public static class Launched {
         });
         return holder;
     }
-    /// PNG / JPEG, and WebP (what some sites send even when the name says .png), which is turned into PNG first
-    static Bitmap? Decode(byte[] bytes) {
+    /// PNG / JPEG, and WebP (what some sites send even when the name says .png), which is turned into PNG first.
+    /// Each downloaded picture is decoded once and shared: avatars were decoded again for every card, sidebar tab
+    /// and tile each time they were drawn, and that memory built up over hours
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Bitmap> decoded = new();
+    public static Bitmap? Decode(byte[] bytes) {
+        lock (decoded) if (decoded.TryGetValue(bytes, out var have)) return have;
+        var b = DecodeNew(bytes);
+        if (b != null) lock (decoded) decoded.AddOrUpdate(bytes, b);
+        return b;
+    }
+    static Bitmap? DecodeNew(byte[] bytes) {
         try { return new Bitmap(new MemoryStream(bytes)); } catch { }
         try {
             using var sk = SkiaSharp.SKBitmap.Decode(bytes); if (sk == null) return null;

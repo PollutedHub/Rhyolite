@@ -108,10 +108,17 @@ public static class Manager {
         var mine = Hub.Instance.Devices.Where(d => d.UserId == user && !d.Remote).ToList();
         return mine.Count == 0 ? "bridge" : mine.Any(d => d.FpsCap) ? "" : "fpscap";
     }
+    /// the bridge version running in this Roblox (null: no bridge)
+    public static Version? BridgeVersion(uint pid) {
+        var u = LeverUser(pid); if (u == 0) return null;
+        var d = Hub.Instance.Devices.FirstOrDefault(d => d.UserId == u && !d.Remote);
+        return d != null && Version.TryParse(d.Bridge, out var v) ? v : null;
+    }
     public static bool HasBridge(uint pid) { var u = LeverUser(pid); return u != 0 && Hub.Instance.Devices.Any(d => d.UserId == u && !d.Remote); }
 
     /* ---------- limits ---------- */
-    public static string Limit(LimitRequest req) {
+    /// remember: kept for the account and set again next time (Auto Limit's own limits aren't)
+    public static string Limit(LimitRequest req, bool remember = true) {
         if (req.Ram != 0 && req.Ram < 256) req.Ram = 256;
         if (req.Cpu < 0 || req.Cpu > 100) req.Cpu = 0;
         if (req.Mode is not ("strict" or "smooth")) req.Mode = "auto";
@@ -123,7 +130,7 @@ public static class Manager {
         if (req.Mode == "auto" && req.Cpu > 0 && req.Cpu < 100) SetAutoCpu(req.Pid, req.Cpu, fixedCores ? req.Cores.Length : cores, fixedCores || !Procs.Os.CoresSupported);
         else SetAutoCpu(req.Pid, 0, 0, false);
         lock (mu) limits[req.Pid] = (new LimitRequest { Pid = req.Pid, Ram = req.Ram, Cpu = req.Cpu, Mode = req.Mode, Cores = fixedCores ? req.Cores : [], Priority = req.Priority }, note);
-        Remember(req.Pid, s => { s.Ram = req.Ram; s.Cpu = req.Cpu; s.Mode = req.Mode; s.Cores = req.Cores; s.Priority = req.Priority; });
+        if (remember) Remember(req.Pid, s => { s.Ram = req.Ram; s.Cpu = req.Cpu; s.Mode = req.Mode; s.Cores = req.Cores; s.Priority = req.Priority; });
         return note;
     }
 

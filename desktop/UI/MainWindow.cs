@@ -43,7 +43,7 @@ public sealed class MainWindow : Window {
         Content = root;
         // Roblox windows shown in the app belong to this window, and Windows closes a window's own windows with
         // it (which closed those Robloxes): they're handed back before this window goes, so they keep running
-        Closing += (_, _) => { try { MultiRoblox.BeforeExit(); Docking.UndockAll(); } catch { } };
+        Closing += (_, _) => { try { MultiRoblox.BeforeExit(); Docking.UndockAllBounded(); } catch { } };
         // Windows: maximized, this window (it draws its own title bar) reaches past the screen's usable area,
         // under the taskbar; the page is kept inside the usable area
         if (Paths.IsWindows) {
@@ -64,19 +64,21 @@ public sealed class MainWindow : Window {
         AppTheme.Changed += () => RenderAll();
         ApplyAppTheme();
         RenderAll();
+        WatchRunning();
         Pad.Start();
         // what you're doing, for Discord Rich Presence
         new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => { var (a, d) = Activity(); Discord.SetApp(a, d); }).Start();
     }
 
     (string, string) Activity() {
-        if (Settings.IsOpen) return Settings.Tab switch {
-            "games" => Games.Viewing is { } g ? ("Looking at a game", U.Clean(g)) : ("Browsing Games", ""),
-            "groups" => ("Managing Groups", ""),
-            "launched" => ("Checking Launched", ""),
-            _ => ("Changing Settings", ""),
-        };
+        if (Settings.IsOpen) return ("Changing Settings", "");
         switch (S.View) {
+            case "games": return Games.Viewing is { } g ? ("Looking at a game", U.Clean(g)) : ("Browsing Games", "");
+            case "launched": return ("Checking Launched", "");
+            case "hub": return ("Browsing the Script Hub", "");
+            case "explorer": return ("Exploring the game", "");
+            case "spy": return ("Watching remotes", "");
+            case "guide": return ("Reading the guide", "");
             case "player": return ("Changing player settings", "");
             case "editor": return ("Writing a script", Editor.Activity());
             case "robloxes": return ("Managing Instances", "");
@@ -143,7 +145,7 @@ public sealed class MainWindow : Window {
         }
         top.SizeChanged += (_, _) => Fit();
         top.ColumnDefinitions[0].MinWidth = 110;
-        Add(6, U.Pill(Icons.Make("settings", 16, "Font"), () => Settings.Open(), "Settings: games, groups, launch Roblox"));
+        Add(6, U.Pill(Icons.Make("settings", 16, "Font"), () => Settings.Open(), "Settings: game, account, device and app options"));
         connPill = U.Pill(U.H(8, dot, connText), () => { if (!S.Game) { Toast("Roblox isn't connected yet"); return; } S.View = S.View == "player" ? Back() : "player"; RenderAll(); }, "Player options (walk speed, jump power, noclip)");
         Add(7, connPill);
         var topBox = new Border { Child = top, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 0, 1) }; topBox.Edge("Out");
@@ -179,7 +181,7 @@ public sealed class MainWindow : Window {
     /// LB / RB on a controller: the previous / next tab (Settings' own tabs while it's open)
     public void CycleTab(int d) {
         if (Settings.IsOpen) {
-            string[] ids = ["games", "groups", "launched", "options"];
+            string[] ids = ["options"];
             int i = Array.IndexOf(ids, Settings.Tab); Settings.Tab = ids[((i < 0 ? 0 : i) + d + ids.Length) % ids.Length]; Settings.Render(); return;
         }
         var names = S.Layout?.Arr("tabs").OfType<JsonObject>().Select(t => t.Str("name")).ToList() ?? new();
@@ -192,7 +194,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -208,8 +210,11 @@ public sealed class MainWindow : Window {
         switch (m.Str("type")) {
             case "game":
                 S.Game = m.Bool("connected");
-                if (!S.Game) { S.Layout = null; S.Libs = new(); S.Mirror = null; S.Mode = "layout"; Mirrors.Clear(); AutoView("loader"); RenderAll(); }
+                if (!S.Game) { S.Layout = null; S.Libs = new(); S.Mirror = null; S.Mode = "layout"; Mirrors.Clear(); RemoteSpy.Reset(); AutoView("loader"); RenderAll(); }
+                else RenderSide(); // (Explorer and Remote Spy show up)
                 UpdateConn(); break;
+            case "explorer": Explorer.OnMessage(m); break;
+            case "spy": RemoteSpy.OnMessage(m); break;
             case "hello": S.Player = m.Str("player"); S.Bridge = m.Str("bridge"); S.UserId = m.Long("userId"); UpdateConn(); break;
             case "libs":
                 S.Libs = (JsonArray)m.Arr("libs").DeepClone(); S.Selected = m.Long("selected");
@@ -307,19 +312,72 @@ public sealed class MainWindow : Window {
         return b;
     }
 
-    /// a darker little tab under Instances for one Roblox
-    Border InstanceTab(Proc p) {
-        bool on = Instances.FullPid == p.Pid;
+    /// a darker little tab under Instances for one Roblox: click opens it over the whole page with the keyboard on
+    /// it (no second click needed), drag moves it up or down the list, Shift+click links it with others
+    Border InstanceTab(Proc p, StackPanel list, List<Proc> shown) {
+        bool on = Instances.FullPid == p.Pid, linked = InputLink.IsLinked(p.Pid);
         var name = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox " + p.Pid);
         var av = Launched.RemoteImage(p.UserId != 0 ? RobloxWeb.Avatar(p.UserId) : Task.FromResult<byte[]?>(null), 20, 10);
         var t = U.T(name, 12, on ? 1 : .75); t.TextTrimming = TextTrimming.CharacterEllipsis;
-        var b = new Border { MinHeight = 32, Padding = new Thickness(8, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = U.Row(8, av, t.Star()) };
-        b.Bg("Bg"); b.Edge(on ? "Acc" : "Out");
+        var grip = Icons.Make("grip-vertical", 12, "Font"); grip.Opacity = .35;
+        var row = U.Row(8, av, t.Star());
+        if (linked) { var l = Icons.Make("link", 12, "Acc"); row = U.Row(8, av, t.Star(), l); }
+        row = U.Row(4, grip, row.Star());
+        var b = new Border { MinHeight = 32, Padding = new Thickness(6, 0, 8, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = row, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Classes = { "pad" } };
+        b.Bg("Bg"); b.Edge(on || linked ? "Acc" : "Out");
         if (on) t.Fg("Acc");
-        b.PointerEntered += (_, _) => { if (!on) b.Edge("Font"); }; b.PointerExited += (_, _) => { if (!on) b.Edge("Out"); };
+        b.PointerEntered += (_, _) => { if (!on && !linked) b.Edge("Font"); }; b.PointerExited += (_, _) => { if (!on && !linked) b.Edge("Out"); };
         var pid = p.Pid;
-        b.Click(() => { bool was = S.View == "robloxes"; S.View = "robloxes"; Instances.Show(pid); if (was) RenderSide(); else RenderAll(); });
-        return b.Tip("Open " + name + " over the whole page");
+        Point? down = null; bool dragged = false; int startIndex = 0;
+        b.PointerPressed += (_, e) => {
+            if (!e.GetCurrentPoint(b).Properties.IsLeftButtonPressed) return;
+            down = e.GetPosition(list); dragged = false; startIndex = list.Children.IndexOf(b); e.Pointer.Capture(b); e.Handled = true;
+        };
+        b.PointerMoved += (_, e) => {
+            if (down is not { } d0) return;
+            var at = e.GetPosition(list);
+            if (!dragged && Math.Abs(at.Y - d0.Y) < 6) return;
+            dragged = true; b.Opacity = .7; b.ZIndex = 5;
+            // moves past a neighbour once the pointer is over its middle
+            int i = list.Children.IndexOf(b);
+            for (int j = 0; j < list.Children.Count; j++) {
+                if (j == i) continue;
+                var c = list.Children[j]; var mid = c.Bounds.Y + c.Bounds.Height / 2;
+                if ((j < i && at.Y < mid) || (j > i && at.Y > mid)) { list.Children.Move(i, j); break; }
+            }
+        };
+        void End(bool click, KeyModifiers mods) {
+            if (down == null) return;
+            down = null; b.Opacity = 1; b.ZIndex = 0;
+            if (dragged) {
+                int to = list.Children.IndexOf(b);
+                if (to != startIndex) Dispatcher.UIThread.Post(() => Instances.MoveTo(p, to, shown));
+                return;
+            }
+            if (!click) return;
+            if (mods.HasFlag(KeyModifiers.Shift) && InputLink.Supported) { InputLink.Toggle(pid); RenderSide(); return; }
+            bool was = S.View == "robloxes"; S.View = "robloxes"; Instances.Show(pid); if (was) RenderSide(); else RenderAll();
+            Docking.Focus(pid, 250); // once it's in place: it takes the keyboard and mouse straight away
+        }
+        b.PointerReleased += (_, e) => { e.Pointer.Capture(null); End(e.InitialPressMouseButton == MouseButton.Left && b.IsPointerOver, e.KeyModifiers); };
+        b.PointerCaptureLost += (_, _) => End(false, KeyModifiers.None);
+        return b.Tip("Open " + name + " over the whole page · drag to move it · Shift+click to control several at once");
+    }
+
+    /* ---------- what's running (the sidebar shows Launched only while a Roblox is open) ---------- */
+    public static List<Proc> Running = new();
+    DispatcherTimer? runningTimer; bool runningBusy;
+    void WatchRunning() {
+        runningTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => {
+            if (runningBusy) return; runningBusy = true;
+            Launched.Bg(Manager.List, l => {
+                runningBusy = false;
+                var now = l.Where(x => x.HasWindow || x.Headless).ToList();
+                bool had = Running.Count > 0; Running = now;
+                if (had != now.Count > 0) RenderSide();
+            }, _ => runningBusy = false);
+        });
+        runningTimer.Start();
     }
     static string OffLoadName(JsonObject l) {
         var title = l.Str("title");
@@ -368,16 +426,28 @@ public sealed class MainWindow : Window {
             var it = SideTab("layout-grid", "Instances", here && Instances.FullPid == 0, () => { S.View = "robloxes"; Instances.Show(0); RenderAll(); });
             if (open.Count > 0 && it.Child is StackPanel sp) { var chev = Icons.Make("chevron-down", 14); chev.Opacity = .6; sp.Children.Add(chev); }
             sideTabs.Children.Add(it);
-            // a shortcut to each Roblox: opens it over the whole page
+            // a shortcut to each Roblox: opens it over the whole page (drag to change the order)
             if (open.Count > 0) {
                 var list = new StackPanel { Spacing = 2, Margin = new Thickness(14, 2, 6, 6) };
-                foreach (var p in open) list.Children.Add(InstanceTab(p));
+                var ordered = Instances.Ordered(open);
+                foreach (var p in ordered) list.Children.Add(InstanceTab(p, list, ordered));
                 sideTabs.Children.Add(list);
             }
         }
+        // Launched: only while a Roblox is open
+        if (Running.Count > 0 || S.View == "launched")
+            sideTabs.Children.Add(SideTab("monitor-play", Running.Count > 1 ? $"Launched ({Running.Count})" : "Launched", S.View == "launched", () => { S.View = "launched"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("users", "Accounts", S.View == "accounts", () => { S.View = "accounts"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("gamepad-2", "Games", S.View == "games", () => { S.View = "games"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("scroll-text", "Script Hub", S.View == "hub", () => { S.View = "hub"; RenderAll(); }));
+        // the bridge's tools: only while Roblox is connected
+        if (S.Game) {
+            sideTabs.Children.Add(SideTab("folder-tree", "Explorer", S.View == "explorer", () => { S.View = "explorer"; RenderAll(); }));
+            sideTabs.Children.Add(SideTab("radar", "Remote Spy", S.View == "spy", () => { S.View = "spy"; RenderAll(); }));
+        }
+        sideTabs.Children.Add(SideTab("book-open", "Guide", S.View == "guide", () => { S.View = "guide"; RenderAll(); }));
         // each OffLoad (a UI loaded from the app) gets its own tab, so you can go back to it; double-click renames it
         foreach (var l in S.Libs.OfType<JsonObject>().Where(l => l.Str("kind") == "mirror")) sideTabs.Children.Add(OffLoadTab(l));
         var uiTitle = S.Mode == "mirror" && S.Mirror != null ? U.Clean(S.Mirror.Title) : S.Layout != null ? U.Clean(S.Layout.Str("title")) : "";
@@ -411,6 +481,13 @@ public sealed class MainWindow : Window {
             "builder" => Builder.Render(),
             "install" => Installation.Render(),
             "accounts" => AccountsPage.Render(),
+            "launched" => U.Scroll(Launched.Render()),
+            "games" => Games.Render(),
+            "hub" => ScriptHub.Render(),
+            "explorer" when S.Game => Explorer.Render(),
+            "spy" when S.Game => RemoteSpy.Render(),
+            "explorer" or "spy" => Placeholder(S.View == "spy" ? "Remote Spy" : "Explorer", S.View == "spy" ? "radar" : "folder-tree", "Connect Roblox first: run the bridge line in your executor. This tab shows up while it's connected."),
+            "guide" => Guide.Render(),
             "editor" => Editor.Render(),
             "player" => PlayerPage(),
             _ when S.View == "loader" || !HasUI => LoaderView(),
@@ -423,11 +500,12 @@ public sealed class MainWindow : Window {
     /// the Player page: settings for your character in Roblox (through the bridge, "p:" keys)
     Control PlayerPage() {
         JsonObject Sl(string k, string t, int min, int max) => new() { ["k"] = k, ["t"] = "slider", ["text"] = t, ["min"] = min, ["max"] = max, ["rounding"] = 0, ["suffix"] = "" };
+        JsonObject FlySl() { var o = Sl("p:flySpeed", "Fly speed", 5, 1000); o["typable"] = true; o["typedMax"] = 10000; return o; }
         JsonObject Tg(string k, string t) => new() { ["k"] = k, ["t"] = "toggle", ["text"] = t };
         JsonObject Lb(string k, string t, string? key = null, string kind = "key") { var o = new JsonObject { ["k"] = k, ["t"] = "label", ["text"] = t }; if (key != null) o["addons"] = new JsonArray(new JsonObject { ["k"] = key, ["t"] = kind, ["press"] = true }); return o; }
         JsonObject Info(string k, string t) => new() { ["k"] = k, ["t"] = "label", ["text"] = t, ["wrap"] = true };
         var L = U.V(6,
-            LayoutView.Box("Movement", "player/movement", Sl("p:walkspeed", "Walk speed", 0, 250), Sl("p:jumppower", "Jump power", 0, 300), Tg("p:noclip", "Noclip"), Tg("p:fly", "Fly (Space / A up, Ctrl / B down)"), Sl("p:flySpeed", "Fly speed", 5, 300), new JsonObject { ["k"] = "p:reset", ["t"] = "button", ["text"] = "Reset to normal" }),
+            LayoutView.Box("Movement", "player/movement", Sl("p:walkspeed", "Walk speed", 0, 250), Sl("p:jumppower", "Jump power", 0, 300), Tg("p:noclip", "Noclip"), Tg("p:fly", "Fly (Space / A up, Ctrl / B down)"), FlySl(), new JsonObject { ["k"] = "p:reset", ["t"] = "button", ["text"] = "Reset to normal" }),
             LayoutView.Box("Controller binds", "player/pad", Lb("p:pl1", "Walk speed up", "p:pad_speedUp", "pad"), Lb("p:pl2", "Walk speed down", "p:pad_speedDown", "pad"), Lb("p:pl3", "Jump power up", "p:pad_jumpUp", "pad"), Lb("p:pl4", "Jump power down", "p:pad_jumpDown", "pad"), Lb("p:pl5", "Noclip on / off", "p:pad_noclip", "pad"), Lb("p:pl6", "Fly on / off", "p:pad_fly", "pad"),
                 Info("p:pinfo", "Click a bind, then press a controller button. For a combo, hold one button and press another (e.g. hold LB, press D-Pad Up) so it doesn't clash with the game. Esc clears it. These work in Roblox like the keyboard keys.")),
             LayoutView.Box("About", "player/about", Info("p:info", (S.Player is { Length: > 0 } ? "@" + S.Player + " · " : "") + "These apply to your character in Roblox and stay on after you respawn. Reset puts the game's own values back.")));

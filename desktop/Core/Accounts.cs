@@ -16,7 +16,7 @@ public static class Accounts {
     static readonly Dictionary<uint, DateTime> pidChecked = new();
     static readonly Regex UserIdRe = new(@"(?i)(?:""userId""\s*:\s*|userid[:= ]+)(\d{3,})");
     /// joining a game (its place id), or leaving one: back at Roblox's main menu (no game), disconnected or kicked
-    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason)");
+    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason|Lost connection due to)");
     static readonly Regex Stamp = new(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z");
 
     public static void Forget(uint pid) { lock (mu) { pidUsers.Remove(pid); pidChecked.Remove(pid); pidLogs.Remove(pid); pidPlaces.Remove(pid); } }
@@ -100,10 +100,15 @@ public static class Accounts {
     static long UserInLog(string path) {
         if (path == "") return 0;
         try {
+            // the account is written near the start: the first 2 MB, in a borrowed buffer (this ran every 3 seconds per
+            // Roblox, each time with a new buffer of up to 16 MB, and that memory piled up)
             using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var buf = new byte[Math.Min(16 << 20, f.Length)]; int n = f.Read(buf);
-            var m = UserIdRe.Match(Encoding.UTF8.GetString(buf, 0, n));
-            return m.Success && long.TryParse(m.Groups[1].Value, out var id) ? id : 0;
+            var buf = System.Buffers.ArrayPool<byte>.Shared.Rent((int)Math.Min(2 << 20, Math.Max(1, f.Length)));
+            try {
+                int n = f.Read(buf, 0, (int)Math.Min(buf.Length, f.Length));
+                var m = UserIdRe.Match(Encoding.UTF8.GetString(buf, 0, n));
+                return m.Success && long.TryParse(m.Groups[1].Value, out var id) ? id : 0;
+            } finally { System.Buffers.ArrayPool<byte>.Shared.Return(buf); }
         } catch { return 0; }
     }
 
@@ -125,17 +130,19 @@ public static class Accounts {
             using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (read > f.Length) { read = 0; place = 0; }
             long from = Math.Max(0, read - 512); // a little overlap so a line cut in half last time still matches
-            var buf = new byte[4 << 20];
-            while (from < f.Length) {
-                f.Seek(from, SeekOrigin.Begin);
-                int n = f.Read(buf, 0, buf.Length); if (n <= 0) break;
-                var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
-                // the last thing that happened: joined (that game) or left (main menu: no game)
-                if (all.Count > 0) { left = all[^1].Groups[2].Success; place = left ? 0 : long.TryParse(all[^1].Groups[1].Value, out var pl) ? pl : place; }
-                read = from + n;
-                if (read >= f.Length) break;
-                from = read - 512;
-            }
+            var buf = System.Buffers.ArrayPool<byte>.Shared.Rent(1 << 20); // borrowed, not a new 4 MB each time
+            try {
+                while (from < f.Length) {
+                    f.Seek(from, SeekOrigin.Begin);
+                    int n = f.Read(buf, 0, 1 << 20); if (n <= 0) break;
+                    var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
+                    // the last thing that happened: joined (that game) or left (main menu: no game)
+                    if (all.Count > 0) { left = all[^1].Groups[2].Success; place = left ? 0 : long.TryParse(all[^1].Groups[1].Value, out var pl) ? pl : place; }
+                    read = from + n;
+                    if (read >= f.Length) break;
+                    from = read - 512;
+                }
+            } finally { System.Buffers.ArrayPool<byte>.Shared.Return(buf); }
         } catch { }
         lock (mu) { pidPlaces[pid] = (place, DateTime.UtcNow, read); pidLeft[pid] = left; }
         return place;

@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.34" }
+local Bridge = { Running = true, Version = "1.35" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -2678,7 +2678,7 @@ local function PlayerCommand(Data)
     elseif Key == "fly" then
         SetFly(Value == true)
     elseif Key == "flySpeed" then
-        Settings.flySpeed = math.clamp(tonumber(Value) or 60, 1, 500)
+        Settings.flySpeed = math.clamp(tonumber(Value) or 60, 1, 10000)
     elseif Key == "speedStep" then
         Settings.speedStep = math.clamp(tonumber(Value) or 5, 1, 100)
     elseif Key == "jumpStep" then
@@ -2986,6 +2986,543 @@ if not FullyLoaded() then
     end)
 end
 
+--// Explorer, Rhyolite Decomp and Remote Spy (shown in RhyoliteLoader while this bridge is connected) \\--
+local Base64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function Base64(Text)
+    local Native = (crypt and (crypt.base64encode or (crypt.base64 and crypt.base64.encode))) or base64_encode or (base64 and base64.encode)
+    if Native then
+        local Ok, Out = pcall(Native, Text)
+        if Ok and typeof(Out) == "string" then
+            return Out
+        end
+    end
+    local Out, Len = table.create(math.ceil(#Text / 3)), #Text
+    for Index = 1, Len, 3 do
+        local A, B, C = string.byte(Text, Index, Index + 2)
+        local N = A * 65536 + (B or 0) * 256 + (C or 0)
+        local D1, D2, D3, D4 = bit32.extract(N, 18, 6), bit32.extract(N, 12, 6), bit32.extract(N, 6, 6), bit32.extract(N, 0, 6)
+        table.insert(Out, Base64Chars:sub(D1 + 1, D1 + 1) .. Base64Chars:sub(D2 + 1, D2 + 1)
+            .. (B and Base64Chars:sub(D3 + 1, D3 + 1) or "=") .. (C and Base64Chars:sub(D4 + 1, D4 + 1) or "="))
+        if Index % 30000 == 1 then
+            task.wait()
+        end
+    end
+    return table.concat(Out)
+end
+
+-- a path you can paste into a script: game:GetService("Workspace").Map["Spawn Point"]
+local function Index(Name)
+    if Name:match("^[%a_][%w_]*$") then
+        return "." .. Name
+    end
+    return "[" .. string.format("%q", Name) .. "]"
+end
+local function PathOf(Inst)
+    if typeof(Inst) ~= "Instance" then
+        return "nil"
+    end
+    if Inst == game then
+        return "game"
+    end
+    local Parts, Current = {}, Inst
+    local LocalPlayer = Players.LocalPlayer
+    while Current and Current ~= game do
+        local Parent = Current.Parent
+        if Parent == nil then
+            return "nil --[[ " .. Inst:GetFullName() .. " (not in the game) ]]"
+        end
+        if Current == LocalPlayer then
+            table.insert(Parts, 1, ".LocalPlayer")
+        elseif Parent == game then
+            local Ok, Service = pcall(game.FindService, game, Current.ClassName)
+            if Ok and Service == Current then
+                table.insert(Parts, 1, ':GetService("' .. Current.ClassName .. '")')
+            else
+                table.insert(Parts, 1, Index(Current.Name))
+            end
+        else
+            table.insert(Parts, 1, Index(Current.Name))
+        end
+        Current = Parent
+    end
+    return "game" .. table.concat(Parts)
+end
+
+-- any value as Lua you could paste back into a script
+local function Literal(Value, Depth, Seen)
+    Depth, Seen = Depth or 0, Seen or {}
+    local Kind = typeof(Value)
+    if Kind == "nil" then
+        return "nil"
+    elseif Kind == "boolean" then
+        return tostring(Value)
+    elseif Kind == "number" then
+        if Value ~= Value then
+            return "0/0"
+        elseif Value == math.huge then
+            return "math.huge"
+        elseif Value == -math.huge then
+            return "-math.huge"
+        elseif Value == math.floor(Value) and math.abs(Value) < 1e15 then
+            return string.format("%d", Value)
+        end
+        return string.format("%.14g", Value)
+    elseif Kind == "string" then
+        if #Value > 2000 then
+            Value = Value:sub(1, 2000)
+        end
+        return (string.format("%q", Value):gsub("\\\n", "\\n"))
+    elseif Kind == "Instance" then
+        return PathOf(Value)
+    elseif Kind == "Vector3" then
+        return string.format("Vector3.new(%s, %s, %s)", Literal(Value.X), Literal(Value.Y), Literal(Value.Z))
+    elseif Kind == "Vector2" then
+        return string.format("Vector2.new(%s, %s)", Literal(Value.X), Literal(Value.Y))
+    elseif Kind == "CFrame" then
+        local C = { Value:GetComponents() }
+        for I, N in C do
+            C[I] = Literal(N)
+        end
+        return "CFrame.new(" .. table.concat(C, ", ") .. ")"
+    elseif Kind == "Color3" then
+        return string.format("Color3.fromRGB(%d, %d, %d)", math.floor(Value.R * 255 + 0.5), math.floor(Value.G * 255 + 0.5), math.floor(Value.B * 255 + 0.5))
+    elseif Kind == "UDim2" then
+        return string.format("UDim2.new(%s, %s, %s, %s)", Literal(Value.X.Scale), Literal(Value.X.Offset), Literal(Value.Y.Scale), Literal(Value.Y.Offset))
+    elseif Kind == "UDim" then
+        return string.format("UDim.new(%s, %s)", Literal(Value.Scale), Literal(Value.Offset))
+    elseif Kind == "EnumItem" then
+        return tostring(Value)
+    elseif Kind == "BrickColor" then
+        return "BrickColor.new(" .. string.format("%q", Value.Name) .. ")"
+    elseif Kind == "buffer" then
+        return "buffer.fromstring(" .. string.format("%q", buffer.tostring(Value):sub(1, 500)) .. ")"
+    elseif Kind == "table" then
+        if Seen[Value] then
+            return "{ --[[ itself ]] }"
+        end
+        if Depth > 5 then
+            return "{ --[[ deeper ]] }"
+        end
+        Seen[Value] = true
+        local Parts, Count, Pad = {}, 0, string.rep("    ", Depth + 1)
+        local Len = #Value
+        for I = 1, Len do
+            Count += 1
+            if Count > 200 then
+                table.insert(Parts, Pad .. "-- ...")
+                break
+            end
+            table.insert(Parts, Pad .. Literal(Value[I], Depth + 1, Seen))
+        end
+        for K, V in Value do
+            if not (typeof(K) == "number" and K >= 1 and K <= Len and K % 1 == 0) then
+                Count += 1
+                if Count > 200 then
+                    table.insert(Parts, Pad .. "-- ...")
+                    break
+                end
+                local Key = typeof(K) == "string" and K:match("^[%a_][%w_]*$") and K or "[" .. Literal(K, Depth + 1, Seen) .. "]"
+                table.insert(Parts, Pad .. Key .. " = " .. Literal(V, Depth + 1, Seen))
+            end
+        end
+        Seen[Value] = nil
+        if #Parts == 0 then
+            return "{}"
+        end
+        return "{\n" .. table.concat(Parts, ",\n") .. "\n" .. string.rep("    ", Depth) .. "}"
+    end
+    return "nil --[[ " .. Kind .. ": " .. tostring(Value) .. " ]]"
+end
+
+-- instances get a number the app can ask about (weak: nothing is kept alive for it)
+local ExplorerIds = setmetatable({}, { __mode = "v" })
+local ExplorerRev = setmetatable({}, { __mode = "k" })
+local ExplorerNext = 0
+local function IdOf(Inst)
+    local Id = ExplorerRev[Inst]
+    if not Id then
+        ExplorerNext += 1
+        Id = ExplorerNext
+        ExplorerIds[Id] = Inst
+        ExplorerRev[Inst] = Id
+    end
+    return Id
+end
+local function NodeOf(Inst)
+    local Count = 0
+    pcall(function()
+        Count = #Inst:GetChildren()
+    end)
+    return { id = IdOf(Inst), name = Inst.Name, class = Inst.ClassName, n = Count }
+end
+
+local CommonProps = {
+    "Name", "ClassName", "Archivable", "Enabled", "Disabled", "Visible", "Value", "Text", "Position", "Size", "CFrame", "Orientation",
+    "Anchored", "CanCollide", "CanTouch", "Transparency", "Color", "BrickColor", "Material", "Shape", "Mass", "Health", "MaxHealth",
+    "WalkSpeed", "JumpPower", "JumpHeight", "DisplayName", "UserId", "Team", "TeamColor", "Image", "SoundId", "Volume", "Playing",
+    "Looped", "AnimationId", "MeshId", "TextureID", "Texture", "BackgroundColor3", "BackgroundTransparency", "TextColor3", "ZIndex",
+    "AnchorPoint", "Brightness", "Range", "RunContext", "PrimaryPart", "WorldPivot", "Adornee", "MaxDistance", "Character",
+}
+local function Props(Inst)
+    local Out = {}
+    local Seen = {}
+    local function Add(Name, Value)
+        if Seen[Name] then
+            return
+        end
+        Seen[Name] = true
+        local Text = Literal(Value)
+        if #Text > 600 then
+            Text = Text:sub(1, 600) .. " …"
+        end
+        table.insert(Out, { k = Name, v = Text, t = typeof(Value) })
+    end
+    if getproperties then
+        pcall(function()
+            for Name, Value in getproperties(Inst) do
+                Add(tostring(Name), Value)
+            end
+        end)
+    end
+    for _, Name in CommonProps do
+        local Ok, Value = pcall(function()
+            return Inst[Name]
+        end)
+        if Ok and typeof(Value) ~= "RBXScriptSignal" and typeof(Value) ~= "function" then
+            Add(Name, Value)
+        end
+    end
+    pcall(function()
+        for Name, Value in Inst:GetAttributes() do
+            Add("@" .. Name, Value)
+        end
+    end)
+    return Out
+end
+
+local function ExplorerCommand(Data)
+    local Op = Data.op
+    local Inst = Data.id and ExplorerIds[Data.id] or (Data.id == nil and game) or nil
+    if Op == "children" then
+        if not Inst then
+            return Send({ type = "explorer", op = "gone", id = Data.id })
+        end
+        local List = {}
+        local Ok, Kids = pcall(Inst.GetChildren, Inst)
+        if Ok then
+            for I, Kid in Kids do
+                if I > 3000 then
+                    break
+                end
+                table.insert(List, NodeOf(Kid))
+            end
+        end
+        return Send({ type = "explorer", op = "children", id = Data.id, items = List })
+    elseif Op == "props" then
+        if not Inst then
+            return Send({ type = "explorer", op = "gone", id = Data.id })
+        end
+        local IsScript = Inst:IsA("LuaSourceContainer")
+        return Send({ type = "explorer", op = "props", id = Data.id, path = PathOf(Inst), full = Inst:GetFullName(), class = Inst.ClassName,
+            name = Inst.Name, script = IsScript, props = Props(Inst) })
+    elseif Op == "search" then
+        local Query = tostring(Data.query or ""):lower()
+        if Query == "" then
+            return
+        end
+        local Found = {}
+        local Ok, All = pcall(game.GetDescendants, game)
+        if Ok then
+            for I, Item in All do
+                if I % 5000 == 0 then
+                    task.wait()
+                end
+                local Okn, Name = pcall(function()
+                    return Item.Name
+                end)
+                if Okn and (Name:lower():find(Query, 1, true) or Item.ClassName:lower() == Query) then
+                    local Node = NodeOf(Item)
+                    Node.path = Item:GetFullName()
+                    table.insert(Found, Node)
+                    if #Found >= 300 then
+                        break
+                    end
+                end
+            end
+        end
+        return Send({ type = "explorer", op = "search", query = Data.query, items = Found })
+    elseif Op == "bytecode" then
+        if not Inst then
+            return Send({ type = "explorer", op = "gone", id = Data.id })
+        end
+        local Reader = getscriptbytecode or dumpstring
+        if not Reader then
+            return Send({ type = "explorer", op = "bytecode", id = Data.id, error = "This executor can't read script bytecode (no getscriptbytecode)." })
+        end
+        local Ok, Code = pcall(Reader, Inst)
+        if not Ok or typeof(Code) ~= "string" or Code == "" then
+            return Send({ type = "explorer", op = "bytecode", id = Data.id, error = "Couldn't read this script's bytecode" .. (Ok and " (it's empty)." or ": " .. tostring(Code)) })
+        end
+        return Send({ type = "explorer", op = "bytecode", id = Data.id, name = Inst.Name, path = PathOf(Inst), b64 = Base64(Code) })
+    elseif Op == "destroy" then
+        if Inst and Inst ~= game then
+            pcall(Inst.Destroy, Inst)
+        end
+        return Send({ type = "explorer", op = "destroyed", id = Data.id })
+    elseif Op == "teleport" then
+        local Root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local Where
+        pcall(function()
+            if Inst:IsA("BasePart") then
+                Where = Inst.CFrame
+            elseif Inst:IsA("Model") then
+                Where = Inst:GetPivot()
+            elseif Inst:IsA("Attachment") then
+                Where = Inst.WorldCFrame
+            end
+        end)
+        if Root and Where then
+            Root.CFrame = Where + Vector3.new(0, 4, 0)
+        else
+            Send({ type = "hint", text = "Can't teleport to that" })
+        end
+    end
+end
+
+-- Rhyolite Decomp: scripts asking for decompile() get RhyoliteLoader's decompiler (the old one is put back when the bridge stops)
+local DecompWaiting = {}
+local function AppDecompile(Script)
+    if typeof(Script) ~= "Instance" then
+        return "-- Rhyolite Decomp: give it a script"
+    end
+    local Reader = getscriptbytecode or dumpstring
+    if not Reader then
+        return "-- Rhyolite Decomp: this executor can't read script bytecode"
+    end
+    local Ok, Code = pcall(Reader, Script)
+    if not Ok or typeof(Code) ~= "string" or Code == "" then
+        return "-- Rhyolite Decomp: couldn't read the bytecode of " .. Script:GetFullName()
+    end
+    if not Socket then
+        if Bridge.OldDecompile then
+            return Bridge.OldDecompile(Script)
+        end
+        return "-- Rhyolite Decomp needs RhyoliteLoader open"
+    end
+    local Tag = HttpService:GenerateGUID(false)
+    DecompWaiting[Tag] = false
+    Send({ type = "decomp", tag = Tag, name = Script:GetFullName(), b64 = Base64(Code) })
+    local Started = os.clock()
+    while DecompWaiting[Tag] == false and os.clock() - Started < 30 do
+        task.wait()
+    end
+    local Text = DecompWaiting[Tag]
+    DecompWaiting[Tag] = nil
+    return Text or "-- Rhyolite Decomp: RhyoliteLoader didn't answer"
+end
+if not Bridge.OldDecompile then
+    local Old = Env.decompile
+    if Old and Old ~= Env.RhyoliteDecompile then
+        Bridge.OldDecompile = Old
+    end
+end
+Env.RhyoliteDecompile = AppDecompile
+Env.decompile = AppDecompile
+
+-- Remote Spy: RemoteEvent / RemoteFunction calls both ways, sent to the app in batches
+local Spy = Env.RhyoliteSpy or {}
+Env.RhyoliteSpy = Spy
+Spy.On = false
+Spy.Queue = {}
+Spy.Blocked = {}
+Spy.Conns = Spy.Conns or {}
+Spy.Wrapped = Spy.Wrapped or {}
+local SpyClasses = { RemoteEvent = "event", UnreliableRemoteEvent = "event", RemoteFunction = "function" }
+local function SpyRecord(Dir, Remote, Method, ...)
+    if #Spy.Queue > 400 then
+        return
+    end
+    local Script
+    if Dir == "out" and getcallingscript then
+        pcall(function()
+            Script = getcallingscript()
+        end)
+    end
+    table.insert(Spy.Queue, { Dir = Dir, Remote = Remote, Method = Method, Args = table.pack(...), Script = Script, At = os.clock() })
+end
+Spy.Record = function(Remote, Method, ...)
+    local Kind = SpyClasses[Remote.ClassName]
+    if not Kind then
+        return false
+    end
+    pcall(SpyRecord, "out", Remote, Method, ...)
+    return Spy.Blocked[Remote] == true
+end
+local function SpyWatch(Remote)
+    local Kind = SpyClasses[Remote.ClassName]
+    if Kind == "event" and not Spy.Conns[Remote] then
+        -- a remote nothing listens to yet keeps its events for the game's own script: don't take them first
+        if getconnections then
+            local Okc, List = pcall(getconnections, Remote.OnClientEvent)
+            if Okc and typeof(List) == "table" and #List == 0 then
+                return
+            end
+        end
+        local Ok, Conn = pcall(function()
+            return Remote.OnClientEvent:Connect(function(...)
+                if Spy.On then
+                    pcall(SpyRecord, "in", Remote, "OnClientEvent", ...)
+                end
+            end)
+        end)
+        if Ok then
+            Spy.Conns[Remote] = Conn
+        end
+    elseif Kind == "function" and getcallbackvalue and not Spy.Wrapped[Remote] then
+        local Ok, Callback = pcall(getcallbackvalue, Remote, "OnClientInvoke")
+        if Ok and typeof(Callback) == "function" then
+            Spy.Wrapped[Remote] = Callback
+            pcall(function()
+                Remote.OnClientInvoke = function(...)
+                    if Spy.On then
+                        pcall(SpyRecord, "in", Remote, "OnClientInvoke", ...)
+                    end
+                    return Callback(...)
+                end
+            end)
+        end
+    end
+end
+local function SpyHook()
+    if Env.RhyoliteSpyHooked then
+        return true
+    end
+    if not hookmetamethod or not getnamecallmethod then
+        return false
+    end
+    local Wrap = newcclosure or function(F)
+        return F
+    end
+    local Old
+    local Ok = pcall(function()
+        Old = hookmetamethod(game, "__namecall", Wrap(function(Self, ...)
+            local State = Env.RhyoliteSpy
+            if State and State.On then
+                local Method = getnamecallmethod()
+                if (Method == "FireServer" or Method == "InvokeServer" or Method == "fireServer" or Method == "invokeServer") and typeof(Self) == "Instance" then
+                    local Fine, Blocked = pcall(State.Record, Self, Method, ...)
+                    if Fine and Blocked then
+                        return nil
+                    end
+                end
+            end
+            return Old(Self, ...)
+        end))
+    end)
+    Env.RhyoliteSpyHooked = Ok
+    return Ok
+end
+local function SetSpy(On)
+    Spy.On = On
+    if On then
+        local Hooked = SpyHook()
+        if not Hooked then
+            Send({ type = "spy", error = "This executor can't watch outgoing calls (no hookmetamethod); only incoming ones show." })
+        end
+        task.spawn(function()
+            for I, Item in game:GetDescendants() do
+                if I % 4000 == 0 then
+                    task.wait()
+                end
+                if SpyClasses[Item.ClassName] then
+                    SpyWatch(Item)
+                end
+            end
+        end)
+        if not Spy.Added then
+            Spy.Added = game.DescendantAdded:Connect(function(Item)
+                if Spy.On and SpyClasses[Item.ClassName] then
+                    task.delay(1, SpyWatch, Item)
+                end
+            end)
+        end
+    else
+        for Remote, Conn in Spy.Conns do
+            pcall(function()
+                Conn:Disconnect()
+            end)
+        end
+        table.clear(Spy.Conns)
+        for Remote, Callback in Spy.Wrapped do
+            pcall(function()
+                Remote.OnClientInvoke = Callback
+            end)
+        end
+        table.clear(Spy.Wrapped)
+        if Spy.Added then
+            Spy.Added:Disconnect()
+            Spy.Added = nil
+        end
+        table.clear(Spy.Queue)
+    end
+end
+task.spawn(function()
+    while Bridge.Running do
+        task.wait(0.25)
+        if Spy.On and #Spy.Queue > 0 and Socket then
+            local Items = {}
+            local Queue = Spy.Queue
+            Spy.Queue = {}
+            for _, Call in Queue do
+                local Args = {}
+                for I = 1, Call.Args.n do
+                    Args[I] = Literal(Call.Args[I], 1)
+                end
+                local Text = table.concat(Args, ", ")
+                if #Text > 6000 then
+                    Text = Text:sub(1, 6000) .. " --[[ … ]]"
+                end
+                table.insert(Items, {
+                    dir = Call.Dir, kind = SpyClasses[Call.Remote.ClassName] or "event", method = Call.Method, name = Call.Remote.Name,
+                    path = PathOf(Call.Remote), args = Text, n = Call.Args.n, script = Call.Script and PathOf(Call.Script) or nil,
+                    blocked = Spy.Blocked[Call.Remote] == true or nil,
+                })
+            end
+            Send({ type = "spy", items = Items })
+        end
+    end
+end)
+local function SpyCommand(Data)
+    if Data.on ~= nil then
+        SetSpy(Data.on == true)
+    end
+    if typeof(Data.block) == "string" then
+        -- the app names remotes by path; find it again
+        local Fn = loadstring and loadstring("return " .. Data.block)
+        local Ok, Remote = pcall(Fn or function() end)
+        if Ok and typeof(Remote) == "Instance" then
+            Spy.Blocked[Remote] = Data.blocked == true or nil
+        end
+    end
+end
+
+-- anti-AFK without switching windows: Roblox's idle kick is answered inside the game
+local function SetAntiAfk(On)
+    if Bridge.AfkConn then
+        Bridge.AfkConn:Disconnect()
+        Bridge.AfkConn = nil
+    end
+    if On then
+        local VirtualUser = cloneref(game:GetService("VirtualUser"))
+        Bridge.AfkConn = Players.LocalPlayer.Idled:Connect(function()
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end)
+    end
+end
+
 local function OnMessage(Raw)
     local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Raw)
     if not Ok or typeof(Data) ~= "table" then
@@ -3060,6 +3597,24 @@ local function OnMessage(Raw)
         pcall(ApplyGfx)
     elseif Type == "exec" then
         task.spawn(ExecForEditor, Data)
+    elseif Type == "explorer" then
+        task.spawn(function()
+            local Ok, Err = pcall(ExplorerCommand, Data)
+            if not Ok then
+                Send({ type = "explorer", op = "error", id = Data.id, error = tostring(Err) })
+            end
+        end)
+    elseif Type == "decompiled" and typeof(Data.tag) == "string" and DecompWaiting[Data.tag] == false then
+        DecompWaiting[Data.tag] = tostring(Data.text or "")
+    elseif Type == "spy" then
+        pcall(SpyCommand, Data)
+    elseif Type == "antiafk" then
+        pcall(SetAntiAfk, Data.on == true)
+    elseif Type == "volume" then
+        pcall(function()
+            local Settings = UserSettings():GetService("UserGameSettings")
+            Settings.MasterVolume = math.clamp(tonumber(Data.level) or 1, 0, 1)
+        end)
     elseif Type == "check" then
         task.spawn(CheckForEditor, Data)
     elseif Type == "activate" then
@@ -3253,6 +3808,11 @@ end
 
 function Bridge.Stop()
     Bridge.Running = false
+    pcall(SetSpy, false)
+    pcall(SetAntiAfk, false)
+    if Env.decompile == AppDecompile then
+        Env.decompile = Bridge.OldDecompile
+    end
     pcall(SetNoclip, false)
     pcall(SetFly, false)
     pcall(function()

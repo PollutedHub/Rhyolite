@@ -43,7 +43,7 @@ public static class MusicPlayer {
         title.TextTrimming = sub.TextTrimming = TextTrimming.CharacterEllipsis;
         artBox.Bg("Bg"); artBox.Child = new Panel { Children = { Icons.Make("music", 18, "Acc").Margin(12, 12, 0, 0), art } };
         var info = U.V(2, title, sub); info.VerticalAlignment = VerticalAlignment.Center;
-        var top = U.Row(10, artBox, info.Star());
+        var top = U.Row(10, artBox, info.Star(), Lyrics.Button());
         Border Small(string icon, string tip, string what) {
             var b = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Brushes.Transparent, Child = Icons.Make(icon, 16, "Font"), Opacity = .8 };
             b.Child.HorizontalAlignment = HorizontalAlignment.Center;
@@ -69,7 +69,7 @@ public static class MusicPlayer {
         pos.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty && (dragPos || pos.IsPointerOver)) UpdateTimeLabels(pos.Value); };
         var timeRow = U.Row(6, elapsed.Star(), remaining); // (time left on the right)
         posRow = U.V(2, pos, timeRow);
-        var fg = U.V(0, top, controls, posRow, volRow);
+        var fg = U.V(0, top, controls, posRow, volRow, Lyrics.View);
         // the record: the cover in a circle with a dark rim and a hole in the middle; only its grooves move with the turn
         discArt.Clip = new EllipseGeometry(new Rect(0, 0, DiscSize, DiscSize));
         disc.Children.Add(new Ellipse { Width = DiscSize, Height = DiscSize, Fill = new SolidColorBrush(Color.Parse("#111111")) });
@@ -129,7 +129,10 @@ public static class MusicPlayer {
     static string Clock(double sec) { sec = Math.Max(0, sec); int m = (int)sec / 60, s = (int)sec % 60; return $"{m}:{s:00}"; }
     static void UpdateTimeLabels(double p) { elapsed.Text = Clock(p); remaining.Text = duration > 0 ? "-" + Clock(duration - p) : ""; }
     /// between polls: while playing, nudges the bar forward by real elapsed time so it doesn't sit still for 1.5s at a time
+    /// where the song is now (seconds; -1 when the app doesn't say)
+    public static double Position => duration <= 0 ? -1 : Math.Min(duration, lastKnownPos + (playing ? (DateTime.UtcNow - lastKnownAt).TotalSeconds : 0));
     static void Tick() {
+        Lyrics.Tick(Position);
         if (duration <= 0 || dragPos || DateTime.UtcNow < holdPos) return;
         if (!playing) return;
         var p = Math.Min(duration, lastKnownPos + (DateTime.UtcNow - lastKnownAt).TotalSeconds);
@@ -173,9 +176,13 @@ public static class MusicPlayer {
             }
             if (now.ArtKey != shownArt) {
                 shownArt = now.ArtKey;
+                // the last song's cover (and its blurred copy) are let go of once nothing draws them any more
+                var oldArt = art.Source as Bitmap; var oldBlur = (bg.Background as ImageBrush)?.Source as Bitmap;
                 try { art.Source = now.Art != null ? new Bitmap(new MemoryStream(now.Art)) : null; } catch { art.Source = null; }
                 bg.Background = art.Source is Bitmap b ? new ImageBrush(Blur(b)) { Stretch = Stretch.UniformToFill } : null;
                 discArt.Source = art.Source; disc.IsVisible = art.Source != null;
+                Lyrics.SongChanged(now);
+                DispatcherTimer.RunOnce(() => { try { oldArt?.Dispose(); oldBlur?.Dispose(); } catch { } }, TimeSpan.FromSeconds(3));
             }
         } finally { polling = false; }
     }

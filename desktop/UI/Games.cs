@@ -6,46 +6,75 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Rhyolite.Core;
 namespace Rhyolite.UI;
 
-/// Settings > Games (search, a game's page, launch) and Groups (saved games, the launch target),
-/// plus the launching screen.
+/// Games (its own tab, under Accounts): search Roblox, sort by players or likes, filter by genre, a game's page
+/// (launch it, or set it as the game for all accounts / a group of accounts), plus the launching screen.
 public static class Games {
     static MainWindow W => MainWindow.I!;
     static List<GameInfo>? games; static string? gamesError; static string query = "";
     static GameInfo? view; static bool viewLoading;
+    static string sort = Prefs.Get("gamesSort", "relevance"), genre = "";
+    static Panel? host;
 
     public static string? Viewing => view?.Name;
     /// back from a game's page to the list (false: nothing to go back from)
-    public static bool Back() { if (Settings.Tab != "games" || (view == null && !viewLoading)) return false; view = null; viewLoading = false; Settings.Render(); return true; }
+    public static bool Back() { if (MainWindow.I?.S.View != "games" || (view == null && !viewLoading)) return false; view = null; viewLoading = false; Redraw(); return true; }
     public static string FmtNum(long n) => n >= 1_000_000 ? $"{n / 1e6:0.0}M" : n >= 1000 ? $"{n / 1e3:0.0}K" : n.ToString();
     static string Like(GameInfo g) => g.Up + g.Down > 0 ? Math.Round(g.Up * 100.0 / (g.Up + g.Down)) + "%" : "—";
+    static double LikeRatio(GameInfo g) => g.Up + g.Down > 0 ? g.Up / (double)(g.Up + g.Down) : 0;
 
-    public static Control Render() {
-        if (view != null || viewLoading) return Details();
+    public static Control Render() { host = new Panel(); Redraw(); if (games == null && view == null && !viewLoading) Run(); return host; }
+    static void Redraw() {
+        if (host == null) return;
+        host.Children.Clear();
+        host.Children.Add(view != null || viewLoading ? U.Scroll(Details()) : List());
+    }
+
+    static void Run() {
+        games = null; gamesError = null; Redraw();
+        var q = query;
+        Task.Run(async () => {
+            List<GameInfo> r; string? err = null;
+            try {
+                r = await Launch.Search(q.Trim() == "" ? "popular" : q);
+                // genres (and creators) for the filter, all in one request
+                try {
+                    var more = await RobloxWeb.GameDetails(r.Select(x => x.UniverseId));
+                    foreach (var g in r) if (more.TryGetValue(g.UniverseId, out var d)) { g.Genre = d.Genre; if (g.Creator == "") g.Creator = d.Creator; if (g.Playing == 0) g.Playing = d.Playing; }
+                } catch { }
+            } catch { r = new(); err = "Couldn't reach Roblox. Search, or paste a place ID or game link."; }
+            Dispatcher.UIThread.Post(() => { games = r; gamesError = err; genre = ""; if (host?.GetVisualRoot() != null) Redraw(); });
+        });
+    }
+
+    static Control List() {
         var input = new TextBox { Watermark = "Search games, or paste a place ID / roblox.com link", Text = query, Height = 36, MinHeight = 36, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(10) };
-        var grid = new CardGrid(170, 12);
-        void Draw() {
-            grid.Children.Clear();
-            if (games == null) { grid.Children.Add(U.T("Loading...", 13, .5)); return; }
-            if (games.Count == 0) { grid.Children.Add(U.T(gamesError ?? "No games found.", 13, .5, wrap: true)); return; }
-            foreach (var g in games) grid.Children.Add(Card(g));
-        }
-        void Run() {
-            query = input.Text ?? ""; games = null; Draw();
-            var q = query;
-            Task.Run(async () => {
-                List<GameInfo> r; string? err = null;
-                try { r = await Launch.Search(q); } catch { r = new(); err = "Couldn't reach Roblox. Search, or paste a place ID or game link."; }
-                Dispatcher.UIThread.Post(() => { games = r; gamesError = err; if (grid.IsVisible) Draw(); });
-            });
-        }
+        input.TextChanged += (_, _) => query = input.Text ?? "";
         input.KeyDown += (_, e) => { if (e.Key == Key.Enter) Run(); };
         var go = U.Btn("Search", Run, primary: true, height: 36); go.MinWidth = 100;
         var bar = U.Row(10, input.Star(), go);
-        if (games == null) Run(); else Draw();
-        return U.V(14, U.T("Games", 20, bold: true), bar, grid);
+        // sort and genre
+        var sortSeg = Launched.Seg([("relevance", "Best match", "Roblox's own order"), ("ccu", "Most playing", "Highest number of players right now"), ("liked", "Most liked", "Highest like rating")], sort, v => { sort = v; Prefs.Set("gamesSort", v); Redraw(); });
+        var genres = games?.Select(g => g.Genre).Where(x => x != "").Distinct().OrderBy(x => x).ToList() ?? new();
+        var genreText = U.T(genre == "" ? "All genres" : genre, 12);
+        var genreChip = U.Box(U.H(6, Icons.Make("layers", 14, "Acc"), genreText, Icons.Make("chevron-down", 14, "Font")), "Main", "Out", 8); genreChip.Padding = new Thickness(10, 0); genreChip.Height = 28; genreChip.Hover();
+        genreChip.Click(() => Menu.Show(genreChip, new[] { "All genres" }.Concat(genres).ToList(), new[] { genre == "" ? "All genres" : genre }, pick => { genre = pick == "All genres" ? "" : pick; Redraw(); return null; })).Tip("Only games of one genre");
+        var filters = U.H(10, sortSeg, genreChip);
+        var grid = new CardGrid(170, 12);
+        if (games == null) grid.Children.Add(U.T("Loading...", 13, .5));
+        else {
+            IEnumerable<GameInfo> shown = games.Where(g => genre == "" || g.Genre == genre);
+            shown = sort switch { "ccu" => shown.OrderByDescending(g => g.Playing), "liked" => shown.OrderByDescending(LikeRatio).ThenByDescending(g => g.Up), _ => shown };
+            var list = shown.ToList();
+            if (list.Count == 0) grid.Children.Add(U.T(gamesError ?? (genre != "" ? "No " + genre + " games in these results." : "No games found."), 13, .5, wrap: true));
+            foreach (var g in list) grid.Children.Add(Card(g));
+        }
+        var page = U.V(14, U.T("Games", 20, bold: true), bar, filters, grid);
+        page.Margin = new Thickness(0, 0, 8, 20);
+        return U.Scroll(page);
     }
 
     static Control Card(GameInfo g) {
@@ -54,79 +83,50 @@ public static class Games {
         var pic = new Border { Child = img, Height = 150, CornerRadius = new CornerRadius(10), ClipToBounds = true };
         img.SizeChanged += (_, _) => img.Clip = null;
         var stats = U.H(12, U.T("👍 " + Like(g), 11, .7), U.T("👤 " + FmtNum(g.Playing), 11, .7));
-        var c = U.Box(U.V(8, pic, U.T(U.Clean(g.Name), 13, bold: true), stats), "Main", "Out", 14, 8).Hover();
+        var col = U.V(8, pic, U.T(U.Clean(g.Name), 13, bold: true), stats);
+        if (g.Genre != "") col.Children.Add(U.T(g.Genre, 11, .45));
+        var c = U.Box(col, "Main", "Out", 14, 8).Hover();
         return c.Click(() => Open(g.PlaceId));
     }
 
     public static void Open(long place) {
-        view = null; viewLoading = true; Settings.Tab = "games"; Settings.Render();
+        view = null; viewLoading = true;
+        if (Settings.IsOpen) Settings.Close();
+        if (W.S.View != "games") { W.S.View = "games"; W.RenderAll(); } else Redraw();
         Task.Run(async () => {
             GameInfo g; try { g = await RobloxWeb.GameByPlace(place) ?? new GameInfo { PlaceId = place, Name = "Place " + place }; } catch { g = new GameInfo { PlaceId = place, Name = "Place " + place }; }
-            Dispatcher.UIThread.Post(() => { view = g; viewLoading = false; if (Settings.IsOpen && Settings.Tab == "games") Settings.Render(); });
+            Dispatcher.UIThread.Post(() => { view = g; viewLoading = false; if (host?.GetVisualRoot() != null) Redraw(); });
         });
     }
 
     static Control Details() {
-        var back = U.Btn("← Back", () => { view = null; viewLoading = false; Settings.Render(); }, height: 32); back.HorizontalAlignment = HorizontalAlignment.Left;
+        var back = U.Btn("← Back", () => { view = null; viewLoading = false; Redraw(); }, height: 32); back.HorizontalAlignment = HorizontalAlignment.Left;
         if (view == null) return U.V(14, back, U.T("Loading...", 13, .5));
         var g = view;
         var img = Launched.RemoteImage(g.Icon != "" ? RobloxWeb.Image(g.Icon) : Task.FromResult<byte[]?>(null), 150, 16);
         var info = U.V(6, U.T(U.Clean(g.Name), 22, bold: true, wrap: true));
         if (g.Creator != "") info.Children.Add(U.T("by " + U.Clean(g.Creator), 13, .6));
         info.Children.Add(U.H(16, U.T("👍 " + Like(g), 13, .8), U.T("👤 " + FmtNum(g.Playing) + " playing", 13, .8), U.T("ID " + g.PlaceId, 13, .8)));
+        if (g.Genre != "") info.Children.Add(U.T(g.Genre, 12, .5));
         var top = U.Row(18, img, info.Star());
-        var copy = U.Btn("Copy place ID → Groups", () => {
-            _ = W.Clipboard?.SetTextAsync(g.PlaceId.ToString());
-            Data.All["target"] = new JsonObject { ["place"] = g.PlaceId.ToString(), ["job"] = "" }; Data.Save();
-            W.Toast("Copied " + g.PlaceId + " to Groups"); view = null; Settings.Tab = "groups"; Settings.Render();
-        }, primary: true, height: 38, icon: "copy");
-        var launch = U.Btn("Launch", () => Start(g.PlaceId, "", "", g), height: 38, icon: "play");
-        var acts = U.Row(10, copy.Star(), launch);
+        // the game the accounts join: for every account, or for one group of them
+        Border? use = null;
+        use = U.Btn("Use for accounts", () => {
+            var opts = new List<string> { "All accounts (the default game)" };
+            opts.AddRange(AccountsPage.Groups().Select(x => "Group: " + x));
+            Menu.Show(use!, opts, Array.Empty<string>(), pick => {
+                var grp = pick.StartsWith("Group: ") ? pick[7..] : "";
+                AccountsPage.SetGameFor(grp, g.PlaceId, U.Clean(g.Name), g.Icon);
+                W.Toast((grp == "" ? "Accounts" : grp) + " now join " + U.Clean(g.Name));
+                return null;
+            });
+        }, primary: true, height: 38, icon: "users", tip: "Accounts (or one group of them) join this game when launched from Accounts");
+        var launch = U.Btn("Launch", () => Start(g.PlaceId, "", "", g), height: 38, icon: "play", tip: "Open it in Roblox as whoever is signed in there");
+        var copy = U.Btn("Copy ID", () => { _ = W.Clipboard?.SetTextAsync(g.PlaceId.ToString()); W.Toast("Copied " + g.PlaceId); }, height: 38, icon: "copy");
+        var acts = U.Row(10, use.Star(), launch, copy);
         var page = U.V(14, back, top, acts);
         if (g.Desc != "") page.Children.Add(U.T(U.Clean(g.Desc), 13, .75, wrap: true));
-        return page;
-    }
-
-    /* ---------- Groups ---------- */
-    public static Control RenderGroups() {
-        var target = Data.All["target"] as JsonObject ?? new JsonObject { ["place"] = "", ["job"] = "" };
-        var place = new TextBox { Watermark = "Place ID or game link", Text = target.Str("place"), Height = 36, MinHeight = 36, VerticalContentAlignment = VerticalAlignment.Center };
-        var job = new TextBox { Watermark = "Job ID / private server link (optional)", Text = target.Str("job"), Height = 36, MinHeight = 36, Width = 300, VerticalContentAlignment = VerticalAlignment.Center };
-        void SaveTarget() { Data.All["target"] = new JsonObject { ["place"] = place.Text ?? "", ["job"] = job.Text ?? "" }; Data.Save(); }
-        place.TextChanged += (_, _) => SaveTarget(); job.TextChanged += (_, _) => SaveTarget();
-        long Id() { var m = System.Text.RegularExpressions.Regex.Match(place.Text ?? "", @"\d{4,}"); return m.Success ? long.Parse(m.Value) : 0; }
-        var launch = U.Btn("Launch target", () => {
-            var link = (place.Text ?? "").Contains("roblox") ? (place.Text ?? "").Trim() : "";
-            if (Id() == 0 && link == "") { W.Toast("Enter a place ID or link"); return; }
-            Start(Id(), job.Text ?? "", link);
-        }, primary: true, height: 36);
-        var save = U.Btn("Save to groups", () => {
-            var id = Id(); if (id == 0) { W.Toast("Enter a place ID first"); return; }
-            var jobText = job.Text ?? "";
-            Task.Run(async () => {
-                GameInfo? info = null; try { info = await RobloxWeb.GameByPlace(id); } catch { }
-                Dispatcher.UIThread.Post(() => {
-                    var groups = Data.All["groups"] as JsonArray ?? new JsonArray(); Data.All["groups"] = groups;
-                    groups.Add(new JsonObject { ["placeId"] = id, ["name"] = info?.Name ?? "Place " + id, ["icon"] = info?.Icon ?? "", ["job"] = jobText });
-                    Data.Save(); W.Toast("Saved"); Settings.Render();
-                });
-            });
-        }, height: 36);
-        var t = U.Box(U.V(10, U.T("Launch target", 13, .7, bold: true), U.Row(8, place.Star(), job), U.H(8, launch, save)), "Main", "Out", 14, 14);
-        var page = U.V(14, U.T("Groups", 20, bold: true), t);
-        var list = Data.All["groups"] as JsonArray;
-        if (list == null || list.Count == 0) { page.Children.Add(U.T("No saved games yet. Find one in Games and press Copy place ID, or save the target above.", 13, .5, wrap: true)); return page; }
-        var grid = new CardGrid(300, 12);
-        foreach (var g in list.OfType<JsonObject>().ToList()) {
-            var icon = g.Str("icon") != "" ? Launched.RemoteImage(RobloxWeb.Image(g.Str("icon")), 34, 8) : null;
-            var del = U.Box(Icons.Make("trash-2", 15, "Font"), "Bg", "Out", 8); del.Width = 30; del.Height = 30; del.Child!.HorizontalAlignment = HorizontalAlignment.Center;
-            del.PointerEntered += (_, _) => del.Edge("Risky"); del.PointerExited += (_, _) => del.Edge("Out");
-            del.Click(() => { list.Remove(g); Data.Save(); Settings.Render(); }).Tip("Remove");
-            var hd = U.Row(10, icon, U.V(1, U.T(U.Clean(g.Str("name")), 14, bold: true), U.T("ID " + g.Long("placeId") + (g.Str("job") != "" ? " · server" : ""), 11, .5)).Star(), del);
-            var go = U.Btn("Launch", () => Start(g.Long("placeId"), g.Str("job"), "", new GameInfo { Name = g.Str("name"), Icon = g.Str("icon"), PlaceId = g.Long("placeId") }), primary: true, height: 34, icon: "play");
-            grid.Children.Add(U.Box(U.V(12, hd, go), "Main", "Out", 14, 12));
-        }
-        page.Children.Add(grid);
+        page.Margin = new Thickness(0, 0, 8, 20);
         return page;
     }
 
@@ -138,7 +138,7 @@ public static class Games {
         var name = new TextBlock(); var stat = U.T("Opening Roblox...", 13, .8); var time = U.T("0:00", 13, .8);
         var icon = new Image { Width = 110, Height = 110 }; var bg = new Image { Stretch = Stretch.UniformToFill, Opacity = .35 };
         bg.Effect = new BlurEffect { Radius = 60 };
-        var logo = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+        var logo = U.LogoBitmap;
         icon.Source = logo; bg.Source = logo;
         icon.Clip = new RectangleGeometry(new Rect(0, 0, 110, 110), 24, 24);
         void Info(GameInfo? g) {
@@ -193,7 +193,7 @@ public static class Games {
                     await Task.Delay(2200); if (token != me) return;
                     Dispatcher.UIThread.Post(() => Stage(3, "Launched"));
                     await Task.Delay(700);
-                    Dispatcher.UIThread.Post(() => { if (token == me) { End(); W.Toast("Launched " + name.Text); if (Settings.IsOpen && Settings.Tab == "launched") Settings.Render(); } });
+                    Dispatcher.UIThread.Post(() => { if (token == me) { End(); W.Toast("Launched " + name.Text); } });
                     return;
                 }
                 if (waited > 8) Dispatcher.UIThread.Post(() => stat.Text = "Waiting for Roblox to start...");

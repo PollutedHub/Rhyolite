@@ -19,13 +19,35 @@ public static class Docking {
     /// Making the app's window a Roblox window's owner joins their input queues (Windows does that for windows of
     /// different programs tied together): then a slow Roblox (15 FPS, busy) held up every click, key and repaint of
     /// the app too. They're un-joined straight after, so the app stays quick whatever the Robloxes are doing.
-    static void Unjoin(IntPtr roblox) {
+    static void Unjoin(IntPtr roblox) => UnjoinWindows(roblox, AppWindow);
+    /// un-joins the input queues of two windows' threads (any of the app's windows and a Roblox window)
+    public static void UnjoinWindows(IntPtr a, IntPtr b) {
+        if (!OperatingSystem.IsWindows() || a == IntPtr.Zero || b == IntPtr.Zero) return;
         try {
-            uint rt = GetWindowThreadProcessId(roblox, out _), at = GetWindowThreadProcessId(AppWindow, out _);
+            uint rt = GetWindowThreadProcessId(a, out _), at = GetWindowThreadProcessId(b, out _);
             if (rt == 0 || at == 0 || rt == at) return;
             AttachThreadInput(rt, at, false); AttachThreadInput(at, rt, false);
         } catch { }
     }
+    [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    /// the window just above the app's (a Roblox placed after it sits directly above the app; zero: the app is on top)
+    static IntPtr AboveApp() => GetWindow(AppWindow, 3 /* GW_HWNDPREV */);
+    /// this Roblox window is somewhere above the app's window in the Z order (so it's visible over its tile)
+    static bool IsAboveApp(IntPtr hw) {
+        int n = 0;
+        for (var x = AboveApp(); x != IntPtr.Zero && n < 400; x = GetWindow(x, 3), n++) if (x == hw) return true;
+        return false;
+    }
+    /// a Roblox window that stopped answering (loading, frozen): only calls that can't wait on it are made (rechecked now and then)
+    static readonly Dictionary<IntPtr, (bool hung, DateTime until)> answering = new();
+    static bool Busy(IntPtr h) {
+        lock (answering) if (answering.TryGetValue(h, out var a) && DateTime.UtcNow < a.until) return a.hung;
+        bool hung = !Answers(h);
+        lock (answering) answering[h] = (hung, DateTime.UtcNow.AddMilliseconds(hung ? 1500 : 1000));
+        return hung;
+    }
+    /// pulls the docked Roblox back above the app's window (it can end up behind it, showing "Placing the Roblox window")
+    static void Raise(IntPtr hw) => SetWindowPos(hw, AboveApp(), 0, 0, 0, 0, NoMove | NoSize | NoActivate | NoOwnerZ | Async);
     [DllImport("user32")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
@@ -62,6 +84,8 @@ public static class Docking {
         [JsonIgnore] public (int x, int y)? Offset; // where it sits in the app (client pixels), while shown
         [JsonIgnore] public DateTime Placed;          // when it was last told where to go
         [JsonIgnore] public DateTime Unjoined;        // when its input queue was last un-joined from the app's
+        [JsonIgnore] public int Tries;                // times it's been placed again for the same spot (a Roblox at its minimum size never fits: stop then)
+        [JsonIgnore] public DateTime ZChecked;        // when it was last checked to be above the app
     }
 
     /// what the Instances page wants: each tile in the app window's client pixels
@@ -85,7 +109,14 @@ public static class Docking {
         bool start;
         lock (mu) { layout = l; seen = DateTime.UtcNow; start = l.On && loop == null; }
         if (start) { loop = new Thread(Loop) { IsBackground = true, Name = "dock" }; loop.Start(); }
-        if (!l.On) UndockAll(); else wake.Set(); // placed right away (scrolling, resizing), not on the next round
+        // (off the window's thread: putting a frozen Roblox back can wait on it, and the app mustn't)
+        if (!l.On) Task.Run(UndockAll); else wake.Set(); // placed right away (scrolling, resizing), not on the next round
+    }
+    /// at exit: every Roblox goes back (they'd close with the app's window otherwise), waiting at most a moment
+    public static void UndockAllBounded(int ms = 1500) {
+        if (!OperatingSystem.IsWindows()) return;
+        var t = Task.Run(UndockAll);
+        try { t.Wait(ms); } catch { }
     }
 
     static void Loop() {
@@ -139,22 +170,65 @@ public static class Docking {
         // owned by the app's window: always just above it, and under any other app's window that's in front of it
         SetWindowLongPtrW(h, GwlpOwner, AppWindow);
         Unjoin(h);
-        ShowWindow(h, 4); // SW_SHOWNOACTIVATE
-        SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged);
+        ShowWindowAsync(h, 4); // SW_SHOWNOACTIVATE (asynchronous: never waits on a busy Roblox)
+        SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NoMove | NoSize | NoZOrder | NoActivate | FrameChanged | Async);
+        Raise(h); // shown again where it was in the Z order: possibly behind the app, so it's brought above it
         return d;
+    }
+    /// Roblox windows that couldn't be put back yet (they weren't answering): tried again for a while
+    static readonly List<(Docked d, DateTime since)> later = new();
+    static Thread? laterThread;
+    static void PutBackLater(Docked d) {
+        lock (later) { later.RemoveAll(x => x.d.Hwnd == d.Hwnd); later.Add((d, DateTime.UtcNow)); }
+        if (laterThread != null) return;
+        laterThread = new Thread(() => {
+            while (true) {
+                Thread.Sleep(700);
+                List<(Docked d, DateTime since)> todo; lock (later) todo = later.ToList();
+                foreach (var (d0, since) in todo) {
+                    var h = (IntPtr)d0.Hwnd; bool done = !IsWindow(h) || DateTime.UtcNow - since > TimeSpan.FromMinutes(3);
+                    if (!done && !Busy(h)) { try { PutBack(d0); } catch { } done = true; }
+                    if (done) lock (later) later.RemoveAll(x => x.d.Hwnd == d0.Hwnd);
+                }
+            }
+        }) { IsBackground = true, Name = "dock put back" };
+        laterThread.Start();
     }
     static void PutBack(Docked d) {
         var h = (IntPtr)d.Hwnd;
+        // a Roblox that isn't answering would hold up whoever puts it back: it's let go of the app's window now
+        // (so it doesn't close with it) and its frame / size go back once it answers again
+        if (Busy(h)) { SetWindowLongPtrW(h, GwlpOwner, IntPtr.Zero); PutBackLater(d); return; }
         SetWindowRgn(h, IntPtr.Zero, true);
         SetWindowLongPtrW(h, GwlpOwner, IntPtr.Zero);
-        SetWindowPos(h, NotTopmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
-        ShowWindow(h, 0);
+        SetWindowPos(h, NotTopmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate | Async);
+        ShowWindowAsync(h, 0);
         SetWindowLongPtrW(h, GwlStyle, (IntPtr)(d.Style & ~WsMaximize));
         SetWindowLongPtrW(h, GwlExStyle, (IntPtr)d.Ex);
         var r = d.Rect;
-        SetWindowPos(h, IntPtr.Zero, r.L, r.T, r.Rt - r.L, r.B - r.T, NoZOrder | NoActivate | FrameChanged);
-        ShowWindow(h, 4);
-        if (d.WasMax) ShowWindow(h, 3);
+        // (asynchronous, in order, on Roblox's own thread: if it freezes now, the app still doesn't wait on it)
+        SetWindowPos(h, IntPtr.Zero, r.L, r.T, r.Rt - r.L, r.B - r.T, NoZOrder | NoActivate | FrameChanged | Async);
+        ShowWindowAsync(h, 4);
+        if (d.WasMax) ShowWindowAsync(h, 3);
+    }
+    /// brings this Roblox to the front with the keyboard on it (the Instances shortcut: it can be played straight away)
+    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32")] static extern IntPtr SetFocus(IntPtr h);
+    [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    public static void Focus(uint pid, int delayMs = 0) {
+        if (!OperatingSystem.IsWindows()) return;
+        Task.Run(async () => {
+            if (delayMs > 0) await Task.Delay(delayMs);
+            IntPtr h; lock (mu) h = docked.TryGetValue(pid, out var d) ? (IntPtr)d.Hwnd : IntPtr.Zero;
+            if (h == IntPtr.Zero) h = Win32.RobloxWindow(pid);
+            if (h == IntPtr.Zero) return;
+            var top = GetAncestor(h, 2);
+            if (IsIconic(top)) ShowWindowAsync(top, 9);
+            SetForegroundWindow(top);
+            // it also takes input as the active window straight away (Roblox otherwise wants a click first)
+            PostMessageW(top, 0x0006, (IntPtr)1, IntPtr.Zero); PostMessageW(h, 0x0007, IntPtr.Zero, IntPtr.Zero);
+        });
     }
     /// the app is closing to update: the Roblox windows stay as they are (no longer tied to the app's window, which
     /// is about to close) and the new version takes them back as it opens
@@ -223,21 +297,29 @@ public static class Docking {
             // (asynchronous: the app's dock never waits on a busy Roblox)
             if (!parked && !s.Hide && IsIconic(hw)) { ShowWindowAsync(hw, 4); lock (mu) d.Last = (int.MinValue, 0, 0, 0); }
             if (GetWindowLongPtrW(hw, GwlpOwner) != app) { SetWindowLongPtrW(hw, GwlpOwner, app); Unjoin(hw); } // (kept docked over a restart)
-            else if ((DateTime.UtcNow - d.Unjoined).TotalSeconds > 5) { d.Unjoined = DateTime.UtcNow; Unjoin(hw); } // (and kept un-joined)
+            else if ((DateTime.UtcNow - d.Unjoined).TotalSeconds > 1) { d.Unjoined = DateTime.UtcNow; Unjoin(hw); } // (and kept un-joined: a laggy Roblox held up the app in between)
             (int x, int y, int w, int h) r;
             if (parked || s.Hide) { int w = d.Last.w > 0 ? d.Last.w : 640, h = d.Last.h > 0 ? d.Last.h : 360; r = (-32000, -32000, w, h); }
             else r = (o.X + s.X, o.Y + s.Y, s.W, s.H);
             lock (mu) {
                 d.Offset = parked || s.Hide ? null : (s.X, s.Y);
                 // (asynchronous: the app never waits on a busy Roblox)
-                if (r != d.Last) { d.Last = r; d.Placed = DateTime.UtcNow; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async); }
+                if (r != d.Last) { d.Last = r; d.Placed = DateTime.UtcNow; d.Tries = 0; SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async); }
                 // a Roblox still starting can ignore (or undo) being placed: checked, and done again, until it's where it
-                // belongs (this is what minimising and restoring the app used to fix)
-                else if ((DateTime.UtcNow - d.Placed).TotalMilliseconds > 400 && GetWindowRect(hw, out var now)
+                // belongs (this is what minimising and restoring the app used to fix). Only a few times for the same spot:
+                // one that can't fit there (its minimum size) was being resized over and over, which flashed it black
+                else if (d.Tries < 6 && (DateTime.UtcNow - d.Placed).TotalMilliseconds > 400 && GetWindowRect(hw, out var now)
                          && (Math.Abs(now.L - r.x) > 1 || Math.Abs(now.T - r.y) > 1 || Math.Abs(now.R - now.L - r.w) > 1 || Math.Abs(now.B - now.T - r.h) > 1)) {
-                    d.Placed = DateTime.UtcNow;
+                    d.Placed = DateTime.UtcNow; d.Tries++;
                     if (!IsWindowVisible(hw)) ShowWindowAsync(hw, 4);
                     SetWindowPos(hw, IntPtr.Zero, r.x, r.y, r.w, r.h, NoZOrder | NoActivate | NoOwnerZ | Async);
+                }
+                // in view but behind the app's window ("Placing the Roblox window" until the app was clicked or
+                // maximised): brought back above it
+                if (!parked && !s.Hide && (DateTime.UtcNow - d.ZChecked).TotalMilliseconds > 500) {
+                    d.ZChecked = DateTime.UtcNow;
+                    if (!IsWindowVisible(hw)) ShowWindowAsync(hw, 4);
+                    if (!IsAboveApp(hw)) Raise(hw);
                 }
             }
             // the part that shows: clipped to the scroll area, with holes where the app's pop-ups are
@@ -250,7 +332,9 @@ public static class Docking {
                 }
             }
             var sig = s.Clip != null || holes.Count > 0 ? keep + string.Join(";", holes) : "";
-            if (sig != d.Region) {
+            // (a new region makes Roblox redraw its whole picture, a black flash: only when it really changed, and
+            // never while it isn't answering, which would hold up every other docked Roblox)
+            if (sig != d.Region && !Busy(hw)) {
                 d.Region = sig;
                 if (sig == "") SetWindowRgn(hw, IntPtr.Zero, true);
                 else {

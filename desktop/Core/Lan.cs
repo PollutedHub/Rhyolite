@@ -49,20 +49,54 @@ public static class Lan {
     }
     public static void StartFromSaved() { lock (mu) if (Load().Enabled) Start(); Hub.Instance.SetLan(app != null); }
 
+    /// this PC's addresses on the local network, the likely right one first: the Wi-Fi / Ethernet adapter with a
+    /// router (gateway), not virtual adapters (Hyper-V / WSL, VirtualBox, VMware, VPNs) that phones can't reach
     static List<string> Addresses() {
-        var l = new List<string>();
+        var l = new List<(string ip, int score)>();
         try {
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces()) {
-                if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                foreach (var a in ni.GetIPProperties().UnicastAddresses) {
+                if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+                var name = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                bool isVirtual = new[] { "vethernet", "hyper-v", "wsl", "virtualbox", "vmware", "vmnet", "docker", "tailscale", "zerotier", "hamachi", "radmin", "tap-", "tap ", "wireguard", "openvpn", "nordlynx", "loopback", "bluetooth", "npcap", "virtual", "utun", "bridge100", "awdl", "llw" }.Any(name.Contains);
+                var props = ni.GetIPProperties();
+                bool gateway = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                foreach (var a in props.UnicastAddresses) {
                     var ip = a.Address;
                     if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip)) continue;
-                    var b = ip.GetAddressBytes();
-                    if (b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168)) l.Add(ip.ToString());
+                    var bytes = ip.GetAddressBytes();
+                    if (!(bytes[0] == 10 || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) || (bytes[0] == 192 && bytes[1] == 168))) continue;
+                    int score = (gateway ? 100 : 0) + (isVirtual ? -200 : 0) + (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 30 : ni.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet ? 20 : 0)
+                        + (bytes[0] == 192 && bytes[1] == 168 ? 5 : 0);
+                    l.Add((ip.ToString(), score));
                 }
             }
         } catch { }
-        return l.Distinct().ToList();
+        return l.OrderByDescending(x => x.score).Select(x => x.ip).Distinct().ToList();
+    }
+
+    public const string FirewallRule = "Rhyolite LAN (47822)";
+    /// Windows: is there a firewall rule letting phones in on port 47822? (null: can't tell / not Windows)
+    public static bool? FirewallOpen() {
+        if (!OperatingSystem.IsWindows()) return null;
+        try {
+            var psi = new System.Diagnostics.ProcessStartInfo("netsh", $"advfirewall firewall show rule name=\"{FirewallRule}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            p.StandardOutput.ReadToEnd(); p.WaitForExit(4000);
+            return p.ExitCode == 0;
+        } catch { return null; }
+    }
+    /// Windows: adds the firewall rule (asks for admin once); works on Public networks too, which is what most home Wi-Fi is set to
+    public static bool FixFirewall() {
+        if (!OperatingSystem.IsWindows()) return false;
+        try {
+            var exe = Environment.ProcessPath ?? "";
+            var args = $"/c netsh advfirewall firewall delete rule name=\"{FirewallRule}\" >nul 2>&1 & netsh advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow protocol=TCP localport={Paths.LanPort} profile=any"
+                + (exe != "" ? $" & netsh advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow program=\"{exe}\" profile=any" : "");
+            var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", args) { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden };
+            using var p = System.Diagnostics.Process.Start(psi);
+            p?.WaitForExit(15000);
+            return FirewallOpen() == true;
+        } catch { return false; } // said no to the admin prompt
     }
 
     static void Start() {

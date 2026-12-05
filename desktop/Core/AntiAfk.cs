@@ -39,6 +39,18 @@ public static class AntiAfk {
 
     public static void Start() => new Thread(Loop) { IsBackground = true, Name = "anti-afk" }.Start();
 
+    static readonly Version InGame = new(1, 35);
+    static readonly Dictionary<int, bool> told = new();
+    /// bridges from 1.35 keep their own Roblox from being kicked for idling (LocalPlayer.Idled), so nothing switches windows
+    static void TellBridges(bool on) {
+        var devs = Hub.Instance.Devices.Where(d => !d.Remote && Version.TryParse(d.Bridge, out var v) && v >= InGame).ToList();
+        foreach (var id in told.Keys.Where(k => devs.All(d => d.Id != k)).ToList()) told.Remove(id);
+        foreach (var d in devs) {
+            if (told.TryGetValue(d.Id, out var was) && was == on) continue;
+            if (Hub.Instance.SendTo(d.Id, on ? "{\"type\":\"antiafk\",\"on\":true}" : "{\"type\":\"antiafk\",\"on\":false}")) told[d.Id] = on;
+        }
+    }
+
     /// seconds since the person last touched the mouse or keyboard (Windows)
     static double IdleSeconds() {
         if (!OperatingSystem.IsWindows()) return 999;
@@ -51,6 +63,7 @@ public static class AntiAfk {
             Thread.Sleep(3000);
             try {
                 var s = AccountSettings.Get();
+                TellBridges(s.AntiAfk);
                 if (!s.AntiAfk) continue;
                 var every = TimeSpan.FromMinutes(Math.Clamp(s.AntiAfkMinutes, 1, 19));
                 var list = Manager.List().Where(p => p.HasWindow && !p.Headless).ToList();
@@ -62,10 +75,22 @@ public static class AntiAfk {
                     due = list.Where(p => DateTime.UtcNow - last[p.Pid] >= every).ToList();
                 }
                 if (due.Count == 0) continue;
-                // not in the middle of the person typing or clicking: wait (up to a minute) for a pause
+                // bringing a Roblox up while someone is using the PC is annoying: while they're active, wait for them to
+                // leave it alone for 45 seconds (up to 3 minutes), unless a Roblox is getting close to Roblox's 20 minute kick.
+                // Robloxes with a bridge don't need any of this (done inside the game).
+                bool NeedsWindow() => due.Any(p => !(Manager.BridgeVersion(p.Pid) is { } v && v >= InGame));
+                bool Close() { lock (last) return due.Any(p => DateTime.UtcNow - last[p.Pid] >= TimeSpan.FromMinutes(18)); }
+                if (!s.AntiAfkQuiet && NeedsWindow()) for (int i = 0; i < 36 && IdleSeconds() < 45 && !Close(); i++) Thread.Sleep(5000);
                 for (int i = 0; i < 12 && IdleSeconds() < 2; i++) Thread.Sleep(5000);
                 int done = 0;
-                lock (busy) foreach (var p in due) { Run(p.Pid, s); done++; Thread.Sleep(250); }
+                lock (busy) foreach (var p in due) {
+                    // a bridge (1.35+) answers Roblox's idle kick inside the game: no window comes up for it
+                    if (Manager.BridgeVersion(p.Pid) is { } bv && bv >= InGame) {
+                        lock (last) { last[p.Pid] = DateTime.UtcNow; lastHow[p.Pid] = "Kept active inside the game (bridge) at " + DateTime.Now.ToString("HH:mm:ss"); }
+                        done++; continue;
+                    }
+                    Run(p.Pid, s); done++; Thread.Sleep(250);
+                }
                 LastRun = DateTime.UtcNow; LastNote = $"{done} Roblox{(done == 1 ? "" : "es")} kept active at {DateTime.Now:HH:mm}";
             } catch { }
         }

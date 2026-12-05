@@ -8,7 +8,7 @@ namespace Rhyolite.UI;
 /// The settings panel over the app: Games, Groups, Launched, Options, and Close Roblox.
 public static class Settings {
     static MainWindow W => MainWindow.I!;
-    public static string Tab = "launched";
+    public static string Tab = "options";
     static Border? overlay;
     static ContentControl? main;
     static StackPanel? nav;
@@ -59,21 +59,12 @@ public static class Settings {
         return b.Click(click);
     }
 
+    /// (Games, Launched and the groups have their own tabs in the sidebar now: Settings is the options)
     public static void Render() {
         if (nav == null || main == null) return;
         nav.Children.Clear();
-        foreach (var (id, icon, name) in new[] { ("games", "gamepad-2", "Games"), ("groups", "users", "Groups"), ("launched", "monitor-play", "Launched"), ("options", "sliders-horizontal", "Options") })
-            nav.Children.Add(Tab2(icon, name, Tab == id, () => { Tab = id; Render(); }));
-        main.Content = Tab switch {
-            "launched" => Launched.Render(),
-            "games" => Games.Render(),
-            "groups" => Games.RenderGroups(),
-            _ => Options.Render(),
-        };
-    }
-    static Control Placeholder() {
-        var p = U.V(10, Icons.Make("hammer", 36), U.T(Tab == "games" ? "Games" : Tab == "groups" ? "Groups" : "Options", 18, bold: true), U.T("Comes in stage 3 of the new app.", 13, .6));
-        p.Margin = new Thickness(0, 80, 0, 0); foreach (var c in p.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
-        return p;
+        Tab = "options";
+        nav.Children.Add(Tab2("sliders-horizontal", "Options", true, () => Render()));
+        main.Content = Options.Render();
     }
 }

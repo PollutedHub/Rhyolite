@@ -249,7 +249,7 @@ public static class RemotePages {
         cards.Add(AddTile(c, group));
         col.Add(N.Grid(150, 10, cards));
         if (hiddenRunning > 0) col.Add(N.Txt(hiddenRunning == 1 ? "1 account is running, so it's hidden here. It comes back when its Roblox closes." : hiddenRunning + " accounts are running, so they're hidden here. They come back when their Roblox closes.", 12, .55, wrap: true));
-        col.Add(N.Txt("Logins are saved encrypted on the PC and only used to sign in to Roblox. Running several at once needs Roblox to be closed before the first launch.", 11, .4, wrap: true));
+        col.Add(N.Txt("Logins are saved encrypted on the PC and only used to sign in to Roblox.", 11, .4, wrap: true));
         return N.Col(10, col);
     }
 
@@ -308,7 +308,7 @@ public static class RemotePages {
         });
     }
     static async Task Run(RemoteCtx c, SavedAccount a, string? exe) {
-        var (place, job) = AccountsPage.CurrentTarget();
+        var (place, job) = AccountsPage.TargetFor(a);
         if (AccountsPage.Picked == -1 && place == 0) { c.Toast("Enter a place ID first"); return; }
         lock (Starting) Starting.Add(a.UserId); c.Dirty(); AccountsPage.Refresh();
         Remote.Notify("Launching Roblox", Name(a) + (AccountsPage.CurrentLabel() is { Length: > 0 } g ? " → " + g : ""));

@@ -39,7 +39,7 @@ public sealed class LoadingWindow : Window {
     readonly Color acc, acc2;
     double shown, t; string key = ""; DateTime outAt; string bgUrl = "", iconUrl = ""; bool customBg;
     readonly DispatcherTimer frame;
-    IntPtr owner; bool placed;
+    IntPtr owner; bool placed; DateTime unjoinedAt;
 
     public LoadingWindow() {
         Title = "Rhyolite Loading"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; CanResize = false;
@@ -63,7 +63,7 @@ public sealed class LoadingWindow : Window {
         // the logo with its spinning ring
         ring.Stroke = new ConicGradientBrush { GradientStops = { new(acc2, 0), new(acc, .3), new(Colors.Transparent, .62), new(Colors.Transparent, 1) } };
         ring.RenderTransformOrigin = RelativePoint.Center;
-        logo.Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+        logo.Source = U.LogoBitmap;
         var disc = new Border { Width = 122, Height = 122, CornerRadius = new CornerRadius(61), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.Parse("#2d2747")),
             Background = new RadialGradientBrush { GradientOrigin = new RelativePoint(.5, .35, RelativeUnit.Relative), Center = new RelativePoint(.5, .35, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#1d1a2b"), 0), new(Color.Parse("#0e0d15"), 1) } },
             BoxShadow = new BoxShadows(new BoxShadow { Blur = 50, Color = Color.FromArgb(90, acc.R, acc.G, acc.B) }), Child = logo };
@@ -152,10 +152,15 @@ public sealed class LoadingWindow : Window {
         if (target != owner) {
             SetWindowLongPtrW(Handle, -8, target); // owned by Roblox's window: always just above it
             owner = target;
-            if (target != IntPtr.Zero) SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
+            // being owned joins this window's thread (the app's own) to Roblox's input: a Roblox that stopped answering
+            // while it loaded froze the whole app. Un-joined straight away, and kept that way below
+            Docking.UnjoinWindows(target, Handle); unjoinedAt = DateTime.UtcNow;
+            // (not moving the owner along with it: that would wait on Roblox)
+            if (target != IntPtr.Zero) SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
             else if (!placed) SetForegroundWindow(Handle); // Roblox isn't open yet: it can come to the front
             placed = true;
         }
+        if (target != IntPtr.Zero && (DateTime.UtcNow - unjoinedAt).TotalSeconds > 2) { Docking.UnjoinWindows(target, Handle); unjoinedAt = DateTime.UtcNow; }
         int x, y, w, h;
         if (target == IntPtr.Zero) {
             SystemParametersInfoW(0x30, 0, out var work, 0);
@@ -169,7 +174,7 @@ public sealed class LoadingWindow : Window {
             else { GetClientRect(target, out var cr); var p = new Pt(); ClientToScreen(target, ref p); x = p.X; y = p.Y; w = cr.R - cr.L; h = cr.B - cr.T; }
             if (w < 50 || h < 50) return;
         }
-        SetWindowPos(Handle, IntPtr.Zero, x, y, w, h, 0x4 | 0x10);
+        SetWindowPos(Handle, IntPtr.Zero, x, y, w, h, 0x4 | 0x10 | 0x200);
     }
 
     /// shown / followed / hidden from the loading loop

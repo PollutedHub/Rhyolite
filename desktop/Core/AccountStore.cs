@@ -346,6 +346,7 @@ public static class AccountLauncher {
     /// Throws AccountException (E401 = the login expired and the account has to be signed in again).
     /// exe: a particular installed Roblox to start (null: whichever Roblox links open)
     public static async Task Start(SavedAccount acc, long place, string job = "", string? exe = null) {
+        await Task.Run(Optimise.MakeRoom); // Auto Limit: room for one more first
         var cookie = AccountStore.Cookie(acc) ?? throw new AccountException("E401", "Couldn't read this account's saved login");
         var (st, who) = await Check(cookie);
         if (who == null) {

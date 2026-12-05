@@ -581,6 +581,29 @@ public static class Editor {
         st.Active = f.Id; remote = runtime = null; SaveNow();
     }
 
+    /// opens code as a new tab (decompiled scripts, script hub scripts, remote spy calls)
+    public static void OpenCode(string name, string code) {
+        name = name == "" ? "Script" : name.Length > 40 ? name[..40] : name;
+        if (ed != null) File.Code = ed.Text;
+        var f = new FileItem { Id = st.Files.Max(x => x.Id) + 1, Name = name, Code = code };
+        st.Files.Add(f); st.Active = f.Id; remote = runtime = null; SaveNow();
+    }
+    /// a read-only code view with the editor's colours
+    public static TextEditor Viewer(string code) {
+        var v = new TextEditor {
+            FontFamily = Mono, FontSize = 13, Background = B("#1e1e1e"), Foreground = B("#d4d4d4"), ShowLineNumbers = true, LineNumbersForeground = B("#6e7681"), IsReadOnly = true,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Padding = new Thickness(6, 8, 0, 8), WordWrap = false,
+        };
+        v.Options.EnableHyperlinks = false; v.Options.EnableEmailHyperlinks = false;
+        v.TextArea.SelectionBrush = B("#264f78"); v.TextArea.SelectionCornerRadius = 0; v.TextArea.SelectionForeground = null;
+        v.TextArea.TextView.Margin = new Thickness(10, 0, 0, 0);
+        var c = new Colors(); c.Set(code);
+        v.TextArea.TextView.LineTransformers.Add(c);
+        v.Document = new TextDocument(code);
+        return v;
+    }
+
     /* ---------- VS Code colours ---------- */
     sealed class Colors : DocumentColorizingTransformer {
         record Span(int S, int E, IBrush Fg, bool Italic);

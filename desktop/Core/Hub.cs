@@ -254,6 +254,13 @@ public sealed class Hub {
         return n;
     }
     public void Post(string msg) => Broadcast(msg);
+    /// to one bridge by its device id (false: it's gone)
+    public bool SendTo(int deviceId, string msg) {
+        IConn? c = null;
+        lock (mu) foreach (var (k, d) in devices) if (d.Id == deviceId) c = k;
+        if (c == null) return false;
+        try { c.Send(msg); return true; } catch { return false; }
+    }
     /// every bridge on this PC whose account is `user` (its connection, so callers can remember what each was sent)
     public void EachLocal(long user, Action<IConn> f) {
         List<IConn> list; lock (mu) list = devices.Where(kv => !kv.Value.Remote && kv.Value.UserId == user).Select(kv => kv.Key).ToList();

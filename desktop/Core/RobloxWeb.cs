@@ -13,6 +13,7 @@ public sealed class GameInfo {
     public string Icon { get; set; } = "";
     public string Creator { get; set; } = "";
     public string Desc { get; set; } = "";
+    public string Genre { get; set; } = "";
 }
 
 /// Roblox's public web APIs (names, games, icons, avatars). Lookups for the lists run in the
@@ -57,10 +58,11 @@ public static class RobloxWeb {
 
     public static async Task<Dictionary<long, GameInfo>> GameDetails(IEnumerable<long> universes) {
         var outp = new Dictionary<long, GameInfo>();
-        var ids = universes.Distinct().ToList(); if (ids.Count == 0) return outp;
+        var ids = universes.Distinct().Take(100).ToList(); if (ids.Count == 0) return outp;
         var b = await Get("https://games.roblox.com/v1/games?universeIds=" + string.Join(",", ids));
         foreach (var d in b.Arr("data").OfType<JsonObject>())
-            outp[d.Long("id")] = new GameInfo { UniverseId = d.Long("id"), PlaceId = d.Long("rootPlaceId"), Name = d.Str("name"), Playing = d.Long("playing"), Creator = d.Obj("creator").Str("name"), Desc = d.Str("description") };
+            outp[d.Long("id")] = new GameInfo { UniverseId = d.Long("id"), PlaceId = d.Long("rootPlaceId"), Name = d.Str("name"), Playing = d.Long("playing"), Creator = d.Obj("creator").Str("name"), Desc = d.Str("description"),
+                Genre = d.Str("genre_l1") is { Length: > 0 } g1 ? g1 : d.Str("genre") is { Length: > 0 } g0 && g0 != "All" ? g0 : "" };
         try {
             var v = await Get("https://games.roblox.com/v1/games/votes?universeIds=" + string.Join(",", ids));
             foreach (var d in v.Arr("data").OfType<JsonObject>()) if (outp.TryGetValue(d.Long("id"), out var g)) { g.Up = d.Long("upVotes"); g.Down = d.Long("downVotes"); }
@@ -89,7 +91,8 @@ public static class RobloxWeb {
 
     /* ---------- images (avatars, game icons), cached ---------- */
     static readonly ConcurrentDictionary<string, Task<byte[]?>> images = new();
-    static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" && (u.Host.EndsWith(".rbxcdn.com") || u.Host == "cdn.weao.gg");
+    static bool SafeImage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https"
+        && (u.Host.EndsWith(".rbxcdn.com") || u.Host == "cdn.weao.gg" || u.Host is "scriptblox.com" or "rscripts.net" || u.Host.EndsWith(".rscripts.net"));
     public static Task<byte[]?> Image(string url) => !SafeImage(url) ? Task.FromResult<byte[]?>(null) : images.GetOrAdd(url, async u => {
         try { return await Http.GetByteArrayAsync(u); } catch { }
         // some image hosts turn away anything that doesn't look like a browser: once more as one, asking for an image

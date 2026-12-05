@@ -59,7 +59,7 @@ public static class AccountServices {
     static async Task Watch() {
         var s = AccountSettings.Get();
         if (!s.Recover) return;
-        if (OperatingSystem.IsWindows() && Process.GetProcessesByName("RobloxCrashHandler").Length > 0) crashSeen = DateTime.UtcNow;
+        if (OperatingSystem.IsWindows()) { var ch = Process.GetProcessesByName("RobloxCrashHandler"); if (ch.Length > 0) crashSeen = DateTime.UtcNow; foreach (var p in ch) p.Dispose(); }
         var procs = Manager.List();
         // a saved account's Roblox opened some other way (Roblox's website, its own app) is looked after too
         var saved = AccountStore.All().Select(a => a.UserId).ToHashSet();

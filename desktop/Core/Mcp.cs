@@ -413,7 +413,7 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
         new("list_instances", "The Roblox windows running on this PC: pid, account, game, FPS, CPU / GPU / RAM use, focused, headless, muted, and their limits.", P(), [], _ =>
             Task.FromResult(Json(new JsonArray(Running().Select(p => (JsonNode)ProcJson(p)).ToArray())))),
 
-        new("launch_accounts", "Starts Roblox signed in as each account given (one after another, with the launch delay from the settings). Goes to place_id (and job_id, a server) if given, else to the game picked in Rhyolite's Accounts page.",
+        new("launch_accounts", "Starts Roblox signed in as each account given (one after another, with the launch delay from the settings). Goes to place_id (and job_id, a server) if given, else to the game set for the account's group, or the game picked in Rhyolite's Accounts page.",
             P(("accounts", "string[]", "Accounts by @name, display name or user id; [\"all\"] for every account whose login hasn't expired"),
               ("place_id", "string", "Game place id, or a roblox.com game link (optional)"), ("job_id", "string", "A particular server's job id (optional)"),
               ("roblox_exe", "string", "A particular installed Roblox to use (the exe path from list_roblox_installs; optional)")), ["accounts"], async a => {
@@ -422,18 +422,64 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
             if (list.Count == 0) throw new Exception("No accounts to launch");
             long place = a.Str("place_id") is { Length: > 0 } ps ? Launch.ParsePlace(ps) is > 0 and var pl ? pl : long.TryParse(ps, out var pp) ? pp : 0 : 0;
             string job = a.Str("job_id");
-            if (place == 0) { var t = await UI(() => AccountsPage.CurrentTarget()); place = t.place; if (job == "") job = t.job; }
-            if (place == 0 && AccountsPage.Picked != -1) throw new Exception("No game: give place_id, or pick a game in Rhyolite's Accounts page");
+            bool perGroup = place == 0;
             string? exe = a.Str("roblox_exe") is { Length: > 0 } e ? e : null;
             var lines = new List<string>();
             for (int i = 0; i < list.Count; i++) {
                 var acc = list[i];
-                try { Remote.Notify("Launching Roblox", AccName(acc)); await AccountLauncher.Start(acc, place, job, exe); lines.Add(AccName(acc) + ": started"); }
+                long pl2 = place; string jb2 = job;
+                if (perGroup) { var t = await UI(() => AccountsPage.TargetFor(acc)); pl2 = t.place; if (jb2 == "") jb2 = t.job; }
+                try { Remote.Notify("Launching Roblox", AccName(acc)); await AccountLauncher.Start(acc, pl2, jb2, exe); lines.Add(AccName(acc) + ": started"); }
                 catch (Exception ex) { lines.Add(AccName(acc) + ": " + ex.Message); }
                 if (i < list.Count - 1) await Task.Delay((int)(AccountSettings.Get().LaunchDelay * 1000));
             }
             await UI(() => AccountsPage.Refresh());
-            return Text(string.Join("\n", lines) + (place != 0 ? $"\n(place {place})" : "\n(Roblox's main menu)"));
+            return Text(string.Join("\n", lines) + (place != 0 ? $"\n(place {place})" : "\n(each account's group game, or the Accounts page game)"));
+        }),
+
+        new("execute_script", "Runs Luau code in Roblox, in the executor, through Rhyolite's bridge (like Execute in Rhyolite's script editor). Returns whether it ran, any error (with its line), and what it printed with print / warn. Needs the bridge running in that Roblox.",
+            P(("source", "string", "The Luau code to run"),
+              ("account", "string", "Which linked Roblox: @name, display name or user id. Leave out for the one shown in Rhyolite; \"all\" for every linked one"),
+              ("wait_seconds", "number", "How long to keep collecting print / warn output after it starts (default 3, at most 30)"),
+              ("show_in_editor", "boolean", "Also open the code as a tab in Rhyolite's script editor")), ["source"], async a => {
+            var source = a.Str("source");
+            if (source.Trim() == "") throw new Exception("No code given");
+            var want = a.Str("account").Trim().TrimStart('@');
+            var devs = Hub.Instance.Devices;
+            var to = want == "" ? devs.Where(d => d.Active).ToList()
+                : want.Equals("all", StringComparison.OrdinalIgnoreCase) ? devs
+                : devs.Where(d => d.Player.Equals(want, StringComparison.OrdinalIgnoreCase) || d.Display.Equals(want, StringComparison.OrdinalIgnoreCase) || d.UserId.ToString() == want).ToList();
+            if (to.Count == 0) throw new Exception(devs.Count == 0 ? "No Roblox is linked: run the bridge in the executor first" : "No linked Roblox matches " + want + " (linked: " + string.Join(", ", devs.Select(d => d.Player)) + ")");
+            double wait = Math.Clamp(a["wait_seconds"] is JsonValue wv && wv.TryGetValue<double>(out var ws) ? ws : 3, 0, 30);
+            if (a.Bool("show_in_editor")) await UI(() => { Rhyolite.UI.Editor.OpenCode("From AI", source); if (Rhyolite.UI.MainWindow.I is { } w) { w.S.View = "editor"; w.RenderAll(); } });
+            var jobs = to.Select(d => (dev: d, tag: "mcp-" + Guid.NewGuid().ToString("N")[..12], started: new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously),
+                done: new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously), output: new List<string>())).ToList();
+            void On(Device dev, JsonObject m) {
+                var tag = m.Str("tag"); var job = jobs.FirstOrDefault(j => j.tag == tag); if (job.tag == null) return;
+                var type = m.Str("type");
+                if (type == "output") { lock (job.output) if (job.output.Count < 400) job.output.Add((m.Str("kind") == "warn" ? "[warn] " : "") + m.Str("text")); }
+                else if (type == "exec") { job.started.TrySetResult(m); if (m.Bool("done") || !m.Bool("ok")) job.done.TrySetResult(m); }
+            }
+            Hub.Instance.FromBridge += On;
+            try {
+                foreach (var j in jobs) if (!Hub.Instance.SendTo(j.dev.Id, J.Msg(new { type = "exec", source, tag = j.tag }))) j.started.TrySetResult(new JsonObject { ["ok"] = false, ["error"] = "That Roblox isn't connected any more" });
+                await Task.WhenAny(Task.WhenAll(jobs.Select(j => j.started.Task)), Task.Delay(10000));
+                await Task.WhenAny(Task.WhenAll(jobs.Select(j => j.done.Task)), Task.Delay(TimeSpan.FromSeconds(wait)));
+            } finally { Hub.Instance.FromBridge -= On; }
+            var sb = new StringBuilder();
+            foreach (var j in jobs) {
+                sb.Append(j.dev.Player).Append(": ");
+                if (!j.started.Task.IsCompleted) sb.Append("no answer from the bridge (is it running and up to date?)");
+                else {
+                    var r = j.done.Task.IsCompleted ? j.done.Task.Result : j.started.Task.Result;
+                    if (!r.Bool("ok")) sb.Append("error").Append(r.Long("line") > 0 ? " on line " + r.Long("line") : "").Append(": ").Append(r.Str("error"));
+                    else if (r.Bool("done")) sb.Append("ran and finished").Append(r.Long("ms") > 0 ? $" in {r.Long("ms")} ms" : "");
+                    else sb.Append("ran (still running after ").Append(wait).Append(" s)");
+                }
+                sb.Append('\n');
+                lock (j.output) if (j.output.Count > 0) { sb.Append("output:\n"); foreach (var l in j.output) sb.Append("  ").Append(l).Append('\n'); }
+            }
+            return Text(sb.ToString().TrimEnd());
         }),
 
         new("close_instances", "Closes Roblox windows: by pid, by account, or all of them.", P(("pids", "integer[]", "pids from list_instances"), ("account", "string", "Close this account's Roblox"), ("all", "boolean", "Close every Roblox")), [], a => {

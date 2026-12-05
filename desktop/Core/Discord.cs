@@ -82,7 +82,12 @@ public static class Discord {
     static bool StudioRunning() {
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_FAKE_STUDIO") is { Length: > 0 }) return true;
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS()) return false;
-        try { return System.Diagnostics.Process.GetProcesses().Any(p => p.ProcessName.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Equals("RobloxStudio", StringComparison.OrdinalIgnoreCase)); } catch { return false; }
+        // (each process object holds a handle until it's disposed: this ran every 3 seconds)
+        try {
+            bool any = false;
+            foreach (var p in System.Diagnostics.Process.GetProcesses()) { using (p) any |= p.ProcessName.Equals("RobloxStudioBeta", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Equals("RobloxStudio", StringComparison.OrdinalIgnoreCase); }
+            return any;
+        } catch { return false; }
     }
 
     /// the Studio plugin (installed only when asked to in the app)

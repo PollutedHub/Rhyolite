@@ -10,6 +10,7 @@ public sealed record Palette(string Name, string Bg, string Main, string Acc, st
 public static class AppTheme {
     public static readonly Dictionary<string, Palette> All = new() {
         ["christmas"] = new("Christmas", "rgba(5,16,10,.30)", "rgba(14,34,23,.80)", "#ff3b52", "#2f5a3f", "#fff8ee", "christmas"),
+        ["newyear"] = new("New Year 2027", "rgba(6,6,22,.30)", "rgba(18,14,44,.80)", "#ffc94d", "#3a3266", "#fff8e8", "newyear"),
         ["auto"] = new("Match loaded UI", "#0f0f0f", "#191919", "#7d55ff", "#282828", "#ffffff"),
         ["rhyolite"] = new("Rhyolite", "#0d0a12", "#1b1426", "#8f5bff", "#2e2440", "#ffffff"),
         ["emerald"] = new("Emerald", "#06120a", "#0e2216", "#3fd17a", "#1a3a25", "#ffffff"),

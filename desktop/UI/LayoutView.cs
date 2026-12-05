@@ -199,7 +199,21 @@ public static class LayoutView {
     static Control Slider(JsonObject e) {
         string k = K(e); double min = e.Num("min"), max = e.Num("max"); int round = (int)e.Num("rounding"); string suffix = U.Clean(e.Str("suffix"));
         var val = U.T("", 13, .8);
-        var top = U.Row(0, U.T(U.Clean(e.Str("text")), 13, .8).Star(), val);
+        // "typable": a box to type any number (up to typedMax, which can be past the slider's end)
+        TextBox? typed = null;
+        if (e.Bool("typable")) {
+            double typedMax = e["typedMax"] != null ? e.Num("typedMax") : max;
+            typed = new TextBox { Width = 72, Height = 24, MinHeight = 24, Padding = new Thickness(6, 2), FontSize = 12, CornerRadius = new CornerRadius(6), HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center };
+            typed.Tip("Type a number (up to " + Fmt(typedMax, round) + ") and press Enter");
+            void Commit() {
+                if (!double.TryParse(typed.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tv)) return;
+                tv = Math.Round(Math.Clamp(tv, min, typedMax), round);
+                S.Values[k] = tv; W.SendSet(k, tv); Avalonia.Threading.Dispatcher.UIThread.Post(() => typed.Text = Fmt(tv, round));
+            }
+            typed.KeyDown += (_, ev) => { if (ev.Key == Key.Enter) { ev.Handled = true; Commit(); } };
+            typed.LostFocus += (_, _) => Commit();
+        }
+        var top = U.Row(8, U.T(U.Clean(e.Str("text")), 13, .8).Star(), typed != null ? typed : val);
         var fill = new Border { CornerRadius = new CornerRadius(7), HorizontalAlignment = HorizontalAlignment.Left }; fill.Bg("Acc");
         var bar = U.Box(fill, "Main", "Out", 7); bar.Height = 14; bar.ClipToBounds = true; bar.Hand();
         bool dragging = false;
@@ -207,6 +221,7 @@ public static class LayoutView {
             var p = max > min ? Math.Clamp((v - min) / (max - min), 0, 1) : 0;
             fill.Width = Math.Max(0, (bar.Bounds.Width - 2) * p);
             val.Text = Fmt(v, round) + "/" + Fmt(max, round) + suffix;
+            if (typed != null && !typed.IsFocused) typed.Text = Fmt(v, round);
         }
         double Cur() => Val(k) is JsonValue jv && jv.TryGetValue<double>(out var d) ? d : min;
         bar.SizeChanged += (_, _) => Draw(Cur());

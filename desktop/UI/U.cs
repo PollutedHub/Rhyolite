@@ -93,11 +93,10 @@ public static class U {
 
     public static Border Line(double h = 1) { var b = new Border { Height = h }; b.Bg("Out"); return b; }
 
-    public static Control Logo(double size) {
-        var img = new Image { Width = size, Height = size };
-        img.Source = new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
-        return img;
-    }
+    /// the logo, loaded once and shared (a picture made for every card and tab kept memory the app never gave back)
+    static Avalonia.Media.Imaging.Bitmap? logo;
+    public static Avalonia.Media.Imaging.Bitmap LogoBitmap => logo ??= new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+    public static Control Logo(double size) => new Image { Width = size, Height = size, Source = LogoBitmap };
 
     public static ScrollViewer Scroll(Control content) => new() { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 }
@@ -141,6 +140,7 @@ public static class Menu {
     public static void Show(Control anchor, IList<string> values, ICollection<string> selected, Func<string, ICollection<string>?> pick, bool multi = false) {
         Close();
         var sel = new HashSet<string>(selected);
+        Popup? self = null;
         var list = new StackPanel { Spacing = 1 };
         string filter = "";
         void Draw() {
@@ -151,7 +151,8 @@ public static class Menu {
                 row.Background = Brushes.Transparent;
                 row.PointerEntered += (_, _) => row.Bg("MainHalf"); row.PointerExited += (_, _) => row.Background = Brushes.Transparent;
                 var value = v;
-                row.Click(() => { var r = pick(value); if (multi && r != null) { sel = new HashSet<string>(r); Draw(); } else Close(); });
+                // a pick can open another menu (Move to group…): only close this one, never the menu it just opened
+                row.Click(() => { var r = pick(value); if (multi && r != null) { sel = new HashSet<string>(r); Draw(); } else if (self != null) { if (open == self) Close(); else self.IsOpen = false; } });
                 list.Children.Add(row);
             }
             if (list.Children.Count == 0) list.Children.Add(U.T("No options", 13, .5).Margin(8, 5, 8, 5));
@@ -175,7 +176,7 @@ public static class Menu {
             root.Children.Add(pop);
             pop.Closed += (_, _) => { root.Children.Remove(pop); if (open == pop) open = null; };
         }
-        open = pop; pop.IsOpen = true;
+        self = pop; open = pop; pop.IsOpen = true;
         if (pop.Child is Control pc) Anim.In(pc, -4, 1, 120);
     }
     static void Dispatcher(Action a) => Avalonia.Threading.Dispatcher.UIThread.Post(a, Avalonia.Threading.DispatcherPriority.Background);

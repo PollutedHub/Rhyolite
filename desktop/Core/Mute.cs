@@ -111,6 +111,52 @@ public static class Mute {
         try { return WinProcs.ParentPid(child) == parent; } catch { return false; }
     }
 
+    /* ---------- one Roblox's volume (the slider under its speaker in Instances) ---------- */
+    static readonly Dictionary<uint, double> volumes = new();
+    /// 0-1, what it was last set to here (1 when never set)
+    public static double VolumeOf(uint pid) { lock (volumes) return volumes.TryGetValue(pid, out var v) ? v : 1; }
+    /// sets this Roblox's own volume: Windows its audio session (like the volume mixer), Linux its PulseAudio
+    /// stream, otherwise (Mac) the game's volume through the bridge
+    public static void SetVolume(uint pid, long userId, double level) {
+        level = Math.Clamp(level, 0, 1);
+        lock (volumes) volumes[pid] = level;
+        Task.Run(() => {
+            bool done = false;
+            try {
+                if (OperatingSystem.IsWindows()) done = WinVolume(pid, (float)level);
+                else if (OperatingSystem.IsLinux()) done = PulseVolume(pid, level);
+            } catch { }
+            if (!done && userId != 0) Hub.Instance.SendToUser(userId, JsonSerializer.Serialize(new { type = "volume", level }));
+        });
+    }
+    static unsafe bool WinVolume(uint pid, float level) {
+        bool muted; lock (muted0) muted = IsMuted(pid);
+        return Sessions((spid, ctl, ctl2) => {
+            if (spid != pid && !ChildOf(spid, pid)) return false;
+            var vol = QI(ctl, new Guid("87CE5498-68D6-44E5-9215-6F9EA7B5F2C5")); if (vol == IntPtr.Zero) return false;
+            try {
+                // muted stays at 0: the level is remembered and comes back on unmute
+                if (muted) { lock (volBefore) volBefore[pid] = Math.Max(level, 0.01f); return true; }
+                return ((delegate* unmanaged[Stdcall]<IntPtr, float, IntPtr, int>)Fn(vol, 3))(vol, level, IntPtr.Zero) >= 0;
+            } finally { Release(vol); }
+        });
+    }
+    static readonly object muted0 = new();
+    static bool PulseVolume(uint pid, double level) {
+        var psi = new ProcessStartInfo("pactl", "list sink-inputs") { RedirectStandardOutput = true, UseShellExecute = false };
+        using var p = Process.Start(psi); if (p == null) return false;
+        var text = p.StandardOutput.ReadToEnd(); p.WaitForExit(3000);
+        bool any = false; string? id = null;
+        foreach (var raw in text.Split('\n')) {
+            var line = raw.Trim();
+            if (line.StartsWith("Sink Input #")) id = line[12..];
+            else if (id != null && line.StartsWith("application.process.id") && line.Contains($"\"{pid}\"")) {
+                Process.Start(new ProcessStartInfo("pactl", $"set-sink-input-volume {id} {(int)Math.Round(level * 100)}%") { UseShellExecute = false })?.WaitForExit(3000); any = true;
+            }
+        }
+        return any;
+    }
+
     /// a music app's own volume (0-1; -1 when it has no audio session), matched by its app id
     static bool Matches(uint pid, string appId) {
         try { var n = Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); var a = appId.ToLowerInvariant(); return n.Length >= 3 && (a.Contains(n) || a.Replace(".exe", "") == n); } catch { return false; }

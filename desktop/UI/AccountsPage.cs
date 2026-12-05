@@ -61,11 +61,37 @@ public static class AccountsPage {
         if (p == -1) return (Launch.ParsePlace(customPlace), "");
         return (p, SavedGames().FirstOrDefault(g => g.Place == p)?.Job ?? "");
     }
+    /* ---------- a game per group ---------- */
+    static JsonObject GroupGames() => Prefs.Data["groupGames"] as JsonObject ?? new JsonObject();
+    /// the game a group joins (place 0 = none set, so it uses the default)
+    public static (long place, string name) GameOf(string grp) {
+        if (grp != "" && GroupGames()[grp] is JsonObject o && o.Long("place") != 0) return (o.Long("place"), o.Str("name"));
+        return (0, "");
+    }
+    /// set the game for one group ("" = the default for all accounts); place 0 clears a group's own game
+    public static void SetGameFor(string grp, long place, string name, string icon = "") {
+        if (grp == "") {
+            if (place != 0 && !SavedGames().Any(g => g.Place == place)) {
+                // remember the game so it shows in the default picker too
+                Prefs.Set("accountsExtraGame", new JsonObject { ["place"] = place, ["name"] = name });
+            }
+            SetPicked(place); return;
+        }
+        var all = GroupGames().DeepClone().AsObject();
+        if (place == 0) all.Remove(grp); else all[grp] = new JsonObject { ["place"] = place, ["name"] = name, ["icon"] = icon };
+        Prefs.Set("groupGames", all); Redraw();
+    }
+    /// where one account goes: its group's game if the group has one, otherwise the default
+    public static (long place, string job) TargetFor(SavedAccount a) {
+        var (gp, _) = GameOf(a.Group);
+        return gp != 0 ? (gp, "") : Target();
+    }
     static string PickedLabel() {
+        if (group != "" && GameOf(group) is var (gp, gn) && gp != 0) return group + ": " + (gn != "" ? gn : "Place " + gp);
         var p = Picked;
         if (p == 0) return "Main menu";
         if (p == -1) return "Place ID…";
-        return SavedGames().FirstOrDefault(g => g.Place == p)?.Name ?? "Place " + p;
+        return SavedGames().FirstOrDefault(g => g.Place == p)?.Name ?? (Prefs.Data["accountsExtraGame"] is JsonObject x && x.Long("place") == p ? x.Str("name") : "Place " + p);
     }
 
     /* ---------- groups ---------- */
@@ -116,7 +142,7 @@ public static class AccountsPage {
         // top row: title, which game, launch them all
         var gameText = U.T(PickedLabel(), 12); gameText.MaxWidth = 220;
         var gameChip = U.Box(U.H(6, Icons.Make("gamepad-2", 14, "Acc"), gameText, Icons.Make("chevron-down", 14, "Font")), "Main", "Out", 8); gameChip.Padding = new Thickness(10, 0); gameChip.Height = 30; gameChip.Hover();
-        gameChip.Click(() => PickGame(gameChip)).Tip("Which game the accounts join. Main menu opens Roblox without a game");
+        gameChip.Click(() => PickGame(gameChip)).Tip(group == "" ? "Which game the accounts join (groups can have their own). Main menu opens Roblox without a game" : "Which game the accounts in " + group + " join");
         var launchAll = U.Btn(group == "" ? "Launch all" : "Launch group", () => LaunchMany(shown), primary: true, height: 30, icon: "play", tip: "Start every account shown here, one after another");
         var gear = U.Box(Icons.Make("settings", 16, "Font"), "Main", "Out", 8); gear.Width = gear.Height = 30; gear.Child!.HorizontalAlignment = HorizontalAlignment.Center; gear.Hover();
         gear.Click(() => { inSettings = true; Draw(); }).Tip("Account settings");
@@ -170,7 +196,7 @@ public static class AccountsPage {
         grid.Children.Add(AddTile());
         body.Children.Add(grid);
         if (hiddenRunning > 0) body.Children.Add(U.T(hiddenRunning == 1 ? "1 account is running, so it's hidden here (it comes back when its Roblox closes). See it in Instances." : hiddenRunning + " accounts are running, so they're hidden here (they come back when their Roblox closes). See them in Instances.", 12, .55, wrap: true));
-        var note = U.T("Logins are saved encrypted on this computer and only used to sign in to Roblox. Running several at once needs Roblox to be closed before the first launch.", 11, .4, wrap: true);
+        var note = U.T("Logins are saved encrypted on this computer and only used to sign in to Roblox.", 11, .4, wrap: true);
         body.Children.Add(note);
 
         var scroll = U.Scroll(body);
@@ -186,12 +212,23 @@ public static class AccountsPage {
     }
 
     static void PickGame(Control anchor) {
-        var map = new Dictionary<string, long> { ["Main menu (no game)"] = 0 };
+        var map = new Dictionary<string, long>();
+        if (group != "") map["Same as all accounts"] = 0; else map["Main menu (no game)"] = 0;
         foreach (var g in SavedGames()) { var label = g.Name + " · " + g.Place; if (!map.ContainsKey(label)) map[label] = g.Place; }
+        if (Prefs.Data["accountsExtraGame"] is JsonObject x && x.Long("place") is var xp and not 0 && !map.ContainsValue(xp)) map[x.Str("name") + " · " + xp] = xp;
+        foreach (var gg in Groups()) if (GameOf(gg) is var (gp, gn) && gp != 0 && !map.ContainsValue(gp)) map[gn + " · " + gp] = gp;
         if (Data.All["target"] is JsonObject t && Launch.ParsePlace(t.Str("place")) is var tp and not 0 && !map.ContainsValue(tp)) map["Launch target · " + tp] = tp;
-        map["Other place ID…"] = -1;
-        var cur = map.Where(kv => kv.Value == Picked).Select(kv => kv.Key).Take(1).ToList();
-        Menu.Show(anchor, map.Keys.ToList(), cur, pick => { Prefs.Set("accountsGame", map[pick].ToString()); Draw(); return null; });
+        if (group == "") map["Other place ID…"] = -1;
+        map["Find a game…"] = -2;
+        long curPlace = group != "" ? GameOf(group).place : Picked;
+        var cur = map.Where(kv => kv.Value == curPlace).Select(kv => kv.Key).Take(1).ToList();
+        Menu.Show(anchor, map.Keys.ToList(), cur, pick => {
+            var v = map[pick];
+            if (v == -2) { W.S.View = "games"; W.RenderAll(); W.Toast("Open a game and press Use for accounts"); return null; }
+            if (group != "") { var name = pick.Contains(" · ") ? pick[..pick.LastIndexOf(" · ")] : ""; SetGameFor(group, v, name); }
+            else Prefs.Set("accountsGame", v.ToString());
+            Draw(); return null;
+        });
     }
 
     /* ---------- cards ---------- */
@@ -215,7 +252,7 @@ public static class AccountsPage {
         }));
         cog = IconBtn("user-cog", "Sign in again, or move to a group", () => Menu.Show(cog!, new[] { "Sign in again", "Move to group…" }, Array.Empty<string>(), pick => {
             if (pick == "Sign in again") SignIn();
-            else MoveMenu(cog!, a);
+            else Dispatcher.UIThread.Post(() => MoveMenu(cog!, a), DispatcherPriority.Background);
             return null;
         }));
         bin = IconBtn("trash-2", "Remove this account", () => {
@@ -358,8 +395,8 @@ public static class AccountsPage {
 
     /* ---------- launching ---------- */
     static async Task<bool> Run(SavedAccount a, string? exe = null) {
-        var (place, job) = Target();
-        if (Picked == -1 && place == 0) { Dispatcher.UIThread.Post(() => W.Toast("Enter a place ID first")); return false; }
+        var (place, job) = TargetFor(a);
+        if (Picked == -1 && place == 0 && GameOf(a.Group).place == 0) { Dispatcher.UIThread.Post(() => W.Toast("Enter a place ID first")); return false; }
         Dispatcher.UIThread.Post(() => { starting.Add(a.UserId); Redraw(); });
         try { await AccountLauncher.Start(a, place, job, exe); return true; }
         catch (AccountException e) when (e.Expired) {

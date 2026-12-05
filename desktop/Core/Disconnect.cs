@@ -11,7 +11,8 @@ public static class Disconnect {
     static readonly object mu = new();
 
     // what Roblox writes when the game connection ends
-    static readonly Regex Gone = new(@"Disconnection Notification\. Reason: (\d+)|Sending disconnect with reason: (\d+)|Lost connection with reason|Connection lost - Cannot contact server|Client:Disconnect|Disconnect reason received", RegexOptions.Compiled);
+    // (includes "Lost connection due to an unknown network error", the kick Roblox shows with Error Code 277 and no reason)
+    static readonly Regex Gone = new(@"Disconnection Notification\. Reason: (\d+)|Sending disconnect with reason: (\d+)|Lost connection with reason|Lost connection due to|unknown network error|Connection lost - Cannot contact server|Client:Disconnect|Disconnect reason received", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     // ...and when it's in a game again
     static readonly Regex Joined = new(@"! Joining game '|\[FLog::Network\] serverId:|Connection accepted from|Replicator created", RegexOptions.Compiled);
 
@@ -57,6 +58,7 @@ public static class Disconnect {
         } catch { return null; }
         if (st.At is not { } at || (DateTime.UtcNow - at).TotalSeconds < graceSeconds) return null;
         if (Final.TryGetValue(st.Code, out var why)) return ($"{why} (error {st.Code})", true);
+        if (st.Line.Contains("unknown network error", StringComparison.OrdinalIgnoreCase)) return ("lost its connection (unknown network error)", false);
         return (st.Code > 1 ? $"was disconnected (error {st.Code})" : "lost its connection to the game", false);
     }
 }

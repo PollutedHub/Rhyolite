@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.Controls.Primitives;
 using Rhyolite.Core;
 namespace Rhyolite.UI;
 
@@ -24,13 +25,55 @@ public static class Instances {
     public static event Action? ListChanged;
     static string sideSig = "";
     static string GridKind => Prefs.Data.Str("instanceGrid") is { Length: > 0 } g ? g : "auto";
-    static Control? root; static WrapPanel? grid; static ScrollViewer? scroll; static TextBlock? count;
+    static Control? root; static WrapPanel? grid; static ScrollViewer? scroll; static TextBlock? count, linkText; static Border? unlink;
+    static Action linkChanged = () => { };
     static readonly Dictionary<uint, (Border tile, Border slot, Action<Proc> update)> tiles = new();
     static DispatcherTimer? refresh, report; static bool away;
     static Border? popup;
     static JsonObject Sizes => Prefs.Data.Obj("instanceSizes");
     static bool KeepDocked => Prefs.Data["keepDocked"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : true; // on unless switched off
     static string KeyOf(Proc p) => (p.UserId != 0 ? p.UserId : p.Pid).ToString();
+
+    /* ---------- the order you dragged them into (the sidebar's list, and the tiles here) ---------- */
+    static List<string> SavedOrder => (Prefs.Data["instanceOrder"] as JsonArray)?.Select(x => x?.ToString() ?? "").Where(x => x != "").ToList() ?? new();
+    public static List<Proc> Ordered(IEnumerable<Proc> list) {
+        var order = SavedOrder;
+        return list.OrderBy(p => { int i = order.IndexOf(KeyOf(p)); return i < 0 ? int.MaxValue : i; }).ThenBy(p => p.Started).ToList();
+    }
+    /// moves one in the order (from the sidebar: dragged up or down)
+    public static void MoveTo(Proc p, int index, List<Proc> shown) {
+        var keys = shown.Select(KeyOf).ToList();
+        var k = KeyOf(p); keys.Remove(k); keys.Insert(Math.Clamp(index, 0, keys.Count), k);
+        // ones not open right now keep their places after these
+        foreach (var old in SavedOrder) if (!keys.Contains(old)) keys.Add(old);
+        Prefs.Set("instanceOrder", new JsonArray(keys.Take(200).Select(x => (JsonNode)x).ToArray()));
+        procs = Ordered(procs);
+        if (root != null) Draw();
+        ListChanged?.Invoke();
+    }
+
+    /// the volume pop-up under a tile's speaker (the Roblox windows get a hole where it sits)
+    static Avalonia.Controls.Primitives.Popup? volPop;
+    static void OpenVolume(Control anchor, uint pid, long uid, Action look) {
+        volPop?.Close();
+        var muteSw = new SwitchView { On = Mute.IsMuted(pid) };
+        var pct = U.T(Math.Round(Mute.VolumeOf(pid) * 100) + "%", 12, .8); pct.Width = 40; pct.TextAlignment = TextAlignment.Right;
+        var slider = Launched.Range(0, 100, 1, Math.Round(Mute.VolumeOf(pid) * 100), v => pct.Text = (int)v + "%", v => {
+            var id = procs.FirstOrDefault(q => q.Pid == pid)?.UserId is long u and not 0 ? u : uid;
+            Mute.SetVolume(pid, id, v / 100.0);
+        });
+        slider.Width = 170;
+        var muteRow = new Border { Background = Brushes.Transparent, Child = U.Row(10, U.T("Mute", 13).Star(), muteSw) }.Click(() => {
+            var id = procs.FirstOrDefault(q => q.Pid == pid)?.UserId is long u and not 0 ? u : uid;
+            muteSw.On = Mute.Toggle(pid, id); look();
+        });
+        var box = U.Box(U.V(10, U.T("Volume", 12, .6, bold: true), U.Row(8, Icons.Make("volume-1", 14, "Font"), slider.Star(), pct), muteRow), "BgSolid", "Out", 10, 12);
+        box.Width = 260; box.BoxShadow = BoxShadows.Parse("0 12 30 0 #80000000");
+        var pop = new Avalonia.Controls.Primitives.Popup { PlacementTarget = anchor, Placement = PlacementMode.BottomEdgeAlignedRight, VerticalOffset = 6, IsLightDismissEnabled = true, Child = box };
+        pop.Closed += (_, _) => { W.RootPanel.Children.Remove(pop); if (volPop == pop) volPop = null; };
+        W.RootPanel.Children.Add(pop); volPop = pop; pop.IsOpen = true;
+        Anim.In(box, -4, 1, 120);
+    }
 
     public static Control Render() {
         away = false;
@@ -44,7 +87,7 @@ public static class Instances {
         Border BarBtn(string t, string tip, Action a, bool on = false) { var b = U.Btn(t, a, height: 30, tip: tip); if (on) b.Edge("Acc"); return b; }
         Border? keep = null;
         // stays highlighted while it's on
-        void KeepLook() { bool on = KeepDocked; keep!.Edge(on ? "Acc" : "Out"); if (on) keep.Bg("AccSoft"); else keep.Bg("Main"); if (keep.Child is TextBlock kt) kt.Fg(on ? "Acc" : "Font"); }
+        void KeepLook() { bool on = KeepDocked; keep!.Edge(on ? "Acc" : "Out"); if (on) keep!.Bg("AccSoft"); else keep!.Bg("Main"); if (keep!.Child is TextBlock kt) kt.Fg(on ? "Acc" : "Font"); }
         keep = BarBtn("Keep Docked", "Leave them in the app (out of sight) when you go to another tab, instead of back to the desktop", () => {
             var on = !KeepDocked; Prefs.Set("keepDocked", on); KeepLook();
             W.Toast(on ? "They stay in the app when you switch tabs" : "They go back to the desktop when you switch tabs");
@@ -64,7 +107,14 @@ public static class Instances {
             GridLook(); Draw(); return null;
         }), height: 30, icon: "layout-grid", tip: "Layout: how many to a row, or all fitted on the page");
         GridLook();
-        bar = U.Row(10, U.T("Instances", 16, bold: true), count, new Panel().Star(), gridBtn, keep, reset, all);
+        // linked (Shift+click): what you do in one goes to all of them
+        linkText = U.T("", 12, fg: "Acc");
+        unlink = U.Btn("Unlink", () => { InputLink.Clear(); Draw(); }, height: 30, icon: "unlink", tip: "Stop sending input to all of them");
+        void LinkLook() { int n = InputLink.Count; linkText!.Text = n >= 2 ? $"{n} linked · input goes to all" : n == 1 ? "Shift+click another to link" : ""; unlink!.IsVisible = n > 0; }
+        InputLink.Changed -= linkChanged; linkChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { LinkLook(); Draw(); }); InputLink.Changed += linkChanged;
+        LinkLook();
+        bar = U.Row(10, U.T("Instances", 16, bold: true), count, linkText, new Panel().Star(), unlink, gridBtn, keep, reset, all);
+        if (InputLink.Supported) ToolTip.SetTip(count, "Click a tile's name to play it · Shift+click names to control several at once");
         bar.IsVisible = !full;
         grid = new WrapPanel();
         scroll = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
@@ -97,7 +147,8 @@ public static class Instances {
 
     static void Refresh() {
         Launched.Bg(Manager.List, list => {
-            list = list.Where(p => p.HasWindow || p.Headless).ToList(); // not ones left in the tray with no window
+            list = Ordered(list.Where(p => p.HasWindow || p.Headless)); // not ones left in the tray with no window
+            InputLink.Keep(list.Select(p => p.Pid));
             string Sig(List<Proc> l) => string.Join(",", l.Select(p => $"{p.Pid}:{(p.Headless ? 1 : 0)}:{p.UserId}"));
             outside.RemoveWhere(pid => !list.Any(p => p.Pid == pid));
             if (focus != 0 && !list.Any(p => p.Pid == focus)) { focus = 0; if (full) { full = false; W.FullContent(false); if (bar != null) bar.IsVisible = true; } }
@@ -129,7 +180,7 @@ public static class Instances {
         // tiles that didn't change are kept as they are (no rebuilding, no fetching the picture again)
         var want = new List<Control>();
         foreach (var p in list) {
-            var sig = $"{p.Headless}|{p.UserId}|{outside.Contains(p.Pid)}|{focus}|{full}|{procs.Count > 1}";
+            var sig = $"{p.Headless}|{p.UserId}|{outside.Contains(p.Pid)}|{focus}|{full}|{procs.Count > 1}|{InputLink.IsLinked(p.Pid)}";
             if (tiles.TryGetValue(p.Pid, out var t) && tileSig.GetValueOrDefault(p.Pid) == sig) { t.update(p); want.Add(t.tile); continue; }
             want.Add(Tile(p)); tileSig[p.Pid] = sig;
         }
@@ -158,7 +209,8 @@ public static class Instances {
             Border? mb = null;
             void Look() { bool m = Mute.IsMuted(pid); mb!.Child = Icons.Make(m ? "volume-x" : "volume-2", 15, m ? "Risky" : "Font"); mb.Child.HorizontalAlignment = HorizontalAlignment.Center; ToolTip.SetTip(mb, m ? "Unmute" : "Mute"); }
             if (!muteHooked) { muteHooked = true; Mute.Problem += t => Avalonia.Threading.Dispatcher.UIThread.Post(() => W.Toast(t)); }
-            mb = IconBtn("volume-2", "Mute", () => { Mute.Toggle(pid, procs.FirstOrDefault(q => q.Pid == pid)?.UserId is long u and not 0 ? u : uid); Look(); });
+            // the speaker: a pop-up with this Roblox's volume and mute
+            mb = IconBtn("volume-2", "Volume", () => OpenVolume(mb!, pid, uid, Look));
             mb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(mb, head.ColumnDefinitions.Count - 1); head.Children.Add(mb);
             Look();
         }
@@ -170,6 +222,21 @@ public static class Instances {
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(afk, head.ColumnDefinitions.Count - 1); head.Children.Add(afk);
         if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
         Btn("external-link", "Back to the desktop", () => { outside.Add(p.Pid); Draw(); W.Toast("Moved back to your desktop"); });
+        { var pid1 = p.Pid; var name1 = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
+          var off = IconBtn("power", "Close this Roblox", () => Launched.Bg(() => { Manager.Kill(pid1); return 0; }, _ => { W.Toast("Closed " + name1); Refresh(); }));
+          off.Margin = new Thickness(4, 0, 0, 0); off.Child = Icons.Make("power", 15, "Risky"); off.Child.HorizontalAlignment = HorizontalAlignment.Center;
+          head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(off, head.ColumnDefinitions.Count - 1); head.Children.Add(off); }
+        // the name: click to play it (it's focused straight away), Shift+click to link it with others
+        { var pid2 = p.Pid;
+          info.Background = Brushes.Transparent; info.Cursor = new Cursor(StandardCursorType.Hand);
+          info.PointerReleased += (_, e) => {
+              if (e.InitialPressMouseButton != MouseButton.Left) return;
+              e.Handled = true;
+              if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && InputLink.Supported) { InputLink.Toggle(pid2); W.Toast(InputLink.IsLinked(pid2) ? (InputLink.Count >= 2 ? "Linked: what you do in one goes to all of them" : "Shift+click another one to link them") : "Unlinked"); }
+              else Docking.Focus(pid2);
+          };
+          ToolTip.SetTip(info, InputLink.Supported ? "Click to play this one · Shift+click to control it together with others" : "Click to play this one"); }
+        bool isLinked = InputLink.IsLinked(p.Pid);
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");
         var inside = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         if (outside.Contains(p.Pid)) inside.Children.Add(U.V(8, U.T("On your desktop", 13, .6), U.Btn("Bring it back", () => { outside.Remove(p.Pid); Draw(); })));
@@ -182,10 +249,11 @@ public static class Instances {
         void Update(Proc q) {
             nm.Text = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Finding account…");
             sub.Text = string.Join(" · ", new[] { q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
-            st.Text = q.Headless ? "Headless" : q.Focused ? "Active" : "Idle"; st.Fg(q.Focused ? "Acc" : "Font"); stBox.Edge(q.Focused ? "Acc" : "Out");
+            st.Text = q.Headless ? "Headless" : isLinked ? "Linked" : q.Focused ? "Active" : "Idle"; st.Fg(q.Focused || isLinked ? "Acc" : "Font"); stBox.Edge(q.Focused || isLinked ? "Acc" : "Out");
             l1.Text = string.Join(" · ", new[] { q.Fps > 0 ? q.Fps + " FPS" : "", $"{q.Cpu:0.0}% CPU", OperatingSystem.IsWindows() ? Launched.FmtGpu(q.Gpu) + " GPU" : "" }.Where(x => x != ""));
             l2.Text = Launched.FmtRam(q.Ram) + " · up " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - q.Started);
-            tile.Edge(q.Focused ? "Acc" : "Out");
+            tile.Edge(q.Focused || isLinked ? "Acc" : "Out");
+            tile.BorderThickness = new Thickness(isLinked && !full ? 2 : full ? 0 : 1);
             var next = q.Headless ? null : AntiAfk.Next(q.Pid);
             afk.IsVisible = next != null;
             if (next is { } n) { afkText.Text = n.TotalSeconds < 1 ? "now" : $"{(int)n.TotalMinutes}:{n.Seconds:00}"; ToolTip.SetTip(afk, "Anti-AFK: next one in " + afkText.Text + ". Last: " + AntiAfk.LastFor(q.Pid) + ". Click to do it now"); }
@@ -274,14 +342,19 @@ public static class Instances {
             var r = new Rect(at, t.slot.Bounds.Size);
             var vis = r.Intersect(view);
             if (vis.Width < 4 || vis.Height < 4) { slots.Add(new Docking.Slot(pid, 0, 0, 0, 0, Hide: true)); continue; }
-            (int, int, int, int)? clip = vis == r ? null : ((int)Math.Round((vis.X - r.X) * k), (int)Math.Round((vis.Y - r.Y) * k), (int)Math.Round(vis.Width * k), (int)Math.Round(vis.Height * k));
-            slots.Add(new Docking.Slot(pid, (int)Math.Round(r.X * k), (int)Math.Round(r.Y * k), (int)Math.Round(r.Width * k), (int)Math.Round(r.Height * k), false, clip));
+            // in whole pixels; a part cut off by less than 2 pixels (rounding, mostly maximised) counts as not cut off,
+            // so the window's visible area doesn't keep switching (each switch flashed the Roblox black)
+            int rx = (int)Math.Round(r.X * k), ry = (int)Math.Round(r.Y * k), rw = (int)Math.Round(r.Width * k), rh = (int)Math.Round(r.Height * k);
+            int cx = (int)Math.Round((vis.X - r.X) * k), cy = (int)Math.Round((vis.Y - r.Y) * k), cw = (int)Math.Round(vis.Width * k), ch = (int)Math.Round(vis.Height * k);
+            bool whole = cx <= 2 && cy <= 2 && cx + cw >= rw - 2 && cy + ch >= rh - 2;
+            (int, int, int, int)? clip = whole ? null : (cx, cy, cw, ch);
+            slots.Add(new Docking.Slot(pid, rx, ry, rw, rh, false, clip));
         }
         // ones not shown right now (another one is big) stay in the app, out of sight
         if (focus != 0) foreach (var p in procs) if (p.Pid != focus && !outside.Contains(p.Pid) && !p.Headless) slots.Add(new Docking.Slot(p.Pid, 0, 0, 0, 0, Hide: true));
         // the app's pop-ups over the tiles: the Roblox windows get a hole there
         var holes = new List<(int, int, int, int)>();
-        foreach (var c in new Control?[] { popup?.Child, Notifications.PanelIfOpen, Menu.OpenChild }) {
+        foreach (var c in new Control?[] { popup?.Child, Notifications.PanelIfOpen, Menu.OpenChild, volPop?.IsOpen == true ? volPop.Child : null }) {
             if (c == null || !c.IsVisible) continue;
             var p0 = c.TranslatePoint(new Point(0, 0), W) ?? (TopLevel.GetTopLevel(c) != null ? W.PointToClient(c.PointToScreen(new Point(0, 0))) : (Point?)null);
             if (p0 == null) continue;

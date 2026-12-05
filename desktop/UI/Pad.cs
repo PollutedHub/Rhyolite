@@ -142,7 +142,8 @@ public static class Pad {
     static void Place() { Canvas.SetLeft(cursorDot, pos.X - 9); Canvas.SetTop(cursorDot, pos.Y - 9); }
     static void Back() {
         if (Menu.OpenChild != null) { Menu.Close(); return; }
-        if (Settings.IsOpen) { if (!Games.Back()) Settings.Close(); sel = null; ShowHL(); return; }
+        if (Settings.IsOpen) { Settings.Close(); sel = null; ShowHL(); return; }
+        if (Games.Back() || ScriptHub.Back()) { sel = null; ShowHL(); return; }
         var top = NavRoot();
         if (top != W.AppGrid) { top.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = top }); return; }
         W.FocusManager?.ClearFocus();

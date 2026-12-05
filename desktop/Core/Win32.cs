@@ -4,6 +4,9 @@ namespace Rhyolite.Core;
 
 /// Windows' windows: finding Roblox's game window, hiding / showing it, which one is in front.
 public static class Win32 {
+    [System.Runtime.InteropServices.DllImport("user32")] static extern short GetAsyncKeyState(int vk);
+    /// a Shift key is held right now (Windows; for clicks where the app didn't see the key go down)
+    public static bool ShiftDown() { if (!OperatingSystem.IsWindows()) return false; try { return (GetAsyncKeyState(0x10) & 0x8000) != 0; } catch { return false; } }
     public delegate bool EnumProc(IntPtr h, IntPtr p);
     [DllImport("user32")] public static extern bool EnumWindows(EnumProc fn, IntPtr p);
     [DllImport("user32")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);

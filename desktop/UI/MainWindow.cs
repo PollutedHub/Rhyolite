@@ -355,11 +355,17 @@ public sealed class MainWindow : Window {
                 return;
             }
             if (!click) return;
-            if (mods.HasFlag(KeyModifiers.Shift) && InputLink.Supported) { InputLink.Toggle(pid); RenderSide(); return; }
+            if ((mods.HasFlag(KeyModifiers.Shift) || Win32.ShiftDown()) && InputLink.Supported) { InputLink.Toggle(pid); RenderSide(); Toast(InputLink.IsLinked(pid) ? (InputLink.Count >= 2 ? $"{InputLink.Count} linked" : "Linked. Shift+click another one") : "Unlinked"); return; }
             bool was = S.View == "robloxes"; S.View = "robloxes"; Instances.Show(pid); if (was) RenderSide(); else RenderAll();
             Docking.Focus(pid, 250); // once it's in place: it takes the keyboard and mouse straight away
         }
-        b.PointerReleased += (_, e) => { e.Pointer.Capture(null); End(e.InitialPressMouseButton == MouseButton.Left && b.IsPointerOver, e.KeyModifiers); };
+        // (the click is handled before letting go of the pointer: letting go first counted as "cancelled" and the click did nothing)
+        b.PointerReleased += (_, e) => {
+            var pt = e.GetPosition(b);
+            bool inside = pt.X >= 0 && pt.Y >= 0 && pt.X <= b.Bounds.Width && pt.Y <= b.Bounds.Height;
+            End(e.InitialPressMouseButton == MouseButton.Left && inside, e.KeyModifiers);
+            e.Pointer.Capture(null);
+        };
         b.PointerCaptureLost += (_, _) => End(false, KeyModifiers.None);
         return b.Tip("Open " + name + " over the whole page · drag to move it · Shift+click to control several at once");
     }

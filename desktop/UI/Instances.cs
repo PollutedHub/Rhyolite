@@ -110,7 +110,7 @@ public static class Instances {
         // linked (Shift+click): what you do in one goes to all of them
         linkText = U.T("", 12, fg: "Acc");
         unlink = U.Btn("Unlink", () => { InputLink.Clear(); Draw(); }, height: 30, icon: "unlink", tip: "Stop sending input to all of them");
-        void LinkLook() { int n = InputLink.Count; linkText!.Text = n >= 2 ? $"{n} linked · input goes to all" : n == 1 ? "Shift+click another to link" : ""; unlink!.IsVisible = n > 0; }
+        void LinkLook() { int n = InputLink.Count; linkText!.Text = n >= 2 ? $"{n} linked · input goes to all" : n == 1 ? "Press Link on another one" : ""; unlink!.IsVisible = n > 0; }
         InputLink.Changed -= linkChanged; linkChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { LinkLook(); Draw(); }); InputLink.Changed += linkChanged;
         LinkLook();
         bar = U.Row(10, U.T("Instances", 16, bold: true), count, linkText, new Panel().Star(), unlink, gridBtn, keep, reset, all);
@@ -222,6 +222,17 @@ public static class Instances {
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(afk, head.ColumnDefinitions.Count - 1); head.Children.Add(afk);
         if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
         Btn("external-link", "Back to the desktop", () => { outside.Add(p.Pid); Draw(); W.Toast("Moved back to your desktop"); });
+        if (InputLink.Supported && !p.Headless) {
+            // link: what you do in one linked Roblox goes to all of them (same as Shift+clicking the name)
+            var pidL = p.Pid; bool on = InputLink.IsLinked(pidL);
+            var lb = IconBtn(on ? "link" : "link-2", on ? "Linked: click to unlink" : "Link: control this one together with other linked ones", () => {
+                InputLink.Toggle(pidL);
+                W.Toast(InputLink.IsLinked(pidL) ? (InputLink.Count >= 2 ? $"{InputLink.Count} linked: what you do in one goes to all of them" : "Linked. Now press Link on another one") : "Unlinked");
+            });
+            lb.Margin = new Thickness(4, 0, 0, 0);
+            if (on) { lb.Child = Icons.Make("link", 15, "Acc"); lb.Child.HorizontalAlignment = HorizontalAlignment.Center; lb.Opacity = 1; lb.Bg("AccSoft"); }
+            head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(lb, head.ColumnDefinitions.Count - 1); head.Children.Add(lb);
+        }
         { var pid1 = p.Pid; var name1 = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
           var off = IconBtn("power", "Close this Roblox", () => Launched.Bg(() => { Manager.Kill(pid1); return 0; }, _ => { W.Toast("Closed " + name1); Refresh(); }));
           off.Margin = new Thickness(4, 0, 0, 0); off.Child = Icons.Make("power", 15, "Risky"); off.Child.HorizontalAlignment = HorizontalAlignment.Center;
@@ -232,7 +243,7 @@ public static class Instances {
           info.PointerReleased += (_, e) => {
               if (e.InitialPressMouseButton != MouseButton.Left) return;
               e.Handled = true;
-              if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && InputLink.Supported) { InputLink.Toggle(pid2); W.Toast(InputLink.IsLinked(pid2) ? (InputLink.Count >= 2 ? "Linked: what you do in one goes to all of them" : "Shift+click another one to link them") : "Unlinked"); }
+              if ((e.KeyModifiers.HasFlag(KeyModifiers.Shift) || Win32.ShiftDown()) && InputLink.Supported) { InputLink.Toggle(pid2); W.Toast(InputLink.IsLinked(pid2) ? (InputLink.Count >= 2 ? "Linked: what you do in one goes to all of them" : "Shift+click another one to link them") : "Unlinked"); }
               else Docking.Focus(pid2);
           };
           ToolTip.SetTip(info, InputLink.Supported ? "Click to play this one · Shift+click to control it together with others" : "Click to play this one"); }

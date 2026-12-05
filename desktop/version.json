@@ -1,10 +1,10 @@
 {
-  "version": "2.0.78",
-  "notes": "Rhyolite Decomp, Explorer, Remote Spy, Script Hub and Guide tabs. Games tab with sort and genre filter, a game per account group, Auto Limit and best settings for your PC, Spotify lyrics, New Year 2027 theme, per-Roblox volume, control several Robloxes at once, and fixes for freezing, black flicker, RAM use and LAN linking",
+  "version": "2.0.79",
+  "notes": "Instances: clicking a shortcut under Instances works again, and each tile has a Link button to control several Robloxes at once (Shift+click still works)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a8a3a0ba699695dd1a15d6e760b2578e181af306/desktop/dist/u-53d6cec7bd8e-RhyoliteLoader.exe", "sha256": "53d6cec7bd8e8db5b633a5f5b723c62aa8730de91974a8d4ad63af95bbfa69bb", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a8a3a0ba699695dd1a15d6e760b2578e181af306/desktop/dist/u-acf837212021-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "acf8372120216835a7c44ab2c9e98c2c182a16aad5dd5de35758358017456a32", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a8a3a0ba699695dd1a15d6e760b2578e181af306/desktop/dist/u-631615f2acf6-RhyoliteLoader-macOS-Intel.zip", "sha256": "631615f2acf615df61e80b5c6870f73d6125c2bec46688038ee716cab1d5375c", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-971a241258aa-RhyoliteLoader.exe", "sha256": "971a241258aad8ae0ddb1a5e2c3a1f1a0d5a0c3247fb5352992de0180f41b81e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bbe0ca98ef7b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bbe0ca98ef7b51f0e34bc76e55935883d1aabcd8c207184b547718ab798e8205", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-43fbacc4c55a-RhyoliteLoader-macOS-Intel.zip", "sha256": "43fbacc4c55a5344e2b3302a826a7015bee31b601d72f0100cf2937b3c3d5408", "kind": "zip" }
   }
 }

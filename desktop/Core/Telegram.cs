@@ -202,7 +202,8 @@ public static class Telegram {
         await Ask(chat, "Who should I start? (🟢 already running)", rows, ct, edit);
     }
     static async Task PickGame(long chat, long edit, string who, string label, CancellationToken ct) {
-        var games = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => Rhyolite.UI.AccountsPage.Games().Select(g => (g.place, g.name)).Distinct().Take(8).ToList());
+        var gt = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => Rhyolite.UI.AccountsPage.Games().Select(g => (g.place, g.name)).Distinct().Take(8).ToList()).GetTask();
+        var games = await Task.WhenAny(gt, Task.Delay(4000, ct)) == gt ? await gt : new();
         var buttons = new List<JsonObject> { Btn("🎮 Usual game", "G|" + who + "|0") };
         buttons.AddRange(games.Select(g => Btn(g.name.Length > 28 ? g.name[..28] + "…" : g.name, "G|" + who + "|" + g.place)));
         await Ask(chat, "Start " + label + " in which game? (send /launch " + (who == "all" ? "all" : label) + " <place ID or link> for another)", Rows(buttons, 1), ct, edit);

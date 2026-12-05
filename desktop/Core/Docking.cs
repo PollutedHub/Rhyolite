@@ -67,6 +67,8 @@ public static class Docking {
     [DllImport("gdi32")] static extern int CombineRgn(IntPtr dst, IntPtr a, IntPtr b, int mode);
     [DllImport("gdi32")] static extern bool DeleteObject(IntPtr o);
     [DllImport("user32")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint crKey, byte alpha, uint flags);
+    const uint LwaAlpha = 0x2;
     [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
     /// a Roblox that's still loading can stop answering for a while; taking it then would freeze whoever waits on it
     static bool Answers(IntPtr h) => SendMessageTimeoutW(h, 0, IntPtr.Zero, IntPtr.Zero, 0x2 /* abort if hung */, 250, out _) != IntPtr.Zero;
@@ -74,7 +76,7 @@ public static class Docking {
     static readonly HashSet<uint> taking = new();
 
     const long WsCaption = 0x00C00000, WsThickFrame = 0x00040000, WsMaximize = 0x01000000, WsPopup = 0x80000000;
-    const long WsExToolWindow = 0x80, WsExAppWindow = 0x40000;
+    const long WsExToolWindow = 0x80, WsExAppWindow = 0x40000, WsExLayered = 0x80000;
     const int GwlStyle = -16, GwlExStyle = -20;
     const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, FrameChanged = 0x20, NoOwnerZ = 0x200, Async = 0x4000;
     const int GwlpOwner = -8;
@@ -94,6 +96,7 @@ public static class Docking {
         [JsonIgnore] public DateTime Unjoined;        // when its input queue was last un-joined from the app's
         [JsonIgnore] public int Tries;                // times it's been placed again for the same spot (a Roblox at its minimum size never fits: stop then)
         [JsonIgnore] public DateTime ZChecked;        // when it was last checked to be above the app
+        [JsonIgnore] public bool Hidden;              // faded out (see Tick): so it isn't set again every round
     }
 
     /// what the Instances page wants: each tile in the app window's client pixels
@@ -174,7 +177,11 @@ public static class Docking {
         GetWindowRect(h, out var r); d.Rect = new R { L = r.L, T = r.T, Rt = r.R, B = r.B };
         ShowWindow(h, 0);
         SetWindowLongPtrW(h, GwlStyle, (IntPtr)((style & ~(WsCaption | WsThickFrame | WsMaximize)) | WsPopup));
-        SetWindowLongPtrW(h, GwlExStyle, (IntPtr)((ex | WsExToolWindow) & ~WsExAppWindow));
+        // layered (just for its opacity): a Roblox stuttering under a low CPU limit could take seconds to act on
+        // being moved off-screen or clipped away when a different tab is opened, showing through on top of it in
+        // the meantime; fading it out this way is handled by the system compositor, so it's instant regardless
+        SetWindowLongPtrW(h, GwlExStyle, (IntPtr)((ex | WsExToolWindow | WsExLayered) & ~WsExAppWindow));
+        SetLayeredWindowAttributes(h, 0, 255, LwaAlpha);
         // owned by the app's window: always just above it, and under any other app's window that's in front of it
         // not owned by the app's window any more: an owner waits for every window it owns when it's clicked, moved
         // or brought forward, so laggy Robloxes made the app slow to react. They're kept above it with calls that
@@ -212,6 +219,7 @@ public static class Docking {
         // a Roblox that isn't answering would hold up whoever puts it back: it's let go of the app's window now
         // (so it doesn't close with it) and its frame / size go back once it answers again
         if (Busy(h)) { SetWindowLongPtrW(h, GwlpOwner, IntPtr.Zero); PutBackLater(d); return; }
+        SetLayeredWindowAttributes(h, 0, 255, LwaAlpha); // visible straight away, whatever happens to removing WS_EX_LAYERED below
         SetWindowRgn(h, IntPtr.Zero, true);
         SetWindowLongPtrW(h, GwlpOwner, IntPtr.Zero);
         SetWindowPos(h, NotTopmost, 0, 0, 0, 0, NoMove | NoSize | NoActivate | Async);
@@ -320,6 +328,9 @@ public static class Docking {
                 continue;
             }
             var hw = (IntPtr)d.Hwnd; hwnds.Add(hw);
+            // faded out/in the instant it's meant to be hidden/shown (not waited on: see the note in Take above)
+            bool hide = parked || s.Hide;
+            if (hide != d.Hidden) { d.Hidden = hide; SetLayeredWindowAttributes(hw, 0, (byte)(hide ? 0 : 255), LwaAlpha); }
             // a docked Roblox that got minimised (Win+D, minimise all, its own button) can't be placed: back up, without focus
             // (asynchronous: the app's dock never waits on a busy Roblox)
             if (!parked && !s.Hide && IsIconic(hw)) { ShowWindowAsync(hw, 4); lock (mu) d.Last = (int.MinValue, 0, 0, 0); }

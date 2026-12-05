@@ -50,8 +50,8 @@ public static class AccountsSettings {
         // rejoining after a disconnect / kick reads Roblox's own log (Windows and Mac); spotting a frozen Roblox
         // reads the window's state, which only Windows gives: that part (and its timer) is Windows only
         rows.Add(Switch("Recover Roblox", OperatingSystem.IsWindows()
-            ? "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...), crashes, or stops responding for a long time: close it and start that account again in the game it was in. No bridge needed"
-            : "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...): close it and start that account again in the game it was in. No bridge needed",
+            ? "If Roblox is disconnected or kicked (lost connection, Error Code 277, 264, 273...), crashes, or stops responding for a long time: gets it back into the same game — through the bridge in that Roblox if it's still there, closing and starting it again otherwise. On by default"
+            : "If Roblox is disconnected or kicked (lost connection, Error Code 277, 264, 273...): gets it back into the same game — through the bridge in that Roblox if it's still there, closing and starting it again otherwise. On by default",
             s.Recover, on => { s.Recover = on; Save(); redraw(); }));
         if (s.Recover && OperatingSystem.IsWindows()) rows.Add(Row("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", Num(s.RecoverAfter, 10, 600, v => { s.RecoverAfter = (int)v; Save(); })));
         if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())

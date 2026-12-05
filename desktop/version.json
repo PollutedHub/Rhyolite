@@ -1,10 +1,10 @@
 {
-  "version": "2.0.89",
-  "notes": "Discord shows how many Robloxes are running, and shows your game again after reconnecting",
+  "version": "2.0.90",
+  "notes": "Fixed stuttering instances showing through other tabs; auto-recovers kicked accounts (all kinds) with bridge rejoin when possible, notifies in-app and Telegram; faster, more reliable Telegram bot",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3be384592d51553d48149903f1440f57836cc5f/desktop/dist/u-0fa7f18f6a8b-RhyoliteLoader.exe", "sha256": "0fa7f18f6a8b850b7841cc50daba9e13a3e48f279ef9252c721bd5dfd8481de7", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3be384592d51553d48149903f1440f57836cc5f/desktop/dist/u-856a1af10050-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "856a1af100503f91fb55f1d1ee05896c5bfa8acf720cd6a6a80f01b5c8ee7df3", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f3be384592d51553d48149903f1440f57836cc5f/desktop/dist/u-e2833e08c2e6-RhyoliteLoader-macOS-Intel.zip", "sha256": "e2833e08c2e66296e97a2925818a74ee938cb4b9081e73366b547128a470250a", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d7b463da293f-RhyoliteLoader.exe", "sha256": "d7b463da293ff9aad2166b7045c445556d7281795b5f63d3cd0160a3b9c73803", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e0550dd4c86a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e0550dd4c86ad9bf5acf332c23eb7941703c600e52680a9fe714f51b3e88ada6", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-46cf848e7cec-RhyoliteLoader-macOS-Intel.zip", "sha256": "46cf848e7cece07f49edb6b897b6f1ee2129dbb354924d52eda4c81878880431", "kind": "zip" }
   }
 }

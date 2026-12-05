@@ -360,8 +360,8 @@ public static class RemotePages {
             N.Sw("Multi Roblox", "Lets Roblox open more than once, so accounts can run at the same time (also with Roblox already open).", s.Multi, c.A("multi", () => { s.Multi = !s.Multi; Save(); Task.Run(AccountLauncher.AllowMultiple); })),
         };
         rows.Add(N.Sw("Recover Roblox", OperatingSystem.IsWindows()
-            ? "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...), crashes, or stops responding: close it and start that account again in the game it was in. No bridge needed"
-            : "If Roblox is disconnected or kicked (lost connection, Error Code 277, 256...): close it and start that account again in the game it was in. No bridge needed",
+            ? "If Roblox is disconnected or kicked (lost connection, Error Code 277, 264, 273...), crashes, or stops responding: gets it back into the same game — through the bridge in that Roblox if it's still there, closing and starting it again otherwise. On by default"
+            : "If Roblox is disconnected or kicked (lost connection, Error Code 277, 264, 273...): gets it back into the same game — through the bridge in that Roblox if it's still there, closing and starting it again otherwise. On by default",
             s.Recover, c.A("recover", () => { s.Recover = !s.Recover; Save(); })));
         if (s.Recover && OperatingSystem.IsWindows()) rows.Add(SetRow("Not responding for (seconds)", "How long before a frozen Roblox is closed and relaunched", N.Num(s.RecoverAfter, 10, 600, c.A("recoverAfter", v => { s.RecoverAfter = (int)v.Num(); Save(); }))));
         if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())

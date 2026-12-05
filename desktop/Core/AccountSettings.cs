@@ -6,7 +6,7 @@ namespace Rhyolite.Core;
 public sealed class AccountSettings {
     public double LaunchDelay { get; set; } = 3.5;     // seconds between accounts when starting several
     public bool Multi { get; set; } = true;            // let Roblox open more than once
-    public bool Recover { get; set; }                  // relaunch a Roblox that crashed or stopped responding
+    public bool Recover { get; set; } = true;           // relaunch a Roblox that crashed, was kicked, or stopped responding
     public int RecoverAfter { get; set; } = 60;        // seconds not responding before it is closed and relaunched
     public bool UnlockSize { get; set; }               // set launched Roblox windows to any size
     public bool AntiAfk { get; set; }                  // a moment of input to each Roblox every few minutes (no AFK kick)
@@ -23,12 +23,17 @@ public sealed class AccountSettings {
     public bool LockOn { get; set; }
     public string PinSalt { get; set; } = "";
     public string PinHash { get; set; } = "";
+    public bool RecoverDefaulted { get; set; }          // Recover used to default off; turned on once for installs from before it did, so an explicit "off" after that sticks
 
     static readonly object mu = new();
     static AccountSettings? cur;
     static string FilePath => Paths.File("launcher_settings.json");
     public static AccountSettings Get() { lock (mu) return cur ??= Read(); }
-    static AccountSettings Read() { try { return JsonSerializer.Deserialize<AccountSettings>(File.ReadAllText(FilePath)) ?? new(); } catch { return new(); } }
+    static AccountSettings Read() {
+        AccountSettings s; try { s = JsonSerializer.Deserialize<AccountSettings>(File.ReadAllText(FilePath)) ?? new(); } catch { return new(); }
+        if (!s.RecoverDefaulted) { s.Recover = true; s.RecoverDefaulted = true; }
+        return s;
+    }
     public static void Save() { lock (mu) { try { File.WriteAllText(FilePath, JsonSerializer.Serialize(Get(), new JsonSerializerOptions { WriteIndented = true })); } catch { } } }
 
     /// digits only, 4 or more (a 4 digit PIN is the shortest)

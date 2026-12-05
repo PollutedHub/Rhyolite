@@ -30,7 +30,7 @@ public static class Guide {
             new("Limits", "Per Roblox: a RAM limit (memory is trimmed when it goes over), a CPU limit or FPS cap, priority, and which CPU cores it may use. Auto clear trims RAM on a timer."),
         }),
         new("Launched", "monitor-play", "Only shows while accounts are running. A summary of each launched account: its game, how long it's been running, and quick actions.", new Item[] {
-            new("Rejoin and recover", "If an account is kicked (including \"Lost connection due to an unknown network error\"), Rhyolite can close it and start that account again in the same game. Turn on Recover Roblox in the Accounts tab's settings (the cog at the top right)."),
+            new("Rejoin and recover", "On by default: if an account is kicked (same account elsewhere and bans aren't rejoined), stops responding, or crashes, Rhyolite notices from Roblox's own log and gets it going again in the same game — through the bridge in that Roblox if it's still there (instant, nothing closes), or by closing it and starting it again otherwise. You're told either way (in the app, and in Telegram if that's linked). Turn off Recover Roblox in the Accounts tab's settings (the cog at the top right) if you'd rather handle it yourself."),
         }),
         new("Accounts", "users", "Your Roblox accounts, saved once and encrypted on this computer. Start one or many, each signed in separately.", new Item[] {
             new("Adding accounts", "Sign in through Roblox's own page, or paste a .ROBLOSECURITY cookie. Logins are only used to sign in to Roblox."),

@@ -362,8 +362,26 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
         foreach (var p in o.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)) if (p.CanRead && p.GetIndexParameters().Length == 0) r[p.Name] = Val(p.GetValue(o));
         return r;
     }
-    static Task<T> UI<T>(Func<T> f) => Dispatcher.UIThread.InvokeAsync(f).GetTask();
-    static Task UI(Action f) => Dispatcher.UIThread.InvokeAsync(f).GetTask();
+    // bounded: a heavy redraw on the window's own thread (Accounts refreshing, a page rebuilding) could otherwise
+    // hold one of these up indefinitely, which is what made Telegram/AI commands "sometimes take ages" — now they
+    // fail fast instead, after a few seconds, rather than hang with no word back at all
+    static async Task<T> UI<T>(Func<T> f) {
+        var t = Dispatcher.UIThread.InvokeAsync(f).GetTask();
+        if (await Task.WhenAny(t, Task.Delay(4000)) != t) throw new Exception("Rhyolite's window is busy right now, try again in a moment");
+        return await t;
+    }
+    static async Task UI(Action f) {
+        var t = Dispatcher.UIThread.InvokeAsync(f).GetTask();
+        if (await Task.WhenAny(t, Task.Delay(4000)) != t) throw new Exception("Rhyolite's window is busy right now, try again in a moment");
+        await t;
+    }
+    // a screenshot or a click waits on PrintWindow/SendInput actually reaching the Roblox window, which (like
+    // moving or hiding it) needs that window's own thread to pump messages — a stuttering, heavily CPU-limited
+    // one can take a while. Bounded so a single slow instance can't make the command hang indefinitely.
+    static async Task<T> Bounded<T>(Func<Task<T>> f, T onTimeout, int ms = 6000) {
+        var t = f();
+        return await Task.WhenAny(t, Task.Delay(ms)) == t ? await t : onTimeout;
+    }
 
     static string AccName(SavedAccount a) => U.Clean(a.Display != "" ? a.Display : a.Name);
     /// an account by user id, @name or display name (any case)
@@ -649,7 +667,8 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
         }),
         new("screenshot_instance", "A picture of one Roblox's window right now (works while it's behind other windows).", P(("pid", "integer", "pid"), ("account", "string", "or the account's name"), ("max_width", "integer", "Largest width in pixels (default 1024)")), [], async a => {
             var p = FindProc(a);
-            var f = await Task.Run(() => ScreenMirror.Capture(p.Pid, a["max_width"] != null ? Math.Clamp((int)a.Num("max_width"), 160, 1920) : 1024, 80)) ?? throw new Exception("No picture: the window may be minimised");
+            var f = await Bounded(() => Task.Run(() => ScreenMirror.Capture(p.Pid, a["max_width"] != null ? Math.Clamp((int)a.Num("max_width"), 160, 1920) : 1024, 80)), null)
+                ?? throw new Exception("No picture: the window may be minimised, or too busy/stuttering to answer right now");
             return new JsonObject { ["content"] = new JsonArray(
                 new JsonObject { ["type"] = "image", ["data"] = Convert.ToBase64String(f.Jpeg), ["mimeType"] = "image/jpeg" },
                 new JsonObject { ["type"] = "text", ["text"] = $"{f.W}x{f.H}. Positions for instance_input are 0-1 across and down this picture." }) };
@@ -660,7 +679,7 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
               ("amount", "number", "scroll: + up / - down (notches); hold_key: seconds (default 1)")), ["action"], async a => {
             var p = FindProc(a); var act = a.Str("action"); double x = a["x"] != null ? a.Num("x") : .5, y = a["y"] != null ? a.Num("y") : .5; var t = a.Str("text");
             string In(string ev, double dy = 0, string s = "") => ScreenMirror.Input(p.Pid, ev, x, y, dy, s);
-            var why = await Task.Run(async () => {
+            var why = await Bounded(() => Task.Run(async () => {
                 switch (act) {
                     case "click": { var r = In("down"); await Task.Delay(60); return r + In("up"); }
                     case "double_click": { var r = In("down"); await Task.Delay(50); In("up"); await Task.Delay(80); In("down"); await Task.Delay(50); return r + In("up"); }
@@ -674,7 +693,7 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
                     case "hold_key": { var r = In("keydown", 0, t); await Task.Delay((int)(Math.Clamp(a["amount"] != null ? a.Num("amount") : 1, .05, 30) * 1000)); return r + In("keyup", 0, t); }
                     default: return "Unknown action " + act;
                 }
-            });
+            }), "Too busy/stuttering to answer right now");
             return Text(why != "" ? why : "Done: " + act + " on " + p.Pid, why != "");
         }),
     };

@@ -13,7 +13,7 @@ public static class AccountServices {
     [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32")] static extern bool IsZoomed(IntPtr h);
 
-    sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen, Told; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); }
+    sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen, Told; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); public DateTime? SilentSince; }
     static string NameOf(long id) { var a = AccountStore.All().FirstOrDefault(x => x.UserId == id); return a == null ? "Roblox" : a.Display != "" ? a.Display : a.Name; }
     static readonly object mu = new();
     static readonly Dictionary<long, Track> tracked = new();
@@ -72,14 +72,25 @@ public static class AccountServices {
             if (p != null) {
                 t.Seen = true; t.Last = DateTime.UtcNow;
                 if (p.PlaceId != 0) t.Place = p.PlaceId; // the game it is in now (teleports count)
-                // disconnected / kicked / lost connection (Roblox's own log says so; no bridge needed)
+                // asked the bridge still in it to teleport back by itself (no closing it at all): waiting to see
+                // whether that actually landed (its own connection drops at almost the same moment as a kick, so
+                // this often silently can't; falls back to closing and starting it again when it doesn't pan out)
+                if (t.SilentSince is { } since) {
+                    var waited = (DateTime.UtcNow - since).TotalSeconds;
+                    if (waited >= 3 && p.PlaceId != 0) t.SilentSince = null; // back in a game by itself
+                    else if (waited > 12) { t.SilentSince = null; Manager.Kill(p.Pid); await Relaunch(t, "didn't rejoin by itself in time"); }
+                    continue;
+                }
+                // disconnected / kicked / lost connection (Roblox's own log says so; no bridge needed to notice it)
                 var d = Disconnect.Check(p.Pid);
                 if (d is { } dc && t.Place != 0) {
                     var name = NameOf(t.UserId);
                     if (dc.final) {
                         if (!t.Told) { t.Told = true; Notify("Not rejoining", $"{name}: {dc.why}. Rejoin yourself when you want."); }
                     } else {
+                        Notify("Kicked", $"{name} {dc.why} — rejoining now.");
                         Disconnect.Forget(p.Pid);
+                        if (Rejoin.TrySilent(p.Pid, t.Place, t.Job)) { t.SilentSince = DateTime.UtcNow; continue; }
                         Manager.Kill(p.Pid);
                         await Relaunch(t, dc.why);
                         continue;

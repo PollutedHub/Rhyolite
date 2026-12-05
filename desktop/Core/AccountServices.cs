@@ -13,18 +13,33 @@ public static class AccountServices {
     [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32")] static extern bool IsZoomed(IntPtr h);
 
-    sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen, Told; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); public DateTime? SilentSince; }
+    sealed class Track { public long UserId; public long Place; public string Job = ""; public bool Seen, Told; public DateTime? HungSince; public DateTime Last = DateTime.UtcNow; public List<DateTime> Restarts = new(); public DateTime? SilentSince; public uint Pid; }
     static string NameOf(long id) { var a = AccountStore.All().FirstOrDefault(x => x.UserId == id); return a == null ? "Roblox" : a.Display != "" ? a.Display : a.Name; }
     static readonly object mu = new();
     static readonly Dictionary<long, Track> tracked = new();
     static readonly Dictionary<long, DateTime> refreshTried = new();
-    static DateTime crashSeen;
     static bool started;
+    // a handle on each tracked Roblox, held while it runs, so how it ended can be read afterwards (its exit code);
+    // and the ones Rhyolite itself closed (power button, Telegram /close, Recover...)
+    static readonly Dictionary<uint, Process> handles = new();
+    static readonly Dictionary<uint, DateTime> closedByUs = new();
+    /// it really crashed: ended with a Windows error code (0xC0000005 and friends). Closing it, the power button,
+    /// Close all or Task Manager end it with 0 / 1, which isn't a crash (RobloxCrashHandler, which this used to go by,
+    /// runs next to every Roblox all the time, so every close looked like a crash and got relaunched)
+    static bool Crashed(uint pid, out string how) {
+        how = "";
+        bool ours; lock (closedByUs) ours = closedByUs.Remove(pid);
+        if (!handles.Remove(pid, out var pr)) return false;
+        if (ours) { pr.Dispose(); return false; }
+        try { if (!pr.HasExited) return false; var code = unchecked((uint)pr.ExitCode); how = $"crashed (code 0x{code:X8})"; return code >= 0xC0000000; }
+        catch { return false; } finally { pr.Dispose(); }
+    }
 
     public static void Notify(string title, string text) => Dispatcher.UIThread.Post(() => UI.Notifications.Notify(title, text));
 
     public static void Start() {
         if (started) return; started = true;
+        Manager.Killed += pid => { lock (closedByUs) { closedByUs[pid] = DateTime.UtcNow; foreach (var k in closedByUs.Where(kv => (DateTime.UtcNow - kv.Value).TotalMinutes > 5).Select(kv => kv.Key).ToList()) closedByUs.Remove(k); } };
         AccountStore.Saved += () => { if (AccountSettings.Get() is { AutoBackup: true, BackupMode: "change" }) ChangedSoon(); };
         _ = Task.Run(async () => { while (true) { try { await Watch(); } catch { } await Task.Delay(4000); } });
         if (OperatingSystem.IsWindows()) new Thread(ResizeLoop) { IsBackground = true, Name = "RobloxResize" }.Start();
@@ -59,7 +74,6 @@ public static class AccountServices {
     static async Task Watch() {
         var s = AccountSettings.Get();
         if (!s.Recover) return;
-        if (OperatingSystem.IsWindows()) { var ch = Process.GetProcessesByName("RobloxCrashHandler"); if (ch.Length > 0) crashSeen = DateTime.UtcNow; foreach (var p in ch) p.Dispose(); }
         var procs = Manager.List();
         // a saved account's Roblox opened some other way (Roblox's website, its own app) is looked after too
         var saved = AccountStore.All().Select(a => a.UserId).ToHashSet();
@@ -70,7 +84,8 @@ public static class AccountServices {
         foreach (var t in list) {
             var p = procs.FirstOrDefault(x => x.UserId == t.UserId);
             if (p != null) {
-                t.Seen = true; t.Last = DateTime.UtcNow;
+                t.Seen = true; t.Last = DateTime.UtcNow; t.Pid = p.Pid;
+                if (OperatingSystem.IsWindows() && !handles.ContainsKey(p.Pid)) try { var pr = Process.GetProcessById((int)p.Pid); _ = pr.HasExited; handles[p.Pid] = pr; } catch { }
                 if (p.PlaceId != 0) t.Place = p.PlaceId; // the game it is in now (teleports count)
                 // asked the bridge still in it to teleport back by itself (no closing it at all): waiting to see
                 // whether that actually landed (its own connection drops at almost the same moment as a kick, so
@@ -102,7 +117,7 @@ public static class AccountServices {
                     if ((DateTime.UtcNow - t.HungSince.Value).TotalSeconds >= Math.Max(10, s.RecoverAfter)) { Manager.Kill(p.Pid); await Relaunch(t, "stopped responding"); }
                 } else t.HungSince = null;
             } else if (t.Seen) {
-                if ((DateTime.UtcNow - crashSeen).TotalSeconds < 40) await Relaunch(t, "crashed");
+                if (Crashed(t.Pid, out var how)) await Relaunch(t, how);
                 else lock (mu) tracked.Remove(t.UserId); // closed on purpose: not ours to bring back
             } else if ((DateTime.UtcNow - t.Last).TotalMinutes > 3) lock (mu) tracked.Remove(t.UserId); // never showed up
         }

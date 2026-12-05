@@ -1,10 +1,10 @@
 {
   "version": "2.0.91",
-  "notes": "Added Emulator tab — run the EAC/EOS emulator directly from the app with Setup and Play buttons; live server health indicator shows whether EACServer is running",
+  "notes": "Emulator tab; fixes the .NET error after updating (back to the normal self-contained build)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1e1aa8df347711278590778b4789d8bfabc244db/desktop/dist/u-97d084901b53269b-RhyoliteLoader.exe", "sha256": "97d084901b53269b32b0714347fc0b2cbf9d01525e602d0d6a29257306d78fbd", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/87147016aee6b9225cfec673b2b06a508f8a0ccf/desktop/dist/u-e0550dd4c86a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e0550dd4c86ad9bf5acf332c23eb7941703c600e52680a9fe714f51b3e88ada6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/87147016aee6b9225cfec673b2b06a508f8a0ccf/desktop/dist/u-46cf848e7cec-RhyoliteLoader-macOS-Intel.zip", "sha256": "46cf848e7cece07f49edb6b897b6f1ee2129dbb354924d52eda4c81878880431", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-796b997c8d4c-RhyoliteLoader.exe", "sha256": "796b997c8d4cb7189de1deb7183079acde642f99875094cede218e6a29068404", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2e17047db635-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2e17047db635937020d357d24a2a7151bb6e8b062a36fd1c4c774b6c4cb20e98", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c0b30fb88796-RhyoliteLoader-macOS-Intel.zip", "sha256": "c0b30fb887969d43387ffff31655b9b83380b14cf9a204ab2650b3e43cea0647", "kind": "zip" }
   }
 }

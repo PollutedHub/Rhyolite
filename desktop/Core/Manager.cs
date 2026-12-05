@@ -108,6 +108,11 @@ public static class Manager {
         var mine = Hub.Instance.Devices.Where(d => d.UserId == user && !d.Remote).ToList();
         return mine.Count == 0 ? "bridge" : mine.Any(d => d.FpsCap) ? "" : "fpscap";
     }
+    /// the bridge connection in this Roblox (null: none)
+    public static Device? DeviceFor(uint pid) {
+        var u = LeverUser(pid); if (u == 0) return null;
+        return Hub.Instance.Devices.FirstOrDefault(d => d.UserId == u && !d.Remote);
+    }
     /// the bridge version running in this Roblox (null: no bridge)
     public static Version? BridgeVersion(uint pid) {
         var u = LeverUser(pid); if (u == 0) return null;

@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.35" }
+local Bridge = { Running = true, Version = "1.36" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -3523,6 +3523,66 @@ local function SetAntiAfk(On)
     end
 end
 
+-- Linked in RhyoliteLoader (Instances > Link): the Roblox you play sends how its character moves, the others
+-- move the same way (inside the game, so it works with their windows behind); keys and clicks are pressed in each
+local Link = { Role = "off", Dir = Vector3.zero, Jump = false, At = 0 }
+local function LinkHumanoid()
+    local Char = Players.LocalPlayer.Character
+    return Char and Char:FindFirstChildOfClass("Humanoid")
+end
+local function SetLinkRole(Role)
+    if Role == Link.Role then
+        return
+    end
+    Link.Role = Role
+    pcall(function()
+        RunService:UnbindFromRenderStep("RhyoliteLink")
+    end)
+    if Role == "follow" then
+        -- after Roblox's own controls (which would set the movement back to nothing every frame)
+        RunService:BindToRenderStep("RhyoliteLink", Enum.RenderPriority.Input.Value + 2, function()
+            if os.clock() - Link.At > 0.6 then
+                return
+            end
+            local Hum = LinkHumanoid()
+            if Hum then
+                Hum:Move(Link.Dir, false)
+                if Link.Jump then
+                    Hum.Jump = true
+                end
+            end
+        end)
+    elseif Role == "lead" then
+        task.spawn(function()
+            local LastDir, LastJump, LastSent = nil, nil, 0
+            while Bridge.Running and Link.Role == "lead" do
+                local Hum = LinkHumanoid()
+                if Hum and Socket then
+                    local Dir = Hum.MoveDirection
+                    local Jump = Hum.Jump or Hum:GetState() == Enum.HumanoidStateType.Jumping
+                    if Dir ~= LastDir or Jump ~= LastJump or os.clock() - LastSent > 0.3 then
+                        LastDir, LastJump, LastSent = Dir, Jump, os.clock()
+                        Send({ type = "linkmove", x = math.floor(Dir.X * 1000) / 1000, y = 0, z = math.floor(Dir.Z * 1000) / 1000, jump = Jump })
+                    end
+                end
+                task.wait(1 / 30)
+            end
+        end)
+    end
+end
+local function LinkInput(Data)
+    local Vim = cloneref(game:GetService("VirtualInputManager"))
+    if Data.type == "linkkey" then
+        local Key = Enum.KeyCode[tostring(Data.key)]
+        if Key then
+            Vim:SendKeyEvent(Data.down == true, Key, false, game)
+        end
+    elseif Data.type == "linkclick" then
+        local Size = workspace.CurrentCamera.ViewportSize
+        Vim:SendMouseButtonEvent(math.floor((tonumber(Data.x) or 0) * Size.X), math.floor((tonumber(Data.y) or 0) * Size.Y), tonumber(Data.button) or 0, Data.down == true, game, 0)
+    end
+end
+
 local function OnMessage(Raw)
     local Ok, Data = pcall(HttpService.JSONDecode, HttpService, Raw)
     if not Ok or typeof(Data) ~= "table" then
@@ -3608,6 +3668,14 @@ local function OnMessage(Raw)
         DecompWaiting[Data.tag] = tostring(Data.text or "")
     elseif Type == "spy" then
         pcall(SpyCommand, Data)
+    elseif Type == "link" then
+        pcall(SetLinkRole, tostring(Data.role or "off"))
+    elseif Type == "linkmove" then
+        Link.Dir = Vector3.new(tonumber(Data.x) or 0, 0, tonumber(Data.z) or 0)
+        Link.Jump = Data.jump == true
+        Link.At = os.clock()
+    elseif Type == "linkkey" or Type == "linkclick" then
+        pcall(LinkInput, Data)
     elseif Type == "antiafk" then
         pcall(SetAntiAfk, Data.on == true)
     elseif Type == "volume" then
@@ -3810,6 +3878,7 @@ function Bridge.Stop()
     Bridge.Running = false
     pcall(SetSpy, false)
     pcall(SetAntiAfk, false)
+    pcall(SetLinkRole, "off")
     if Env.decompile == AppDecompile then
         Env.decompile = Bridge.OldDecompile
     end

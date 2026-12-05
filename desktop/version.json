@@ -1,10 +1,10 @@
 {
-  "version": "2.0.79",
-  "notes": "Instances: clicking a shortcut under Instances works again, and each tile has a Link button to control several Robloxes at once (Shift+click still works)",
+  "version": "2.0.80",
+  "notes": "Linked Robloxes now move together: with the bridge running in each, the others move, jump and press keys like the one you play",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4ac1407c50fddb537bbcf2644ba2e0f04bd81606/desktop/dist/u-971a241258aa-RhyoliteLoader.exe", "sha256": "971a241258aad8ae0ddb1a5e2c3a1f1a0d5a0c3247fb5352992de0180f41b81e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4ac1407c50fddb537bbcf2644ba2e0f04bd81606/desktop/dist/u-bbe0ca98ef7b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bbe0ca98ef7b51f0e34bc76e55935883d1aabcd8c207184b547718ab798e8205", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4ac1407c50fddb537bbcf2644ba2e0f04bd81606/desktop/dist/u-43fbacc4c55a-RhyoliteLoader-macOS-Intel.zip", "sha256": "43fbacc4c55a5344e2b3302a826a7015bee31b601d72f0100cf2937b3c3d5408", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ff50073e7453-RhyoliteLoader.exe", "sha256": "ff50073e745368d68b675c8ca79b43b510d0a545df342d068cfcd479df59eb7b", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-83d3349455fd-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "83d3349455fd6529514a44b5b4dce0eec7b43347d6d9abb3e999f221e5a0d96a", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-583d67c80240-RhyoliteLoader-macOS-Intel.zip", "sha256": "583d67c80240a8ff47b732112546fc25748d96710939f0217783d1dea3fe1a6c", "kind": "zip" }
   }
 }

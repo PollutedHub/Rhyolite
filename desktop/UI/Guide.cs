@@ -24,7 +24,7 @@ public static class Guide {
             new("Tiles", "Each tile shows the account, the game, FPS, CPU, GPU and RAM. Click a tile to bring that Roblox up. The power button closes that Roblox straight away."),
             new("Volume", "The speaker button opens a slider for that Roblox's own volume, with a mute switch. On Windows it changes only that Roblox's sound; elsewhere it uses the bridge."),
             new("Shortcuts under Instances", "Each running Roblox gets a shortcut under the Instances tab. One click brings that Roblox to the front. Drag a shortcut up or down to change the order (the tiles follow)."),
-            new("Control several at once", "Shift+click instance shortcuts (or a tile's name) to link them. While two or more are linked, the keys you press and the mouse in the one you're using go to all of them. Unlink them all with the button at the top of Instances."),
+            new("Control several at once", "Press Link (the chain button) on two or more tiles, or Shift+click their names. Then play in any one of them: with the bridge (1.36 or newer) running in each, the others move and jump the same way, and your other keys and clicks are pressed in them too. Roblox ignores keys sent to a window that isn't in front, so without the bridge only some input gets through. Unlink them with the button at the top of Instances."),
             new("Docked grid", "Docked Robloxes sit inside the app and move with it. If one stops responding, the app carries on and lets go of it when it can."),
             new("Limits", "Per Roblox: a RAM limit (memory is trimmed when it goes over), a CPU limit or FPS cap, priority, and which CPU cores it may use. Auto clear trims RAM on a timer."),
         }),

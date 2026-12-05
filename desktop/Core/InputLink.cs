@@ -51,8 +51,80 @@ public static class InputLink {
     static readonly BlockingCollection<(int kind, uint a, uint b, uint flags, int x, int y)> events = new(new ConcurrentQueue<(int, uint, uint, uint, int, int)>(), 4096);
     static Thread? worker;
 
+    /* ---------- through the bridge (1.36+): Roblox ignores keys sent to a window that isn't in front, so the one
+       you play reports how its character moves and the others move the same way; other keys and clicks are
+       pressed inside each game ---------- */
+    static readonly Version LinkBridge = new(1, 36);
+    static readonly object rmu = new();
+    static readonly Dictionary<int, string> roles = new(); // device id -> lead / follow
+    static readonly Dictionary<uint, int> bridged = new();  // linked pid -> its device id (bridge new enough)
+    static uint leader;
+    static Thread? roleThread;
+    static bool relayHooked;
+
+    static void StartRoles() {
+        if (!relayHooked) {
+            relayHooked = true;
+            Hub.Instance.FromBridge += (d, m) => {
+                if (m.Str("type") != "linkmove") return;
+                List<int> to;
+                lock (rmu) { if (!roles.TryGetValue(d.Id, out var r) || r != "lead") return; to = roles.Where(kv => kv.Value == "follow").Select(kv => kv.Key).ToList(); }
+                if (to.Count == 0) return;
+                var raw = m.ToJsonString();
+                foreach (var id in to) Hub.Instance.SendTo(id, raw);
+            };
+        }
+        if (roleThread != null) return;
+        roleThread = new Thread(() => { while (true) { Thread.Sleep(300); try { UpdateRoles(); } catch { } } }) { IsBackground = true, Name = "input link roles" };
+        roleThread.Start();
+    }
+    static void UpdateRoles() {
+        var want = new Dictionary<int, string>();
+        var map = new Dictionary<uint, int>();
+        if (Count >= 2) {
+            uint fg = Win32.ForegroundPid();
+            List<uint> l; lock (linked) l = linked.ToList();
+            if (l.Contains(fg)) leader = fg; else if (!l.Contains(leader)) leader = 0;
+            foreach (var pid in l) {
+                var d = Manager.DeviceFor(pid);
+                if (d == null || !Version.TryParse(d.Bridge, out var v) || v < LinkBridge) continue;
+                map[pid] = d.Id;
+                want[d.Id] = leader == 0 ? "off" : pid == leader ? "lead" : "follow";
+            }
+        }
+        List<(int id, string role)> send = new();
+        lock (rmu) {
+            bridged.Clear(); foreach (var kv in map) bridged[kv.Key] = kv.Value;
+            foreach (var (id, r) in want) if (!roles.TryGetValue(id, out var was) || was != r) send.Add((id, r));
+            foreach (var id in roles.Keys.Where(k => !want.ContainsKey(k)).ToList()) { send.Add((id, "off")); roles.Remove(id); }
+        }
+        foreach (var (id, r) in send) {
+            bool ok = Hub.Instance.SendTo(id, "{\"type\":\"link\",\"role\":\"" + r + "\"}");
+            lock (rmu) { if (ok && r != "off") roles[id] = r; else roles.Remove(id); }
+        }
+    }
+    static int? BridgeOf(uint pid) { lock (rmu) return bridged.TryGetValue(pid, out var id) ? id : null; }
+
+    /// Windows key code -> Roblox KeyCode name
+    static string? KeyName(uint vk) {
+        if (vk >= 0x41 && vk <= 0x5A) return ((char)vk).ToString();
+        if (vk >= 0x30 && vk <= 0x39) return new[] { "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" }[vk - 0x30];
+        if (vk >= 0x70 && vk <= 0x7B) return "F" + (vk - 0x6F);
+        if (vk >= 0x60 && vk <= 0x69) return "KeypadZero,KeypadOne,KeypadTwo,KeypadThree,KeypadFour,KeypadFive,KeypadSix,KeypadSeven,KeypadEight,KeypadNine".Split(',')[vk - 0x60];
+        return vk switch {
+            0x20 => "Space", 0x0D => "Return", 0x09 => "Tab", 0x1B => "Escape", 0x08 => "Backspace",
+            0x10 or 0xA0 => "LeftShift", 0xA1 => "RightShift", 0x11 or 0xA2 => "LeftControl", 0xA3 => "RightControl", 0x12 or 0xA4 => "LeftAlt", 0xA5 => "RightAlt",
+            0x25 => "Left", 0x26 => "Up", 0x27 => "Right", 0x28 => "Down", 0x2E => "Delete", 0x2D => "Insert", 0x24 => "Home", 0x23 => "End", 0x21 => "PageUp", 0x22 => "PageDown",
+            0xBA => "Semicolon", 0xBB => "Equals", 0xBC => "Comma", 0xBD => "Minus", 0xBE => "Period", 0xBF => "Slash", 0xC0 => "Backquote", 0xDB => "LeftBracket", 0xDC => "BackSlash", 0xDD => "RightBracket", 0xDE => "Quote",
+            0x14 => "CapsLock", _ => null,
+        };
+    }
+    // moving and jumping are copied as movement (so they aren't pressed twice)
+    static bool MoveKey(uint vk) => vk is 0x57 or 0x41 or 0x53 or 0x44 or 0x20 or 0x25 or 0x26 or 0x27 or 0x28;
+
     static void Sync() {
         bool want = Count >= 2;
+        if (want) StartRoles();
         if (want && hookThread == null) {
             hookThread = new Thread(HookLoop) { IsBackground = true, Name = "input link hooks" };
             hookThread.Start();
@@ -88,6 +160,26 @@ public static class InputLink {
         finally { if (kb != IntPtr.Zero) UnhookWindowsHookEx(kb); if (ms != IntPtr.Zero) UnhookWindowsHookEx(ms); }
     }
 
+    static void Bridge((int kind, uint a, uint b, uint flags, int x, int y) e, IntPtr src, List<int> devices, bool leadBridged) {
+        string? msg = null;
+        if (e.kind == 0) {
+            if (leadBridged && MoveKey(e.b)) return; // its movement is copied already
+            var name = KeyName(e.b); if (name == null) return;
+            bool down = e.a is 0x0100 or 0x0104;
+            msg = "{\"type\":\"linkkey\",\"key\":\"" + name + "\",\"down\":" + (down ? "true" : "false") + "}";
+        } else {
+            int button = e.a is 0x0201 or 0x0202 ? 0 : e.a is 0x0204 or 0x0205 ? 1 : -1;
+            if (button < 0) return; // clicks only (moving the mouse isn't copied)
+            var p = new Pt { X = e.x, Y = e.y };
+            if (!ScreenToClient(src, ref p) || !GetClientRect(src, out var sr)) return;
+            double fx = p.X / Math.Max(1.0, sr.R - sr.L), fy = p.Y / Math.Max(1.0, sr.B - sr.T);
+            if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return;
+            bool down = e.a is 0x0201 or 0x0204;
+            msg = System.FormattableString.Invariant($"{{\"type\":\"linkclick\",\"x\":{fx:0.0000},\"y\":{fy:0.0000},\"button\":{button},\"down\":{(down ? "true" : "false")}}}");
+        }
+        foreach (var id in devices) Hub.Instance.SendTo(id, msg);
+    }
+
     static IntPtr Lp(int x, int y) => (IntPtr)((y << 16) | (x & 0xFFFF));
     static uint buttons; // which buttons are held (the moves in between carry them)
     static DateTime activatedAt;
@@ -104,7 +196,10 @@ public static class InputLink {
         uint fg = Win32.ForegroundPid();
         List<uint> others; lock (linked) { if (!linked.Contains(fg)) return; others = linked.Where(p => p != fg).ToList(); }
         var src = Win32.RobloxWindow(fg); if (src == IntPtr.Zero) return;
-        var targets = others.Select(Win32.RobloxWindow).Where(h => h != IntPtr.Zero).ToList();
+        var viaBridge = others.Select(BridgeOf).Where(x => x != null).Select(x => x!.Value).ToList();
+        bool leadBridged = BridgeOf(fg) != null;
+        var targets = others.Where(p => BridgeOf(p) == null).Select(Win32.RobloxWindow).Where(h => h != IntPtr.Zero).ToList();
+        if (viaBridge.Count > 0) Bridge(e, src, viaBridge, leadBridged);
         if (targets.Count == 0) return;
         // they take input as if each were the active window (games ignore input while they think they're behind)
         if ((DateTime.UtcNow - activatedAt).TotalSeconds > 2) {

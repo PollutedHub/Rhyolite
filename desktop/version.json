@@ -1,10 +1,10 @@
 {
-  "version": "2.0.81",
-  "notes": "Fixes the side panel emptying after clicking Instances. Running Robloxes can join another game, docked Robloxes stay off the taskbar, accounts hide and come back straight away, Script Hub cards line up, and a Telegram bot",
+  "version": "2.0.82",
+  "notes": "Telegram bot: /launch, /close and /screenshot show buttons to pick an account and game. Pasted tokens with line breaks work, and a crash after pairing is fixed",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/68e454a426e3513c8f26a76406b62b9c74c1f4b7/desktop/dist/u-e57a7e34586f-RhyoliteLoader.exe", "sha256": "e57a7e34586fac30dccedd95587db4b647e98a5e785da0337e3b96c79da084bf", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/68e454a426e3513c8f26a76406b62b9c74c1f4b7/desktop/dist/u-bbd04ca594d8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bbd04ca594d81318d6dde71c03fb00dfb2fa60d923de6e2344cd7fe17ba7eb9e", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/68e454a426e3513c8f26a76406b62b9c74c1f4b7/desktop/dist/u-2cc2208d75d2-RhyoliteLoader-macOS-Intel.zip", "sha256": "2cc2208d75d20792e8844e8522061238ab9e1efb8b2446d59fcb15d788f2cae2", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-71feced62312-RhyoliteLoader.exe", "sha256": "71feced62312b2a917801127cada6b221f3e2494d6656b60f49fa0c7f00bd7a0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5656bc5851e7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5656bc5851e7cfaca84a58e7f60816f3a18e2dc2ba74c1f74e369697d6f2942d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a7dd36f40ff0-RhyoliteLoader-macOS-Intel.zip", "sha256": "a7dd36f40ff0be3f6bbd7587a09c02e44b7b869b1e3f317fbd86aefeb020aa1f", "kind": "zip" }
   }
 }

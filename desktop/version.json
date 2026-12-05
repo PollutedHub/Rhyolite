@@ -3,8 +3,8 @@
   "notes": "Instances: clicking a shortcut under Instances works again, and each tile has a Link button to control several Robloxes at once (Shift+click still works)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-971a241258aa-RhyoliteLoader.exe", "sha256": "971a241258aad8ae0ddb1a5e2c3a1f1a0d5a0c3247fb5352992de0180f41b81e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bbe0ca98ef7b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bbe0ca98ef7b51f0e34bc76e55935883d1aabcd8c207184b547718ab798e8205", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-43fbacc4c55a-RhyoliteLoader-macOS-Intel.zip", "sha256": "43fbacc4c55a5344e2b3302a826a7015bee31b601d72f0100cf2937b3c3d5408", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4ac1407c50fddb537bbcf2644ba2e0f04bd81606/desktop/dist/u-971a241258aa-RhyoliteLoader.exe", "sha256": "971a241258aad8ae0ddb1a5e2c3a1f1a0d5a0c3247fb5352992de0180f41b81e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4ac1407c50fddb537bbcf2644ba2e0f04bd81606/desktop/dist/u-bbe0ca98ef7b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bbe0ca98ef7b51f0e34bc76e55935883d1aabcd8c207184b547718ab798e8205", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4ac1407c50fddb537bbcf2644ba2e0f04bd81606/desktop/dist/u-43fbacc4c55a-RhyoliteLoader-macOS-Intel.zip", "sha256": "43fbacc4c55a5344e2b3302a826a7015bee31b601d72f0100cf2937b3c3d5408", "kind": "zip" }
   }
 }

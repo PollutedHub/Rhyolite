@@ -8,7 +8,9 @@ namespace Rhyolite.Core;
 /// Linked chats can see what's running, launch and close accounts, take screenshots, run scripts (bridge) and get
 /// Rhyolite's notifications (kicks, expired logins...). It uses the same actions as AI apps (MCP).
 public static class Telegram {
-    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(70) };
+    // short long-polls: many routers quietly drop a connection that's idle for ~30 s, and a dropped poll used to sit
+    // waiting up to a minute before the next message got through
+    static readonly HttpClient http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2), KeepAlivePingDelay = TimeSpan.FromSeconds(10), KeepAlivePingTimeout = TimeSpan.FromSeconds(5) }) { Timeout = TimeSpan.FromSeconds(25) };
     static CancellationTokenSource? cts;
     static string status = "Off";
     public static string Status => status;
@@ -70,7 +72,7 @@ public static class Telegram {
         } catch (Exception e) when (!ct.IsCancellationRequested) { SetStatus("Couldn't connect: check the token (" + e.Message + ")"); return; }
         while (!ct.IsCancellationRequested) {
             try {
-                var res = JsonNode.Parse(await http.GetStringAsync(Api($"getUpdates?timeout=50&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), ct)) as JsonObject;
+                var res = JsonNode.Parse(await http.GetStringAsync(Api($"getUpdates?timeout=15&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), ct)) as JsonObject;
                 fails = 0;
                 foreach (var u in (res?["result"] as JsonArray ?? new()).OfType<JsonObject>()) {
                     offset = Math.Max(offset, u.Long("update_id") + 1);
@@ -79,7 +81,7 @@ public static class Telegram {
                 }
             } catch (Exception) when (!ct.IsCancellationRequested) {
                 fails++; SetStatus(fails > 3 ? "Can't reach Telegram, trying again…" : status);
-                await Task.Delay(Math.Min(30000, 2000 * fails), ct).ContinueWith(_ => { });
+                await Task.Delay(fails <= 2 ? 300 : Math.Min(10000, 1000 * fails), ct).ContinueWith(_ => { }); // a dropped poll: straight back
             }
         }
     }

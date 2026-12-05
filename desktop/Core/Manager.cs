@@ -30,7 +30,19 @@ public static class Manager {
     }
 
     /* ---------- the list (Launched / Instances) ---------- */
+    /// many parts of the app ask for this every second or so (Instances, Accounts, Anti-AFK, Auto Limit, the bots): they
+    /// share one result for a moment instead of each doing all the work again at the same time
+    static List<Proc>? listCache; static long listAt; static readonly object listGate = new();
     public static List<Proc> List() {
+        lock (listGate) {
+            if (listCache != null && Environment.TickCount64 - listAt < 700) return new List<Proc>(listCache);
+            var l = ListNow();
+            listCache = l; listAt = Environment.TickCount64;
+            return new List<Proc>(l);
+        }
+    }
+    static void ForgetList() { lock (listGate) listCache = null; }
+    static List<Proc> ListNow() {
         var raw = Procs.Os.List();
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var outp = new List<Proc>(); var alive = new HashSet<uint>();
@@ -135,6 +147,7 @@ public static class Manager {
         if (req.Mode == "auto" && req.Cpu > 0 && req.Cpu < 100) SetAutoCpu(req.Pid, req.Cpu, fixedCores ? req.Cores.Length : cores, fixedCores || !Procs.Os.CoresSupported);
         else SetAutoCpu(req.Pid, 0, 0, false);
         lock (mu) limits[req.Pid] = (new LimitRequest { Pid = req.Pid, Ram = req.Ram, Cpu = req.Cpu, Mode = req.Mode, Cores = fixedCores ? req.Cores : [], Priority = req.Priority }, note);
+        ForgetList();
         if (remember) Remember(req.Pid, s => { s.Ram = req.Ram; s.Cpu = req.Cpu; s.Mode = req.Mode; s.Cores = req.Cores; s.Priority = req.Priority; });
         return note;
     }
@@ -147,7 +160,7 @@ public static class Manager {
 
     /// a Roblox was closed by the app (Accounts shows that account again straight away)
     public static event Action<uint>? Killed;
-    public static void Kill(uint pid) { Procs.Os.Kill(pid); lock (mu) limits.Remove(pid); try { Killed?.Invoke(pid); } catch { } }
+    public static void Kill(uint pid) { Procs.Os.Kill(pid); lock (mu) limits.Remove(pid); ForgetList(); try { Killed?.Invoke(pid); } catch { } }
     public static void CloseAll() => Procs.Os.CloseAll();
 
     /* ---------- Auto CPU: steered every second (FPS through the bridge, then cores, then 3D off) ---------- */
@@ -387,6 +400,7 @@ public static class Manager {
     public static bool IsHeadless(uint pid) { lock (mu) return Headless().ContainsKey(pid); }
 
     public static void SetHeadless(uint pid, bool on) {
+        ForgetList();
         if (!Procs.IsRoblox(pid)) throw new Exception("that isn't a Roblox process");
         HeadlessProc? p;
         lock (mu) {

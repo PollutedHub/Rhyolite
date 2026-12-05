@@ -81,12 +81,16 @@ public static class MusicPlayer {
         Box.Child = new Panel { Children = { bg, disc, fg } };
         // one turn every 6 seconds while playing; stops where it is when paused (and when the window's minimised)
         new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => {
-            if (!playing || !disc.IsVisible || !Box.IsVisible || W.WindowState == WindowState.Minimized) return;
+            if (!playing || !disc.IsVisible || !Box.IsVisible || W.WindowState == WindowState.Minimized || !W.IsActive) return; // (still while Rhyolite is in the background)
             spin.Angle = (spin.Angle + 360.0 / (6000 / 33.0)) % 360;
         }).Start();
         Box.ClipToBounds = true; Box.Margin = new Thickness(6, 6, 6, 0); Box.IsVisible = false;
         DrawPlay();
-        new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background, (_, _) => Poll()).Start();
+        // (every 1.5 s while you're using Rhyolite, every 5 s when it's in the background, not at all when minimised)
+        new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background, (t, _) => {
+            ((DispatcherTimer)t!).Interval = TimeSpan.FromMilliseconds(W.IsActive ? 1500 : 5000);
+            if (W.WindowState != WindowState.Minimized) Poll();
+        }).Start();
         // smooth per-second movement of the bar between the slower polls above, while actually playing
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick()).Start();
         Poll();

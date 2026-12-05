@@ -34,7 +34,11 @@ public static class Pad {
         Layer.Children.Add(hlBox); Layer.Children.Add(cursorDot);
         // a real mouse takes over from the controller
         W.AddHandler(InputElement.PointerMovedEvent, (_, e) => { if (!Owns(e.Pointer) && !injecting && (cursor || hl)) { SetCursor(false); hl = false; ShowHL(); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
-        new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Input, (_, _) => Loop()).Start();
+        // 60 times a second only while a controller is connected and Rhyolite is in front; otherwise it just checks now and then
+        new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Input, (t, _) => {
+            Loop();
+            ((DispatcherTimer)t!).Interval = TimeSpan.FromMilliseconds(Name == "" ? 1000 : W.IsActive ? 16 : 250);
+        }).Start();
     }
 
     /// picking a controller bind: the next button (or held + pressed combo); null if cancelled

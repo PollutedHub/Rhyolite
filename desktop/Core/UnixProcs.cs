@@ -78,6 +78,18 @@ public sealed class UnixProcs : IProcs {
     const ulong MinRealRss = 25UL << 20;
     static List<RawProc> MacList() {
         var list = new List<RawProc>();
+        // straight from the system (no `ps` started every second); `ps` only if that's not available
+        if (MacProc.Works) {
+            try {
+                foreach (var pid in MacProc.Pids()) {
+                    var path = MacProc.Path(pid);
+                    if (path == "" || !IsMacRoblox(path)) continue;
+                    if (MacProc.Info(pid) is not { } i || i.rss < MinRealRss) continue;
+                    list.Add(new RawProc((uint)pid, i.started, i.rss, i.cpu));
+                }
+                return list;
+            } catch { list.Clear(); }
+        }
         try {
             var psi = new ProcessStartInfo("ps", "-axo pid=,etime=,rss=,time=,comm=") { RedirectStandardOutput = true, UseShellExecute = false };
             using var p = Process.Start(psi)!; var output = p.StandardOutput.ReadToEnd(); p.WaitForExit(3000);

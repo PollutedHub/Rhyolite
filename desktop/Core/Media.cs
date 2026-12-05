@@ -93,9 +93,14 @@ public static class Media {
 
     /* ---------- macOS: Spotify / Music ---------- */
     static string macApp = "";
+    static DateTime browserCheckedAt;
     static Now? MacGet() {
         Now? best = null;
+        // only apps that are open get asked (each question starts an AppleScript, which costs a lot when done
+        // every second or two for apps that aren't even running)
+        var open = MacProc.Works ? MacProc.RunningApps(new[] { "Spotify", "Music", "Safari", "Google Chrome", "Microsoft Edge", "Brave Browser" }) : null;
         foreach (var app in new[] { "Spotify", "Music" }) {
+            if (open != null && !open.Contains(app)) continue;
             // "is running" doesn't open the app. Spotify's "duration" is milliseconds; its own and Music's
             // "player position" are both seconds (divided out below, so the script always returns seconds).
             var script = $"if application \"{app}\" is running then\ntell application \"{app}\"\nif player state is stopped then return \"stopped\"\n" +
@@ -118,7 +123,10 @@ public static class Media {
         }
         // only bother checking browser tabs if the native apps found nothing playing — they're the more
         // reliable source when they've got something
-        if (best == null || !best.Playing) {
+        // browser tabs: only browsers that are open, and not on every check
+        if ((best == null || !best.Playing) && (open == null || Browsers.Any(b => open.Contains(b.App))) && (browserApp != "" || (DateTime.UtcNow - browserCheckedAt).TotalSeconds > 8)) {
+            browserCheckedAt = DateTime.UtcNow;
+            browserOpen = open;
             var web = BrowserGet();
             if (web != null && (best == null || web.Playing)) { best = web; macApp = ""; }
         }
@@ -153,11 +161,13 @@ public static class Media {
     static string browserApp = ""; // which browser owns the matched tab, for BrowserDo; "" = none/native-app
     static readonly (string App, bool Chrome)[] Browsers = { ("Safari", false), ("Google Chrome", true), ("Microsoft Edge", true), ("Brave Browser", true) };
 
+    static HashSet<string>? browserOpen;
     static Now? BrowserGet() {
         const string readJs = "(function(){var m=navigator.mediaSession;if(!m||!m.metadata)return \"\";var md=m.metadata;" +
             "var art=(md.artwork&&md.artwork.length)?md.artwork[md.artwork.length-1].src:\"\";" +
             "return JSON.stringify({t:md.title||\"\",a:md.artist||\"\",art:art,st:m.playbackState||\"none\"});})()";
         foreach (var (app, chrome) in Browsers) {
+            if (browserOpen != null && !browserOpen.Contains(app)) continue;
             var o = RunInSpotifyTab(app, chrome, readJs);
             if (o is null or "" or "missing value") continue;
             try {

@@ -81,7 +81,7 @@ public static class Instances {
         // (normal priority: if a busy window held these back for seconds, the dock thought the page had gone,
         // put every Roblox back on the desktop and took them again: the black flash and "Placing the Roblox window")
         report ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Normal, (_, _) => Report());
-        refresh.Start(); report.Start();
+        refresh.Start(); if (OperatingSystem.IsWindows()) report.Start(); // (docking is Windows only)
         if (root != null) { Layout(); Refresh(); return root; } // shown again as it was
         count = U.T("", 12, .5);
         Border BarBtn(string t, string tip, Action a, bool on = false) { var b = U.Btn(t, a, height: 30, tip: tip); if (on) b.Edge("Acc"); return b; }

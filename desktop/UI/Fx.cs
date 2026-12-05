@@ -9,6 +9,14 @@ namespace Rhyolite.UI;
 /// Theme effects behind the app: Synthesiser (spectrum bars that move with what's playing) and SirMeme
 /// (the picture, big and faint, with small ones floating up).
 public static class Fx {
+    /// how often a background animation draws: smooth while you're using Rhyolite, a few times a second while it's
+    /// behind other windows, and hardly at all when minimised (a full-window redraw 30 times a second kept laptops,
+    /// Macs especially, warm even with Rhyolite in the background)
+    public static TimeSpan Frame(Window w, int activeMs = 33) {
+        if (w.WindowState == WindowState.Minimized || !w.IsVisible) return TimeSpan.FromMilliseconds(1000);
+        if (!w.IsActive) return TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? 200 : 125);
+        return TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? Math.Max(activeMs, 40) : activeMs);
+    }
     public static readonly Panel Layer = new() { IsHitTestVisible = false, ClipToBounds = true };
     static string? kind;
     static SynthView? synth;
@@ -61,6 +69,7 @@ sealed class SynthView : Control {
     public void Stop() { timer.Stop(); if (listening) { Audio.Stop(); listening = false; } }
 
     void Tick() {
+        timer.Interval = Fx.Frame(win, 16);
         // minimised: stop reading the sound until it's back
         bool hidden = win.WindowState == WindowState.Minimized || !win.IsVisible;
         if (hidden) { if (listening) { Audio.Stop(); listening = false; } return; }
@@ -141,7 +150,7 @@ sealed class SirMemeView : Canvas {
             floats.Add((img, rnd.NextDouble() * .96, w, 10 + rnd.NextDouble() * 9, rnd.NextDouble() * 18));
             Children.Add(img);
         }
-        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => { if (win.WindowState != WindowState.Minimized) Tick(); });
+        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => { timer!.Interval = Fx.Frame(win); if (win.WindowState != WindowState.Minimized) Tick(); });
         timer.Start();
         DetachedFromVisualTree += (_, _) => timer.Stop();
         AttachedToVisualTree += (_, _) => timer.Start();
@@ -195,6 +204,7 @@ sealed class ChristmasView : Control {
         };
     }
     void Tick() {
+        timer.Interval = Fx.Frame(win, 33);
         if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
         var now = DateTime.UtcNow; double dt = Math.Min(.06, (now - last).TotalSeconds); last = now; t += dt;
         double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;
@@ -211,6 +221,13 @@ sealed class ChristmasView : Control {
     }
     // white at 32 levels of see-through, made once (a new brush for every flake, 30 times a second, kept the app busy)
     static readonly IBrush[] snowBrush = Enumerable.Range(0, 32).Select(i => (IBrush)new SolidColorBrush(Color.FromArgb((byte)(i * 255 / 31), 255, 255, 255)).ToImmutable()).ToArray();
+    // the lights' brushes, made once (new ones every frame for every bulb kept the computer busy)
+    static readonly IBrush[] glowBrush = bulbs.Select(c => (IBrush)new RadialGradientBrush { GradientStops = { new(Color.FromArgb(170, c.R, c.G, c.B), 0), new(Color.FromArgb(0, c.R, c.G, c.B), 1) } }.ToImmutable()).ToArray();
+    static readonly IBrush[] bulbBrush = bulbs.Select(c => (IBrush)new SolidColorBrush(c).ToImmutable()).ToArray();
+    static readonly IBrush shine = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)).ToImmutable(), cap = new SolidColorBrush(Color.Parse("#2b3a30")).ToImmutable();
+    static readonly IPen wirePen = new Pen(new SolidColorBrush(Color.FromArgb(150, 30, 45, 35)).ToImmutable(), 1.4).ToImmutable();
+    static readonly IBrush driftBrush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new(Color.FromArgb(60, 255, 255, 255), 0), new(Color.FromArgb(20, 220, 235, 255), 1) } }.ToImmutable();
     public override void Render(DrawingContext dc) {
         double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;
         // snow
@@ -225,11 +242,10 @@ sealed class ChristmasView : Control {
             for (double x = 0; x <= W + 20; x += 20) g.LineTo(new Point(x, H - 10 - 6 * Math.Sin(x / 90) - 4 * Math.Sin(x / 37 + 1)));
             g.LineTo(new Point(W, H)); g.EndFigure(true);
         }
-        dc.DrawGeometry(new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new(Color.FromArgb(60, 255, 255, 255), 0), new(Color.FromArgb(20, 220, 235, 255), 1) } }, null, drift);
+        dc.DrawGeometry(driftBrush, null, drift);
         // fairy lights: a wire dipping between hooks, a bulb every so often
         double span = Math.Clamp(W / 5, 160, 320), sag = 24, top = -2;
-        var wire = new Pen(new SolidColorBrush(Color.FromArgb(150, 30, 45, 35)), 1.4);
+        var wire = wirePen;
         int idx = 0;
         for (double x0 = -span / 2; x0 < W + span; x0 += span) {
             Point P(double u) => new(x0 + u * span, top + sag * 4 * u * (1 - u));
@@ -239,11 +255,13 @@ sealed class ChristmasView : Control {
             for (int k = 1; k <= 5; k++) {
                 var at = P(k / 6.0); var c = bulbs[idx % bulbs.Length]; idx++;
                 double tw = .55 + .45 * Math.Sin(t * (1.3 + (idx % 3) * .4) + idx * 1.7); // twinkle
-                var glow = new RadialGradientBrush { GradientStops = { new(Color.FromArgb((byte)(170 * tw), c.R, c.G, c.B), 0), new(Color.FromArgb(0, c.R, c.G, c.B), 1) } };
-                dc.DrawEllipse(glow, null, new Point(at.X, at.Y + 8), 24, 24);
-                dc.DrawRectangle(new SolidColorBrush(Color.Parse("#2b3a30")), null, new Rect(at.X - 2, at.Y, 4, 3));
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(150 + 105 * tw), c.R, c.G, c.B)), null, new Point(at.X, at.Y + 8), 4.4, 6);
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(120 * tw), 255, 255, 255)), null, new Point(at.X - 1.3, at.Y + 6), 1.3, 1.8);
+                int bi = (idx - 1) % bulbs.Length;
+                using (dc.PushOpacity(tw)) {
+                    dc.DrawEllipse(glowBrush[bi], null, new Point(at.X, at.Y + 8), 24, 24);
+                    dc.DrawEllipse(shine, null, new Point(at.X - 1.3, at.Y + 6), 1.3, 1.8);
+                }
+                dc.DrawRectangle(cap, null, new Rect(at.X - 2, at.Y, 4, 3));
+                using (dc.PushOpacity(.6 + .4 * tw)) dc.DrawEllipse(bulbBrush[bi], null, new Point(at.X, at.Y + 8), 4.4, 6);
             }
         }
     }
@@ -301,6 +319,7 @@ sealed class NewYearView : Control {
     }
 
     void Tick() {
+        timer.Interval = Fx.Frame(win, 33);
         if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
         var now = DateTime.UtcNow; double dt = Math.Min(.06, (now - last).TotalSeconds); last = now; t += dt;
         double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;

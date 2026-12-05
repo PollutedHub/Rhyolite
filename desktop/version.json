@@ -3,8 +3,8 @@
   "notes": "Telegram bot always answers (shows typing straight away, says when Rhyolite is busy) and no longer goes quiet after closing a Roblox",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-381c18a7a108-RhyoliteLoader.exe", "sha256": "381c18a7a1084a3399c3807322b9fa809bcd722fc69ddd73fc71c192b7940824", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3b4ec763440a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "3b4ec763440a30c1997b797ef226523bcf0a0a39195cbd8b7b3f49c701d12bf4", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a1e675df17dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "a1e675df17dd6aa591efdb805f3e092ebd06b4ade7155a89c284b100c95b6cbc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6e49f318d4f14e1bb60150e32aa8d79ffe809aa/desktop/dist/u-381c18a7a108-RhyoliteLoader.exe", "sha256": "381c18a7a1084a3399c3807322b9fa809bcd722fc69ddd73fc71c192b7940824", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6e49f318d4f14e1bb60150e32aa8d79ffe809aa/desktop/dist/u-3b4ec763440a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "3b4ec763440a30c1997b797ef226523bcf0a0a39195cbd8b7b3f49c701d12bf4", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a6e49f318d4f14e1bb60150e32aa8d79ffe809aa/desktop/dist/u-a1e675df17dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "a1e675df17dd6aa591efdb805f3e092ebd06b4ade7155a89c284b100c95b6cbc", "kind": "zip" }
   }
 }

@@ -356,7 +356,7 @@ public static class Options {
             var tok = new TextBox { Text = Telegram.Token, PasswordChar = '•', Watermark = "Bot token (123456:ABC...)", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center };
             var save = U.Btn("Save token", () => { Telegram.SetToken(tok.Text ?? ""); W.Toast("Saved"); Draw(); }, height: 34);
             box.Children.Add(U.Row(8, tok.Star(), save));
-            box.Children.Add(SwitchRow("Telegram bot", Telegram.Status, Telegram.On, v => { if (v && Telegram.Token == "" && (tok.Text ?? "").Trim() != "") Telegram.SetToken(tok.Text!); Telegram.Set(v); Draw(); }));
+            box.Children.Add(SwitchRow("Telegram bot", Telegram.Status + (Telegram.LastProblem != "" ? " · last problem: " + Telegram.LastProblem : ""), Telegram.On, v => { if (v && Telegram.Token == "" && (tok.Text ?? "").Trim() != "") Telegram.SetToken(tok.Text!); Telegram.Set(v); Draw(); }));
             if (Telegram.On) {
                 var line = "/pair " + Telegram.Code;
                 var code = new SelectableTextBlock { Text = line, FontSize = 16, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }; code.Fg("Acc");

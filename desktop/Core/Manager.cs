@@ -34,14 +34,16 @@ public static class Manager {
     /// share one result for a moment instead of each doing all the work again at the same time
     static List<Proc>? listCache; static long listAt; static readonly object listGate = new();
     public static List<Proc> List() {
-        lock (listGate) {
+        // never stuck behind another caller: after 2 seconds of waiting, the last result is used instead
+        if (!Monitor.TryEnter(listGate, 2000)) { var last = listCache; return last != null ? new List<Proc>(last) : ListNow(); }
+        try {
             if (listCache != null && Environment.TickCount64 - listAt < 700) return new List<Proc>(listCache);
             var l = ListNow();
             listCache = l; listAt = Environment.TickCount64;
             return new List<Proc>(l);
-        }
+        } finally { Monitor.Exit(listGate); }
     }
-    static void ForgetList() { lock (listGate) listCache = null; }
+    static void ForgetList() { listCache = null; } // (no waiting: whoever's working it out sets it again)
     static List<Proc> ListNow() {
         var raw = Procs.Os.List();
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

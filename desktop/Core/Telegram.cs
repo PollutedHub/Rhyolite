@@ -76,8 +76,8 @@ public static class Telegram {
                 fails = 0;
                 foreach (var u in (res?["result"] as JsonArray ?? new()).OfType<JsonObject>()) {
                     offset = Math.Max(offset, u.Long("update_id") + 1);
-                    if (u["message"] is JsonObject m) _ = Task.Run(() => Handle(m, ct));
-                    if (u["callback_query"] is JsonObject q) _ = Task.Run(() => Button(q, ct));
+                    if (u["message"] is JsonObject m) _ = Task.Run(async () => { try { await Handle(m, ct); } catch (Exception e) { Problem("message: " + e.Message); } });
+                    if (u["callback_query"] is JsonObject q) _ = Task.Run(async () => { try { await Button(q, ct); } catch (Exception e) { Problem("button: " + e.Message); } });
                 }
             } catch (Exception) when (!ct.IsCancellationRequested) {
                 fails++; SetStatus(fails > 3 ? "Can't reach Telegram, trying again…" : status);
@@ -107,8 +107,12 @@ public static class Telegram {
             }
             return;
         }
-        try { await Command(chat, cmd, rest, ct); }
-        catch (Exception e) { try { await Say(chat, "⚠️ " + e.Message, ct); } catch { } }
+        _ = Post("sendChatAction", new JsonObject { ["chat_id"] = chat, ["action"] = "typing" }, ct);
+        var work = Command(chat, cmd, rest, ct);
+        try {
+            if (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(40), ct)) != work) { await Say(chat, "⏳ Rhyolite is busy, it'll answer when it can.", ct); await work; }
+            else await work;
+        } catch (Exception e) { Problem(cmd + ": " + e.Message); try { await Say(chat, "⚠️ " + e.Message, ct); } catch { } }
     }
 
     static async Task Command(long chat, string cmd, string rest, CancellationToken ct) {
@@ -217,6 +221,7 @@ public static class Telegram {
         var data = q.Str("data");
         try { await Post("answerCallbackQuery", new JsonObject { ["callback_query_id"] = q.Str("id") }, ct); } catch { }
         if (chat == 0 || !Chats.Any(c => c.id == chat)) return;
+        _ = Post("sendChatAction", new JsonObject { ["chat_id"] = chat, ["action"] = p0(data) == "S" ? "upload_photo" : "typing" }, ct);
         var p = data.Split('|');
         try {
             switch (p[0]) {
@@ -241,8 +246,9 @@ public static class Telegram {
                     return;
                 }
             }
-        } catch (Exception e) { await Say(chat, "⚠️ " + e.Message, ct); }
+        } catch (Exception e) { Problem("button: " + e.Message); try { await Say(chat, "⚠️ " + e.Message, ct); } catch { } }
     }
+    static string p0(string d) => d.Split('|')[0];
     static async Task Edit(long chat, long mid, string text, CancellationToken ct) =>
         await Post("editMessageText", new JsonObject { ["chat_id"] = chat, ["message_id"] = mid, ["text"] = text == "" ? "(nothing)" : text[..Math.Min(4000, text.Length)] }, ct);
     static async Task<string> AccountName(string userId) {
@@ -256,9 +262,23 @@ public static class Telegram {
     static JsonNode? Json(JsonObject r) { var t = TextOf(r); try { return JsonNode.Parse(t); } catch { return null; } }
     static string TextOf(JsonObject r) => string.Join("\n", (r["content"] as JsonArray ?? new()).OfType<JsonObject>().Where(c => c.Str("type") == "text").Select(c => c.Str("text")));
 
+    public static string LastProblem { get; private set; } = "";
     static async Task Post(string method, JsonObject body, CancellationToken ct) {
-        using var res = await http.PostAsync(Api(method), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), ct);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                using var res = await http.PostAsync(Api(method), new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), ct);
+                if (res.IsSuccessStatusCode) return;
+                var text = await res.Content.ReadAsStringAsync(ct);
+                if ((int)res.StatusCode == 429) { // too fast: Telegram says how long to wait
+                    int wait = (JsonNode.Parse(text)?["parameters"]?["retry_after"]?.GetValue<int>() ?? 2);
+                    await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(wait, 1, 30)), ct); continue;
+                }
+                if (text.Contains("message is not modified")) return;
+                Problem(method + ": " + text); return;
+            } catch (Exception e) when (!ct.IsCancellationRequested) { Problem(method + ": " + e.Message); await Task.Delay(500, ct); }
+        }
     }
+    static void Problem(string p) { LastProblem = DateTime.Now.ToString("HH:mm:ss") + " " + (p.Length > 200 ? p[..200] : p); try { Changed?.Invoke(); } catch { } }
     static async Task Say(long chat, string text, CancellationToken ct) {
         if (text == "") text = "(nothing)";
         for (int i = 0; i < text.Length; i += 4000) await Post("sendMessage", new JsonObject { ["chat_id"] = chat, ["text"] = text.Substring(i, Math.Min(4000, text.Length - i)) }, ct);

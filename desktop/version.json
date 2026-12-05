@@ -3,8 +3,8 @@
   "notes": "Discord account card in the sidebar, Spotify resumes reliably, Emulator tab removed",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ee0953eba977-RhyoliteLoader.exe", "sha256": "ee0953eba97747ccc59acf2626ed0d7dab8113aef4fe9db97b31fc26ea5a3f6e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6a2c8b4c9b64-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6a2c8b4c9b648b748486a9082435f6ee104f07d10ce7a88e18a1a290ec14f97b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7a52676ef376-RhyoliteLoader-macOS-Intel.zip", "sha256": "7a52676ef3761d2d1e9eee348a2dc0d2a0bd8c7a91f0c11ccab5ac4377cc6743", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/9f7bc70ae9ccbaf630fa5151630a35119c1a8be4/desktop/dist/u-ee0953eba977-RhyoliteLoader.exe", "sha256": "ee0953eba97747ccc59acf2626ed0d7dab8113aef4fe9db97b31fc26ea5a3f6e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/9f7bc70ae9ccbaf630fa5151630a35119c1a8be4/desktop/dist/u-6a2c8b4c9b64-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6a2c8b4c9b648b748486a9082435f6ee104f07d10ce7a88e18a1a290ec14f97b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/9f7bc70ae9ccbaf630fa5151630a35119c1a8be4/desktop/dist/u-7a52676ef376-RhyoliteLoader-macOS-Intel.zip", "sha256": "7a52676ef3761d2d1e9eee348a2dc0d2a0bd8c7a91f0c11ccab5ac4377cc6743", "kind": "zip" }
   }
 }

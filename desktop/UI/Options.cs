@@ -177,16 +177,20 @@ public static class Options {
             box.Children.Add(best);
             {
                 // CPU temperature protection
-                var reading = U.T("", 12, .6, wrap: true);
+                var reading = U.T("", 12, .65, wrap: true); reading.MaxWidth = 640; reading.HorizontalAlignment = HorizontalAlignment.Left;
                 void ShowTemp() => reading.Text = double.IsNaN(TempGuard.Now)
-                    ? (OperatingSystem.IsMacOS() ? "macOS doesn't give apps the CPU temperature, so this can't work on a Mac." : "Reading the temperature… (if this stays, this PC doesn't report it to Windows)")
-                    : $"Now: {TempGuard.Now:0}°C" + (TempGuard.Level > 0 ? $" · limiting Robloxes (step {TempGuard.Level} of 5)" : "") + " · from Windows' thermal sensors; some desktop boards report a rough or fixed value";
+                    ? (OperatingSystem.IsMacOS() ? "macOS doesn't give apps the CPU temperature, so this can't work on a Mac."
+                       : "No temperature yet. Windows doesn't report a real CPU temperature on many PCs, so open Core Temp (free, coretemp.net) and leave it running, or HWiNFO with \"Shared Memory Support\" turned on in its settings. Rhyolite reads the temperature from them.")
+                    : $"Now: {TempGuard.Now:0}°C, from {TempGuard.Source}" + (TempGuard.Level > 0 ? $" · limiting Robloxes (step {TempGuard.Level} of 5)" : "")
+                      + (TempGuard.Source.StartsWith("Windows") ? ". If this number never changes, open Core Temp or HWiNFO for a real reading." : "");
                 ShowTemp();
                 var tt = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (t, _) => { if (reading.GetVisualRoot() == null) ((DispatcherTimer)t!).Stop(); else ShowTemp(); });
                 tt.Start();
-                box.Children.Add(SwitchRow("CPU temperature protection", "When the CPU gets hotter than the limit, every Roblox's CPU use is lowered a step at a time until it cools down, then put back how it was", TempGuard.On, v => TempGuard.On = v));
                 var lim = Launched.Seg([("70", "70°C", ""), ("75", "75°C", ""), ("80", "80°C", ""), ("85", "85°C", ""), ("90", "90°C", "")], TempGuard.Limit.ToString(), v => TempGuard.Limit = int.Parse(v));
-                box.Children.Add(U.Row(10, U.T("Limit", 13).Star(), lim));
+                var limRow = U.V(6, U.T("Lower Robloxes' CPU use when the CPU is hotter than:", 12, .7), lim);
+                limRow.Margin = new Thickness(0, 2, 0, 4);
+                box.Children.Add(SwitchRow("CPU temperature protection", "When the CPU gets hotter than the limit, every Roblox's CPU use is lowered a step at a time until it cools down, then put back how it was", TempGuard.On, v => TempGuard.On = v));
+                box.Children.Add(limRow);
                 box.Children.Add(reading);
             }
             box.Children.Add(SwitchRow("Auto Limit", "Shares RAM between running Robloxes. When another one is starting and memory is short, the ones already running are limited a little so it has room; the limits come off when there's plenty free again. Robloxes you've given a limit yourself are left alone.", Optimise.AutoLimit, v => Optimise.AutoLimit = v));

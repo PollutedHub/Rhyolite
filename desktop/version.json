@@ -1,10 +1,10 @@
 {
-  "version": "2.0.87",
-  "notes": "The app stays responsive with many Robloxes (docked Robloxes no longer hold it up), fixes a crash when the window got very small, a theme being picked after closing Settings, Options split into pages with search across all of them, and CPU temperature protection",
+  "version": "2.0.88",
+  "notes": "CPU temperature protection reads the real temperature from Core Temp or HWiNFO when they're open, and its settings are easier to see",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0baa39695af334a920b0c8ad17ce48050580e1b3/desktop/dist/u-72008d670f8c-RhyoliteLoader.exe", "sha256": "72008d670f8c0fd67019f182cae3b67873cd27fe3c0f4e0d3d561c7f8d93331b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0baa39695af334a920b0c8ad17ce48050580e1b3/desktop/dist/u-58c3d1f8992f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "58c3d1f8992f182bfe18c7b9b540ad6e72d19c215cfcbf0cfc9faef498ae4f0f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0baa39695af334a920b0c8ad17ce48050580e1b3/desktop/dist/u-7616ae528f2d-RhyoliteLoader-macOS-Intel.zip", "sha256": "7616ae528f2d68814295b42b08c7e07065834df584d51e2bb5ed3aa10f412f68", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bb8ab3566bff-RhyoliteLoader.exe", "sha256": "bb8ab3566bffe7defbfdfe63e952ad64ec4598392f02d01b1892bad5e64d167f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-42941cfd8ac6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "42941cfd8ac6adad2a691c0560cc563c7fdac966f05ae0b53c75dbf1923e7a75", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4aa4cc3b9b3f-RhyoliteLoader-macOS-Intel.zip", "sha256": "4aa4cc3b9b3fde77af6662d41a2a230c5f4d8d8ea221a7ef2272962e494a18b0", "kind": "zip" }
   }
 }

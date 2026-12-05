@@ -3,8 +3,8 @@
   "notes": "Telegram bot answers faster and doesn't stall when the connection drops; the app does less repeated work checking running Robloxes",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2ec67263c3ec-RhyoliteLoader.exe", "sha256": "2ec67263c3ecd05e0caae945e1844a18b6f1539555e700c0af2057e979b85afa", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9098b0b2529c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9098b0b2529c4dce8f2636a15e1bf02d293552c77b521ee2d126d24b90646d2b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4483010a4f08-RhyoliteLoader-macOS-Intel.zip", "sha256": "4483010a4f08449376351d126cc079ba93667c9e2b8561c1a00bdd0660c8415d", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/545d057782a8253bd47d9bef0dcca45342138888/desktop/dist/u-2ec67263c3ec-RhyoliteLoader.exe", "sha256": "2ec67263c3ecd05e0caae945e1844a18b6f1539555e700c0af2057e979b85afa", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/545d057782a8253bd47d9bef0dcca45342138888/desktop/dist/u-9098b0b2529c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9098b0b2529c4dce8f2636a15e1bf02d293552c77b521ee2d126d24b90646d2b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/545d057782a8253bd47d9bef0dcca45342138888/desktop/dist/u-4483010a4f08-RhyoliteLoader-macOS-Intel.zip", "sha256": "4483010a4f08449376351d126cc079ba93667c9e2b8561c1a00bdd0660c8415d", "kind": "zip" }
   }
 }

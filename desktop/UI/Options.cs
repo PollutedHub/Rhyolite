@@ -137,7 +137,7 @@ public static class Options {
             bool on = id == cur;
             var c = U.Box(desc == "" ? U.T(label, 13, bold: true) : U.V(2, U.T(label, 13, bold: true), U.T(desc, 11, .5)), "Main", on ? "Acc" : "Out", 12, 12);
             c.MinWidth = 140; c.Margin = new Thickness(0, 0, 8, 8); if (!on) c.Hover();
-            g.Children.Add(c.Click(() => pick(id)));
+            g.Children.Add(c.Click(() => { if (!on) pick(id); })); // the one already picked: nothing to redraw
         }
         return g;
     }

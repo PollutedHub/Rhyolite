@@ -201,7 +201,11 @@ public static class Installation {
     public static Control ProgIcon(string? exe, string fallback, double size, string? official = null) {
         var holder = new Panel { Width = size, Height = size };
         holder.Children.Add(Icons.Make(fallback, size * .6, "Acc").Margin(size * .2, size * .2, 0, 0));
-        void Show(Avalonia.Media.Imaging.Bitmap bmp) => Dispatcher.UIThread.Post(() => { holder.Children.Clear(); holder.Children.Add(new Image { Source = bmp, Width = size, Height = size }); });
+        void Put(Avalonia.Media.Imaging.Bitmap bmp) { holder.Children.Clear(); holder.Children.Add(new Image { Source = bmp, Width = size, Height = size }); }
+        void Show(Avalonia.Media.Imaging.Bitmap bmp) => Dispatcher.UIThread.Post(() => Put(bmp));
+        // already worked out (drawn before): straight away, no flash of the plain icon
+        var ready = official != null ? AppIcon.Official(official) : !string.IsNullOrEmpty(exe) ? AppIcon.Of(exe) : null;
+        if (ready is { IsCompletedSuccessfully: true, Result: { } have }) { Put(have); return holder; }
         // Roblox / Studio: their own icon from Roblox (installed or not); other apps: the icon their program has
         if (official != null) AppIcon.Official(official).ContinueWith(t => { if (t.Result is { } b) Show(b); else if (!string.IsNullOrEmpty(exe)) AppIcon.Of(exe).ContinueWith(t2 => { if (t2.Result is { } b2) Show(b2); }); });
         else if (!string.IsNullOrEmpty(exe)) AppIcon.Of(exe).ContinueWith(t => { if (t.Result is { } bmp) Show(bmp); });

@@ -326,7 +326,8 @@ public sealed class MainWindow : Window {
         if (on) b.Bg("Main");
         b.PointerEntered += (_, _) => { if (!on) { b.Opacity = .8; b.Margin = new Thickness(2, 0); b.Bg("MainHalf"); } };
         b.PointerExited += (_, _) => { if (!on) { b.Opacity = .5; b.Margin = new Thickness(5, 0); b.Background = Brushes.Transparent; } };
-        b.Click(click);
+        // the page you're already on: nothing happens (it used to draw the whole page again, which stuttered)
+        b.Click(() => { if (!on) click(); });
         return b;
     }
 

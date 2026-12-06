@@ -103,17 +103,23 @@ public static class Launched {
     }
     public static Image RemoteImage(Task<byte[]?> load, double size, double radius) {
         var img = new Image { Width = size, Height = size, Stretch = Stretch.UniformToFill };
-        img.Source = U.LogoBitmap;
-        load.ContinueWith(t => { if (t.Result is { } bytes && Decode(bytes) is { } bmp) Dispatcher.UIThread.Post(() => img.Source = bmp); });
+        // already downloaded (drawn before): the picture straight away, so a page drawn again doesn't flash the logo
+        if (load.IsCompletedSuccessfully && load.Result is { } got && Decode(got) is { } now) img.Source = now;
+        else {
+            img.Source = U.LogoBitmap;
+            load.ContinueWith(t => { if (t.Result is { } bytes && Decode(bytes) is { } bmp) Dispatcher.UIThread.Post(() => img.Source = bmp); });
+        }
         img.Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius);
         return img;
     }
     /// a picture from the web: shows `until` (a letter, say) until it's loaded, and keeps it if it never does
     public static Control RemoteImageOr(Task<byte[]?> load, double size, double radius, Control until) {
         var holder = new ContentControl { Width = size, Height = size, Content = until };
+        Image Pic(Bitmap bmp) => new() { Width = size, Height = size, Stretch = Stretch.UniformToFill, Source = bmp, Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius) };
+        if (load.IsCompletedSuccessfully && load.Result is { } got && Decode(got) is { } now) { holder.Content = Pic(now); return holder; }
         load.ContinueWith(t => {
             if (t.Result is not { } bytes || Decode(bytes) is not { } bmp) return;
-            Dispatcher.UIThread.Post(() => holder.Content = new Image { Width = size, Height = size, Stretch = Stretch.UniformToFill, Source = bmp, Clip = new RectangleGeometry(new Rect(0, 0, size, size), radius, radius) });
+            Dispatcher.UIThread.Post(() => holder.Content = Pic(bmp));
         });
         return holder;
     }
@@ -380,10 +386,10 @@ public static class Launched {
     /// the web version's .seg: a row of buttons, one picked
     public static Control Seg(List<(string id, string label, string tip)> options, string value, Action<string> pick) {
         var w = new WrapPanel();
-        var buttons = new List<(string id, Border b)>();
+        var buttons = new List<(string id, Border b)>(); var cur = value;
         foreach (var (id, label, tip) in options) {
             Border? b = null;
-            b = SegButton(label, id == value, tip, () => { foreach (var (i2, b2) in buttons) Style(b2, i2 == id); pick(id); });
+            b = SegButton(label, id == value, tip, () => { if (id == cur) return; cur = id; foreach (var (i2, b2) in buttons) Style(b2, i2 == id); pick(id); });
             buttons.Add((id, b)); w.Children.Add(b);
         }
         return w;

@@ -57,7 +57,7 @@ public static class Settings {
         if (on) b.Bg("Main");
         b.PointerEntered += (_, _) => { if (!on) { b.Opacity = .9; b.Bg("MainHalf"); } };
         b.PointerExited += (_, _) => { if (!on) { b.Opacity = .6; b.Background = Brushes.Transparent; } };
-        return b.Click(click);
+        return b.Click(() => { if (!on) click(); }); // the page already open: nothing to do
     }
 
     /// (Games, Launched and the groups have their own tabs in the sidebar now: Settings is the options)

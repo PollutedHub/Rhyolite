@@ -22,6 +22,8 @@ public sealed class SavedAccount {
     /// Roblox ended this login (cookie expired): the account has to be signed in again
     public bool Expired { get; set; }
     public DateTime Refreshed { get; set; }
+    public string Notes { get; set; } = "";
+    public List<string> Tags { get; set; } = new();
 }
 
 /// Why starting Roblox as an account failed. The code is shown with the message.
@@ -62,10 +64,20 @@ public static class AccountStore {
             Save(); return a;
         }
     }
-    public static void Remove(long id) { lock (mu) { All(); list!.RemoveAll(x => x.UserId == id); Save(); } }
+    public static void Remove(long id) { lock (mu) { All(); list!.RemoveAll(x => x.UserId == id); Save(); } Keychain.Remove(id); }
+    public static void SetNotes(long id, string notes, List<string> tags) {
+        lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a == null) return; a.Notes = notes.Trim(); a.Tags = tags.Select(t => t.Trim()).Where(t => t != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList(); Save(); }
+    }
+    public static List<string> AllTags() => All().SelectMany(a => a.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
+    /// an account's login just stopped working (for "Sign in again by itself")
+    public static event Action<long>? ExpiredNow;
     public static void Used(long id) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null) { a.LastUsed = DateTime.UtcNow; Save(); } } }
     public static void SetGroup(long id, string group) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null) { a.Group = group; Save(); } } }
-    public static void SetExpired(long id, bool expired) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null && a.Expired != expired) { a.Expired = expired; Save(); } } }
+    public static void SetExpired(long id, bool expired) {
+        bool now = false;
+        lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null && a.Expired != expired) { a.Expired = expired; Save(); now = expired; } }
+        if (now) try { ExpiredNow?.Invoke(id); } catch { }
+    }
     public static string? Cookie(SavedAccount a) => Vault.Unprotect(a.Secret);
 }
 

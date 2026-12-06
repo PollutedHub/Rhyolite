@@ -1,10 +1,10 @@
 {
-  "version": "2.3.0",
-  "notes": "New Stats tab: time in game, kick and crash history, progress tracking, computer charts, daily summary and Discord webhook alerts",
+  "version": "2.4.0",
+  "notes": "Accounts: health check, Robux / Premium / last online, notes and tags, sign in again by itself, copy an avatar, friend your alts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/20f55db29d6b240f32e2b055d70cdbbc0758ccee/desktop/dist/u-476c4f1b9367-RhyoliteLoader.exe", "sha256": "476c4f1b9367edc83a10a84dd35946b4eee9997018a180cd4f793fb54794879a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/20f55db29d6b240f32e2b055d70cdbbc0758ccee/desktop/dist/u-9029ef155e1c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9029ef155e1c886e864e99d8d4110960fcd68bab9ccd993033c0b40613533467", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/20f55db29d6b240f32e2b055d70cdbbc0758ccee/desktop/dist/u-74c882b0bf7e-RhyoliteLoader-macOS-Intel.zip", "sha256": "74c882b0bf7e31a6a6c59add2314d08415b886f62289d57a0eb8c3ce6fcb0d34", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d038c3d96fd7-RhyoliteLoader.exe", "sha256": "d038c3d96fd7b0b44be9cc327c0d7297925eeae9ef1b4d2d3fb75d826599385f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e3883700e116-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e3883700e11612ffba7284cc52217a4ab2fae517dcb4c386a385aa73a2b383cc", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-37963152165c-RhyoliteLoader-macOS-Intel.zip", "sha256": "37963152165ca66685151a9ebfdf21a88aa4d85c279a94c926b92951349f2b91", "kind": "zip" }
   }
 }

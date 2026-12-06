@@ -37,6 +37,8 @@ public static class AccountsPage {
         return host;
     }
     static void Redraw() { if (host?.GetVisualRoot() != null) Draw(); }
+    static string tagFilter = "";
+    static bool infoHooked;
 
     /* ---------- what is picked to join ---------- */
     sealed record Game(long Place, string Name, string Job);
@@ -167,7 +169,9 @@ public static class AccountsPage {
         WatchRunning();
         if (!checkedOnce && Manager.Peek() is { } known) { running = known.Where(p => p.UserId != 0 && (p.HasWindow || p.Headless)).Select(p => p.UserId).ToHashSet(); checkedOnce = true; }
         if (!checkedOnce) Check();
-        var inGroup = all.Where(a => group == "" || a.Group == group).ToList();
+        if (!infoHooked) { infoHooked = true; AccountApi.Changed += () => Dispatcher.UIThread.Post(() => { if (TopLevel.GetTopLevel(host)?.FocusManager?.GetFocusedElement() is not TextBox) Redraw(); }); }
+        if (tagFilter != "" && !AccountStore.AllTags().Contains(tagFilter, StringComparer.OrdinalIgnoreCase)) tagFilter = "";
+        var inGroup = all.Where(a => (group == "" || a.Group == group) && (tagFilter == "" || a.Tags.Contains(tagFilter, StringComparer.OrdinalIgnoreCase))).ToList();
         var shown = checkedOnce ? inGroup.Where(a => !Hidden(a.UserId)).ToList() : new List<SavedAccount>();
         int hiddenRunning = inGroup.Count - shown.Count;
 
@@ -180,7 +184,13 @@ public static class AccountsPage {
         gear.Click(() => { inSettings = true; Draw(); }).Tip("Account settings");
         Border? lockBtn = null;
         if (AccountSettings.Get().LockOn) { lockBtn = U.Box(Icons.Make("lock", 15, "Font"), "Main", "Out", 8); lockBtn.Width = lockBtn.Height = 30; lockBtn.Child!.HorizontalAlignment = HorizontalAlignment.Center; lockBtn.Hover(); lockBtn.Click(() => { Unlocked = false; Draw(); }).Tip("Lock the Accounts tab"); }
-        var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), gameChip, shown.Count > 1 ? launchAll : null, lockBtn, gear);
+        var check = U.Box(Icons.Make(AccountApi.CheckingAll ? "loader" : "refresh-cw", 15, "Font"), "Main", "Out", 8); check.Width = check.Height = 30; check.Child!.HorizontalAlignment = HorizontalAlignment.Center; check.Hover();
+        check.Click(() => { if (AccountApi.CheckingAll) return; W.Toast("Checking every account…"); _ = Task.Run(async () => { await AccountApi.CheckAll(); Dispatcher.UIThread.Post(() => W.Toast("Checked every account")); }); })
+             .Tip("Check every account now: login still working, banned, Robux, Premium, last online (also done every 30 minutes)");
+        Border? bulk = null;
+        bulk = U.Box(Icons.Make("users-round", 15, "Font"), "Main", "Out", 8); bulk.Width = bulk.Height = 30; bulk.Child!.HorizontalAlignment = HorizontalAlignment.Center; bulk.Hover();
+        bulk.Click(() => BulkMenu(bulk!, shown.Where(a => !a.Expired).ToList())).Tip("Do something to every account shown: copy an avatar onto them, or friend them with each other");
+        var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), gameChip, shown.Count > 1 ? launchAll : null, check, shown.Count > 1 ? bulk : null, lockBtn, gear);
         head.Margin = new Thickness(0, 0, 0, 10);
 
         // groups
@@ -195,6 +205,12 @@ public static class AccountsPage {
 
         var body = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 8, 20) };
         body.Children.Add(groupRow);
+        var tags = AccountStore.AllTags();
+        if (tags.Count > 0) {
+            var topts = new List<(string id, string label, string tip)> { ("", "Any tag", "Accounts with any tag (or none)") };
+            foreach (var t in tags) topts.Add((t, "#" + t, "Only accounts tagged " + t));
+            body.Children.Add(Launched.Seg(topts, tagFilter, v => { tagFilter = v; Draw(); }));
+        }
         if (namingGroup) {
             var box = new TextBox { Watermark = "Group name", Height = 34, MinHeight = 34, MaxWidth = 280, HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center };
             void Make() {
@@ -284,8 +300,9 @@ public static class AccountsPage {
         var id = U.T("ID " + a.UserId, 11, .5); id.HorizontalAlignment = HorizontalAlignment.Center;
 
         Border? info = null, cog = null, bin = null;
-        info = IconBtn("info", "Details", () => Menu.Show(info!, new[] { "Copy user ID", "Copy username", "Open profile", "Added " + a.Added.ToLocalTime().ToString("d MMM yyyy") + (a.LastUsed > a.Added ? " · used " + Ago(a.LastUsed) : "") + (a.Group != "" ? " · " + a.Group : "") }, Array.Empty<string>(), pick => {
-            if (pick == "Copy user ID") Copy(info!, a.UserId.ToString());
+        info = IconBtn("info", "Details, notes and tags", () => Menu.Show(info!, new[] { "Notes and tags…", "Copy user ID", "Copy username", "Open profile", "Added " + a.Added.ToLocalTime().ToString("d MMM yyyy") + (a.LastUsed > a.Added ? " · used " + Ago(a.LastUsed) : "") + (a.Group != "" ? " · " + a.Group : "") }, Array.Empty<string>(), pick => {
+            if (pick == "Notes and tags…") Dispatcher.UIThread.Post(() => EditNotes(a), DispatcherPriority.Background);
+            else if (pick == "Copy user ID") Copy(info!, a.UserId.ToString());
             else if (pick == "Copy username") Copy(info!, a.Name);
             else if (pick == "Open profile") Installation.OpenUrl("https://www.roblox.com/users/" + a.UserId + "/profile");
             return null;
@@ -310,9 +327,100 @@ public static class AccountsPage {
         go.HorizontalAlignment = HorizontalAlignment.Stretch;
 
         var col = U.V(8, av, name, id);
+        if (a.Notes != "") ToolTip.SetTip(name, a.Notes);
+        var facts = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        void Fact(string icon, string text, string fg = "Font", string? tip = null) {
+            var ic = Icons.Make(icon, 11, fg); ic.Opacity = fg == "Font" ? .6 : 1;
+            var f = U.H(3, ic, U.T(text, 11, fg == "Font" ? .7 : 1, fg: fg)); f.Margin = new Thickness(4, 0); if (tip != null) ToolTip.SetTip(f, tip); facts.Children.Add(f);
+        }
+        if (AccountApi.Of(a.UserId) is { } inf) {
+            if (inf.Health == "banned") Fact("shield-alert", "Banned", "Risky", "Roblox shows this account as banned");
+            else if (inf.Health == "error" && !a.Expired) Fact("triangle-alert", "Couldn't check", "Font", "Roblox didn't answer the last check");
+            if (inf.Robux is { } rb) Fact("coins", "R$ " + History.Short(rb), tip: rb.ToString("N0") + " Robux");
+            if (inf.Premium == true) Fact("crown", "Premium", tip: "Has Roblox Premium");
+            if (inf.LastOnline is { } lo) Fact("clock", Ago(lo), tip: "Last online on Roblox " + lo.ToLocalTime().ToString("g"));
+        }
+        if (facts.Children.Count > 0) col.Children.Add(facts);
+        if (a.Tags.Count > 0) {
+            var tw = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            foreach (var t in a.Tags) { var chip = U.Box(U.T("#" + t, 10, .8), "Bg", "Out", 999); chip.Padding = new Thickness(7, 1); chip.Margin = new Thickness(2); chip.Hand(); chip.Click(() => { tagFilter = t; Draw(); }); tw.Children.Add(chip); }
+            col.Children.Add(tw);
+        }
         if (a.Expired) { var chip = U.Box(U.T("Login expired", 11, fg: "Risky"), "Bg", "Risky", 6); chip.Padding = new Thickness(8, 2); chip.HorizontalAlignment = HorizontalAlignment.Center; col.Children.Add(chip); }
         col.Children.Add(tools); col.Children.Add(go);
         return U.Box(col, "Main", "Out", 14, 14);
+    }
+
+    /// the notes and tags of one account, in a box over the page
+    static void EditNotes(SavedAccount a) {
+        Border? o = null;
+        void Close() => W.RootPanel.Children.Remove(o!);
+        var notes = new TextBox { Text = a.Notes, Watermark = "Notes (only on this computer)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 90 };
+        var tags = new TextBox { Text = string.Join(", ", a.Tags), Watermark = "Tags, with commas: main, trader, afk farm", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center };
+        var known = new WrapPanel();
+        foreach (var t in AccountStore.AllTags()) {
+            var chip = U.Box(U.T("#" + t, 11, .8), "Bg", "Out", 999); chip.Padding = new Thickness(8, 2); chip.Margin = new Thickness(0, 0, 6, 6); chip.Hand();
+            chip.Click(() => { var cur = (tags.Text ?? "").Split(',').Select(x => x.Trim()).Where(x => x != "").ToList(); if (!cur.Contains(t, StringComparer.OrdinalIgnoreCase)) cur.Add(t); tags.Text = string.Join(", ", cur); });
+            known.Children.Add(chip);
+        }
+        void Save() { AccountStore.SetNotes(a.UserId, notes.Text ?? "", (tags.Text ?? "").Split(',').ToList()); Close(); Draw(); W.Toast("Saved"); }
+        var card = U.Box(U.V(10, U.T("Notes and tags · " + Name(a), 16, bold: true), notes, tags, known.Children.Count > 0 ? known : null,
+            U.Row(10, new Panel().Star(), U.Btn("Cancel", Close, height: 32), U.Btn("Save", Save, primary: true, height: 32))), "BgSolid", "Out", 16, 18);
+        card.Width = 440; card.HorizontalAlignment = HorizontalAlignment.Center; card.VerticalAlignment = VerticalAlignment.Center;
+        o = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Child = card };
+        o.PointerPressed += (_, e) => { if (e.Source == o) Close(); };
+        W.AddOverlay(o); Anim.In(card, 8, 1, 160);
+        Dispatcher.UIThread.Post(() => notes.Focus(), DispatcherPriority.Loaded);
+    }
+
+    /// bulk actions on the accounts shown (the group / tag picked)
+    static void BulkMenu(Control anchor, List<SavedAccount> accs) {
+        if (accs.Count < 2) { W.Toast("Show at least two signed-in accounts (pick a group or tag)"); return; }
+        Menu.Show(anchor, new[] { $"Copy an avatar onto these {accs.Count} accounts…", $"Friend these {accs.Count} accounts with each other" }, Array.Empty<string>(), pick => {
+            if (pick.StartsWith("Copy")) Dispatcher.UIThread.Post(() => {
+                var names = AccountStore.All().ToDictionary(x => Name(x) + " (saved)", x => x.UserId);
+                names["Someone else (a Roblox username)…"] = -1;
+                Menu.Show(anchor, names.Keys.ToList(), Array.Empty<string>(), src => {
+                    var id = names[src];
+                    if (id == -1) Dispatcher.UIThread.Post(() => AskUser("Whose avatar?", "Their Roblox username", async name => { var u = await Farm.UserOf(name); if (u == null) { W.Toast("No Roblox user called that"); return; } RunCopy(u.Value.id, u.Value.name, accs); }));
+                    else RunCopy(id, src.Replace(" (saved)", ""), accs);
+                    return null;
+                });
+            }, DispatcherPriority.Background);
+            else {
+                if (!Confirm("friendall", $"Click again: each of these {accs.Count} accounts sends / accepts friend requests with the others ({accs.Count * (accs.Count - 1) / 2} pairs)")) return null;
+                W.Toast("Friending the accounts… (a notification says when it's done)");
+                _ = Task.Run(async () => {
+                    try {
+                        var (made, already, problems) = await AccountApi.FriendAll(accs);
+                        AccountServices.Notify("Friending done", $"{made} new friendship{(made == 1 ? "" : "s")}, {already} already friends" + (problems.Count > 0 ? "\n" + string.Join("\n", problems.Take(8)) + (problems.Count > 8 ? $"\n…and {problems.Count - 8} more" : "") : ""));
+                    } catch (Exception e) { AccountServices.Notify("Friending stopped", e.Message); }
+                });
+            }
+            return null;
+        });
+    }
+    static void RunCopy(long source, string name, List<SavedAccount> accs) {
+        var targets = accs.Where(x => x.UserId != source).ToList();
+        if (targets.Count == 0) { W.Toast("No other accounts to dress"); return; }
+        W.Toast($"Copying {name}'s avatar onto {targets.Count} account{(targets.Count == 1 ? "" : "s")}…");
+        _ = Task.Run(async () => {
+            try { var lines = await AccountApi.CopyAvatar(source, targets); AccountServices.Notify("Avatar copied", $"From {name}:\n" + string.Join("\n", lines)); }
+            catch (Exception e) { AccountServices.Notify("Couldn't copy the avatar", e.Message); }
+        });
+    }
+    static void AskUser(string title, string hint, Action<string> go) {
+        Border? o = null;
+        void Close() => W.RootPanel.Children.Remove(o!);
+        var box = new TextBox { Watermark = hint, Height = 36, MinHeight = 36, VerticalContentAlignment = VerticalAlignment.Center };
+        void Go() { var v = (box.Text ?? "").Trim(); if (v == "") return; Close(); go(v); }
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Go(); else if (e.Key == Avalonia.Input.Key.Escape) Close(); };
+        var card = U.Box(U.V(12, U.T(title, 16, bold: true), box, U.Row(10, new Panel().Star(), U.Btn("Cancel", Close, height: 32), U.Btn("OK", Go, primary: true, height: 32))), "BgSolid", "Out", 16, 18);
+        card.Width = 400; card.HorizontalAlignment = HorizontalAlignment.Center; card.VerticalAlignment = VerticalAlignment.Center;
+        o = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Child = card };
+        o.PointerPressed += (_, e) => { if (e.Source == o) Close(); };
+        W.AddOverlay(o); Anim.In(card, 8, 1, 160);
+        Dispatcher.UIThread.Post(() => box.Focus(), DispatcherPriority.Loaded);
     }
 
     static Control AddTile() {
@@ -396,7 +504,9 @@ public static class AccountsPage {
         SavedAccount? acc = null;
         try {
             acc = await Task.Run(() => AccountLauncher.SignIn(x => Dispatcher.UIThread.Post(() => { status = label != "" ? label + " · " + x : x; if (statusText != null) statusText.Text = status; }), cts.Token, user, pass));
+            if (pass != "" && AccountSettings.Get().RememberPasswords) Keychain.Set(acc.UserId, pass); // the system's password store, for signing in again by itself
             pass = "";
+            _ = AccountApi.Check(acc);
             if (group != "" && acc.Group == "") AccountStore.SetGroup(acc.UserId, group);
             W.Toast("Saved " + Name(acc));
         } catch (OperationCanceledException) { acc = null; }

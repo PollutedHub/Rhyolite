@@ -41,6 +41,16 @@ public static class AccountsSettings {
         var s = S;
         var page = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 8, 20) };
 
+        /* signing in */
+        page.Children.Add(Head("Signing in"));
+        page.Children.Add(Card(
+            Switch("Remember passwords", OperatingSystem.IsWindows() ? "Passwords typed into Add account are kept in Windows Credential Manager (not in Rhyolite's files), so an expired login can sign in again by itself"
+                : OperatingSystem.IsMacOS() ? "Passwords typed into Add account are kept in your Mac's Keychain (not in Rhyolite's files), so an expired login can sign in again by itself"
+                : "Passwords typed into Add account are kept in the system's password store (secret-tool), so an expired login can sign in again by itself",
+                s.RememberPasswords, on => { s.RememberPasswords = on; Save(); redraw(); }),
+            Switch("Sign in again by itself", "When a saved login expires and its password is remembered: the sign-in window opens and fills it in (a captcha or 2-step code still has to be done there)", s.AutoResign, on => { s.AutoResign = on; Save(); }),
+            Row("Forget saved passwords", "Removes every remembered password from the system's password store", U.Btn("Forget all", () => { foreach (var a in AccountStore.All()) Keychain.Remove(a.UserId); W.Toast("Forgot every saved password"); }, risky: true, height: 30))));
+
         /* launching */
         page.Children.Add(Head("Launching"));
         var rows = new List<Control> {

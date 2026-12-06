@@ -42,6 +42,27 @@ public static class AccountServices {
         catch { return false; } finally { pr.Dispose(); }
     }
 
+    /* ---------- sign in again by itself ---------- */
+    static readonly Dictionary<long, DateTime> resigned = new();
+    static readonly SemaphoreSlim oneAtATime = new(1);
+    /// an expired login with a saved password: the sign-in window opens and fills it in (once an hour at most per
+    /// account; a captcha or 2-step code still has to be done in that window)
+    static async Task Resign(long id) {
+        if (!AccountSettings.Get().AutoResign) return;
+        lock (resigned) { if (resigned.TryGetValue(id, out var at) && DateTime.UtcNow - at < TimeSpan.FromHours(1)) return; resigned[id] = DateTime.UtcNow; }
+        var a = AccountStore.All().FirstOrDefault(x => x.UserId == id); var pw = Keychain.Get(id);
+        if (a == null || pw == null) return;
+        await oneAtATime.WaitAsync();
+        try {
+            if (!AccountStore.All().Any(x => x.UserId == id && x.Expired)) return; // fixed meanwhile
+            Notify("Signing in again", $"{a.Name}'s login expired: signing in again with the saved password. If Roblox shows a check, finish it in the window that opened.");
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            await AccountLauncher.SignIn(_ => { }, cts.Token, a.Name, pw);
+            Notify("Signed in again", $"{a.Name} is signed in again.");
+        } catch (Exception e) { Notify("Couldn't sign in again", $"{a.Name}: {(e is OperationCanceledException ? "nobody finished the check in time" : e.Message)}. Sign in yourself in Accounts."); }
+        finally { oneAtATime.Release(); }
+    }
+
     public static void Notify(string title, string text) => Dispatcher.UIThread.Post(() => UI.Notifications.Notify(title, text));
 
     public static void Start() {
@@ -49,6 +70,8 @@ public static class AccountServices {
         Manager.Killed += pid => { lock (closedByUs) { closedByUs[pid] = DateTime.UtcNow; foreach (var k in closedByUs.Where(kv => (DateTime.UtcNow - kv.Value).TotalMinutes > 5).Select(kv => kv.Key).ToList()) closedByUs.Remove(k); } };
         AccountStore.Saved += () => { if (AccountSettings.Get() is { AutoBackup: true, BackupMode: "change" }) ChangedSoon(); };
         _ = Task.Run(async () => { while (true) { try { await Watch(); } catch { } await Task.Delay(4000); } });
+        AccountStore.ExpiredNow += id => _ = Resign(id);
+        AccountApi.StartLoop();
         if (OperatingSystem.IsWindows()) new Thread(ResizeLoop) { IsBackground = true, Name = "RobloxResize" }.Start();
         if (OperatingSystem.IsMacOS()) new Thread(MacResize.Loop) { IsBackground = true, Name = "RobloxResize" }.Start();
         _ = Task.Run(async () => { await Task.Delay(20000); while (true) { try { await RefreshLoop(); } catch { } await Task.Delay(TimeSpan.FromMinutes(5)); } });

@@ -398,7 +398,18 @@ public static class Manager {
     }
 
     /* ---------- headless (Windows): its window hidden, nothing drawn, low power ---------- */
-    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); }
+    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; }
+
+    /// Headless game speed (Game settings), a hard CPU cap from Windows (no bridge):
+    ///   full:    no cap, physics and scripts at their normal speed (only drawing stops)
+    ///   light:   about half a CPU core: the game runs, slower
+    ///   minimal: about a tenth of a core: stays in the server, barely updating (can lose connection in heavy games)
+    public static string HeadlessSpeed { get => Data.Options.Str("headlessSpeed", "full"); set { Data.Options["headlessSpeed"] = value; Data.Save(); lock (mu) foreach (var p in Headless().Values) p.Speed = ""; } }
+    static int SpeedCap(string speed) {
+        double coreShare = speed switch { "light" => 50, "minimal" => 10, _ => 0 };
+        if (coreShare == 0) return 0;
+        return Math.Max(1, (int)Math.Round(coreShare / Environment.ProcessorCount)); // % of the whole PC
+    }
     sealed class SavedHeadless { [JsonPropertyName("started")] public long Started { get; set; } [JsonPropertyName("user")] public long User { get; set; } [JsonPropertyName("hidden")] public List<long> Hidden { get; set; } = new(); }
     static Dictionary<uint, HeadlessProc>? headless;
     static string HeadlessPath => Paths.File("headless.json");
@@ -423,11 +434,12 @@ public static class Manager {
 
     public static void SetHeadless(uint pid, bool on) {
         ForgetList();
+        if (Silent.On) Silent.Shown(pid, !on); // headless launching on: shown = being viewed (left alone)
         if (!Procs.IsRoblox(pid)) throw new Exception("that isn't a Roblox process");
         HeadlessProc? p;
         lock (mu) {
             Headless().TryGetValue(pid, out p);
-            if (on && p == null) Headless()[pid] = new HeadlessProc { Since = DateTime.UtcNow };
+            if (on && p == null) Headless()[pid] = new HeadlessProc { Since = DateTime.UtcNow, Before = limits.TryGetValue(pid, out var lim) ? lim.req : null };
             if (!on) Headless().Remove(pid);
             SaveHeadless();
         }
@@ -435,6 +447,9 @@ public static class Manager {
         if (p != null) Win32.Show(p.Hidden.Select(h => (IntPtr)h));
         Win32.Show(Win32.GameWindowsOf(pid));
         Procs.Os.SetLowPower(pid, false);
+        // the CPU cap headless set goes; a limit it had before comes back
+        if (OperatingSystem.IsWindows() && p != null && p.Speed is "light" or "minimal") try { Limit(p.Before ?? new LimitRequest { Pid = pid, Mode = "strict" }, remember: false); } catch { }
+        // (a Roblox made headless by an older version through the bridge gets its graphics back)
         var user = p?.User is > 0 ? p.User : AccountOf(pid);
         if (user != 0) TellHeadless(p ?? new HeadlessProc(), user, false);
     }
@@ -455,7 +470,7 @@ public static class Manager {
             jobs = all.Select(kv => (kv.Key, kv.Value, starts[kv.Key])).ToList();
         }
         foreach (var (pid, p, started) in jobs) {
-            var hidden = OperatingSystem.IsWindows() ? Win32.HideAllOf(pid) : new();
+            var hidden = OperatingSystem.IsWindows() ? Win32.MinimiseHide(pid) : new();
             bool changed = false, first, trim; long user;
             lock (mu) {
                 foreach (var h in hidden) if (!p.Hidden.Contains((long)h)) { p.Hidden.Add((long)h); changed = true; }
@@ -467,7 +482,13 @@ public static class Manager {
             }
             if (first) Procs.Os.SetLowPower(pid, true);
             if (trim && DateTime.UtcNow - p.Since > TimeSpan.FromSeconds(20) && OperatingSystem.IsWindows()) try { Procs.Os.Trim(pid, 0, 0); } catch { }
-            if (user != 0) TellHeadless(p, user, true);
+            // the game speed: a hard CPU cap from Windows, set again whenever the setting changes
+            var speed = HeadlessSpeed;
+            if (OperatingSystem.IsWindows() && p.Speed != speed) {
+                p.Speed = speed;
+                try { var cap = SpeedCap(speed); Limit(cap > 0 ? new LimitRequest { Pid = pid, Cpu = cap, Mode = "strict", Ram = p.Before?.Ram ?? 0 } : p.Before ?? new LimitRequest { Pid = pid, Mode = "strict" }, remember: false); } catch { }
+            }
+            // (no bridge needed: the minimised window is what stops the drawing)
         }
     }
 }

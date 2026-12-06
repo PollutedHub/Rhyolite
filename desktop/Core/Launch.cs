@@ -78,6 +78,17 @@ public static class Launch {
         if (s.PauseVoxels) f["DFFlagDebugPauseVoxelizer"] = "True";
         if (s.StillGrass) f["FIntGrassMovementReducedMotionFactor"] = "0";
         if (s.LowMesh) foreach (var k in new[] { "", "L12", "L23", "L34" }) f["DFIntCSGLevelOfDetailSwitchingDistance" + k] = "0";
+        // headless launching (Windows): nothing is looked at, so everything that holds memory goes as low as it can:
+        // lowest quality, lowest textures, no anti-aliasing, no grass, plain sky, lowest-detail models, lighting paused
+        if (s.Headless && OperatingSystem.IsWindows()) {
+            f["DFIntDebugFRMQualityLevelOverride"] = "1";
+            f["DFFlagTextureQualityOverrideEnabled"] = "True"; f["DFIntTextureQualityOverride"] = "0";
+            f["FIntDebugForceMSAASamples"] = "1";
+            f["FIntFRMMinGrassDistance"] = "0"; f["FIntFRMMaxGrassDistance"] = "0";
+            f["FFlagDebugSkyGray"] = "True";
+            f["DFFlagDebugPauseVoxelizer"] = "True";
+            foreach (var k in new[] { "", "L12", "L23", "L34" }) f["DFIntCSGLevelOfDetailSwitchingDistance" + k] = "0";
+        }
         return f;
     }
 

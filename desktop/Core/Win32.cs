@@ -42,6 +42,15 @@ public static class Win32 {
     /// the game window(s), shown or hidden (to bring back one hidden before the app restarted)
     public static List<IntPtr> GameWindowsOf(uint pid) => All(h => Pid(h) == pid && ClassOf(h) == "WINDOWSCLIENT");
     public static List<IntPtr> HideAllOf(uint pid) { var l = VisibleOf(pid); foreach (var h in l) ShowWindow(h, 0); return l; }
-    public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) ShowWindow(h, 5); }
+    /// headless: each visible window is really minimised (without taking focus), then hidden. Minimised is what makes
+    /// Roblox stop drawing frames (it's told SIZE_MINIMIZED, like the old rbxsilent), while the game keeps running.
+    /// (Posting a fake minimise to an already hidden window, as rbxsilent did, can make it show again and flicker.)
+    public static List<IntPtr> MinimiseHide(uint pid) {
+        var l = VisibleOf(pid);
+        foreach (var h in l) { if (!IsIconic(h)) ShowWindow(h, 7 /* SW_SHOWMINNOACTIVE */); ShowWindow(h, 0 /* SW_HIDE */); }
+        return l;
+    }
+    /// shown again; a minimised one is restored to its size (SW_SHOW would leave it minimised)
+    public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) ShowWindow(h, IsIconic(h) ? 9 : 5); }
     public static uint ForegroundPid() { if (!OperatingSystem.IsWindows()) return 0; var h = GetForegroundWindow(); return h == IntPtr.Zero ? 0 : Pid(h); }
 }

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.7.0",
+    "date": "2026-12-06",
+    "items": [
+      "Headless rebuilt the rbxsilent way: hidden and minimised as they open with no bridge",
+      "lowest graphics for less RAM",
+      "game speed Full / Light / Minimal",
+      "view or hide any headless Roblox"
+    ]
+  },
+  {
     "version": "2.6.4",
     "date": "2026-12-06",
     "items": [

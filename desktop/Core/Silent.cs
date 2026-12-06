@@ -1,0 +1,93 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace Rhyolite.Core;
+
+/// Headless launching (Game settings > "Launch Roblox headless", Windows): the rbxsilent method. Every Roblox game
+/// window (title "Roblox") is hidden and sent a minimise (WM_SYSCOMMAND SC_MINIMIZE) the moment it shows: Roblox stops
+/// drawing, the game itself keeps running (physics, networking, scripts). No bridge needed.
+///   · each window gets the minimise once (sent again to a hidden window, it can pop back up and flicker); if it
+///     shows again it's just hidden
+///   · each one caught is marked headless, so the rest of Rhyolite still counts it as open (its window is hidden)
+///   · View shows one again and leaves it alone; Hide puts it back
+public static class Silent {
+    [DllImport("user32")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    const uint WM_SYSCOMMAND = 0x0112; const int SC_MINIMIZE = 0xF020;
+
+    public static bool On => OperatingSystem.IsWindows() && Launch.Cached().Headless;
+    static readonly object mu = new();
+    static readonly HashSet<IntPtr> minimised = new();      // already sent the minimise
+    static readonly HashSet<uint> viewing = new();          // shown on purpose: left alone
+    static readonly Dictionary<uint, (bool roblox, long at)> isRoblox = new();
+    static readonly HashSet<uint> unmarked = new();         // caught, not marked headless yet (tried again until it is)
+    static bool started;
+
+    public static bool Viewing(uint pid) { lock (mu) return viewing.Contains(pid); }
+    /// View: its window comes back and stays (until Hide or it closes)
+    public static void View(uint pid) { lock (mu) viewing.Add(pid); Manager.SetHeadless(pid, false); }
+    /// Hide: headless again (the minimise is sent again, to stop it drawing)
+    public static void Hide(uint pid) {
+        lock (mu) { viewing.Remove(pid); foreach (var h in Win32.GameWindowsOf(pid)) minimised.Remove(h); }
+        Catch(pid);
+    }
+    /// Manager.SetHeadless calls this: turning headless off while this is on = viewing it
+    internal static void Shown(uint pid, bool shown) { lock (mu) { if (shown) viewing.Add(pid); else viewing.Remove(pid); } }
+
+    public static void Start() {
+        if (started || !OperatingSystem.IsWindows()) return;
+        started = true;
+        new Thread(() => {
+            while (true) {
+                // fast, so a new Roblox is caught before it draws much (rbxsilent checked every millisecond; every
+                // 15 ms costs next to nothing and is still under a frame)
+                Thread.Sleep(On ? 15 : 1000);
+                try { if (On) Step(); else lock (mu) { minimised.Clear(); viewing.Clear(); } } catch { }
+            }
+        }) { IsBackground = true, Name = "headless (rbxsilent)", Priority = ThreadPriority.AboveNormal }.Start();
+    }
+
+    static void Step() {
+        var title = new StringBuilder(16);
+        var found = new List<(IntPtr h, uint pid)>();
+        Win32.EnumWindows((h, _) => {
+            if (!Win32.IsWindowVisible(h)) return true;
+            title.Clear(); Win32.GetWindowTextW(h, title, 16);
+            if (title.ToString() == "Roblox") found.Add((h, Win32.Pid(h)));
+            return true;
+        }, IntPtr.Zero);
+        foreach (var (h, pid) in found) {
+            if (!Roblox(pid)) continue; // (the launcher / installer windows are other programs)
+            bool first;
+            lock (mu) { if (viewing.Contains(pid)) continue; first = minimised.Add(h); }
+            ShowWindow(h, 0 /* SW_HIDE */);
+            if (first) PostMessageW(h, WM_SYSCOMMAND, (IntPtr)SC_MINIMIZE, IntPtr.Zero); // ensures rendering is off
+            lock (mu) unmarked.Add(pid);
+        }
+        // marked headless, so the rest of the app counts it as open (a brand-new process can take a moment to be listed)
+        List<uint> todo; lock (mu) todo = unmarked.ToList();
+        foreach (var pid in todo) {
+            bool done;
+            try { if (!Manager.IsHeadless(pid) && !Viewing(pid)) Manager.SetHeadless(pid, true); done = true; } catch { done = !Roblox(pid); }
+            if (done) lock (mu) unmarked.Remove(pid);
+        }
+        lock (mu) if (minimised.Count > 500) minimised.Clear();
+    }
+    static void Catch(uint pid) {
+        foreach (var h in Win32.VisibleOf(pid)) {
+            ShowWindow(h, 0);
+            bool first; lock (mu) first = minimised.Add(h);
+            if (first) PostMessageW(h, WM_SYSCOMMAND, (IntPtr)SC_MINIMIZE, IntPtr.Zero);
+        }
+        if (!Manager.IsHeadless(pid)) try { Manager.SetHeadless(pid, true); } catch { }
+    }
+    /// a Roblox player process (asked once a minute per process)
+    static bool Roblox(uint pid) {
+        long now = Environment.TickCount64;
+        lock (mu) if (isRoblox.TryGetValue(pid, out var c) && now - c.at < 60_000) return c.roblox;
+        bool yes;
+        try { using var p = Process.GetProcessById((int)pid); yes = p.ProcessName is "RobloxPlayerBeta" or "RobloxPlayer" or "Windows10Universal"; } catch { yes = false; }
+        lock (mu) { isRoblox[pid] = (yes, now); if (isRoblox.Count > 300) isRoblox.Clear(); }
+        return yes;
+    }
+}

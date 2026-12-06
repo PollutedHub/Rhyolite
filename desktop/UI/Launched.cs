@@ -152,8 +152,9 @@ public static class Launched {
         var head = U.Row(12, av, who);
         var hd = (Grid)head;
         void AddHd(Control c) { c.Margin = new Thickness(8, 0, 0, 0); hd.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(c, hd.ColumnDefinitions.Count - 1); hd.Children.Add(c); }
-        if (S.F("headless")) AddHd(IconBtn(p.Headless ? "eye-off" : "eye", p.Headless ? "Headless (hidden, nothing drawn). Click to show its window again" : "Make headless: hide its window and stop it drawing",
-            () => Bg(() => { Manager.SetHeadless(p.Pid, !p.Headless); return 0; }, _ => W.Toast(p.Headless ? "Showing its window again" : "Headless: hidden and not drawing")), on: p.Headless));
+        if (OperatingSystem.IsWindows()) AddHd(IconBtn(p.Headless ? "eye-off" : "eye", p.Headless ? "Headless (hidden, nothing drawn). Click to view its window" : Silent.On ? "Being viewed: click to hide it again (headless)" : "Make headless: hide its window and stop it drawing",
+            () => Bg(() => { if (p.Headless) { if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); } else if (Silent.On) Silent.Hide(p.Pid); else Manager.SetHeadless(p.Pid, true); return 0; },
+                     _ => W.Toast(p.Headless ? "Showing its window" : "Headless: hidden and not drawing")), on: p.Headless));
         var panelHolder = new ContentControl();
         AddHd(IconBtn("memory-stick", "Limit RAM / CPU", () => { OpenLimit = OpenLimit == p.Pid ? 0 : p.Pid; panelHolder.IsVisible = OpenLimit == p.Pid; }));
         AddHd(IconBtn("power", "End this Roblox", () => Bg(() => { Manager.Kill(p.Pid); return 0; }, _ => W.Toast("Ended Roblox (PID " + p.Pid + ")")), danger: true));
@@ -284,7 +285,7 @@ public static class Launched {
         box.Children.Add(SwitchRow("CPU cleaner", p.Headless ? "Headless already runs it at the lowest CPU" : "Power-saving, lower priority", cpu,
             on => { cpu = on; Save(); W.Toast(on ? "CPU cleaner on" : "CPU cleaner off"); }, p.Headless));
         box.Children.Add(U.Line());
-        box.Children.Add(SwitchRow("Turn off 3D rendering", p.Bridge || p.Headless ? "Black screen, saves GPU" : "Needs the bridge in that Roblox", p.No3D,
+        box.Children.Add(SwitchRow("Turn off 3D rendering", p.Bridge ? "Black screen, saves GPU" : "Needs the bridge in that Roblox", p.No3D,
             on => Bg(() => Manager.SetNo3D(p.Pid, on), bridge => W.Toast(on ? (bridge ? "3D rendering off" : "Saved: turns off when the bridge runs in that Roblox") : "3D rendering on"))));
         return (U.Box(box, "Bg", "Out", 12, 10), note);
     }

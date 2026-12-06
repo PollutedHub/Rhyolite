@@ -280,6 +280,7 @@ public static class Instances {
         { var pid0 = p.Pid; afk.PointerPressed += (_, _) => { AntiAfk.Now(pid0); W.Toast("Anti-AFK: doing it now"); }; }
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(afk, head.ColumnDefinitions.Count - 1); head.Children.Add(afk);
         if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
+        if (Silent.On && Silent.Viewing(p.Pid)) { var pidH = p.Pid; Btn("eye-off", "Hide it again (headless: hidden, not drawing)", () => { Launched.Bg(() => { Silent.Hide(pidH); return 0; }, _ => Refresh()); }); }
         { var pidJ = p.Pid; var uidJ = p.UserId; var nameJ = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
           Border? jb = null;
           jb = IconBtn("gamepad-2", "Join another game (teleports with the bridge, otherwise starts the account again there)", () => GamePick.Show(jb!, nameJ, (place, game) => GamePick.Move(pidJ, uidJ, nameJ, place, game)));
@@ -318,7 +319,7 @@ public static class Instances {
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");
         var inside = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         if (outside.Contains(p.Pid)) inside.Children.Add(U.V(8, U.T("On your desktop", 13, .6), U.Btn("Bring it back", () => { outside.Remove(p.Pid); Draw(); })));
-        else if (p.Headless) inside.Children.Add(U.V(8, U.T("Headless (hidden)", 13, .6), U.Btn("Show it", () => Launched.Bg(() => { Manager.SetHeadless(p.Pid, false); return 0; }, _ => Refresh()))));
+        else if (p.Headless) inside.Children.Add(U.V(8, U.T("Headless (hidden, not drawing)", 13, .6), U.Btn("View it", () => Launched.Bg(() => { if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); return 0; }, _ => Refresh()))));
         else inside.Children.Add(U.T("Placing the Roblox window…", 13, .5));
         slot.Child = inside;
         var body = new DockPanel(); DockPanel.SetDock(head, Dock.Top); body.Children.Add(head); body.Children.Add(slot);

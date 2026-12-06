@@ -3,8 +3,8 @@
   "notes": "Add account presses Sign in by itself on Roblox's new login page; staff list only read from GitHub",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fe2516e9d6f4-RhyoliteLoader.exe", "sha256": "fe2516e9d6f4961b30317c30e01715bcb536c60abcecc410c51c4aec270f023e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-737762f71a89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "737762f71a895d959f6ed0ce749cf8d1c67399e5302be80df41ea711c7d6520b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2583b0a8fc7b-RhyoliteLoader-macOS-Intel.zip", "sha256": "2583b0a8fc7b8dc1f492db077e784736601eef63bd78f52a44780d843aa9ffb0", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/31bffd99085087817a099a285dfabe2cc6eb7928/desktop/dist/u-fe2516e9d6f4-RhyoliteLoader.exe", "sha256": "fe2516e9d6f4961b30317c30e01715bcb536c60abcecc410c51c4aec270f023e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/31bffd99085087817a099a285dfabe2cc6eb7928/desktop/dist/u-737762f71a89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "737762f71a895d959f6ed0ce749cf8d1c67399e5302be80df41ea711c7d6520b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/31bffd99085087817a099a285dfabe2cc6eb7928/desktop/dist/u-2583b0a8fc7b-RhyoliteLoader-macOS-Intel.zip", "sha256": "2583b0a8fc7b8dc1f492db077e784736601eef63bd78f52a44780d843aa9ffb0", "kind": "zip" }
   }
 }

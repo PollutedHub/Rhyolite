@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.6.3",
+    "date": "2026-12-06",
+    "items": [
+      "Hide identity in Accounts: names and IDs as stars",
+      "hold to see one"
+    ]
+  },
+  {
     "version": "2.6.2",
     "date": "2026-12-06",
     "items": [

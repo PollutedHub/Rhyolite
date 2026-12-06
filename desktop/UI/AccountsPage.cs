@@ -38,6 +38,19 @@ public static class AccountsPage {
     }
     static void Redraw() { if (host?.GetVisualRoot() != null) Draw(); }
     static string tagFilter = "";
+    /// "Hide identity": names and user IDs on the cards show as stars (for streaming / screenshots); holding the mouse
+    /// button down on one shows it until it's let go
+    static bool HideIdentity { get => Data.Options.Bool("hideIdentity"); set { Data.Options["hideIdentity"] = value; Data.Save(); } }
+    static TextBlock Masked(string real, double size, double op, bool bold = false) {
+        var t = U.T(HideIdentity ? "********" /* always 8: the length would be a clue */ : real, size, op, bold);
+        if (!HideIdentity) return t;
+        var stars = t.Text; t.Background = Brushes.Transparent; t.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        ToolTip.SetTip(t, "Hidden: hold the mouse button down on it to see it");
+        t.PointerPressed += (_, e) => { t.Text = real; e.Pointer.Capture(t); e.Handled = true; };
+        t.PointerReleased += (_, e) => { t.Text = stars; e.Pointer.Capture(null); };
+        t.PointerCaptureLost += (_, _) => t.Text = stars;
+        return t;
+    }
     static bool infoHooked;
 
     /* ---------- what is picked to join ---------- */
@@ -190,7 +203,10 @@ public static class AccountsPage {
         Border? bulk = null;
         bulk = U.Box(Icons.Make("users-round", 15, "Font"), "Main", "Out", 8); bulk.Width = bulk.Height = 30; bulk.Child!.HorizontalAlignment = HorizontalAlignment.Center; bulk.Hover();
         bulk.Click(() => BulkMenu(bulk!, shown.Where(a => !a.Expired).ToList())).Tip("Do something to every account shown: copy an avatar onto them, or friend them with each other");
-        var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), gameChip, shown.Count > 1 ? launchAll : null, check, shown.Count > 1 ? bulk : null, lockBtn, gear);
+        var eye = U.Box(Icons.Make(HideIdentity ? "eye-off" : "eye", 15, HideIdentity ? "Acc" : "Font"), "Main", HideIdentity ? "Acc" : "Out", 8); eye.Width = eye.Height = 30; eye.Child!.HorizontalAlignment = HorizontalAlignment.Center; eye.Hover();
+        eye.Click(() => { HideIdentity = !HideIdentity; W.Toast(HideIdentity ? "Identity hidden: hold the mouse button on a name or ID to see it" : "Names and IDs shown"); Draw(); })
+           .Tip(HideIdentity ? "Hide identity is on: names and IDs show as stars. Click to show them" : "Hide identity: show names and IDs as stars (hold the mouse button on one to see it)");
+        var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), eye, gameChip, shown.Count > 1 ? launchAll : null, check, shown.Count > 1 ? bulk : null, lockBtn, gear);
         head.Margin = new Thickness(0, 0, 0, 10);
 
         // groups
@@ -296,8 +312,8 @@ public static class AccountsPage {
 
     static Control AccountCard(SavedAccount a) {
         var av = Launched.RemoteImage(RobloxWeb.Avatar(a.UserId), 76, 38); av.HorizontalAlignment = HorizontalAlignment.Center;
-        var name = U.T(U.Clean(Name(a)), 14, bold: true); name.HorizontalAlignment = HorizontalAlignment.Center; name.TextAlignment = TextAlignment.Center;
-        var id = U.T("ID " + a.UserId, 11, .5); id.HorizontalAlignment = HorizontalAlignment.Center;
+        var name = Masked(U.Clean(Name(a)), 14, 1, bold: true); name.HorizontalAlignment = HorizontalAlignment.Center; name.TextAlignment = TextAlignment.Center;
+        var id = HideIdentity ? Masked(a.UserId.ToString(), 11, .5) : U.T("ID " + a.UserId, 11, .5); id.HorizontalAlignment = HorizontalAlignment.Center;
 
         Border? info = null, cog = null, bin = null;
         info = IconBtn("info", "Details, notes and tags", () => Menu.Show(info!, new[] { "Notes and tags…", "Copy user ID", "Copy username", "Open profile", "Added " + a.Added.ToLocalTime().ToString("d MMM yyyy") + (a.LastUsed > a.Added ? " · used " + Ago(a.LastUsed) : "") + (a.Group != "" ? " · " + a.Group : "") }, Array.Empty<string>(), pick => {

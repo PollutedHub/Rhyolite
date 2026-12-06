@@ -3,8 +3,8 @@
   "notes": "Add account presses Sign in even with Roblox's cookie banner showing; opens Chrome first",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e18da5b0a7bd-RhyoliteLoader.exe", "sha256": "e18da5b0a7bd4a155cda3ae9c9629a5b15550ea49d1c8001238dc952350de99d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-51b3599205d3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "51b3599205d3c334b1c06307ccbbb1abf76874af25286009d373e10e3a4ead98", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-84c0511b9f8c-RhyoliteLoader-macOS-Intel.zip", "sha256": "84c0511b9f8cd0e2f56ea86b390f95681f910df60f0ecec8847e6efd166c5712", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2f67c524a6df52cf83a4a3944a25edc5ef46398a/desktop/dist/u-e18da5b0a7bd-RhyoliteLoader.exe", "sha256": "e18da5b0a7bd4a155cda3ae9c9629a5b15550ea49d1c8001238dc952350de99d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2f67c524a6df52cf83a4a3944a25edc5ef46398a/desktop/dist/u-51b3599205d3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "51b3599205d3c334b1c06307ccbbb1abf76874af25286009d373e10e3a4ead98", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2f67c524a6df52cf83a4a3944a25edc5ef46398a/desktop/dist/u-84c0511b9f8c-RhyoliteLoader-macOS-Intel.zip", "sha256": "84c0511b9f8cd0e2f56ea86b390f95681f910df60f0ecec8847e6efd166c5712", "kind": "zip" }
   }
 }

@@ -294,27 +294,30 @@ public static class AccountLauncher {
     }
 
     /// Fills the username and password in on Roblox's login page (over the browser's debugging port) and presses
-    /// Log In, once. A wrong password isn't tried again (Roblox would lock the account out), so the window stays
-    /// open for the person to fix it. true: it was sent.
+    /// its sign-in button, once: typed and clicked the way a person would (real key and mouse input), so it works
+    /// on both of Roblox's login pages ("Log In" and the newer "Sign in"). A wrong password isn't tried again
+    /// (Roblox would lock the account out), so the window stays open for the person to fix it. true: it was sent.
     static async Task<bool> AutoFill(int port, string user, string pass, CancellationToken ct) {
-        string js = "(() => {" +
-            "const U = " + JsonSerializer.Serialize(user) + ", P = " + JsonSerializer.Serialize(pass) + ";" +
-            "if (!/(^|\\.)roblox\\.com$/.test(location.hostname)) return 'wait';" +
-            "if (window.__rhySent) return 'sent';" +
-            "const q = s => document.querySelector(s);" +
-            "const u = q('#login-username') || q('input[name=\"username\"]') || q('input[autocomplete=\"username\"]');" +
-            "const p = q('#login-password') || q('input[type=\"password\"]');" +
-            "const b = q('#login-button') || q('button[type=\"submit\"]');" +
-            "const set = (el, v) => { if (el.value === v) return; const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); el.focus(); d.set.call(el, v);" +
-            " el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); };" +
-            "if (!u && !p) return 'wait';" +
-            // a page that asks for the username first: fill it, and go on once it has stayed that way a moment
-            "if (u && !p) { set(u, U); window.__rhyU = (window.__rhyU || 0) + 1; if (b && !b.disabled && window.__rhyU === 4) b.click(); return 'wait'; }" +
-            "if (u) set(u, U); set(p, P);" +
-            "if (!b || b.disabled) return 'filled';" +
-            "window.__rhySent = 1; setTimeout(() => b.click(), 300); return 'sent';" +
-            "})()";
-        var until = DateTime.UtcNow.AddSeconds(60); int id = 0;
+        // finds the login fields and the button that sends them (by its words, in the same form as the password:
+        // never the search bar's button at the top of the page)
+        const string Find = """
+            (() => {
+              if (!/(^|\.)roblox\.com$/.test(location.hostname)) return JSON.stringify({ wait: 1 });
+              const vis = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+              const pick = sels => { for (const s of sels) for (const el of document.querySelectorAll(s)) if (vis(el)) return el; return null; };
+              const u = pick(['#login-username', 'input[name="username"]', 'input[autocomplete~="username"]', 'input[type="email"]']);
+              const p = pick(['#login-password', 'input[name="password"]', 'input[type="password"]']);
+              const words = /^\s*(sign\s*in|log\s*in|login|continue|next)\s*$/i;
+              const scope = (p || u)?.closest('form') || (p || u)?.closest('[class*="login"], [class*="Login"], [class*="sign"], [class*="Sign"]') || document;
+              let b = pick(['#login-button']);
+              if (!b) b = [...scope.querySelectorAll('button, [role="button"], input[type="submit"]')].find(el => vis(el) && words.test(el.innerText || el.value || el.getAttribute('aria-label') || '')) || null;
+              if (!b) b = [...document.querySelectorAll('button, [role="button"]')].find(el => vis(el) && words.test(el.innerText || el.getAttribute('aria-label') || '')) || null;
+              const box = el => { if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+              window.__rhyU = u; window.__rhyP = p;
+              return JSON.stringify({ u: !!u, p: !!p, uv: u ? u.value : '', pv: p ? p.value.length : 0, b: b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? box(b) : null, bOff: !!b && (b.disabled || b.getAttribute('aria-disabled') === 'true') });
+            })()
+            """;
+        var until = DateTime.UtcNow.AddSeconds(60);
         while (DateTime.UtcNow < until) {
             ct.ThrowIfCancellationRequested();
             try {
@@ -324,25 +327,69 @@ public static class AccountLauncher {
                 if (url == "") { await Task.Delay(500, ct); continue; }
                 using var ws = new ClientWebSocket();
                 await ws.ConnectAsync(new Uri(url), ct);
-                var buf = new byte[1 << 16];
+                var cdp = new Cdp(ws);
+                await cdp.Call("Page.bringToFront", null, ct);
+                int usernameTicks = 0, typedU = 0, typedP = 0;
                 while (DateTime.UtcNow < until) {
-                    var mine = ++id;
-                    var msg = new JsonObject { ["id"] = mine, ["method"] = "Runtime.evaluate", ["params"] = new JsonObject { ["expression"] = js, ["returnByValue"] = true } };
-                    await ws.SendAsync(Encoding.UTF8.GetBytes(msg.ToJsonString()), WebSocketMessageType.Text, true, ct);
-                    string result = "";
-                    while (true) {
-                        using var ms = new MemoryStream(); WebSocketReceiveResult r;
-                        do { r = await ws.ReceiveAsync(buf, ct); ms.Write(buf, 0, r.Count); } while (!r.EndOfMessage);
-                        if (r.MessageType == WebSocketMessageType.Close) throw new Exception("closed");
-                        if (JsonNode.Parse(ms.ToArray()) is JsonObject o && o.Long("id") == mine) { result = o.Obj("result").Obj("result").Str("value"); break; }
+                    var st = JsonNode.Parse(await cdp.Eval(Find, ct)) as JsonObject;
+                    if (st == null || st.Bool("wait") || (!st.Bool("u") && !st.Bool("p"))) { await Task.Delay(500, ct); continue; }
+                    // type into a field: focus it, clear it, then real text input
+                    async Task Type(string field, string text) {
+                        await cdp.Eval($"(() => {{ const el = window.{field}; el.focus(); el.select && el.select(); return 1; }})()", ct);
+                        await cdp.Call("Input.dispatchKeyEvent", new JsonObject { ["type"] = "rawKeyDown", ["key"] = "Backspace", ["code"] = "Backspace", ["windowsVirtualKeyCode"] = 8 }, ct);
+                        await cdp.Call("Input.dispatchKeyEvent", new JsonObject { ["type"] = "keyUp", ["key"] = "Backspace", ["code"] = "Backspace", ["windowsVirtualKeyCode"] = 8 }, ct);
+                        await cdp.Call("Input.insertText", new JsonObject { ["text"] = text }, ct);
+                        await Task.Delay(150, ct);
                     }
-                    if (result == "sent") return true;
-                    await Task.Delay(600, ct);
+                    if (st.Bool("u") && st.Str("uv") != user && typedU < 3) { await Type("__rhyU", user); typedU++; continue; }
+                    if (st.Bool("p") && st.Long("pv") != pass.Length && typedP < 3) { await Type("__rhyP", pass); typedP++; continue; }
+                    // a page asking for the username first: wait a moment for the password box, then press on
+                    if (!st.Bool("p") && ++usernameTicks < 4) { await Task.Delay(500, ct); continue; }
+                    if (st["b"] is JsonObject at) {
+                        await Task.Delay(250, ct);
+                        double x = at["x"]?.GetValue<double>() ?? 0, y = at["y"]?.GetValue<double>() ?? 0;
+                        await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseMoved", ["x"] = x, ["y"] = y }, ct);
+                        await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mousePressed", ["x"] = x, ["y"] = y, ["button"] = "left", ["clickCount"] = 1 }, ct);
+                        await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseReleased", ["x"] = x, ["y"] = y, ["button"] = "left", ["clickCount"] = 1 }, ct);
+                    } else if (st.Bool("bOff")) { await Task.Delay(400, ct); continue; } // still greyed out: once more
+                    else {
+                        // no button found: Enter in the last box, like pressing Enter yourself
+                        await cdp.Eval($"(() => {{ (window.__rhyP || window.__rhyU).focus(); return 1; }})()", ct);
+                        foreach (var t in new[] { "rawKeyDown", "char", "keyUp" }) {
+                            var k = new JsonObject { ["type"] = t, ["key"] = "Enter", ["code"] = "Enter", ["windowsVirtualKeyCode"] = 13 };
+                            if (t == "char") k["text"] = "\r";
+                            await cdp.Call("Input.dispatchKeyEvent", k, ct);
+                        }
+                    }
+                    if (st.Bool("p")) return true;
+                    usernameTicks = -100; await Task.Delay(800, ct); // username-only page: went on to the password page
                 }
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch { await Task.Delay(700, ct); } // the page was still loading / navigating: once more
         }
         return false;
+    }
+
+    /// a small Chrome DevTools Protocol connection to one page: calls and their answers (events are skipped)
+    sealed class Cdp(ClientWebSocket ws) {
+        int id; readonly byte[] buf = new byte[1 << 16];
+        public async Task<JsonObject> Call(string method, JsonObject? args, CancellationToken ct) {
+            var mine = ++id;
+            var msg = new JsonObject { ["id"] = mine, ["method"] = method };
+            if (args != null) msg["params"] = args;
+            await ws.SendAsync(Encoding.UTF8.GetBytes(msg.ToJsonString()), WebSocketMessageType.Text, true, ct);
+            while (true) {
+                using var ms = new MemoryStream(); WebSocketReceiveResult r;
+                do { r = await ws.ReceiveAsync(buf, ct); ms.Write(buf, 0, r.Count); } while (!r.EndOfMessage);
+                if (r.MessageType == WebSocketMessageType.Close) throw new Exception("closed");
+                if (JsonNode.Parse(ms.ToArray()) is JsonObject o && o.Long("id") == mine) {
+                    if (o["exceptionDetails"] != null || o.Obj("result")["exceptionDetails"] != null) throw new Exception("script failed");
+                    return o.Obj("result");
+                }
+            }
+        }
+        public async Task<string> Eval(string js, CancellationToken ct) =>
+            (await Call("Runtime.evaluate", new JsonObject { ["expression"] = js, ["returnByValue"] = true }, ct)).Obj("result").Str("value");
     }
 
     /// Safari has no CDP and no "--user-data-dir" of its own, so it's driven through Apple's own

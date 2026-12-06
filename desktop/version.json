@@ -1,10 +1,10 @@
 {
-  "version": "2.1.0",
-  "notes": "Pick which monitor Roblox and Rhyolite open on, add accounts with username and password, staff badges on the Discord card",
+  "version": "2.1.1",
+  "notes": "Add account presses Sign in by itself on Roblox's new login page; staff list only read from GitHub",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6aad002ae26440e4dbaad33c4da08402095ef93a/desktop/dist/u-8028bc486207-RhyoliteLoader.exe", "sha256": "8028bc48620705529548104d138978ef7b1c1b31a2db552b45473c23951d0758", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6aad002ae26440e4dbaad33c4da08402095ef93a/desktop/dist/u-8e8c78bd5744-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8e8c78bd5744d2dd1fad8013e214cfd47a931f7356263eb6a0ad31e28be638a6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6aad002ae26440e4dbaad33c4da08402095ef93a/desktop/dist/u-622ab68b2eaa-RhyoliteLoader-macOS-Intel.zip", "sha256": "622ab68b2eaab7b5105453b88adf3277f8726b1b0899085e91c883e67b809a79", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fe2516e9d6f4-RhyoliteLoader.exe", "sha256": "fe2516e9d6f4961b30317c30e01715bcb536c60abcecc410c51c4aec270f023e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-737762f71a89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "737762f71a895d959f6ed0ce749cf8d1c67399e5302be80df41ea711c7d6520b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2583b0a8fc7b-RhyoliteLoader-macOS-Intel.zip", "sha256": "2583b0a8fc7b8dc1f492db077e784736601eef63bd78f52a44780d843aa9ffb0", "kind": "zip" }
   }
 }

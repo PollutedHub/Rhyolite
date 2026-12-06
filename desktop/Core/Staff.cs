@@ -1,14 +1,14 @@
 using System.Text.Json.Nodes;
 namespace Rhyolite.Core;
 
-/// Rhyolite's staff, by Discord user ID: read from desktop/staff.json on GitHub (main branch), so only people who can
-/// push to the repo can change who is staff. A copy built into the app is used until GitHub answers (or when offline).
-/// The role shows as a badge on the Discord card when that Discord account is signed in on the PC.
+/// Rhyolite's staff, by Discord user ID: read only from desktop/staff.json on GitHub (main branch), so only people who
+/// can push to the repo can change who is staff. Nothing is saved on the PC or built into the app (there's no file to
+/// edit): until GitHub answers, or offline, nobody has a badge. The role shows as a badge on the Discord card.
 public static class Staff {
     public sealed record Member(string Id, string Name, string Role, string Icon, string Color);
     const string Url = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/staff.json";
     static readonly object gate = new();
-    static Dictionary<string, Member> list = Parse(Builtin());
+    static Dictionary<string, Member> list = new();
     static bool started;
     public static event Action? Changed;
 
@@ -21,9 +21,12 @@ public static class Staff {
     public static void Start() {
         lock (gate) { if (started) return; started = true; }
         new Thread(() => {
+            // the old saved copy (from 2.1.0) goes, so nothing on the PC is ever read
+            try { File.Delete(Paths.File("staff.json")); } catch { }
             while (true) {
-                try { Refresh().Wait(TimeSpan.FromSeconds(20)); } catch { }
-                Thread.Sleep(TimeSpan.FromMinutes(15));
+                bool ok = false;
+                try { ok = Refresh().Wait(TimeSpan.FromSeconds(20)); } catch { }
+                Thread.Sleep(ok ? TimeSpan.FromMinutes(15) : TimeSpan.FromSeconds(30)); // not reached yet: try again soon
             }
         }) { IsBackground = true, Name = "staff list" }.Start();
     }
@@ -34,18 +37,7 @@ public static class Staff {
         if (got.Count == 0) return; // a broken file on GitHub never wipes the badges
         bool same;
         lock (gate) { same = got.Count == list.Count && got.All(kv => list.TryGetValue(kv.Key, out var m) && m == kv.Value); list = got; }
-        try { File.WriteAllText(Paths.File("staff.json"), text); } catch { }
         if (!same) try { Changed?.Invoke(); } catch { }
-    }
-
-    /// the last list GitHub gave, else the one built into the app
-    static string Builtin() {
-        try { var saved = Paths.File("staff.json"); if (File.Exists(saved) && Parse(File.ReadAllText(saved)).Count > 0) return File.ReadAllText(saved); } catch { }
-        try {
-            using var s = typeof(Staff).Assembly.GetManifestResourceStream("staff.json");
-            if (s != null) return new StreamReader(s).ReadToEnd();
-        } catch { }
-        return "{}";
     }
 
     static Dictionary<string, Member> Parse(string text) {

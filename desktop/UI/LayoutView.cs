@@ -176,16 +176,8 @@ public static class LayoutView {
         ShowColor(Val(k)); S.Watch(k, ShowColor);
         sw.Tip(U.Clean(ad.Str("title", "Colour")));
         sw.Click(() => {
-            var view = new ColorView { Color = Cur(), IsAlphaVisible = false, Width = 300, Height = 330 };
-            DateTime last = default;
-            view.ColorChanged += (_, ev) => {
-                var c = ev.NewColor; sw.Background = new SolidColorBrush(c);
-                if ((DateTime.UtcNow - last).TotalMilliseconds < 60) return; last = DateTime.UtcNow;
-                W.Set(k, new JsonObject { ["hex"] = $"{c.R:x2}{c.G:x2}{c.B:x2}", ["a"] = Val(k).Num("a") });
-            };
-            var pop = new Popup { PlacementTarget = sw, Placement = PlacementMode.Bottom, IsLightDismissEnabled = true, Child = U.Box(view, "Main", "Out", 8, 6) };
-            pop.Closed += (_, _) => { var c = view.Color; W.Set(k, new JsonObject { ["hex"] = $"{c.R:x2}{c.G:x2}{c.B:x2}", ["a"] = Val(k).Num("a") }); };
-            W.Overlay(pop);
+            void Send(Color c) { sw.Background = new SolidColorBrush(c); W.Set(k, new JsonObject { ["hex"] = $"{c.R:x2}{c.G:x2}{c.B:x2}", ["a"] = Val(k).Num("a") }); }
+            ColorPick.Show(sw, Cur(), Send, Send, liveMs: 80);
         });
         return sw;
     }

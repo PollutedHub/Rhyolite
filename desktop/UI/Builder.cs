@@ -587,10 +587,8 @@ public static class Builder {
                 case "color": {
                     var sw = new Border { Width = 60, Height = 30, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Background = Br(it.Str("color", "#ffffff")), HorizontalAlignment = HorizontalAlignment.Left }.Edge("Out").Hand();
                     sw.Click(() => {
-                        var view = new ColorView { Color = AppTheme.Parse(it.Str("color", "#ffffff")), IsAlphaVisible = false, Width = 300, Height = 330 };
-                        view.ColorChanged += (_, ev) => { var c = ev.NewColor; sw.Background = new SolidColorBrush(c); Set(it, "color", $"#{c.R:x2}{c.G:x2}{c.B:x2}"); };
-                        var pop = new Popup { PlacementTarget = sw, Placement = PlacementMode.Bottom, IsLightDismissEnabled = true, Child = U.Box(view, "Main", "Out", 8, 6) };
-                        W.Overlay(pop);
+                        void Use(Color c) { sw.Background = new SolidColorBrush(c); Set(it, "color", ColorPick.Hex(c)); }
+                        ColorPick.Show(sw, AppTheme.Parse(it.Str("color", "#ffffff")), Use, Use, liveMs: 100);
                     });
                     Field("Default colour", sw);
                     break;

@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.6.2",
+    "date": "2026-12-06",
+    "items": [
+      "New colour picker: smooth",
+      "with a hex box",
+      "presets and recent colours"
+    ]
+  },
+  {
     "version": "2.6.1",
     "date": "2026-12-06",
     "items": [

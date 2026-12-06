@@ -592,18 +592,14 @@ public static class Options {
             var sw = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Background = new SolidColorBrush(col) }; sw.Edge("Out");
             var b = U.Box(U.H(8, sw, U.T(label, 13)), "Main", "Out", 10, 6); b.Margin = new Thickness(0, 0, 8, 8); b.Hover();
             b.Click(() => {
-                var view = new ColorView { Color = col, IsAlphaVisible = false, Width = 300, Height = 330 };
-                IDisposable? t = null;
-                view.ColorChanged += (_, e) => {
-                    var c = e.NewColor; sw.Background = new SolidColorBrush(c);
-                    var colors = Custom(); colors[key] = $"#{c.R:x2}{c.G:x2}{c.B:x2}";
+                // the whole app recolours a few times a second while dragging (it did on every mouse move: laggy), saved once at the end
+                void Use(Color c) {
+                    sw.Background = new SolidColorBrush(c);
+                    var colors = Custom(); colors[key] = ColorPick.Hex(c);
                     Data.Options["colors"] = new JsonObject(colors.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value)));
                     Data.Options["theme"] = "custom"; W.ApplyAppTheme();
-                    t?.Dispose(); t = DispatcherTimer.RunOnce(Data.Save, TimeSpan.FromMilliseconds(250));
-                };
-                var pop = new Popup { PlacementTarget = b, Placement = PlacementMode.Bottom, IsLightDismissEnabled = true, Child = U.Box(view, "Main", "Out", 8, 6) };
-                pop.Closed += (_, _) => { Data.Save(); Settings.Render(); };
-                W.Overlay(pop);
+                }
+                ColorPick.Show(b, AppTheme.Parse(Custom()[key]!), Use, c => { Use(c); Data.Save(); }, liveMs: 120, closed: () => Dispatcher.UIThread.Post(Settings.Render, DispatcherPriority.Background));
             });
             row.Children.Add(b);
         }

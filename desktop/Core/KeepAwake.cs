@@ -8,6 +8,11 @@ public static class KeepAwake {
     public static bool On { get => Data.Options["keepAwake"]?.GetValue<bool>() ?? false; set { Data.Options["keepAwake"] = value; Data.Save(); Apply(); } }
     /// the screen stays on too (with Keep desktop awake on)
     public static bool Screen { get => Data.Options["keepScreen"]?.GetValue<bool>() ?? true; set { Data.Options["keepScreen"] = value; Data.Save(); Restart(); Apply(); } }
+    /// "Keep awake while farming": only while a Roblox is running (Farm tells it every half minute)
+    public static bool WhileRoblox { get => Data.Options["keepAwakeRoblox"]?.GetValue<bool>() ?? false; set { Data.Options["keepAwakeRoblox"] = value; Data.Save(); Apply(); } }
+    static bool robloxRunning;
+    public static void RobloxRunning(bool yes) { if (yes == robloxRunning) return; robloxRunning = yes; Apply(); }
+    static bool Want => On || (WhileRoblox && robloxRunning);
     static void Restart() { if (caffeinate is { HasExited: false }) try { caffeinate.Kill(); } catch { } caffeinate = null; }
 
     [DllImport("kernel32")] static extern uint SetThreadExecutionState(uint flags);
@@ -24,15 +29,15 @@ public static class KeepAwake {
             changed.Set();
         } else if (OperatingSystem.IsMacOS()) {
             try {
-                if (On && (caffeinate == null || caffeinate.HasExited))
+                if (Want && (caffeinate == null || caffeinate.HasExited))
                     caffeinate = Process.Start(new ProcessStartInfo("/usr/bin/caffeinate", (Screen ? "-d " : "") + $"-i -w {Environment.ProcessId}") { UseShellExecute = false, CreateNoWindow = true });
-                else if (!On && caffeinate is { HasExited: false }) { caffeinate.Kill(); caffeinate = null; }
+                else if (!Want && caffeinate is { HasExited: false }) { caffeinate.Kill(); caffeinate = null; }
             } catch { }
         }
     }
     static void Loop() {
         while (true) {
-            try { SetThreadExecutionState(On ? Continuous | SystemRequired | (Screen ? DisplayRequired : 0) : Continuous); } catch { }
+            try { SetThreadExecutionState(Want ? Continuous | SystemRequired | (Screen ? DisplayRequired : 0) : Continuous); } catch { }
             changed.WaitOne(TimeSpan.FromMinutes(1));
         }
     }

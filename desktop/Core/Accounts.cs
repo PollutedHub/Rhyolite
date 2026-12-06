@@ -155,6 +155,20 @@ public static class Accounts {
         lock (mu) { pidPlaces[pid] = (place, DateTime.UtcNow, read); pidLeft[pid] = left; if (joined != 0) pidJoined[pid] = joined; }
         return place;
     }
+    /// the server (job ID) this Roblox joined last, from its log ("" until it has joined one)
+    static readonly Regex JobRe = new(@"Joining game '([0-9a-fA-F-]{36})'", RegexOptions.Compiled);
+    public static string JobFor(uint pid) {
+        var path = LogOf(pid); if (path == "") return "";
+        try {
+            using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            // the last 4 MB is plenty (it's written every time it joins a server)
+            long from = Math.Max(0, f.Length - (4 << 20)); f.Seek(from, SeekOrigin.Begin);
+            var buf = new byte[f.Length - from]; int n = f.Read(buf, 0, buf.Length);
+            var all = JobRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
+            return all.Count > 0 ? all[^1].Groups[1].Value : "";
+        } catch { return ""; }
+    }
+
     /// its log says it left its game (it's at Roblox's main menu)
     static readonly Dictionary<uint, bool> pidLeft = new();
     public static bool LeftGame(uint pid) { lock (mu) return pidLeft.GetValueOrDefault(pid); }

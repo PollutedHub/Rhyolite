@@ -487,6 +487,8 @@ public static class Options {
     }
 
     /* ---------- app settings ---------- */
+    public static Control CardsPublic(List<(string id, string title, string sub)> items, string cur, Action<string> pick) => Cards(items, cur, pick);
+
     /// a card per monitor (and one for "leave it to Windows"); a saved monitor that isn't plugged in still shows, picked
     static Control MonitorCards(List<Monitors.Mon> mons, string cur, string defLabel, Action<string> pick) {
         var items = new List<(string, string, string)> { ("", "Default", defLabel) };

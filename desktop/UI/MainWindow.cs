@@ -114,6 +114,7 @@ public sealed class MainWindow : Window {
             case "builder": return ("Building a UI", U.Clean(Builder.Activity()));
             case "install": return (Installation.Activity(), "");
             case "accounts": return (AccountsPage.Activity(), "");
+            case "farm": return (FarmPage.Activity(), "");
         }
         if (S.View == "loader" || !HasUI) return ("Using Rhyolite", "");
         if (S.Mode == "mirror" && S.Mirror != null) return ("Using Rhyolite", U.Clean(S.Mirror.Title));
@@ -223,7 +224,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "farm" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -475,6 +476,7 @@ public sealed class MainWindow : Window {
             sideTabs.Children.Add(SideTab("monitor-play", Running.Count > 1 ? $"Launched ({Running.Count})" : "Launched", S.View == "launched", () => { S.View = "launched"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("layout-template", "UI Builder", S.View == "builder", () => { S.View = "builder"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("users", "Accounts", S.View == "accounts", () => { S.View = "accounts"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("sprout", "Farm", S.View == "farm", () => { S.View = "farm"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("gamepad-2", "Games", S.View == "games", () => { S.View = "games"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("scroll-text", "Script Hub", S.View == "hub", () => { S.View = "hub"; RenderAll(); }));
@@ -517,6 +519,7 @@ public sealed class MainWindow : Window {
             "builder" => Builder.Render(),
             "install" => Installation.Render(),
             "accounts" => AccountsPage.Render(),
+            "farm" => FarmPage.Render(),
             "launched" => U.Scroll(Launched.Render()),
             "games" => Games.Render(),
             "hub" => ScriptHub.Render(),

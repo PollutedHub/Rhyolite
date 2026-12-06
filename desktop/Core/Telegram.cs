@@ -114,7 +114,7 @@ public static class Telegram {
                 Cmd("status", "Rhyolite and what's running"), Cmd("instances", "Running Robloxes"), Cmd("accounts", "Saved accounts"),
                 Cmd("launch", "Start an account (pick from a list)"), Cmd("close", "Close a Roblox (pick from a list)"),
                 Cmd("screenshot", "A picture of a Roblox (pick from a list)"), Cmd("run", "Run Luau (bridge): /run [@name] code"),
-                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("update", "Check for a Rhyolite update"), Cmd("log", "The bot's log, to find out why something was slow"), Cmd("help", "What I can do")) }, ct);
+                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("farm", "Start or stop a farm: /farm name"), Cmd("update", "Check for a Rhyolite update"), Cmd("log", "The bot's log, to find out why something was slow"), Cmd("help", "What I can do")) }, ct);
         } catch (Exception e) when (!ct.IsCancellationRequested) { SetStatus("Couldn't connect: check the token (" + e.Message + ")"); return; }
         // How long Telegram holds each "anything new?" before answering "nothing". From a bot log: on some networks a
         // connection quiet for ~8 s is dropped without a word, so every "nothing" answer was lost, the check sat there until
@@ -192,7 +192,7 @@ public static class Telegram {
     static async Task Command(long chat, string cmd, string rest, CancellationToken ct) {
         switch (cmd) {
             case "/start": case "/help":
-                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n" + (OperatingSystem.IsWindows() ? "/ram name – clear its RAM\n" : "") + "/update – check for an update\n/unpair – unlink this chat", ct);
+                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n" + (OperatingSystem.IsWindows() ? "/ram name – clear its RAM\n" : "") + "/farm – farms: start / stop one\n/update – check for an update\n/unpair – unlink this chat", ct);
                 return;
             case "/unpair": Forget(chat); await Say(chat, "Unlinked. Bye 👋", ct); return;
             case "/log": {
@@ -247,6 +247,26 @@ public static class Telegram {
                 if (rest == "") { await Say(chat, "Which? /ram name", ct); return; }
                 await Say(chat, TextOf(await Mcp.Call("clear_ram", new JsonObject { ["account"] = rest.TrimStart('@'), ["now"] = true })), ct); return;
             case "/update": await Say(chat, TextOf(await Mcp.Call("check_update", new())), ct); return;
+            case "/farm": {
+                // /farm (list) · /farm name (start) · /farm stop name · /farm stop all
+                var presets = Farm.All();
+                if (rest == "") {
+                    if (presets.Count == 0) { await Say(chat, "No farms yet: make one in Rhyolite's Farm tab.", ct); return; }
+                    await Say(chat, "Farms\n\n" + string.Join("\n", presets.Select(p => (Farm.IsRunning(p.Id) ? "🟢 " : "⚪ ") + p.Name + (Farm.IsRunning(p.Id) ? " · " + Farm.StatusOf(p.Id) : Farm.NextRun(p) is { } n ? $" · next {n:ddd HH:mm}" : ""))) + "\n\n/farm name – start it\n/farm stop name · /farm stop all", ct);
+                    return;
+                }
+                if (rest.StartsWith("stop", StringComparison.OrdinalIgnoreCase)) {
+                    var which = rest[4..].Trim();
+                    var stop = which.Equals("all", StringComparison.OrdinalIgnoreCase) || which == "" ? presets.Where(p => Farm.IsRunning(p.Id)).ToList() : presets.Where(p => p.Name.Equals(which, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (stop.Count == 0) { await Say(chat, "No running farm called that.", ct); return; }
+                    foreach (var p in stop) Farm.Stop(p.Id);
+                    await Say(chat, "Stopped " + string.Join(", ", stop.Select(p => p.Name)) + " and closed their Robloxes.", ct); return;
+                }
+                var f = Farm.Find(rest);
+                if (f == null) { await Say(chat, "No farm called that. /farm lists them.", ct); return; }
+                try { Farm.Start(f.Id); await Say(chat, $"Starting {f.Name} ({f.Accounts.Count} accounts).", ct); } catch (Exception e) { await Say(chat, "Couldn't start it: " + e.Message, ct); }
+                return;
+            }
             case "/run": {
                 if (rest == "") { await Say(chat, "Send: /run [@name|all] print('hi')", ct); return; }
                 string account = "";

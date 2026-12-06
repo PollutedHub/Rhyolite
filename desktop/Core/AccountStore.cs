@@ -522,7 +522,8 @@ public static class AccountLauncher {
     /// Starts Roblox signed in as this account: in `place`, or at Roblox's main menu when place is 0.
     /// Throws AccountException (E401 = the login expired and the account has to be signed in again).
     /// exe: a particular installed Roblox to start (null: whichever Roblox links open)
-    public static async Task Start(SavedAccount acc, long place, string job = "", string? exe = null) {
+    /// linkCode: a private server's link code (with its place); followUser: join whatever server that user is in
+    public static async Task Start(SavedAccount acc, long place, string job = "", string? exe = null, string linkCode = "", long followUser = 0) {
         await Task.Run(Optimise.MakeRoom); // Auto Limit: room for one more first
         var cookie = AccountStore.Cookie(acc) ?? throw new AccountException("E401", "Couldn't read this account's saved login");
         var (st, who) = await Check(cookie);
@@ -554,9 +555,13 @@ public static class AccountLauncher {
         long tracker = Random.Shared.NextInt64(100000000000, 130000000000);
         string uri;
         var common = $"+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
-        if (place == 0) uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}" + common;
+        if (place == 0 && followUser == 0) uri = $"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}" + common;
         else {
-            var launcher = "https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame" + (job != "" ? "Job&gameId=" + Uri.EscapeDataString(job) : "") +
+            var launcher = followUser != 0
+                ? $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestFollowUser&userId={followUser}&browserTrackerId={tracker}&isPlayTogetherGame=false&joinAttemptId={Guid.NewGuid()}&joinAttemptOrigin=JoinUser"
+                : linkCode != ""
+                ? $"https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestPrivateGame&placeId={place}&linkCode={Uri.EscapeDataString(linkCode)}&browserTrackerId={tracker}&isPlayTogetherGame=false&joinAttemptId={Guid.NewGuid()}&joinAttemptOrigin=PlayButton"
+                : "https://assetgame.roblox.com/game/PlaceLauncher.ashx?request=RequestGame" + (job != "" ? "Job&gameId=" + Uri.EscapeDataString(job) : "") +
                 $"&browserTrackerId={tracker}&placeId={place}&isPlayTogetherGame=false&joinAttemptId={Guid.NewGuid()}&joinAttemptOrigin=PlayButton";
             uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}+placelauncherurl:{Uri.EscapeDataString(launcher)}" + common;
         }
@@ -578,6 +583,27 @@ public static class AccountLauncher {
         if (OperatingSystem.IsMacOS() && multi) _ = Task.Run(async () => { await Task.Delay(3000); MacMulti.BreakLock(); });
         AccountStore.Used(acc.UserId);
         AccountServices.Launched(acc, place, job);
+    }
+
+    /// A Roblox share link for a private server (roblox.com/share?code=…&type=Server) -> its place and link code,
+    /// asked as this account (Roblox only tells signed-in users). null: not a server link, or it didn't work.
+    public static async Task<(long place, string linkCode)?> ResolveShareLink(SavedAccount acc, string code) {
+        try {
+            var cookie = AccountStore.Cookie(acc); if (cookie == null) return null;
+            const string url = "https://apis.roblox.com/sharelinks/v1/resolve-link";
+            var body = new JsonObject { ["linkId"] = code, ["linkType"] = "Server" }.ToJsonString();
+            string csrf;
+            using (var first = await Api.SendAsync(new Func<HttpRequestMessage>(() => { var r = Req(HttpMethod.Post, url, cookie); r.Content = new StringContent(body, Encoding.UTF8, "application/json"); return r; })()))
+                csrf = first.Headers.TryGetValues("x-csrf-token", out var v) ? v.First() : "";
+            var req = Req(HttpMethod.Post, url, cookie);
+            req.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", csrf);
+            req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            using var res = await Api.SendAsync(req);
+            var o = JsonNode.Parse(await res.Content.ReadAsStringAsync()) as JsonObject;
+            var d = o?.Obj("privateServerInviteData");
+            if (d == null || d.Long("placeId") == 0 || d.Str("linkCode") == "") return null;
+            return (d.Long("placeId"), d.Str("linkCode"));
+        } catch { return null; }
     }
 
     /// A fresh sign-in ticket for the account (a one-time key for Roblox to start with)

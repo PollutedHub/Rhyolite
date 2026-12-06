@@ -3,8 +3,8 @@
   "notes": "Mac: Open Roblox on / Open Rhyolite on monitor pickers, and Add account fills in Safari too",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-05ec5826a0f4-RhyoliteLoader.exe", "sha256": "05ec5826a0f47237892b85b214546ee0c6c892bee3a830c733c5f00074fb9c1e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7cf383a11659-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7cf383a116593fdd858c09d6dbd1ea383988d977aae05f248ac0956e9e0dbcb9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c1b89c06295c-RhyoliteLoader-macOS-Intel.zip", "sha256": "c1b89c06295c528a3028b19052f113742212f693288a1119be1bf4243c383050", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db1fc9c18708d4d4c4e72f099f253805acc684e4/desktop/dist/u-05ec5826a0f4-RhyoliteLoader.exe", "sha256": "05ec5826a0f47237892b85b214546ee0c6c892bee3a830c733c5f00074fb9c1e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db1fc9c18708d4d4c4e72f099f253805acc684e4/desktop/dist/u-7cf383a11659-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7cf383a116593fdd858c09d6dbd1ea383988d977aae05f248ac0956e9e0dbcb9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/db1fc9c18708d4d4c4e72f099f253805acc684e4/desktop/dist/u-c1b89c06295c-RhyoliteLoader-macOS-Intel.zip", "sha256": "c1b89c06295c528a3028b19052f113742212f693288a1119be1bf4243c383050", "kind": "zip" }
   }
 }

@@ -192,7 +192,7 @@ public static class Telegram {
     static async Task Command(long chat, string cmd, string rest, CancellationToken ct) {
         switch (cmd) {
             case "/start": case "/help":
-                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n/ram name – clear its RAM\n/update – check for an update\n/unpair – unlink this chat", ct);
+                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n" + (OperatingSystem.IsWindows() ? "/ram name – clear its RAM\n" : "") + "/update – check for an update\n/unpair – unlink this chat", ct);
                 return;
             case "/unpair": Forget(chat); await Say(chat, "Unlinked. Bye 👋", ct); return;
             case "/log": {

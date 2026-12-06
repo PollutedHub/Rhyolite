@@ -154,7 +154,7 @@ public sealed class UnixProcs : IProcs {
         return note;
     }
 
-    public (ulong, ulong) Trim(uint pid, int targetMB, int ramLimitMB) => throw new Exception("clearing RAM is Windows-only");
+    public (ulong, ulong) Trim(uint pid, int targetMB, int ramLimitMB) => throw new Exception(OperatingSystem.IsMacOS() ? "Clearing RAM only works on Windows: macOS doesn't let apps free another app's memory" : "Clearing RAM only works on Windows");
     public void SetCpuClean(uint pid, bool on) { setpriority(0, (int)pid, on ? 10 : 0); if (!CoresSupported) SetBackground(pid, on); }
     public void SetLowPower(uint pid, bool on) { setpriority(0, (int)pid, on ? 19 : 0); SetBackground(pid, on); }
 

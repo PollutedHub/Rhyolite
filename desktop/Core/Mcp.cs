@@ -673,7 +673,7 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
         new("screenshot_instance", "A picture of one Roblox's window right now (works while it's behind other windows).", P(("pid", "integer", "pid"), ("account", "string", "or the account's name"), ("max_width", "integer", "Largest width in pixels (default 1024)")), [], async a => {
             var p = FindProc(a);
             var f = await Bounded(() => Task.Run(() => ScreenMirror.Capture(p.Pid, a["max_width"] != null ? Math.Clamp((int)a.Num("max_width"), 160, 1920) : 1024, 80)), null)
-                ?? throw new Exception("No picture: the window may be minimised, or too busy/stuttering to answer right now");
+                ?? throw new Exception(ScreenMirror.MacPermissionNote() is { Length: > 0 } mac ? "No picture. " + mac : "No picture: the window may be minimised, or too busy/stuttering to answer right now");
             return new JsonObject { ["content"] = new JsonArray(
                 new JsonObject { ["type"] = "image", ["data"] = Convert.ToBase64String(f.Jpeg), ["mimeType"] = "image/jpeg" },
                 new JsonObject { ["type"] = "text", ["text"] = $"{f.W}x{f.H}. Positions for instance_input are 0-1 across and down this picture." }) };

@@ -3,8 +3,8 @@
   "notes": "Join account on Instances tiles: start another saved account in the same server",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-306bb3838772-RhyoliteLoader.exe", "sha256": "306bb3838772cc160627e2f2ad17c01dd75cbebbfee9a930f48b21689dcd3a6b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-dd1b74720449-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "dd1b74720449709beb834e513be9434a691f5cd5f0d10315885c7abd097654ae", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6cb04c58243a-RhyoliteLoader-macOS-Intel.zip", "sha256": "6cb04c58243aba50725346cd8dd2bfbb18a989d9d50a1c1a20e24f8ce0a78d58", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e1754741dfa59e752d9fd0c0125f627262f028cc/desktop/dist/u-306bb3838772-RhyoliteLoader.exe", "sha256": "306bb3838772cc160627e2f2ad17c01dd75cbebbfee9a930f48b21689dcd3a6b", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e1754741dfa59e752d9fd0c0125f627262f028cc/desktop/dist/u-dd1b74720449-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "dd1b74720449709beb834e513be9434a691f5cd5f0d10315885c7abd097654ae", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e1754741dfa59e752d9fd0c0125f627262f028cc/desktop/dist/u-6cb04c58243a-RhyoliteLoader-macOS-Intel.zip", "sha256": "6cb04c58243aba50725346cd8dd2bfbb18a989d9d50a1c1a20e24f8ce0a78d58", "kind": "zip" }
   }
 }

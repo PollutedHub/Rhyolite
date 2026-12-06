@@ -3,8 +3,8 @@
   "notes": "Hide identity in Accounts: names and IDs as stars, hold to see one",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9368fbaa115d-RhyoliteLoader.exe", "sha256": "9368fbaa115d6d0dc9a6ad6fe6301f1f87c8b9f8571329a574a96e4c264d99b2", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e5925989ad09-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e5925989ad096a8ad7c489951e8175a0041a393a35a0b5cd7e6a2e8ccc15ad60", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3ea84f98c3cb-RhyoliteLoader-macOS-Intel.zip", "sha256": "3ea84f98c3cbcc6dc5a3440734bea1d10f98609f5939399d7f2ee047e3b0d3fe", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0d52f57cf8303570db121fe04b4f9e45a6aa3fd6/desktop/dist/u-9368fbaa115d-RhyoliteLoader.exe", "sha256": "9368fbaa115d6d0dc9a6ad6fe6301f1f87c8b9f8571329a574a96e4c264d99b2", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0d52f57cf8303570db121fe04b4f9e45a6aa3fd6/desktop/dist/u-e5925989ad09-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e5925989ad096a8ad7c489951e8175a0041a393a35a0b5cd7e6a2e8ccc15ad60", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0d52f57cf8303570db121fe04b4f9e45a6aa3fd6/desktop/dist/u-3ea84f98c3cb-RhyoliteLoader-macOS-Intel.zip", "sha256": "3ea84f98c3cbcc6dc5a3440734bea1d10f98609f5939399d7f2ee047e3b0d3fe", "kind": "zip" }
   }
 }

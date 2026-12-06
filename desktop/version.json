@@ -3,8 +3,8 @@
   "notes": "Pick which monitor Roblox and Rhyolite open on, add accounts with username and password, staff badges on the Discord card",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8028bc486207-RhyoliteLoader.exe", "sha256": "8028bc48620705529548104d138978ef7b1c1b31a2db552b45473c23951d0758", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8e8c78bd5744-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8e8c78bd5744d2dd1fad8013e214cfd47a931f7356263eb6a0ad31e28be638a6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-622ab68b2eaa-RhyoliteLoader-macOS-Intel.zip", "sha256": "622ab68b2eaab7b5105453b88adf3277f8726b1b0899085e91c883e67b809a79", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6aad002ae26440e4dbaad33c4da08402095ef93a/desktop/dist/u-8028bc486207-RhyoliteLoader.exe", "sha256": "8028bc48620705529548104d138978ef7b1c1b31a2db552b45473c23951d0758", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6aad002ae26440e4dbaad33c4da08402095ef93a/desktop/dist/u-8e8c78bd5744-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8e8c78bd5744d2dd1fad8013e214cfd47a931f7356263eb6a0ad31e28be638a6", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/6aad002ae26440e4dbaad33c4da08402095ef93a/desktop/dist/u-622ab68b2eaa-RhyoliteLoader-macOS-Intel.zip", "sha256": "622ab68b2eaab7b5105453b88adf3277f8726b1b0899085e91c883e67b809a79", "kind": "zip" }
   }
 }

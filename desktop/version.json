@@ -3,8 +3,8 @@
   "notes": "New colour picker: smooth, with a hex box, presets and recent colours",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d72688024994-RhyoliteLoader.exe", "sha256": "d7268802499442e9710f3c862d34b4bfcf5498d29b5829b56dd50e9dcee49985", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-15f56a714529-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "15f56a714529115c7cb0653a25430e8fc0c959c6f1762a0e877291f05046cf77", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0920804943b4-RhyoliteLoader-macOS-Intel.zip", "sha256": "0920804943b45ee8af149513508384e708033ea0636b7e04ee50d3d282dca17e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e43a80910a18bd7e9d9cd259234afd3233a0b8fa/desktop/dist/u-d72688024994-RhyoliteLoader.exe", "sha256": "d7268802499442e9710f3c862d34b4bfcf5498d29b5829b56dd50e9dcee49985", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e43a80910a18bd7e9d9cd259234afd3233a0b8fa/desktop/dist/u-15f56a714529-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "15f56a714529115c7cb0653a25430e8fc0c959c6f1762a0e877291f05046cf77", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e43a80910a18bd7e9d9cd259234afd3233a0b8fa/desktop/dist/u-0920804943b4-RhyoliteLoader-macOS-Intel.zip", "sha256": "0920804943b45ee8af149513508384e708033ea0636b7e04ee50d3d282dca17e", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "Headless rebuilt the rbxsilent way: hidden and minimised as they open with no bridge, lowest graphics for less RAM, game speed Full / Light / Minimal, view or hide any headless Roblox",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e27bac35e774-RhyoliteLoader.exe", "sha256": "e27bac35e774c73fdf4a156537a38775d3130805d0f32034387b43f3d6759686", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-29799e41f245-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "29799e41f245f261f926d59943a4ac867fd9c749ef0179f748f96a904000630d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f123443cd7b4-RhyoliteLoader-macOS-Intel.zip", "sha256": "f123443cd7b48905580686c622c34afa88ec4dd65bcbbd85fd13d4d3b289e34c", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/cf73bbcd8af3b5643f312e6f07f6e5e55efd83d7/desktop/dist/u-e27bac35e774-RhyoliteLoader.exe", "sha256": "e27bac35e774c73fdf4a156537a38775d3130805d0f32034387b43f3d6759686", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/cf73bbcd8af3b5643f312e6f07f6e5e55efd83d7/desktop/dist/u-29799e41f245-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "29799e41f245f261f926d59943a4ac867fd9c749ef0179f748f96a904000630d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/cf73bbcd8af3b5643f312e6f07f6e5e55efd83d7/desktop/dist/u-f123443cd7b4-RhyoliteLoader-macOS-Intel.zip", "sha256": "f123443cd7b48905580686c622c34afa88ec4dd65bcbbd85fd13d4d3b289e34c", "kind": "zip" }
   }
 }

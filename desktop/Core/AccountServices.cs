@@ -80,8 +80,9 @@ public static class AccountServices {
 
     static async Task Watch() {
         var s = AccountSettings.Get();
-        if (!s.Recover) return;
         var procs = Manager.List();
+        History.Seen(procs);
+        if (!s.Recover) return;
         // a saved account's Roblox opened some other way (Roblox's website, its own app) is looked after too
         var saved = AccountStore.All().Select(a => a.UserId).ToHashSet();
         lock (mu) foreach (var p in procs)
@@ -100,7 +101,7 @@ public static class AccountServices {
                 // this often silently can't; falls back to closing and starting it again when it doesn't pan out)
                 if (t.SilentSince is { } since) {
                     var waited = (DateTime.UtcNow - since).TotalSeconds;
-                    if (waited >= 3 && p.PlaceId != 0) t.SilentSince = null; // back in a game by itself
+                    if (waited >= 3 && p.PlaceId != 0) { t.SilentSince = null; History.Add(t.UserId, "rejoin", "teleported back through the bridge", t.Place); } // back in a game by itself
                     else if (waited > 12) { t.SilentSince = null; Manager.Kill(p.Pid); await Relaunch(t, "didn't rejoin by itself in time"); }
                     continue;
                 }
@@ -109,9 +110,10 @@ public static class AccountServices {
                 if (d is { } dc && t.Place != 0) {
                     var name = NameOf(t.UserId);
                     if (dc.final) {
-                        if (!t.Told) { t.Told = true; Notify("Kicked", $"{name}\nReason: {dc.why}\nNot rejoining this one: rejoin yourself when you want."); }
+                        if (!t.Told) { t.Told = true; History.Add(t.UserId, "kick", dc.why + " (not rejoined)", t.Place, p.Pid); Notify("Kicked", $"{name}\nReason: {dc.why}\nNot rejoining this one: rejoin yourself when you want."); }
                     } else {
                         Notify("Kicked", $"{name}\nReason: {dc.why}\nRejoining now.");
+                        History.Add(t.UserId, "kick", dc.why, t.Place, p.Pid);
                         Disconnect.Forget(p.Pid);
                         if (Rejoin.TrySilent(p.Pid, t.Place, t.Job)) { t.SilentSince = DateTime.UtcNow; continue; }
                         Manager.Kill(p.Pid);
@@ -123,10 +125,10 @@ public static class AccountServices {
                 bool hung = OperatingSystem.IsMacOS() ? p.HasWindow && MacWindows.Hung(p.Pid) : h != IntPtr.Zero && IsHungAppWindow(h);
                 if (hung) {
                     t.HungSince ??= DateTime.UtcNow;
-                    if ((DateTime.UtcNow - t.HungSince.Value).TotalSeconds >= Math.Max(10, s.RecoverAfter)) { Manager.Kill(p.Pid); await Relaunch(t, "stopped responding"); }
+                    if ((DateTime.UtcNow - t.HungSince.Value).TotalSeconds >= Math.Max(10, s.RecoverAfter)) { History.Add(t.UserId, "frozen", "stopped responding", t.Place, p.Pid); Manager.Kill(p.Pid); await Relaunch(t, "stopped responding"); }
                 } else t.HungSince = null;
             } else if (t.Seen) {
-                if (Crashed(t.Pid, out var how)) await Relaunch(t, how);
+                if (Crashed(t.Pid, out var how)) { History.Add(t.UserId, "crash", how, t.Place, t.Pid); await Relaunch(t, how); }
                 else lock (mu) tracked.Remove(t.UserId); // closed on purpose: not ours to bring back
             } else if ((DateTime.UtcNow - t.Last).TotalMinutes > 3) lock (mu) tracked.Remove(t.UserId); // never showed up
         }
@@ -140,7 +142,7 @@ public static class AccountServices {
         if (t.Restarts.Count >= 3) { lock (mu) tracked.Remove(t.UserId); Notify("Recover stopped", $"{name}'s Roblox kept failing, not relaunching it again."); return; }
         t.Restarts.Add(DateTime.UtcNow);
         await Task.Delay(3000);
-        try { await AccountLauncher.Start(a, t.Place, t.Job); Notify("Roblox recovered", $"{name} was started again in the same game.\nWhy: {char.ToUpper(why[0]) + why[1..]}"); }
+        try { await AccountLauncher.Start(a, t.Place, t.Job); History.Add(t.UserId, "rejoin", why, t.Place); Notify("Roblox recovered", $"{name} was started again in the same game.\nWhy: {char.ToUpper(why[0]) + why[1..]}"); }
         catch (Exception e) { Notify("Couldn't recover Roblox", $"{name}: {e.Message}"); lock (mu) tracked.Remove(t.UserId); }
     }
 

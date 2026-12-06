@@ -1,10 +1,10 @@
 {
-  "version": "2.2.0",
-  "notes": "New Farm tab: farm presets, schedules, same server / follow / private servers, server hopping, smart launching, keep awake, start with the computer",
+  "version": "2.3.0",
+  "notes": "New Stats tab: time in game, kick and crash history, progress tracking, computer charts, daily summary and Discord webhook alerts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/35555d1b3787db53aab70cc0aaf3676b34f85f89/desktop/dist/u-76275fcb6bdc-RhyoliteLoader.exe", "sha256": "76275fcb6bdcaa588a112340160bce4c28bad08fab4e52a8436801682a24e50f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/35555d1b3787db53aab70cc0aaf3676b34f85f89/desktop/dist/u-93fd98f0719d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "93fd98f0719d9fe04ccd4f5b7ccbe416200aadec940d00f0d474dbc1337fd5a6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/35555d1b3787db53aab70cc0aaf3676b34f85f89/desktop/dist/u-df5d8bf78def-RhyoliteLoader-macOS-Intel.zip", "sha256": "df5d8bf78defd416a8868dce46a45757fcbd45dc9af38dda4989d30c68cf9e00", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-476c4f1b9367-RhyoliteLoader.exe", "sha256": "476c4f1b9367edc83a10a84dd35946b4eee9997018a180cd4f793fb54794879a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9029ef155e1c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9029ef155e1c886e864e99d8d4110960fcd68bab9ccd993033c0b40613533467", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-74c882b0bf7e-RhyoliteLoader-macOS-Intel.zip", "sha256": "74c882b0bf7e31a6a6c59add2314d08415b886f62289d57a0eb8c3ce6fcb0d34", "kind": "zip" }
   }
 }

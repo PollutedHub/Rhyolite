@@ -420,6 +420,13 @@ public static class Telegram {
         catch (Exception e) when (!ct.IsCancellationRequested) { Log($"    sendPhoto FAILED after {sw.ElapsedMilliseconds} ms: {Why(e)}"); throw; }
     }
 
+    /// a message to every linked chat (the daily summary), whether notifications are on or not
+    public static void Broadcast(string text) {
+        if (!On || cts == null || Token == "") return;
+        var ct = cts.Token; var chats = Chats;
+        _ = Task.Run(async () => { foreach (var (id, _) in chats) try { await Say(id, text, ct); } catch { } });
+    }
+
     /// Rhyolite's notifications go to linked chats too (if turned on)
     public static void Forward(string title, string text) {
         if (!On || !Notify || cts == null || Token == "") return;

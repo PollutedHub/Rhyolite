@@ -168,6 +168,57 @@ public static class Instances {
         });
     }
 
+    /// "Join account": the saved accounts that aren't playing; the one picked (or all of them) starts in this Roblox's
+    /// server. The server comes from its log (no bridge needed); a full server is caught before starting when Roblox's
+    /// public server list shows it. No server in the log yet: Roblox's "join user" (their joins have to be open).
+    static void JoinMenu(Control anchor, uint pid, long hostUser, string hostName, long place, string game) {
+        if (place == 0) { W.Toast(hostName + " isn't in a game"); return; }
+        var playing = Manager.List().Select(x => x.UserId).ToHashSet();
+        var free = AccountStore.All().Where(a => !a.Expired && !playing.Contains(a.UserId) && a.UserId != hostUser).ToList();
+        if (free.Count == 0) { W.Toast("Every saved account is already playing (or signed out)"); return; }
+        var items = free.Select(a => U.Clean(a.Display != "" ? a.Display : a.Name)).ToList();
+        if (free.Count > 1) items.Add($"Every other account ({free.Count})");
+        Menu.Show(anchor, items, Array.Empty<string>(), pick => {
+            var who = pick.StartsWith("Every other account") ? free : free.Where(a => U.Clean(a.Display != "" ? a.Display : a.Name) == pick).Take(1).ToList();
+            _ = Task.Run(async () => {
+                var job = Accounts.JobFor(pid);
+                if (job != "") {
+                    // full? (only public servers are listed; a server not found is tried anyway)
+                    var (found, playingN, max) = await FindServer(place, job);
+                    if (found && max - playingN < who.Count) {
+                        Dispatcher.UIThread.Post(() => W.Toast(max - playingN <= 0 ? $"{hostName}'s server is full ({playingN}/{max})" : $"{hostName}'s server only has room for {max - playingN} more"));
+                        if (max - playingN <= 0) return;
+                        who = who.Take(max - playingN).ToList();
+                    }
+                }
+                for (int i = 0; i < who.Count; i++) {
+                    var a = who[i]; var name = U.Clean(a.Display != "" ? a.Display : a.Name);
+                    Dispatcher.UIThread.Post(() => W.Toast($"{name} is joining {hostName}" + (game != "" ? " in " + game : "") + "…"));
+                    try {
+                        if (job != "") await AccountLauncher.Start(a, place, job);
+                        else await AccountLauncher.Start(a, 0, followUser: hostUser); // its log has no server yet: Roblox's join user
+                    } catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast($"{name}: {e.Message}")); }
+                    if (i < who.Count - 1) await Task.Delay(TimeSpan.FromSeconds(Math.Max(3, AccountSettings.Get().LaunchDelay)));
+                }
+            });
+            return null;
+        });
+    }
+    /// a server in the game's public list (up to 5 pages of 100): (found, players, max players)
+    static async Task<(bool, int, int)> FindServer(long place, string job) {
+        try {
+            string cursor = "";
+            for (int page = 0; page < 5; page++) {
+                var json = await RobloxWeb.Http.GetStringAsync($"https://games.roblox.com/v1/games/{place}/servers/Public?limit=100&sortOrder=Desc" + (cursor != "" ? "&cursor=" + Uri.EscapeDataString(cursor) : ""));
+                if (System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject o) break;
+                foreach (var s in (o["data"] as System.Text.Json.Nodes.JsonArray ?? new()).OfType<System.Text.Json.Nodes.JsonObject>())
+                    if (s.Str("id") == job) return (true, (int)s.Long("playing"), (int)s.Long("maxPlayers"));
+                cursor = o.Str("nextPageCursor"); if (cursor == "") break;
+            }
+        } catch { }
+        return (false, 0, 0);
+    }
+
     static Border IconBtn(string icon, string tip, Action a) {
         var b = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Child = Icons.Make(icon, 15, "Font"), Background = Brushes.Transparent, Opacity = .7 };
         b.Child.HorizontalAlignment = HorizontalAlignment.Center;
@@ -232,7 +283,11 @@ public static class Instances {
         { var pidJ = p.Pid; var uidJ = p.UserId; var nameJ = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
           Border? jb = null;
           jb = IconBtn("gamepad-2", "Join another game (teleports with the bridge, otherwise starts the account again there)", () => GamePick.Show(jb!, nameJ, (place, game) => GamePick.Move(pidJ, uidJ, nameJ, place, game)));
-          jb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(jb, head.ColumnDefinitions.Count - 1); head.Children.Add(jb); }
+          jb.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(jb, head.ColumnDefinitions.Count - 1); head.Children.Add(jb);
+          // join account: another saved account into this one's server (same game, same server; read from its log, no bridge)
+          Border? ja = null; var placeJ = p.PlaceId; var gameJ = p.Game;
+          ja = IconBtn("user-plus", "Join account: start another saved account in this one's server (same game, same server)", () => JoinMenu(ja!, pidJ, uidJ, nameJ, placeJ, gameJ));
+          ja.Margin = new Thickness(4, 0, 0, 0); head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(ja, head.ColumnDefinitions.Count - 1); head.Children.Add(ja); }
         Btn("external-link", "Back to the desktop", () => { outside.Add(p.Pid); Draw(); W.Toast("Moved back to your desktop"); });
         if (InputLink.Supported && !p.Headless) {
             // link: what you do in one linked Roblox goes to all of them (same as Shift+clicking the name)

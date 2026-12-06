@@ -3,8 +3,8 @@
   "notes": "Docked Robloxes fit their tiles at every interface size",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fb16afacb597-RhyoliteLoader.exe", "sha256": "fb16afacb597bfbf41db5be32d8ae8f107871ff2a0b59f60b4e04f403d32d89c", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5137a873d67e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5137a873d67e3ae6754e49ed3ef95916365d45a8705d844b298b749cfeb206e9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-31762fa25d13-RhyoliteLoader-macOS-Intel.zip", "sha256": "31762fa25d13d9a384453125ee936dcf24584cf093ff7b27070a44079cdb92ba", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b8087428fa4842be0be08895074ff3f63f942f88/desktop/dist/u-fb16afacb597-RhyoliteLoader.exe", "sha256": "fb16afacb597bfbf41db5be32d8ae8f107871ff2a0b59f60b4e04f403d32d89c", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b8087428fa4842be0be08895074ff3f63f942f88/desktop/dist/u-5137a873d67e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5137a873d67e3ae6754e49ed3ef95916365d45a8705d844b298b749cfeb206e9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b8087428fa4842be0be08895074ff3f63f942f88/desktop/dist/u-31762fa25d13-RhyoliteLoader-macOS-Intel.zip", "sha256": "31762fa25d13d9a384453125ee936dcf24584cf093ff7b27070a44079cdb92ba", "kind": "zip" }
   }
 }

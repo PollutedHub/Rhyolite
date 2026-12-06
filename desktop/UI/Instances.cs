@@ -348,6 +348,13 @@ public static class Instances {
         }
     }
 
+    /// a control's area in the window's own coordinates: both corners mapped, so it's right with the window's
+    /// interface size (App settings) too (Bounds.Size is the control's own, unscaled size)
+    static Rect? InWindow(Control c) {
+        if (c.TranslatePoint(new Point(0, 0), W) is not { } a || c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), W) is not { } b) return null;
+        return new Rect(a, b);
+    }
+
     /// where each Roblox window goes, in the app window's pixels (the dock follows the app as it moves)
     static void Report() {
         if (away) { Docking.Set(new Docking.Layout(true, true, true, new(), new())); return; }
@@ -358,13 +365,12 @@ public static class Instances {
         if (over && !KeepDocked) { Docking.Set(new Docking.Layout(false, false, false, new(), new())); return; }
         // the updating screen is over everything: the Roblox windows step out of sight (still docked) meanwhile
         bool parked = over || W.WindowState == WindowState.Minimized || UpdateScreen.Showing;
-        var view = scroll.TranslatePoint(new Point(0, 0), W) is { } vp ? new Rect(vp, scroll.Bounds.Size) : default;
+        var view = InWindow(scroll) ?? default;
         var slots = new List<Docking.Slot>();
         foreach (var (pid, t) in tiles) {
             if (outside.Contains(pid)) continue;
             if (procs.FirstOrDefault(p => p.Pid == pid)?.Headless == true) continue;
-            if (t.slot.TranslatePoint(new Point(0, 0), W) is not { } at) continue;
-            var r = new Rect(at, t.slot.Bounds.Size);
+            if (InWindow(t.slot) is not { } r) continue;
             var vis = r.Intersect(view);
             if (vis.Width < 4 || vis.Height < 4) { slots.Add(new Docking.Slot(pid, 0, 0, 0, 0, Hide: true)); continue; }
             // in whole pixels; a part cut off by less than 2 pixels (rounding, mostly maximised) counts as not cut off,
@@ -381,9 +387,11 @@ public static class Instances {
         var holes = new List<(int, int, int, int)>();
         foreach (var c in new Control?[] { popup?.Child, Notifications.PanelIfOpen, Menu.OpenChild, volPop?.IsOpen == true ? volPop.Child : null }) {
             if (c == null || !c.IsVisible) continue;
-            var p0 = c.TranslatePoint(new Point(0, 0), W) ?? (TopLevel.GetTopLevel(c) != null ? W.PointToClient(c.PointToScreen(new Point(0, 0))) : (Point?)null);
-            if (p0 == null) continue;
-            holes.Add(((int)(p0.Value.X * k), (int)(p0.Value.Y * k), (int)(c.Bounds.Width * k), (int)(c.Bounds.Height * k)));
+            // (pop-ups are their own windows: their corners go through the screen)
+            Rect? hr = InWindow(c);
+            if (hr == null && TopLevel.GetTopLevel(c) != null) { var a = W.PointToClient(c.PointToScreen(new Point(0, 0))); var b = W.PointToClient(c.PointToScreen(new Point(c.Bounds.Width, c.Bounds.Height))); hr = new Rect(a, b); }
+            if (hr is not { } h) continue;
+            holes.Add(((int)(h.X * k), (int)(h.Y * k), (int)(h.Width * k), (int)(h.Height * k)));
         }
         Docking.Set(new Docking.Layout(true, parked, false, slots, holes));
     }

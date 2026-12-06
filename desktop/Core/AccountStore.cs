@@ -252,16 +252,26 @@ public static class AccountLauncher {
     /// Opens a clean browser window (its own empty profile) on Roblox's login page, waits until the
     /// person has signed in there (password, 2-step, captcha: all done by Roblox itself), saves the
     /// account and closes the window again.
-    public static async Task<SavedAccount> SignIn(Action<string> status, CancellationToken ct) {
+    /// With a username and password (typed into Rhyolite), they're filled in on Roblox's page and sent for you;
+    /// only a check Roblox asks for (captcha, 2-step) is left to do in the window. They're never saved.
+    public static async Task<SavedAccount> SignIn(Action<string> status, CancellationToken ct, string user = "", string pass = "") {
         var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge, Brave or Safari found. Use \"Paste cookie\" instead");
         if (exe.EndsWith("/Safari", StringComparison.Ordinal)) return await SignInSafari(status, ct);
+        bool auto = user.Trim() != "" && pass != "";
         int port = FreePort();
         var dir = Path.Combine(Path.GetTempPath(), "rhyolite-signin-" + Guid.NewGuid().ToString("N")[..8]);
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
         foreach (var a in new[] { "--remote-debugging-port=" + port, "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window", "https://www.roblox.com/login" }) psi.ArgumentList.Add(a);
         using var proc = Process.Start(psi) ?? throw new Exception("Couldn't open the browser");
+        using var fillCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try {
-            status("Sign in to Roblox in the window that opened");
+            status(auto ? "Signing in as " + user.Trim() + "…" : "Sign in to Roblox in the window that opened");
+            if (auto) _ = Task.Run(async () => {
+                try {
+                    var r = await AutoFill(port, user.Trim(), pass, fillCts.Token);
+                    status(r ? "Signing in as " + user.Trim() + "… If Roblox shows a check, finish it in the window" : "Couldn't fill the login in. Sign in in the window that opened");
+                } catch { }
+            });
             var until = DateTime.UtcNow.AddMinutes(10); int fails = 0;
             while (DateTime.UtcNow < until) {
                 ct.ThrowIfCancellationRequested();
@@ -277,9 +287,62 @@ public static class AccountLauncher {
             }
             throw new Exception("Sign-in timed out");
         } finally {
+            try { fillCts.Cancel(); } catch { }
             try { if (!proc.HasExited) proc.Kill(true); } catch { }
             _ = Task.Run(async () => { for (int i = 0; i < 5; i++) { await Task.Delay(1500); try { Directory.Delete(dir, true); return; } catch { } } });
         }
+    }
+
+    /// Fills the username and password in on Roblox's login page (over the browser's debugging port) and presses
+    /// Log In, once. A wrong password isn't tried again (Roblox would lock the account out), so the window stays
+    /// open for the person to fix it. true: it was sent.
+    static async Task<bool> AutoFill(int port, string user, string pass, CancellationToken ct) {
+        string js = "(() => {" +
+            "const U = " + JsonSerializer.Serialize(user) + ", P = " + JsonSerializer.Serialize(pass) + ";" +
+            "if (!/(^|\\.)roblox\\.com$/.test(location.hostname)) return 'wait';" +
+            "if (window.__rhySent) return 'sent';" +
+            "const q = s => document.querySelector(s);" +
+            "const u = q('#login-username') || q('input[name=\"username\"]') || q('input[autocomplete=\"username\"]');" +
+            "const p = q('#login-password') || q('input[type=\"password\"]');" +
+            "const b = q('#login-button') || q('button[type=\"submit\"]');" +
+            "const set = (el, v) => { if (el.value === v) return; const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); el.focus(); d.set.call(el, v);" +
+            " el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); };" +
+            "if (!u && !p) return 'wait';" +
+            // a page that asks for the username first: fill it, and go on once it has stayed that way a moment
+            "if (u && !p) { set(u, U); window.__rhyU = (window.__rhyU || 0) + 1; if (b && !b.disabled && window.__rhyU === 4) b.click(); return 'wait'; }" +
+            "if (u) set(u, U); set(p, P);" +
+            "if (!b || b.disabled) return 'filled';" +
+            "window.__rhySent = 1; setTimeout(() => b.click(), 300); return 'sent';" +
+            "})()";
+        var until = DateTime.UtcNow.AddSeconds(60); int id = 0;
+        while (DateTime.UtcNow < until) {
+            ct.ThrowIfCancellationRequested();
+            try {
+                var targets = JsonNode.Parse(await Api.GetStringAsync($"http://127.0.0.1:{port}/json/list", ct)) as JsonArray;
+                var page = targets?.OfType<JsonObject>().FirstOrDefault(t => t.Str("type") == "page" && t.Str("url").Contains("roblox.com"));
+                var url = page?.Str("webSocketDebuggerUrl") ?? "";
+                if (url == "") { await Task.Delay(500, ct); continue; }
+                using var ws = new ClientWebSocket();
+                await ws.ConnectAsync(new Uri(url), ct);
+                var buf = new byte[1 << 16];
+                while (DateTime.UtcNow < until) {
+                    var mine = ++id;
+                    var msg = new JsonObject { ["id"] = mine, ["method"] = "Runtime.evaluate", ["params"] = new JsonObject { ["expression"] = js, ["returnByValue"] = true } };
+                    await ws.SendAsync(Encoding.UTF8.GetBytes(msg.ToJsonString()), WebSocketMessageType.Text, true, ct);
+                    string result = "";
+                    while (true) {
+                        using var ms = new MemoryStream(); WebSocketReceiveResult r;
+                        do { r = await ws.ReceiveAsync(buf, ct); ms.Write(buf, 0, r.Count); } while (!r.EndOfMessage);
+                        if (r.MessageType == WebSocketMessageType.Close) throw new Exception("closed");
+                        if (JsonNode.Parse(ms.ToArray()) is JsonObject o && o.Long("id") == mine) { result = o.Obj("result").Obj("result").Str("value"); break; }
+                    }
+                    if (result == "sent") return true;
+                    await Task.Delay(600, ct);
+                }
+            } catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { await Task.Delay(700, ct); } // the page was still loading / navigating: once more
+        }
+        return false;
     }
 
     /// Safari has no CDP and no "--user-data-dir" of its own, so it's driven through Apple's own

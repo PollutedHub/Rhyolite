@@ -16,7 +16,8 @@ public static class AccountsPage {
     static Panel? host;
     static CancellationTokenSource? signing;
     static string status = ""; static TextBlock? statusText;
-    static bool pasting, namingGroup; static long moveAfterNaming;
+    static bool pasting, loggingIn, namingGroup; static long moveAfterNaming;
+    static string loginUser = ""; // filled in when "Sign in again" opens the form
     static string group = "";                       // "" = every account
     static string customPlace = Prefs.Get("accountsCustomPlace");
     static string removeKey = ""; static DateTime removeAt;
@@ -222,6 +223,8 @@ public static class AccountsPage {
             body.Children.Add(U.Box(U.Row(8, box.Star(), save), "Main", "Out", 12, 10));
         }
 
+        if (loggingIn && signing == null) body.Children.Add(LoginForm());
+
         var grid = new CardGrid(190, 12);
         foreach (var a in shown) {
             var card = AccountCard(a); cardsById[a.UserId] = card;
@@ -288,7 +291,7 @@ public static class AccountsPage {
             return null;
         }));
         cog = IconBtn("user-cog", "Sign in again, or move to a group", () => Menu.Show(cog!, new[] { "Sign in again", "Move to group…" }, Array.Empty<string>(), pick => {
-            if (pick == "Sign in again") SignIn();
+            if (pick == "Sign in again") OpenLogin(a.Name);
             else Dispatcher.UIThread.Post(() => MoveMenu(cog!, a), DispatcherPriority.Background);
             return null;
         }));
@@ -301,7 +304,7 @@ public static class AccountsPage {
         tools.Children.Add(info); tools.Children.Add(cog); tools.Children.Add(bin);
 
         Border go;
-        if (a.Expired) go = U.Btn("Sign in again", SignIn, risky: true, height: 36, icon: "log-in", tip: "Roblox ended this login (E401). Sign in once more to fix it");
+        if (a.Expired) go = U.Btn("Sign in again", () => OpenLogin(a.Name), risky: true, height: 36, icon: "log-in", tip: "Roblox ended this login (E401). Sign in once more to fix it");
         else if (starting.Contains(a.UserId)) go = U.Btn("Starting…", () => { }, primary: true, height: 36);
         else go = U.Btn("Launch", () => LaunchOne(a), primary: true, height: 36, icon: "play", tip: "Start Roblox as this account");
         go.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -323,12 +326,12 @@ public static class AccountsPage {
         } else {
             var plus = Icons.Make("plus", 26, "Font"); plus.Opacity = .6; plus.HorizontalAlignment = HorizontalAlignment.Center;
             var t = U.T("Add account", 13, .6, bold: true); t.HorizontalAlignment = HorizontalAlignment.Center;
-            var paste = U.T("or paste a cookie", 11, .45); paste.HorizontalAlignment = HorizontalAlignment.Center; paste.Hand(); paste.Click(() => { pasting = !pasting; Draw(); });
+            var paste = U.T("or paste a cookie", 11, .45); paste.HorizontalAlignment = HorizontalAlignment.Center; paste.Hand(); paste.Click(() => { pasting = !pasting; loggingIn = false; Draw(); });
             inner.Children.Add(plus); inner.Children.Add(t); inner.Children.Add(paste);
         }
         var tile = new Panel { Height = 214, Background = Brushes.Transparent };
         tile.Children.Add(dash); tile.Children.Add(inner);
-        if (signing == null) { tile.Click(SignIn); tile.Tip("Opens Roblox's login page in a clean window. Sign in there and the account is saved"); }
+        if (signing == null) { tile.Click(() => OpenLogin("")); tile.Tip("Type the account's username and password: Rhyolite signs in to Roblox for you in a clean browser window, then closes it"); }
         return tile;
     }
 
@@ -349,14 +352,51 @@ public static class AccountsPage {
 
     /* ---------- sign in ---------- */
     static void SignIn() { _ = DoSignIn(""); }
-    /// opens the sign-in window; label is shown while waiting (used by import)
-    static async Task<SavedAccount?> DoSignIn(string label) {
+    static void OpenLogin(string user) { loginUser = user; loggingIn = true; pasting = false; Draw(); }
+
+    /// username and password, typed here: the browser window opens, they're filled in and sent, and the window closes
+    /// once Roblox has signed in. They're only handed to that window, never saved.
+    static Control LoginForm() {
+        var userBox = new TextBox { Text = loginUser, Watermark = "Username, email or phone", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center };
+        var passBox = new TextBox { PasswordChar = '•', Watermark = "Password", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, RevealPassword = false };
+        var eye = Icons.Make("eye", 15, "Font"); eye.Opacity = .6;
+        var eyeBtn = new Border { Child = eye, Padding = new Thickness(8), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
+        eyeBtn.Hand(); eyeBtn.Tip("Show / hide the password");
+        eyeBtn.Click(() => passBox.RevealPassword = !passBox.RevealPassword);
+        void Go() {
+            var u = (userBox.Text ?? "").Trim(); var p = passBox.Text ?? "";
+            if (u == "") { W.Toast("Type the username"); userBox.Focus(); return; }
+            if (p == "") { W.Toast("Type the password"); passBox.Focus(); return; }
+            passBox.Text = ""; loggingIn = false; loginUser = "";
+            _ = DoSignIn("", u, p);
+        }
+        userBox.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) passBox.Focus(); };
+        passBox.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Go(); };
+        var add = U.Btn("Add", Go, primary: true, height: 34, icon: "log-in");
+        var cancel = U.Btn("Cancel", () => { loggingIn = false; loginUser = ""; Draw(); }, height: 34);
+        var manual = U.T("Sign in in the browser myself instead", 11, .5); manual.Hand();
+        manual.Click(() => { loggingIn = false; loginUser = ""; SignIn(); });
+        var passRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        passRow.Children.Add(passBox); Grid.SetColumn(eyeBtn, 1); passRow.Children.Add(eyeBtn);
+        var col = U.V(8,
+            U.T("Add account", 14, bold: true),
+            U.T("Rhyolite opens the browser, fills these in and presses Log In for you, then closes it once you're signed in. If Roblox asks for a check (captcha or 2-step code), finish it in that window. The password isn't saved.", 11, .55, wrap: true),
+            userBox, passRow,
+            U.Row(8, add, cancel, new Panel().Star(), manual));
+        col.MaxWidth = 520; col.HorizontalAlignment = HorizontalAlignment.Left;
+        Dispatcher.UIThread.Post(() => { if (userBox.Text is { Length: > 0 }) passBox.Focus(); else userBox.Focus(); }, DispatcherPriority.Loaded);
+        return U.Box(col, "Main", "Out", 12, 14);
+    }
+
+    /// opens the sign-in window; label is shown while waiting (used by import). With a username and password they're filled in for you.
+    static async Task<SavedAccount?> DoSignIn(string label, string user = "", string pass = "") {
         if (signing != null) return null;
         if (!AccountLauncher.HasBrowser) { W.Toast("No Chrome, Edge, Brave or Safari found. Use \"or paste a cookie\""); return null; }
         var cts = signing = new CancellationTokenSource(); status = label != "" ? label : "Opening the sign-in window…"; Redraw();
         SavedAccount? acc = null;
         try {
-            acc = await Task.Run(() => AccountLauncher.SignIn(x => Dispatcher.UIThread.Post(() => { status = label != "" ? label + " · " + x : x; if (statusText != null) statusText.Text = status; }), cts.Token));
+            acc = await Task.Run(() => AccountLauncher.SignIn(x => Dispatcher.UIThread.Post(() => { status = label != "" ? label + " · " + x : x; if (statusText != null) statusText.Text = status; }), cts.Token, user, pass));
+            pass = "";
             if (group != "" && acc.Group == "") AccountStore.SetGroup(acc.UserId, group);
             W.Toast("Saved " + Name(acc));
         } catch (OperationCanceledException) { acc = null; }
@@ -379,9 +419,10 @@ public static class AccountsPage {
         Redraw();
         for (int i = 0; i < manual.Count; i++) {
             var e = manual[i];
-            if (e.Password != "") { try { await (TopLevel.GetTopLevel(host)?.Clipboard?.SetTextAsync(e.Password) ?? Task.CompletedTask); } catch { } }
-            W.Toast($"Sign in as {e.Username} in the window that opened" + (e.Password != "" ? " (password copied)" : ""));
-            var acc = await DoSignIn($"Sign in as {e.Username} ({i + 1} of {manual.Count})");
+            bool auto = e.Username != "" && e.Password != "";
+            if (!auto && e.Password != "") { try { await (TopLevel.GetTopLevel(host)?.Clipboard?.SetTextAsync(e.Password) ?? Task.CompletedTask); } catch { } }
+            W.Toast(auto ? $"Signing in as {e.Username}…" : $"Sign in as {e.Username} in the window that opened" + (e.Password != "" ? " (password copied)" : ""));
+            var acc = await DoSignIn($"{e.Username} ({i + 1} of {manual.Count})", auto ? e.Username : "", auto ? e.Password : "");
             if (acc == null) break; // cancelled
             if (e.Group != "") AccountStore.SetGroup(acc.UserId, e.Group);
             if (e.Username != "" && !acc.Name.Equals(e.Username, StringComparison.OrdinalIgnoreCase)) W.Toast($"Signed in as {acc.Name}, not {e.Username}. Saved anyway");

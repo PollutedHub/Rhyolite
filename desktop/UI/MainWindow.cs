@@ -57,6 +57,7 @@ public sealed class MainWindow : Window {
             PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty || e.Property == ClientSizeProperty) FitScreen(); };
             PositionChanged += (_, _) => FitScreen();
         }
+        Opened += (_, _) => MoveToMonitor();
         KeyDown += OnKey;
         Hub.Instance.ToUI += m => Dispatcher.UIThread.Post(() => { var o = J.Parse(m); if (o != null) Handle(o); });
         foreach (var m in Hub.Instance.Snapshot(App.Version, App.Features())) { var o = J.Parse(m); if (o != null) Handle(o); }
@@ -69,6 +70,22 @@ public sealed class MainWindow : Window {
         Pad.Start();
         // what you're doing, for Discord Rich Presence
         new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => { var (a, d) = Activity(); Discord.SetApp(a, d); }).Start();
+    }
+
+    /// onto the monitor picked in App settings > Window (kept the same size, in the middle of it)
+    public void MoveToMonitor() {
+        if (!OperatingSystem.IsWindows() || Monitors.Find(Monitors.App) is not { } mon) return;
+        try {
+            var screen = Screens.All.FirstOrDefault(sc => sc.Bounds.X == mon.Bounds.L && sc.Bounds.Y == mon.Bounds.T);
+            if (screen != null && Screens.ScreenFromWindow(this)?.Bounds == screen.Bounds) return; // already on it
+            bool max = WindowState == WindowState.Maximized;
+            if (max) WindowState = WindowState.Normal;
+            double k = screen?.Scaling ?? RenderScaling;
+            int w = (int)(Width * k), h = (int)(Height * k);
+            var a = mon.Work; int aw = a.R - a.L, ah = a.B - a.T;
+            Position = new PixelPoint(a.L + Math.Max(0, (aw - w) / 2), a.T + Math.Max(0, (ah - h) / 2));
+            if (max) WindowState = WindowState.Maximized;
+        } catch { }
     }
 
     (string, string) Activity() {

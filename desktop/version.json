@@ -1,10 +1,10 @@
 {
-  "version": "2.0.99",
-  "notes": "Telegram bot picks up messages straight away on networks that drop quiet connections",
+  "version": "2.1.0",
+  "notes": "Pick which monitor Roblox and Rhyolite open on, add accounts with username and password, staff badges on the Discord card",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/04adb548704732d1d09f848954a510fd4557508f/desktop/dist/u-52b6cb98c188-RhyoliteLoader.exe", "sha256": "52b6cb98c1880abec6a460f8be50ac8292bed3bb8904fff5a1783429c6c2ec15", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/04adb548704732d1d09f848954a510fd4557508f/desktop/dist/u-44184a46edbf-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44184a46edbff1efbbecf188f20a7dd1c047d20d0ffad8590f3c5eb3f13f2332", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/04adb548704732d1d09f848954a510fd4557508f/desktop/dist/u-92f81b73bb3e-RhyoliteLoader-macOS-Intel.zip", "sha256": "92f81b73bb3e0264fa119cb14c14bf825fa0ec0d932f85d878e4fcc2670175c6", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8028bc486207-RhyoliteLoader.exe", "sha256": "8028bc48620705529548104d138978ef7b1c1b31a2db552b45473c23951d0758", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8e8c78bd5744-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8e8c78bd5744d2dd1fad8013e214cfd47a931f7356263eb6a0ad31e28be638a6", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-622ab68b2eaa-RhyoliteLoader-macOS-Intel.zip", "sha256": "622ab68b2eaab7b5105453b88adf3277f8726b1b0899085e91c883e67b809a79", "kind": "zip" }
   }
 }

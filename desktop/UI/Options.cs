@@ -164,6 +164,14 @@ public static class Options {
                 var gc = Cards([("", "System default", "Windows decides"), ("power", "Power saving", "Prefers the integrated GPU: lower usage, longer battery"), ("perf", "High performance", "Prefers the discrete GPU")], st.GpuPref, v => { st.GpuPref = v; Save(); Draw(); });
                 gc.Tip("The same per-app setting as Windows Settings > Display > Graphics. It'll show up there too.");
                 box.Children.Add(gc);
+                var mons = Monitors.All();
+                if (mons.Count > 1 || Monitors.Roblox != "") {
+                    box.Children.Add(U.T("Open Roblox on", 13, .8).Margin(0, 10, 0, 0));
+                    box.Children.Add(MonitorCards(mons, Monitors.Roblox, "Where Windows puts it", v => {
+                        Monitors.Roblox = v; Draw();
+                        W.Toast(v == "" ? "Roblox opens where Windows puts it" : "New Robloxes open on " + (Monitors.Find(v)?.Label ?? "that monitor"));
+                    }).Tip("Each Roblox you start is moved to this monitor as soon as its window shows. Robloxes docked in Instances stay docked."));
+                }
             }
             box.Children.Add(H("Optimisation"));
             var specs = U.T("Looking at this PC…", 12, .55, wrap: true); specs.MaxWidth = 640; specs.HorizontalAlignment = HorizontalAlignment.Left;
@@ -474,8 +482,29 @@ public static class Options {
     }
 
     /* ---------- app settings ---------- */
+    /// a card per monitor (and one for "leave it to Windows"); a saved monitor that isn't plugged in still shows, picked
+    static Control MonitorCards(List<Monitors.Mon> mons, string cur, string defLabel, Action<string> pick) {
+        var items = new List<(string, string, string)> { ("", "Default", defLabel) };
+        foreach (var mo in mons) items.Add((mo.Id, mo.Label.Split(" · ")[0], mo.Label.Contains(" · ") ? mo.Label[(mo.Label.IndexOf(" · ") + 3)..] : ""));
+        if (cur != "" && !mons.Any(x => x.Id == cur)) items.Add((cur, "Unplugged monitor", "Using Default until it's back"));
+        return Cards(items, cur, pick);
+    }
+
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
+        if (OperatingSystem.IsWindows()) {
+            var mons = Monitors.All();
+            if (mons.Count > 1 || Monitors.App != "") {
+                m.Children.Add(H("Window"));
+                m.Children.Add(U.T("Open Rhyolite on", 13, .8));
+                m.Children.Add(MonitorCards(mons, Monitors.App, "Where Windows puts it", v => {
+                    Monitors.App = v;
+                    W.MoveToMonitor();
+                    W.Toast(v == "" ? "Rhyolite opens where Windows puts it" : "Rhyolite opens on " + (Monitors.Find(v)?.Label ?? "that monitor"));
+                    Settings.Render();
+                }));
+            }
+        }
         m.Children.Add(H("Performance"));
         m.Children.Add(SwitchRow("Slow down backgrounds when Rhyolite isn't focused",
             "On (saves CPU and heat): animated theme backgrounds (snow, fireworks, synthwave) and the music player's record run at a few frames a second while you're in another window. Off: they stay smooth all the time. Minimised, they always pause.",

@@ -1,0 +1,10 @@
+{
+  "_about": "Rhyolite staff, by Discord user ID. The app reads this file from GitHub (main branch), so editing it here changes the badges in everyone's app within about 15 minutes. No new release needed. icon: any Lucide icon name. color: a hex colour.",
+  "staff": [
+    { "id": "1033670168796205168", "name": "Founder", "role": "Founder / Creator", "icon": "crown", "color": "#F5B942" },
+    { "id": "1111731452741161050", "name": "wxste", "role": "Co Creator / Dev", "icon": "code", "color": "#A78BFA" },
+    { "id": "914226414356684812", "name": "Jixxy", "role": "Staff / Server Manager", "icon": "server", "color": "#38BDF8" },
+    { "id": "639466177084522517", "name": "cf", "role": "Main Staff / Tester", "icon": "flask-conical", "color": "#34D399" },
+    { "id": "837548753132453909", "name": "coralith", "role": "Community Manager", "icon": "users", "color": "#F472B6" }
+  ]
+}

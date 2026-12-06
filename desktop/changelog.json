@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.7.2",
+    "date": "2026-12-06",
+    "items": [
+      "Limiter on headless Robloxes too",
+      "3D rendering at the top of the limiter",
+      "Limit all next to Keep Docked"
+    ]
+  },
+  {
     "version": "2.7.1",
     "date": "2026-12-06",
     "items": [

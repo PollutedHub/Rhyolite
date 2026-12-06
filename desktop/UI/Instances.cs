@@ -95,6 +95,8 @@ public static class Instances {
         });
         keep.PointerExited += (_, _) => KeepLook(); // (after the button's own hover look)
         KeepLook();
+        var limitAll = U.Box(Icons.Make("memory-stick", 15, "Font"), "Main", "Out", 8); limitAll.Width = limitAll.Height = 30; limitAll.Child!.HorizontalAlignment = HorizontalAlignment.Center; limitAll.Hover();
+        limitAll.Click(OpenLimitAll).Tip("Limit all: the same limits for every Roblox here (3D rendering, FPS, RAM, CPU, auto clear)");
         var reset = BarBtn("Reset sizes", "Back to three to a row", () => { Prefs.Set("instanceSizes", new JsonObject()); Layout(); });
         var all = BarBtn("Back to the desktop", "Put every Roblox window back", () => { foreach (var p in procs) outside.Add(p.Pid); Draw(); });
         // how the tiles are laid out
@@ -114,7 +116,7 @@ public static class Instances {
         void LinkLook() { int n = InputLink.Count; linkText!.Text = n >= 2 ? $"{n} linked · input goes to all" : n == 1 ? "Press Link on another one" : ""; unlink!.IsVisible = n > 0; }
         InputLink.Changed -= linkChanged; linkChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { LinkLook(); Draw(); }); InputLink.Changed += linkChanged;
         LinkLook();
-        bar = U.Row(10, U.T("Instances", 16, bold: true), count, linkText, new Panel().Star(), unlink, gridBtn, keep, reset, all);
+        bar = U.Row(10, U.T("Instances", 16, bold: true), count, linkText, new Panel().Star(), unlink, gridBtn, keep, limitAll, reset, all);
         if (InputLink.Supported) ToolTip.SetTip(count, "Click a tile's name to play it · Shift+click names to control several at once");
         bar.IsVisible = !full;
         grid = new WrapPanel();
@@ -279,7 +281,7 @@ public static class Instances {
         afk.Margin = new Thickness(4, 0, 0, 0); afk.VerticalAlignment = VerticalAlignment.Center;
         { var pid0 = p.Pid; afk.PointerPressed += (_, _) => { AntiAfk.Now(pid0); W.Toast("Anti-AFK: doing it now"); }; }
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(afk, head.ColumnDefinitions.Count - 1); head.Children.Add(afk);
-        if (!p.Headless) Btn("memory-stick", "Limiter (RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
+        Btn("memory-stick", "Limiter (3D rendering, FPS, RAM, CPU, auto clear)", () => OpenLimits(p.Pid));
         if (Silent.On && Silent.Viewing(p.Pid)) { var pidH = p.Pid; Btn("eye-off", "Hide it again (headless: hidden, not drawing)", () => { Launched.Bg(() => { Silent.Hide(pidH); return 0; }, _ => Refresh()); }); }
         { var pidJ = p.Pid; var uidJ = p.UserId; var nameJ = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
           Border? jb = null;
@@ -462,6 +464,75 @@ public static class Instances {
         var dock = new DockPanel(); DockPanel.SetDock(hd, Dock.Top); hd.Margin = new Thickness(0, 0, 0, 12);
         var body = Launched.Limits(p); body.Margin = new Thickness(0, 0, 14, 0); // room for the scroll bar
         dock.Children.Add(hd); dock.Children.Add(U.Scroll(body));
+        var box = U.Box(dock, "BgSolid", "Out", 16, 16);
+        box.Width = 480; box.MaxHeight = Math.Min(680, Math.Max(300, W.Bounds.Height - 80)); box.Margin = new Thickness(0, 20); box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
+        popup = new Border { Background = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), Child = box };
+        popup.PointerPressed += (_, e) => { if (e.Source == popup) ClosePopup(); };
+        W.AddOverlay(popup);
+    }
+    /// "Limit all": one set of limits put on every Roblox here (each one's own limiter can still change it after)
+    static void OpenLimitAll() {
+        var S = W.S;
+        var list = procs.ToList();
+        if (list.Count == 0) { W.Toast("No Roblox is open"); return; }
+        ClosePopup();
+        var first = list[0];
+        int ram = first.RamLimit, cpu = first.CpuLimit, every = first.AutoEvery, target = first.AutoTarget, fps = 0;
+        string mode = first.CpuMode is "strict" or "smooth" ? first.CpuMode : "auto"; bool clean = first.CpuClean, threeD = !first.No3D;
+        IDisposable? timer = null;
+        void Apply(string msg, Action<Proc> each) {
+            timer?.Dispose();
+            timer = DispatcherTimer.RunOnce(() => {
+                var targets = procs.ToList();
+                Launched.Bg(() => { int n = 0; foreach (var p in targets) try { each(p); n++; } catch { } return n; }, n => W.Toast($"{msg} · {n} Roblox{(n == 1 ? "" : "es")}"), e => W.Toast(e.Message));
+            }, TimeSpan.FromMilliseconds(300));
+        }
+        void Limits() => Apply(ram > 0 || cpu > 0 ? "Limits set" : "Limits off", p => Manager.Limit(new LimitRequest { Pid = p.Pid, Ram = ram, Cpu = cpu, Mode = mode, Cores = p.Cores, Priority = p.Priority }));
+        var col = new StackPanel { Spacing = 10 };
+        Control Row(string name, TextBlock value, Control input) { var g = U.V(4, U.Row(8, U.T(name, 13).Star(), value), input); return g; }
+        Border Switch(string text, string sub, bool on, Action<bool> set) {
+            var sw = new SwitchView { On = on };
+            var r = new Border { Child = U.Row(10, U.V(1, U.T(text, 13), U.T(sub, 11, .5, wrap: true)).Star(), sw), Background = Brushes.Transparent };
+            r.Click(() => { sw.On = !sw.On; set(sw.On); }); return r;
+        }
+        // 3D + FPS (through the bridge)
+        col.Children.Add(Switch("3D rendering", "Off: black screens, much less GPU (each Roblox needs the bridge; saved until it runs)", threeD, on => { threeD = on; Apply(on ? "3D rendering on" : "3D rendering off", p => Manager.SetNo3D(p.Pid, !on)); }));
+        int[] FPS = [0, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 144];
+        var fpsV = U.T("No cap", 12, .8);
+        col.Children.Add(Row("FPS cap (with the bridge)", fpsV, Launched.Range(0, FPS.Length - 1, 1, 0, v => fpsV.Text = FPS[(int)v] == 0 ? "No cap" : FPS[(int)v] + " FPS", v => {
+            fps = FPS[(int)v];
+            Apply(fps == 0 ? "FPS cap off" : $"FPS capped at {fps}", p => { if (p.UserId != 0) Hub.Instance.SendToUser(p.UserId, System.Text.Json.JsonSerializer.Serialize(new { type = "fpscap", fps })); });
+        })));
+        col.Children.Add(U.Line());
+        // RAM + CPU limits
+        if (S.F("ramLimit")) {
+            string RamT(int v) => v > 0 ? (v >= 1024 ? (v / 1024.0).ToString("0.#") + " GB" : v + " MB") : "None";
+            var ramV = U.T(RamT(ram), 12, .8);
+            col.Children.Add(Row("RAM limit (each)", ramV, Launched.Range(0, 8192, 128, ram, v => ramV.Text = RamT((int)v), v => { ram = (int)v; Limits(); })));
+        }
+        var cpuV = U.T(cpu > 0 ? cpu + "% of the PC" : "None", 12, .8);
+        col.Children.Add(Row("CPU limit (each)", cpuV, Launched.Range(0, 100, 1, cpu, v => cpuV.Text = (int)v > 0 ? (int)v + "% of the PC" : "None", v => { cpu = (int)v; Limits(); })));
+        var modes = new List<(string, string, string)> { ("auto", "Auto", "Tunes FPS / cores to hit the limit") };
+        if (S.F("smooth")) modes.Add(("smooth", "Smooth", "Fewer cores"));
+        if (S.F("strict")) modes.Add(("strict", "Strict", "A hard cap from Windows (no bridge needed)"));
+        if (modes.Count > 1) col.Children.Add(Launched.Seg(modes, mode, v => { mode = v; if (cpu > 0) Limits(); }));
+        col.Children.Add(U.Line());
+        // auto clear + CPU cleaner
+        if (S.F("ramLimit")) {
+            int[] EVERY = [0, 5, 10, 15, 30, 45, 60, 90, 120, 180, 300, 600];
+            string EvT(int v) => v == 0 ? "Off" : v >= 60 ? (v / 60.0).ToString("0.#") + " min" : v + " s";
+            var evV = U.T(EvT(every), 12, .8);
+            col.Children.Add(Row("Auto clear RAM every", evV, Launched.Range(0, EVERY.Length - 1, 1, Math.Max(0, Array.IndexOf(EVERY, every)), v => evV.Text = EvT(EVERY[(int)v]), v => {
+                every = EVERY[(int)v]; Apply(every > 0 ? $"Clearing RAM every {EvT(every)}" : "Auto clear off", p => Manager.SetAutoClear(p.Pid, every, target, clean));
+            })));
+        }
+        col.Children.Add(Switch("CPU cleaner", "Power-saving and lower priority for every one", clean, on => { clean = on; Apply(on ? "CPU cleaner on" : "CPU cleaner off", p => Manager.SetAutoClear(p.Pid, every, target, on)); }));
+
+        var done = U.Btn("Done", ClosePopup, height: 30);
+        var hd = U.Row(10, U.V(1, U.T("Limit all", 15, bold: true), U.T($"Applies to every Roblox here ({list.Count}) as you change it", 11, .55)).Star(), done);
+        var dock = new DockPanel(); DockPanel.SetDock(hd, Dock.Top); hd.Margin = new Thickness(0, 0, 0, 12);
+        col.Margin = new Thickness(0, 0, 14, 0);
+        dock.Children.Add(hd); dock.Children.Add(U.Scroll(col));
         var box = U.Box(dock, "BgSolid", "Out", 16, 16);
         box.Width = 480; box.MaxHeight = Math.Min(680, Math.Max(300, W.Bounds.Height - 80)); box.Margin = new Thickness(0, 20); box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
         popup = new Border { Background = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0)), Child = box };

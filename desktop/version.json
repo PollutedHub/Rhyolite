@@ -1,10 +1,10 @@
 {
-  "version": "2.7.1",
-  "notes": "Small fixes",
+  "version": "2.7.2",
+  "notes": "Limiter on headless Robloxes too, 3D rendering at the top of the limiter, Limit all next to Keep Docked",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3209c3af6a18986493b15db435d9875bc96b78bd/desktop/dist/u-143ff789d72e-RhyoliteLoader.exe", "sha256": "143ff789d72e8c837b07d419dda31ebbd353a8d35a838f14d9532a3f2cce57c3", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3209c3af6a18986493b15db435d9875bc96b78bd/desktop/dist/u-0ca00c57771b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0ca00c57771becad8011ff134d80ae969812997fd5c33b3f9e75b78dbee8805f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3209c3af6a18986493b15db435d9875bc96b78bd/desktop/dist/u-955cabdb89d2-RhyoliteLoader-macOS-Intel.zip", "sha256": "955cabdb89d2aebfdd4b03c25260280e883345afc124156ff8d710b1597f116e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a9398f1ea06a-RhyoliteLoader.exe", "sha256": "a9398f1ea06a72e1b38a1744818317bea7aa3633f7dfe1349b0444b61e99b1eb", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8481fee3d027-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8481fee3d027c42b69f13c9f72e109bf01967ea06b721937c205c06e624c6519", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6ba1d1a9c6f2-RhyoliteLoader-macOS-Intel.zip", "sha256": "6ba1d1a9c6f27a780827861d60b5ccd74407f91aac37f64ce7966e69996da7c4", "kind": "zip" }
   }
 }

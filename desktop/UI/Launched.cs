@@ -215,7 +215,14 @@ public static class Launched {
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     /// the limiter and auto clear for one Roblox (the Instances page shows them in a pop-up)
-    public static Control Limits(Proc p) { var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p); return U.V(10, FpsBox(p), auto, panel); }
+    public static Control Limits(Proc p) { var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p); return U.V(10, ThreeD(p), FpsBox(p), auto, panel); }
+
+    /// 3D rendering on / off, at the top of the limiter (through the bridge; a headless Roblox draws nothing anyway)
+    static Control ThreeD(Proc p) {
+        var sub = p.Headless ? "Headless: it already draws nothing. This applies once it's viewed (with the bridge)" : p.Bridge ? "Off: a black screen, much less GPU and some CPU / RAM" : "Needs the bridge in that Roblox (saved until then)";
+        var row = SwitchRow("3D rendering", sub, !p.No3D, on => Bg(() => Manager.SetNo3D(p.Pid, !on), bridge => W.Toast(on ? "3D rendering on" : bridge ? "3D rendering off" : "Saved: 3D turns off when the bridge runs in that Roblox")));
+        return U.Box(row, "Main", "Out", 12, 12);
+    }
 
     /// a live FPS cap (through the bridge, changes straight away while playing)
     static readonly Dictionary<uint, int> fpsCaps = new();
@@ -284,10 +291,7 @@ public static class Launched {
         }
         box.Children.Add(SwitchRow("CPU cleaner", p.Headless ? "Headless already runs it at the lowest CPU" : "Power-saving, lower priority", cpu,
             on => { cpu = on; Save(); W.Toast(on ? "CPU cleaner on" : "CPU cleaner off"); }, p.Headless));
-        box.Children.Add(U.Line());
-        box.Children.Add(SwitchRow("Turn off 3D rendering", p.Bridge ? "Black screen, saves GPU" : "Needs the bridge in that Roblox", p.No3D,
-            on => Bg(() => Manager.SetNo3D(p.Pid, on), bridge => W.Toast(on ? (bridge ? "3D rendering off" : "Saved: turns off when the bridge runs in that Roblox") : "3D rendering on"))));
-        return (U.Box(box, "Bg", "Out", 12, 10), note);
+        return (U.Box(box, "Bg", "Out", 12, 10), note); // (3D rendering is at the top of the limiter now)
     }
 
     /// The limiter: RAM limit (or RAM saver), CPU limit and its style, cores, priority. Changes apply

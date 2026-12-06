@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 namespace Rhyolite.Core;
 
-/// Headless launching (Game settings > "Launch Roblox headless", Windows): the rbxsilent method. Every Roblox game
+/// Headless launching (Game settings > "Launch Roblox headless", Windows). Every Roblox game
 /// window (title "Roblox") is hidden and sent a minimise (WM_SYSCOMMAND SC_MINIMIZE) the moment it shows: Roblox stops
 /// drawing, the game itself keeps running (physics, networking, scripts). No bridge needed.
 ///   · each window gets the minimise once (sent again to a hidden window, it can pop back up and flicker); if it
@@ -39,12 +39,12 @@ public static class Silent {
         started = true;
         new Thread(() => {
             while (true) {
-                // fast, so a new Roblox is caught before it draws much (rbxsilent checked every millisecond; every
-                // 15 ms costs next to nothing and is still under a frame)
+                // fast, so a new Roblox is caught before it draws much (every 15 ms costs next to nothing and is
+                // still under a frame)
                 Thread.Sleep(On ? 15 : 1000);
                 try { if (On) Step(); else lock (mu) { minimised.Clear(); viewing.Clear(); } } catch { }
             }
-        }) { IsBackground = true, Name = "headless (rbxsilent)", Priority = ThreadPriority.AboveNormal }.Start();
+        }) { IsBackground = true, Name = "headless", Priority = ThreadPriority.AboveNormal }.Start();
     }
 
     static void Step() {

@@ -1,12 +1,19 @@
 [
   {
+    "version": "2.7.1",
+    "date": "2026-12-06",
+    "items": [
+      "Small fixes"
+    ]
+  },
+  {
     "version": "2.7.0",
     "date": "2026-12-06",
     "items": [
-      "Headless rebuilt the rbxsilent way: hidden and minimised as they open with no bridge",
-      "lowest graphics for less RAM",
-      "game speed Full / Light / Minimal",
-      "view or hide any headless Roblox"
+      "Headless rebuilt: Robloxes are hidden and minimised as soon as they open, no bridge needed",
+      "Headless Robloxes use the lowest graphics for less RAM",
+      "Game speed while headless: Full, Light or Minimal",
+      "View or hide any headless Roblox from Launched or Instances"
     ]
   },
   {

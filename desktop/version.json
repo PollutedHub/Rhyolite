@@ -3,8 +3,8 @@
   "notes": "Accounts: health check, Robux / Premium / last online, notes and tags, sign in again by itself, copy an avatar, friend your alts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d038c3d96fd7-RhyoliteLoader.exe", "sha256": "d038c3d96fd7b0b44be9cc327c0d7297925eeae9ef1b4d2d3fb75d826599385f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e3883700e116-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e3883700e11612ffba7284cc52217a4ab2fae517dcb4c386a385aa73a2b383cc", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-37963152165c-RhyoliteLoader-macOS-Intel.zip", "sha256": "37963152165ca66685151a9ebfdf21a88aa4d85c279a94c926b92951349f2b91", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1b36e0ff472dc227539f24b43e277fb4003f43bc/desktop/dist/u-d038c3d96fd7-RhyoliteLoader.exe", "sha256": "d038c3d96fd7b0b44be9cc327c0d7297925eeae9ef1b4d2d3fb75d826599385f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1b36e0ff472dc227539f24b43e277fb4003f43bc/desktop/dist/u-e3883700e116-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e3883700e11612ffba7284cc52217a4ab2fae517dcb4c386a385aa73a2b383cc", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1b36e0ff472dc227539f24b43e277fb4003f43bc/desktop/dist/u-37963152165c-RhyoliteLoader-macOS-Intel.zip", "sha256": "37963152165ca66685151a9ebfdf21a88aa4d85c279a94c926b92951349f2b91", "kind": "zip" }
   }
 }

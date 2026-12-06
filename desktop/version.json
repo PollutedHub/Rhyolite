@@ -3,8 +3,8 @@
   "notes": "New Stats tab: time in game, kick and crash history, progress tracking, computer charts, daily summary and Discord webhook alerts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-476c4f1b9367-RhyoliteLoader.exe", "sha256": "476c4f1b9367edc83a10a84dd35946b4eee9997018a180cd4f793fb54794879a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9029ef155e1c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9029ef155e1c886e864e99d8d4110960fcd68bab9ccd993033c0b40613533467", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-74c882b0bf7e-RhyoliteLoader-macOS-Intel.zip", "sha256": "74c882b0bf7e31a6a6c59add2314d08415b886f62289d57a0eb8c3ce6fcb0d34", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/20f55db29d6b240f32e2b055d70cdbbc0758ccee/desktop/dist/u-476c4f1b9367-RhyoliteLoader.exe", "sha256": "476c4f1b9367edc83a10a84dd35946b4eee9997018a180cd4f793fb54794879a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/20f55db29d6b240f32e2b055d70cdbbc0758ccee/desktop/dist/u-9029ef155e1c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9029ef155e1c886e864e99d8d4110960fcd68bab9ccd993033c0b40613533467", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/20f55db29d6b240f32e2b055d70cdbbc0758ccee/desktop/dist/u-74c882b0bf7e-RhyoliteLoader-macOS-Intel.zip", "sha256": "74c882b0bf7e31a6a6c59add2314d08415b886f62289d57a0eb8c3ce6fcb0d34", "kind": "zip" }
   }
 }

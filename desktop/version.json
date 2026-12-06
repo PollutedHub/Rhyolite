@@ -1,10 +1,10 @@
 {
-  "version": "2.1.5",
-  "notes": "Telegram bot on Mac: clearer messages for screenshots and RAM",
+  "version": "2.1.6",
+  "notes": "Mac: no more ghost Robloxes after a restart, and Recover brings back crashed and frozen Robloxes",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1176ac22885bf59d5f290c65b363deccbfd82630/desktop/dist/u-fb62957e4833-RhyoliteLoader.exe", "sha256": "fb62957e4833b5bf0b8c8816071dccad1b2e803a6e86360d3e66fb63b50880dc", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1176ac22885bf59d5f290c65b363deccbfd82630/desktop/dist/u-38b4b30ac63b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "38b4b30ac63b0990a30a9cf639b9d12a1268fdc7ef7ca4131b91e09f0d78d9a2", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1176ac22885bf59d5f290c65b363deccbfd82630/desktop/dist/u-ddde5fb9ab1e-RhyoliteLoader-macOS-Intel.zip", "sha256": "ddde5fb9ab1eb0ad787b561a2d2e6bcb20ba0cc2bbdd85b4aa08ba917b0a81c9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cd8e561e97d5-RhyoliteLoader.exe", "sha256": "cd8e561e97d5916b2f3120ad4f47379f0476439d7972fd6d10ca85213e5ec550", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4bb6ef9def04-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4bb6ef9def04a01c36e3c9eb8a4c02cfa82c42ad369b612b876c9e54a64189d0", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a6778418d6a6-RhyoliteLoader-macOS-Intel.zip", "sha256": "a6778418d6a6d2ecb485f8304402a3ec3de476b85bf5b0c18a4882fa352fac1e", "kind": "zip" }
   }
 }

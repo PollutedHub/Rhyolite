@@ -106,3 +106,79 @@ static class MacMonitors {
         } finally { CFRelease(w); }
     }
 }
+
+/// Mac: which Roblox players really have a window, whether one has frozen (the beachball), and whether one that went
+/// away crashed (macOS writes a crash report). The Windows versions are Win32.RobloxWindow, IsHungAppWindow and the
+/// process exit code.
+public static class MacWindows {
+    const string CG = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    const string CF = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    const string AS = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    [StructLayout(LayoutKind.Sequential)] struct CGRect { public double X, Y, W, H; }
+    [DllImport(CG)] static extern IntPtr CGWindowListCopyWindowInfo(uint option, uint relativeTo);
+    [DllImport(CG)] static extern bool CGRectMakeWithDictionaryRepresentation(IntPtr dict, out CGRect rect);
+    [DllImport(CF)] static extern nint CFArrayGetCount(IntPtr arr);
+    [DllImport(CF)] static extern IntPtr CFArrayGetValueAtIndex(IntPtr arr, nint i);
+    [DllImport(CF)] static extern IntPtr CFDictionaryGetValue(IntPtr dict, IntPtr key);
+    [DllImport(CF)] static extern bool CFNumberGetValue(IntPtr num, int type, out long value);
+    [DllImport(CF)] static extern IntPtr CFStringCreateWithCString(IntPtr alloc, string s, uint encoding);
+    [DllImport(CF)] static extern void CFRelease(IntPtr obj);
+    [DllImport(AS)] static extern bool AXIsProcessTrusted();
+    [DllImport(AS)] static extern IntPtr AXUIElementCreateApplication(int pid);
+    [DllImport(AS)] static extern int AXUIElementSetMessagingTimeout(IntPtr el, float seconds);
+    [DllImport(AS)] static extern int AXUIElementCopyAttributeValue(IntPtr el, IntPtr attr, out IntPtr value);
+
+    static readonly Dictionary<string, IntPtr> keys = new();
+    static IntPtr K(string s) { lock (keys) { if (!keys.TryGetValue(s, out var k)) keys[s] = k = CFStringCreateWithCString(IntPtr.Zero, s, 0x08000100); return k; } }
+    static long Num(IntPtr d, string key) { var v = CFDictionaryGetValue(d, K(key)); return v != IntPtr.Zero && CFNumberGetValue(v, 4, out var n) ? n : 0; }
+
+    static HashSet<uint> withWindow = new(); static long at;
+    /// apps that have a normal window (minimised, hidden, on another desktop or in full screen all count; reading
+    /// this needs no permission). A Roblox player with none isn't really open: macOS reopening apps after a
+    /// restart, or one left behind, can leave a windowless RobloxPlayer that used to show as still running.
+    public static bool Has(uint pid) {
+        if (Environment.TickCount64 - at > 700) {
+            var set = new HashSet<uint>();
+            try {
+                var list = CGWindowListCopyWindowInfo(0 /* every window, on screen or not */, 0);
+                if (list != IntPtr.Zero) try {
+                    for (nint i = 0; i < CFArrayGetCount(list); i++) {
+                        var d = CFArrayGetValueAtIndex(list, i);
+                        if (Num(d, "kCGWindowLayer") != 0) continue;
+                        var b = CFDictionaryGetValue(d, K("kCGWindowBounds"));
+                        if (b == IntPtr.Zero || !CGRectMakeWithDictionaryRepresentation(b, out var r) || r.W < 100 || r.H < 100) continue;
+                        set.Add((uint)Num(d, "kCGWindowOwnerPID"));
+                    }
+                } finally { CFRelease(list); }
+                withWindow = set; at = Environment.TickCount64;
+            } catch { return true; } // couldn't ask: don't hide anything
+        }
+        return withWindow.Contains(pid);
+    }
+
+    /// frozen: it doesn't answer a simple question within 2 seconds (what macOS shows the beachball for).
+    /// Needs Rhyolite allowed in Accessibility; false (fine) when it isn't.
+    public static bool Hung(uint pid) {
+        if (!AXIsProcessTrusted()) return false;
+        var app = AXUIElementCreateApplication((int)pid);
+        if (app == IntPtr.Zero) return false;
+        try {
+            AXUIElementSetMessagingTimeout(app, 2f);
+            int err = AXUIElementCopyAttributeValue(app, K("AXRole"), out var v);
+            if (v != IntPtr.Zero) CFRelease(v);
+            return err == -25204; // kAXErrorCannotComplete: it didn't answer in time
+        } catch { return false; } finally { CFRelease(app); }
+    }
+
+    /// a crash report for RobloxPlayer written since it started (macOS writes one in DiagnosticReports when an app crashes)
+    public static bool CrashReport(long startedMs) {
+        var since = startedMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(startedMs).UtcDateTime : DateTime.UtcNow.AddMinutes(-10);
+        foreach (var dir in new[] { Path.Combine(Paths.Home, "Library", "Logs", "DiagnosticReports"), Path.Combine(Paths.Home, "Library", "Logs", "DiagnosticReports", "Retired") }) {
+            try {
+                foreach (var f in Directory.EnumerateFiles(dir, "RobloxPlayer*"))
+                    if (File.GetLastWriteTimeUtc(f) >= since && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromMinutes(5)) return true;
+            } catch { }
+        }
+        return false;
+    }
+}

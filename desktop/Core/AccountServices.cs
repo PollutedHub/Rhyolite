@@ -22,6 +22,7 @@ public static class AccountServices {
     // a handle on each tracked Roblox, held while it runs, so how it ended can be read afterwards (its exit code);
     // and the ones Rhyolite itself closed (power button, Telegram /close, Recover...)
     static readonly Dictionary<uint, Process> handles = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, long> startedAt = new(); // Mac: when each one started (for its crash report)
     static readonly Dictionary<uint, DateTime> closedByUs = new();
     /// it really crashed: ended with a Windows error code (0xC0000005 and friends). Closing it, the power button,
     /// Close all or Task Manager end it with 0 / 1, which isn't a crash (RobloxCrashHandler, which this used to go by,
@@ -29,6 +30,12 @@ public static class AccountServices {
     static bool Crashed(uint pid, out string how) {
         how = "";
         bool ours; lock (closedByUs) ours = closedByUs.Remove(pid);
+        if (OperatingSystem.IsMacOS()) {
+            // no exit code to read for another app on a Mac: macOS's crash report says it crashed (quitting it yourself writes none)
+            startedAt.TryRemove(pid, out var st);
+            if (ours || !MacWindows.CrashReport(st)) return false;
+            how = "crashed"; return true;
+        }
         if (!handles.Remove(pid, out var pr)) return false;
         if (ours) { pr.Dispose(); return false; }
         try { if (!pr.HasExited) return false; var code = unchecked((uint)pr.ExitCode); how = $"crashed (code 0x{code:X8})"; return code >= 0xC0000000; }
@@ -86,6 +93,7 @@ public static class AccountServices {
             if (p != null) {
                 t.Seen = true; t.Last = DateTime.UtcNow; t.Pid = p.Pid;
                 if (OperatingSystem.IsWindows() && !handles.ContainsKey(p.Pid)) try { var pr = Process.GetProcessById((int)p.Pid); _ = pr.HasExited; handles[p.Pid] = pr; } catch { }
+                if (OperatingSystem.IsMacOS()) startedAt[p.Pid] = p.Started;
                 if (p.PlaceId != 0) t.Place = p.PlaceId; // the game it is in now (teleports count)
                 // asked the bridge still in it to teleport back by itself (no closing it at all): waiting to see
                 // whether that actually landed (its own connection drops at almost the same moment as a kick, so
@@ -112,7 +120,8 @@ public static class AccountServices {
                     }
                 }
                 var h = OperatingSystem.IsWindows() ? Win32.RobloxWindow(p.Pid) : IntPtr.Zero;
-                if (h != IntPtr.Zero && IsHungAppWindow(h)) {
+                bool hung = OperatingSystem.IsMacOS() ? p.HasWindow && MacWindows.Hung(p.Pid) : h != IntPtr.Zero && IsHungAppWindow(h);
+                if (hung) {
                     t.HungSince ??= DateTime.UtcNow;
                     if ((DateTime.UtcNow - t.HungSince.Value).TotalSeconds >= Math.Max(10, s.RecoverAfter)) { Manager.Kill(p.Pid); await Relaunch(t, "stopped responding"); }
                 } else t.HungSince = null;

@@ -72,9 +72,10 @@ public static class Manager {
             p.UserId = Accounts.UserFor(p.Pid, p.Started);
             (p.Name, p.Display) = RobloxWeb.UserName(p.UserId);
             p.PlaceId = Accounts.PlaceFor(p.Pid);
-            p.HasWindow = Procs.Fake || (OperatingSystem.IsWindows() ? Win32.RobloxWindow(p.Pid) != IntPtr.Zero : true);
+            p.HasWindow = Procs.Fake || (OperatingSystem.IsWindows() ? Win32.RobloxWindow(p.Pid) != IntPtr.Zero : OperatingSystem.IsMacOS() ? MacWindows.Has(p.Pid) : true);
             p.Headless = IsHeadless(p.Pid);
         }
+        if (OperatingSystem.IsMacOS()) CloseGhosts(outp);
         Accounts.MatchByBridge(outp);
         var devs = Hub.Instance.Devices;
         foreach (var p in outp) {
@@ -100,6 +101,23 @@ public static class Manager {
             p.Bridge = p.UserId != 0 && HasBridge(p.Pid);
         }
         return outp.OrderBy(p => p.Started).ToList();
+    }
+
+    /// Mac: a Roblox player that has had no window for 2 minutes is closed (macOS reopening it after a restart, or
+    /// one left behind, sat there using memory and showed as still running). One starting up has its window long before.
+    static readonly Dictionary<uint, long> windowless = new();
+    static void CloseGhosts(List<Proc> procs) {
+        long now = Environment.TickCount64;
+        lock (windowless) {
+            foreach (var pid in windowless.Keys.Where(k => procs.All(p => p.Pid != k)).ToList()) windowless.Remove(pid);
+            foreach (var p in procs) {
+                if (p.HasWindow) { windowless.Remove(p.Pid); continue; }
+                if (!windowless.TryGetValue(p.Pid, out var since)) { windowless[p.Pid] = now; continue; }
+                if (now - since < 120_000) continue;
+                windowless.Remove(p.Pid);
+                try { Kill(p.Pid); } catch { } // (as one Rhyolite closed: Recover doesn't bring it back)
+            }
+        }
     }
 
     static long AccountOf(uint pid) => Procs.Os.Get(pid) is { } r ? Accounts.UserFor(pid, r.Started) : 0;

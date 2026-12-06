@@ -396,19 +396,22 @@ public static class Launched {
     }
 }
 
-/// cards in as many columns as fit (each at least `min` wide)
+/// cards in as many columns as fit (each at least `min` wide), filled row by row in reading order; each row as tall as
+/// its tallest card. (It used to put each card under the shortest column: cards a pixel or two different in height —
+/// an emoji in a game's name — sent the last ones to scattered columns, leaving holes.)
 public sealed class CardGrid : Panel {
     readonly double min, gap;
     public CardGrid(double min, double gap) { this.min = min; this.gap = gap; }
     int Cols(double w) => Math.Max(1, (int)((w + gap) / (min + gap)));
-    // each card goes under the shortest column so far, so a short card doesn't leave a gap under it
     List<Rect> Place(double w) {
         int cols = Cols(w); double cw = (w - gap * (cols - 1)) / cols;
-        var colY = new double[cols]; var outp = new List<Rect>();
-        foreach (var c in Children) {
-            int col = 0; for (int k = 1; k < cols; k++) if (colY[k] < colY[col] - 0.5) col = k;
-            outp.Add(new Rect(col * (cw + gap), colY[col], cw, c.DesiredSize.Height));
-            colY[col] += c.DesiredSize.Height + gap;
+        var outp = new List<Rect>(); double y = 0;
+        var kids = Children.ToList();
+        for (int i = 0; i < kids.Count; i += cols) {
+            var row = kids.Skip(i).Take(cols).ToList();
+            double h = row.Max(c => c.IsVisible ? c.DesiredSize.Height : 0);
+            for (int k = 0; k < row.Count; k++) outp.Add(new Rect(k * (cw + gap), y, cw, row[k].DesiredSize.Height)); // (its own height, top-aligned)
+            y += h + gap;
         }
         return outp;
     }

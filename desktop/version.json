@@ -1,10 +1,10 @@
 {
-  "version": "2.0.97",
-  "notes": "Telegram bot: no more stalls on dead connections",
+  "version": "2.0.98",
+  "notes": "Games (and other card grids) laid out row by row with no holes",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/373d5b532a7c72a30fa7442720de45e3544b8bd5/desktop/dist/u-ee7bb3fbc91a-RhyoliteLoader.exe", "sha256": "ee7bb3fbc91a6a000701dc93abd6d8666dc9d599e2d989c027e4e55860303264", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/373d5b532a7c72a30fa7442720de45e3544b8bd5/desktop/dist/u-b5e689be9342-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "b5e689be93424eced7a0283df675f9baa98bd16a0a23a804682e7c015411f3eb", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/373d5b532a7c72a30fa7442720de45e3544b8bd5/desktop/dist/u-82dffa7248ab-RhyoliteLoader-macOS-Intel.zip", "sha256": "82dffa7248abc7cc585e7c14445fcde8a8124b81f9109b7024ccc457b6e7c1ea", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d406a51705c9-RhyoliteLoader.exe", "sha256": "d406a51705c96dc77a39a71d419a438803156275b7ef90ed20899863a458945e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-16ca1cd98f1a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "16ca1cd98f1ae3145c4cb375e0bb20f6e698d552d693e47c4020106d5787ee83", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e0083754763a-RhyoliteLoader-macOS-Intel.zip", "sha256": "e0083754763ac2541e0dd700ab762a2dc7b3dc4dbf85154db2f4afe68591a1d6", "kind": "zip" }
   }
 }

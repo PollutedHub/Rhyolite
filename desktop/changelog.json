@@ -1,0 +1,92 @@
+[
+  {
+    "version": "2.6.0",
+    "date": "2026-12-06",
+    "items": [
+      "Announcements from GitHub",
+      "What's new after each update",
+      "Beta updates for staff",
+      "Report a bug",
+      "Update-required switch",
+      "Interface size (compact mode)",
+      "Command palette (Ctrl/Cmd+K)",
+      "Global hotkeys",
+      "Battery mode"
+    ]
+  },
+  {
+    "version": "2.5.0",
+    "date": "2026-12-06",
+    "items": [
+      "Telegram /grid: one picture of every running Roblox",
+      "Scheduled pictures to Telegram every N hours",
+      "/stats and /kicks in Telegram",
+      "Rejoin and Close buttons on kick alerts"
+    ]
+  },
+  {
+    "version": "2.4.0",
+    "date": "2026-12-06",
+    "items": [
+      "Account cards show Robux, Premium, last online and banned accounts",
+      "Notes and tags on accounts, with a tag filter",
+      "Remember passwords (system password store) and sign in again by itself",
+      "Copy an avatar onto several accounts",
+      "Friend your accounts with each other"
+    ]
+  },
+  {
+    "version": "2.3.0",
+    "date": "2026-12-06",
+    "items": [
+      "New Stats tab: time in game, kicks, rejoins and crashes",
+      "Progress tracking from leaderstats",
+      "CPU, RAM and temperature charts",
+      "Discord webhook alerts",
+      "Daily summary to Telegram and Discord"
+    ]
+  },
+  {
+    "version": "2.2.0",
+    "date": "2026-12-06",
+    "items": [
+      "New Farm tab: save farm presets and start them in one click",
+      "Same server, follow someone and private server farms",
+      "Server hopping on a timer",
+      "Farm schedules",
+      "Smart launching, keep awake while farming, start with the computer",
+      "/farm in Telegram"
+    ]
+  },
+  {
+    "version": "2.1.6",
+    "date": "2026-12-06",
+    "items": [
+      "Mac: no more ghost Robloxes after a restart",
+      "Mac: Recover brings back crashed and frozen Robloxes"
+    ]
+  },
+  {
+    "version": "2.1.4",
+    "date": "2026-12-06",
+    "items": [
+      "Mac: monitor pickers and Safari autofill"
+    ]
+  },
+  {
+    "version": "2.1.3",
+    "date": "2026-12-06",
+    "items": [
+      "No more stutter or flashing when clicking the page you're on"
+    ]
+  },
+  {
+    "version": "2.1.0",
+    "date": "2026-12-06",
+    "items": [
+      "Pick which monitor Roblox and Rhyolite open on",
+      "Add accounts with username and password",
+      "Staff badges on the Discord card"
+    ]
+  }
+]

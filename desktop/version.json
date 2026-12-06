@@ -1,10 +1,10 @@
 {
-  "version": "2.5.0",
-  "notes": "Telegram bot: /grid, scheduled pictures, /stats and /kicks, Rejoin / Close buttons on kick alerts",
+  "version": "2.6.0",
+  "notes": "Announcements from GitHub, What's new after each update, Beta updates for staff, Report a bug, Update-required switch, Interface size (compact mode), Command palette (Ctrl/Cmd+K), Global hotkeys, Battery mode",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f11a29223538f8fd62cf32210e4fd7f6f52235d7/desktop/dist/u-0c78de626d4a-RhyoliteLoader.exe", "sha256": "0c78de626d4a6d0a20446dc2b642ebeaca29956def126542b16b346cf4c31c2c", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f11a29223538f8fd62cf32210e4fd7f6f52235d7/desktop/dist/u-512de73952d7-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "512de73952d71e2beca0c7913dad90ba2890f82296674e77ce758ab87fef30fd", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f11a29223538f8fd62cf32210e4fd7f6f52235d7/desktop/dist/u-8af0862dfea0-RhyoliteLoader-macOS-Intel.zip", "sha256": "8af0862dfea08e31284ef38e964585d6b45ab3da5decbb20de01bc8a744e5388", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e6961e159578-RhyoliteLoader.exe", "sha256": "e6961e1595788f665a22e792d41c99ffd6be922e92f0400cadb8b43dccf4cf16", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d97d8c7f9b88-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d97d8c7f9b8811f85b952405a68bae010da8eebb2fdf16773dc6e097f73ee26f", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-735cb9fea19a-RhyoliteLoader-macOS-Intel.zip", "sha256": "735cb9fea19af1c1d442888e496419fa01e6db7aa9a657a47af22001af4f673d", "kind": "zip" }
   }
 }

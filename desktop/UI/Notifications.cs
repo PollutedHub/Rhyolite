@@ -16,7 +16,7 @@ public static class Notifications {
     public static JsonObject? Update;          // the update message (stage 6 fills this in)
     public static Action<Control>? DrawUpdate;  // draws the update's row
     public static Control? PanelIfOpen => panel?.IsVisible == true ? panel : null;
-    static JsonArray Items => Prefs.Data["notifs"] as JsonArray ?? (JsonArray)(Prefs.Data["notifs"] = new JsonArray());
+    public static JsonArray Items => Prefs.Data["notifs"] as JsonArray ?? (JsonArray)(Prefs.Data["notifs"] = new JsonArray());
 
     public static void Init() {
         Badge.Bg("Acc");

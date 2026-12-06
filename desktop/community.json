@@ -1,0 +1,7 @@
+{
+  "_about": "Read by every Rhyolite app from GitHub every 15 minutes (no release needed). announcements: a banner in the app (id must be unique; level info or warn; until = last day it shows, optional; link optional, https only). minVersion: versions older than this must update before use (leave empty normally); minReason: why. bugReportWebhook: a Discord webhook URL for Report a bug (empty = reports open a GitHub issue). Note: this file is public, so anyone can see the webhook URL; if it gets spammed, delete the webhook in Discord and make a new one.",
+  "announcements": [],
+  "minVersion": "",
+  "minReason": "",
+  "bugReportWebhook": ""
+}

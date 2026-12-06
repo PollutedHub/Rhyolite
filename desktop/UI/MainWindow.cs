@@ -40,7 +40,13 @@ public sealed class MainWindow : Window {
         // the app draws its own title area on Windows and macOS (the window buttons stay the system's)
         if (!Paths.IsLinux) { ExtendClientAreaToDecorationsHint = true; ExtendClientAreaTitleBarHeightHint = 48; }
         Build();
-        Content = root;
+        Content = scaler;
+        scaler.Child = root;
+        ApplyScale();
+        // Ctrl+K / Cmd+K anywhere (also while typing in a box): the command palette
+        AddHandler(KeyDownEvent, (_, e) => {
+            if (e.Key == Key.K && (e.KeyModifiers & (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)) != 0) { e.Handled = true; CommandPalette.Show(); }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         // Roblox windows shown in the app belong to this window, and Windows closes a window's own windows with
         // it (which closed those Robloxes): they're handed back before this window goes, so they keep running
         Closing += (_, _) => { try { MultiRoblox.BeforeExit(); Docking.UndockAllBounded(); } catch { } };
@@ -57,7 +63,7 @@ public sealed class MainWindow : Window {
             PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty || e.Property == ClientSizeProperty) FitScreen(); };
             PositionChanged += (_, _) => FitScreen();
         }
-        Opened += (_, _) => MoveToMonitor();
+        Opened += (_, _) => { MoveToMonitor(); CommunityUi.Start(); };
         KeyDown += OnKey;
         Hub.Instance.ToUI += m => Dispatcher.UIThread.Post(() => { var o = J.Parse(m); if (o != null) Handle(o); });
         foreach (var m in Hub.Instance.Snapshot(App.Version, App.Features())) { var o = J.Parse(m); if (o != null) Handle(o); }
@@ -192,10 +198,14 @@ public sealed class MainWindow : Window {
         sideBox = new Border { Child = side, BorderThickness = new Thickness(0, 0, 1, 0) }; sideBox.Edge("Out");
         Grid.SetRow(sideBox, 1); app.Children.Add(sideBox);
         // content
-        Grid.SetRow(content, 1); Grid.SetColumn(content, 1); app.Children.Add(content);
+        // announcements from GitHub (community.json) sit above the page
+        var contentCol = new DockPanel();
+        DockPanel.SetDock(CommunityUi.Banners, Dock.Top); contentCol.Children.Add(CommunityUi.Banners); contentCol.Children.Add(content);
+        Grid.SetRow(contentCol, 1); Grid.SetColumn(contentCol, 1); app.Children.Add(contentCol);
         // footer
         var upd = U.T("check for updates", 11, .6); upd.TextDecorations = TextDecorations.Underline; upd.Click(() => _ = Core.Update.Check(true)); upd.Hand();
-        var foot = U.H(6, U.H(0, U.T("Rhyolite ", 11, .6), verText), U.T("·", 11, .6), upd, U.T("·", 11, .6), footInfo);
+        var bug = U.T("report a bug", 11, .6); bug.TextDecorations = TextDecorations.Underline; bug.Click(CommunityUi.ReportBug); bug.Hand();
+        var foot = U.H(6, U.H(0, U.T("Rhyolite ", 11, .6), verText), U.T("·", 11, .6), upd, U.T("·", 11, .6), bug, U.T("·", 11, .6), footInfo);
         foot.HorizontalAlignment = HorizontalAlignment.Center;
         var footBox = new Border { Child = foot, BorderThickness = new Thickness(0, 1, 0, 0) }; footBox.Edge("Out");
         Grid.SetRow(footBox, 2); Grid.SetColumnSpan(footBox, 2); app.Children.Add(footBox);
@@ -208,6 +218,10 @@ public sealed class MainWindow : Window {
         root.Children.Add(Pad.Layer);
     }
     public Panel RootPanel => root;
+    /// "Interface size" (App settings): the whole window drawn smaller or larger (80-125%)
+    readonly LayoutTransformControl scaler = new();
+    public static double UiScale { get => Math.Clamp(Data.Options.Num("uiScale", 1), .8, 1.25); set { Data.Options["uiScale"] = value; Data.Save(); I?.ApplyScale(); } }
+    public void ApplyScale() { var s = UiScale; scaler.LayoutTransform = Math.Abs(s - 1) < .01 ? null : new ScaleTransform(s, s); }
     public Grid AppGrid => app;
     /// LB / RB on a controller: the previous / next tab (Settings' own tabs while it's open)
     public void CycleTab(int d) {

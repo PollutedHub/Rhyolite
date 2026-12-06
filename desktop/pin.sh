@@ -5,8 +5,9 @@ set -e
 cd "$(dirname "$0")"
 SHA=$(git rev-parse HEAD)
 # every download must be in that commit, or installs get a 404
-for f in $(grep -o 'dist/u-[^"]*' version.json); do
+FILES=version.json; [ -f version-beta.json ] && FILES="version.json version-beta.json"
+for f in $(grep -ho 'dist/u-[^"]*' $FILES); do
   git cat-file -e "$SHA:desktop/$f" 2>/dev/null || { echo "Not committed: desktop/$f (check .gitignore)"; exit 1; }
 done
-sed -i "s#/refs/heads/main/desktop/dist/u-#/$SHA/desktop/dist/u-#g; s#/[0-9a-f]\{40\}/desktop/dist/u-#/$SHA/desktop/dist/u-#g" version.json
+sed -i "s#/refs/heads/main/desktop/dist/u-#/$SHA/desktop/dist/u-#g; s#/[0-9a-f]\{40\}/desktop/dist/u-#/$SHA/desktop/dist/u-#g" $FILES
 echo "Pinned downloads to $SHA"

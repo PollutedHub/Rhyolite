@@ -91,7 +91,22 @@ if [ "$LINUX" = 1 ]; then
     \"linux-arm64\": { \"url\": \"$RAW/$LA\", \"sha256\": \"$(sum $LA)\", \"kind\": \"tar.gz\" }"
 fi
 DISCORD=$(cat ../loader/discord-app-id.txt 2>/dev/null | tr -dc '0-9')
-cat > version.json <<JSON
+# BETA=1 ./release.sh 2.6.1 "notes" (numbers only; the next normal release can reuse or pass it): a testers' build (version-beta.json; only "Beta updates" apps get it)
+MANIFEST=version.json; [ "$BETA" = 1 ] && MANIFEST=version-beta.json
+# the What's new list (changelog.json): this version's notes on top (BETA builds aren't listed)
+if [ "$BETA" != 1 ] && command -v python3 >/dev/null; then
+  python3 - "$VERSION" "$NOTES" <<'PY'
+import json, sys, datetime
+v, notes = sys.argv[1], sys.argv[2]
+try: log = json.load(open("changelog.json"))
+except Exception: log = []
+log = [e for e in log if e.get("version") != v]
+items = [x.strip() for x in notes.replace(";", ",").split(",") if x.strip()] if notes else []
+log.insert(0, {"version": v, "date": datetime.date.today().isoformat(), "items": items})
+json.dump(log[:60], open("changelog.json", "w"), indent=2, ensure_ascii=False)
+PY
+fi
+cat > $MANIFEST <<JSON
 {
   "version": "$VERSION",
   "notes": "$NOTES",

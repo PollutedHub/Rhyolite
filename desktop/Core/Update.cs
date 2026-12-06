@@ -10,6 +10,9 @@ namespace Rhyolite.Core;
 /// it installs when you press Update (downloads, checks the checksum, swaps the program and restarts).
 public static class Update {
     const string ManifestUrl = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/version.json";
+    /// testers' builds (release.sh with BETA=1): with "Beta updates" on, whichever of the two is newer is offered
+    const string BetaUrl = "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/version-beta.json";
+    public static bool Beta { get => Data.Options.Bool("betaUpdates"); set { Data.Options["betaUpdates"] = value; Data.Save(); } }
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(3), DefaultRequestHeaders = { { "User-Agent", "RhyoliteLoader" } } };
     static readonly SemaphoreSlim busy = new(1, 1);
     static JsonObject? pending;
@@ -46,8 +49,8 @@ public static class Update {
             return r.IsSuccessStatusCode && sha.Length == 40 && sha.All(Uri.IsHexDigit) ? sha : "";
         } catch { return ""; }
     }
-    static async Task<JsonObject> Fetch() {
-        var source = ManifestUrl; bool local = false;
+    static async Task<JsonObject> Fetch(string source = ManifestUrl) {
+        bool local = false;
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_MANIFEST") is { } t && t.StartsWith("http://127.0.0.1:")) { source = t; local = true; }
         var sha = local ? "" : await LatestCommit();
         if (sha != "") source = source.Replace("refs/heads/main", sha);
@@ -77,6 +80,7 @@ public static class Update {
         try {
             JsonObject m;
             try { m = await Fetch(); } catch (Exception e) { if (manual) Set("failed", null, "couldn't reach GitHub: " + e.Message); return; }
+            if (Beta) try { var b = await Fetch(BetaUrl); if (Newer(b.Str("version"), m.Str("version"))) { b["beta"] = true; m = b; } } catch { } // no beta out: the normal one
             Discord.SetDefaultId(m.Str("discordAppId"));
             if (!Newer(m.Str("version"), Rhyolite.App.Version)) { if (manual) Set("current", m); return; }
             if (Mine(m) == null) return; // not built for this system yet

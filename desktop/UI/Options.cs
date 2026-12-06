@@ -502,6 +502,32 @@ public static class Options {
 
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
+        // interface size (compact = smaller); accent colours live in Theme > Custom
+        m.Children.Add(H("Interface"));
+        m.Children.Add(U.T("Interface size", 13, .8));
+        var sizes = new List<(string, string, string)> { ("0.8", "80%", "Compact: most on screen"), ("0.9", "90%", "A little smaller"), ("1", "100%", "Normal"), ("1.1", "110%", "A little bigger"), ("1.25", "125%", "Big") };
+        m.Children.Add(Launched.Seg(sizes, MainWindow.UiScale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), v => MainWindow.UiScale = double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)));
+        m.Children.Add(U.T("Accent and other colours: Custom colours, further down this page. " + (OperatingSystem.IsMacOS() ? "Cmd+K" : "Ctrl+K") + " opens the command palette anywhere.", 11, .5, wrap: true));
+
+        m.Children.Add(H("Global hotkeys"));
+        m.Children.Add(SwitchRow("Global hotkeys", $"Work from anywhere: {Hotkeys.Combo('H')} hides / shows every Roblox" + (OperatingSystem.IsWindows() ? $", {Hotkeys.Combo('M')} mutes / unmutes them all" : "") + $", {Hotkeys.Combo('X')} twice closes them all"
+            + (OperatingSystem.IsMacOS() ? ". Hiding needs Rhyolite allowed in Accessibility" : ""), Hotkeys.On, v => Hotkeys.On = v));
+
+        if (Battery.HasBattery || Battery.On) {
+            m.Children.Add(H("Battery mode"));
+            m.Children.Add(SwitchRow("Battery mode", "On battery: Roblox gets a lower FPS cap and graphics; plugged in again, your usual settings come back" + (Battery.Active ? " (on now: running on battery)" : ""), Battery.On, v => { Battery.On = v; Settings.Render(); }));
+            if (Battery.On) {
+                TextBox Num(int v, int min, int max, Action<int> set) { var b = new TextBox { Text = v.ToString(), Width = 70, Height = 30, MinHeight = 30, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center }; b.TextChanged += (_, _) => { if (int.TryParse(b.Text, out var n) && n >= min && n <= max) set(n); }; return b; }
+                m.Children.Add(U.Row(10, U.V(1, U.T("FPS cap on battery", 13), U.T("15 to 120", 11, .5)).Star(), Num(Battery.Fps, 15, 120, v => Battery.Fps = v)));
+                m.Children.Add(U.Row(10, U.V(1, U.T("Graphics quality on battery", 13), U.T("1 (lowest) to 21", 11, .5)).Star(), Num(Battery.Quality, 1, 21, v => Battery.Quality = v)));
+            }
+        }
+
+        // testers get builds first (staff in desktop/staff.json; once on, it stays visible to turn off)
+        if (Staff.Of(Discord.User?.Id) != null || Core.Update.Beta) {
+            m.Children.Add(H("Updates"));
+            m.Children.Add(SwitchRow("Beta updates", "Get testers' builds before everyone else (for Rhyolite staff). Turn off to go back to normal releases at the next update", Core.Update.Beta, v => { Core.Update.Beta = v; _ = Core.Update.Check(true); }));
+        }
         if (Monitors.Supported) {
             var mons = Monitors.All();
             var sys = OperatingSystem.IsMacOS() ? "macOS" : "Windows";

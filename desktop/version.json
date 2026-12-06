@@ -3,8 +3,8 @@
   "notes": "Announcements from GitHub, What's new after each update, Beta updates for staff, Report a bug, Update-required switch, Interface size (compact mode), Command palette (Ctrl/Cmd+K), Global hotkeys, Battery mode",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e6961e159578-RhyoliteLoader.exe", "sha256": "e6961e1595788f665a22e792d41c99ffd6be922e92f0400cadb8b43dccf4cf16", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d97d8c7f9b88-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d97d8c7f9b8811f85b952405a68bae010da8eebb2fdf16773dc6e097f73ee26f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-735cb9fea19a-RhyoliteLoader-macOS-Intel.zip", "sha256": "735cb9fea19af1c1d442888e496419fa01e6db7aa9a657a47af22001af4f673d", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54b2059299da84cf411901703eea6d2a46768136/desktop/dist/u-e6961e159578-RhyoliteLoader.exe", "sha256": "e6961e1595788f665a22e792d41c99ffd6be922e92f0400cadb8b43dccf4cf16", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54b2059299da84cf411901703eea6d2a46768136/desktop/dist/u-d97d8c7f9b88-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d97d8c7f9b8811f85b952405a68bae010da8eebb2fdf16773dc6e097f73ee26f", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/54b2059299da84cf411901703eea6d2a46768136/desktop/dist/u-735cb9fea19a-RhyoliteLoader-macOS-Intel.zip", "sha256": "735cb9fea19af1c1d442888e496419fa01e6db7aa9a657a47af22001af4f673d", "kind": "zip" }
   }
 }

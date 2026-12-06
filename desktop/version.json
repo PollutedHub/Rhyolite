@@ -3,8 +3,8 @@
   "notes": "Small fixes",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-143ff789d72e-RhyoliteLoader.exe", "sha256": "143ff789d72e8c837b07d419dda31ebbd353a8d35a838f14d9532a3f2cce57c3", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0ca00c57771b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0ca00c57771becad8011ff134d80ae969812997fd5c33b3f9e75b78dbee8805f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-955cabdb89d2-RhyoliteLoader-macOS-Intel.zip", "sha256": "955cabdb89d2aebfdd4b03c25260280e883345afc124156ff8d710b1597f116e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3209c3af6a18986493b15db435d9875bc96b78bd/desktop/dist/u-143ff789d72e-RhyoliteLoader.exe", "sha256": "143ff789d72e8c837b07d419dda31ebbd353a8d35a838f14d9532a3f2cce57c3", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3209c3af6a18986493b15db435d9875bc96b78bd/desktop/dist/u-0ca00c57771b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0ca00c57771becad8011ff134d80ae969812997fd5c33b3f9e75b78dbee8805f", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3209c3af6a18986493b15db435d9875bc96b78bd/desktop/dist/u-955cabdb89d2-RhyoliteLoader-macOS-Intel.zip", "sha256": "955cabdb89d2aebfdd4b03c25260280e883345afc124156ff8d710b1597f116e", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "Telegram bot picks up messages straight away on networks that drop quiet connections",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-52b6cb98c188-RhyoliteLoader.exe", "sha256": "52b6cb98c1880abec6a460f8be50ac8292bed3bb8904fff5a1783429c6c2ec15", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-44184a46edbf-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44184a46edbff1efbbecf188f20a7dd1c047d20d0ffad8590f3c5eb3f13f2332", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-92f81b73bb3e-RhyoliteLoader-macOS-Intel.zip", "sha256": "92f81b73bb3e0264fa119cb14c14bf825fa0ec0d932f85d878e4fcc2670175c6", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/04adb548704732d1d09f848954a510fd4557508f/desktop/dist/u-52b6cb98c188-RhyoliteLoader.exe", "sha256": "52b6cb98c1880abec6a460f8be50ac8292bed3bb8904fff5a1783429c6c2ec15", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/04adb548704732d1d09f848954a510fd4557508f/desktop/dist/u-44184a46edbf-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44184a46edbff1efbbecf188f20a7dd1c047d20d0ffad8590f3c5eb3f13f2332", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/04adb548704732d1d09f848954a510fd4557508f/desktop/dist/u-92f81b73bb3e-RhyoliteLoader-macOS-Intel.zip", "sha256": "92f81b73bb3e0264fa119cb14c14bf825fa0ec0d932f85d878e4fcc2670175c6", "kind": "zip" }
   }
 }

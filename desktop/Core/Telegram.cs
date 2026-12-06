@@ -116,14 +116,21 @@ public static class Telegram {
                 Cmd("screenshot", "A picture of a Roblox (pick from a list)"), Cmd("run", "Run Luau (bridge): /run [@name] code"),
                 Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("update", "Check for a Rhyolite update"), Cmd("log", "The bot's log, to find out why something was slow"), Cmd("help", "What I can do")) }, ct);
         } catch (Exception e) when (!ct.IsCancellationRequested) { SetStatus("Couldn't connect: check the token (" + e.Message + ")"); return; }
+        // How long Telegram holds each "anything new?" before answering "nothing". From a bot log: on some networks a
+        // connection quiet for ~8 s is dropped without a word, so every "nothing" answer was lost, the check sat there until
+        // it was given up on, and messages sent meanwhile waited 10-14 s. So: short holds (3 s), and if even those keep
+        // getting lost, shorter (1 s), then quick checks with no hold at all (an answer straight away, about one a second).
+        int hold = 3, lostInARow = 0, empties = 0;
         while (!ct.IsCancellationRequested) {
             var pollSw = System.Diagnostics.Stopwatch.StartNew();
             try {
-                using var pcts = CancellationTokenSource.CreateLinkedTokenSource(ct); pcts.CancelAfter(TimeSpan.FromSeconds(14)); // (Telegram answers within 8 s)
-                var res = JsonNode.Parse(await poll.GetStringAsync(Api($"getUpdates?timeout=8&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), pcts.Token)) as JsonObject;
-                fails = 0;
+                using var pcts = CancellationTokenSource.CreateLinkedTokenSource(ct); pcts.CancelAfter(TimeSpan.FromSeconds(hold + 3));
+                var res = JsonNode.Parse(await poll.GetStringAsync(Api($"getUpdates?timeout={hold}&offset={offset}&allowed_updates=%5B%22message%22%2C%22callback_query%22%5D"), pcts.Token)) as JsonObject;
+                fails = 0; lostInARow = 0;
                 var got = (res?["result"] as JsonArray ?? new()).OfType<JsonObject>().ToList();
-                if (got.Count > 0 || pollSw.ElapsedMilliseconds > 12000) Log($"poll: {got.Count} update(s) after {pollSw.ElapsedMilliseconds} ms");
+                if (got.Count == 0 && ++empties % 200 == 0) Log($"poll: {empties} \"nothing new\" answers so far, all fine (holding {hold} s)");
+                if (got.Count > 0) Log($"poll: {got.Count} update(s) after {pollSw.ElapsedMilliseconds} ms");
+                if (got.Count == 0 && hold == 0) await Task.Delay(700, ct).ContinueWith(_ => { }); // (quick checks: about one a second)
                 foreach (var u in got) {
                     offset = Math.Max(offset, u.Long("update_id") + 1);
                     var arrived = DateTime.UtcNow;
@@ -140,6 +147,11 @@ public static class Telegram {
                 }
             } catch (Exception e) when (!ct.IsCancellationRequested) {
                 Log($"poll FAILED after {pollSw.ElapsedMilliseconds} ms: {Why(e)}");
+                // the answer never came (a dropped quiet connection): hold for less next time
+                if (e is TaskCanceledException && hold > 0 && ++lostInARow >= 2) {
+                    hold = hold > 1 ? 1 : 0; lostInARow = 0;
+                    Log(hold == 0 ? "poll: answers keep getting lost on this network: switching to quick checks (no hold)" : "poll: answers keep getting lost: holding 1 s");
+                }
                 fails++; SetStatus(fails > 3 ? "Can't reach Telegram, trying again…" : status);
                 await Task.Delay(fails <= 3 ? 100 : Math.Min(5000, 500 * fails), ct).ContinueWith(_ => { }); // a dropped poll: straight back
             }

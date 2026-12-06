@@ -1,10 +1,10 @@
 {
-  "version": "2.0.98",
-  "notes": "Games (and other card grids) laid out row by row with no holes",
+  "version": "2.0.99",
+  "notes": "Telegram bot picks up messages straight away on networks that drop quiet connections",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/537c29986c8db7be5ddb97d86e30302f8aba97aa/desktop/dist/u-d406a51705c9-RhyoliteLoader.exe", "sha256": "d406a51705c96dc77a39a71d419a438803156275b7ef90ed20899863a458945e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/537c29986c8db7be5ddb97d86e30302f8aba97aa/desktop/dist/u-16ca1cd98f1a-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "16ca1cd98f1ae3145c4cb375e0bb20f6e698d552d693e47c4020106d5787ee83", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/537c29986c8db7be5ddb97d86e30302f8aba97aa/desktop/dist/u-e0083754763a-RhyoliteLoader-macOS-Intel.zip", "sha256": "e0083754763ac2541e0dd700ab762a2dc7b3dc4dbf85154db2f4afe68591a1d6", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-52b6cb98c188-RhyoliteLoader.exe", "sha256": "52b6cb98c1880abec6a460f8be50ac8292bed3bb8904fff5a1783429c6c2ec15", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-44184a46edbf-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "44184a46edbff1efbbecf188f20a7dd1c047d20d0ffad8590f3c5eb3f13f2332", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-92f81b73bb3e-RhyoliteLoader-macOS-Intel.zip", "sha256": "92f81b73bb3e0264fa119cb14c14bf825fa0ec0d932f85d878e4fcc2670175c6", "kind": "zip" }
   }
 }

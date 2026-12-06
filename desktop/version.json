@@ -3,8 +3,8 @@
   "notes": "No more refresh stutter: clicking the page you're on does nothing, and pictures don't flash when a page is drawn again",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8469c78241fb-RhyoliteLoader.exe", "sha256": "8469c78241fb0d30175ce38478ebb96e8614b900aac5bb5bf972aa7676813e5b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ebb3bb224167-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ebb3bb224167c6a7fec4e17a7b4760b68254519d5221bfb18c7df4ea9ecb5620", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-91bf7b7ca6c6-RhyoliteLoader-macOS-Intel.zip", "sha256": "91bf7b7ca6c6f4450b0f68cf5d85069f946ad7ebfcf8be76b49bdd2c01462a89", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ded093bc4305bc3372cce8f539ec082400d7abf8/desktop/dist/u-8469c78241fb-RhyoliteLoader.exe", "sha256": "8469c78241fb0d30175ce38478ebb96e8614b900aac5bb5bf972aa7676813e5b", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ded093bc4305bc3372cce8f539ec082400d7abf8/desktop/dist/u-ebb3bb224167-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ebb3bb224167c6a7fec4e17a7b4760b68254519d5221bfb18c7df4ea9ecb5620", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ded093bc4305bc3372cce8f539ec082400d7abf8/desktop/dist/u-91bf7b7ca6c6-RhyoliteLoader-macOS-Intel.zip", "sha256": "91bf7b7ca6c6f4450b0f68cf5d85069f946ad7ebfcf8be76b49bdd2c01462a89", "kind": "zip" }
   }
 }

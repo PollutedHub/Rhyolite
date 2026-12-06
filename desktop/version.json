@@ -3,8 +3,8 @@
   "notes": "New Farm tab: farm presets, schedules, same server / follow / private servers, server hopping, smart launching, keep awake, start with the computer",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-76275fcb6bdc-RhyoliteLoader.exe", "sha256": "76275fcb6bdcaa588a112340160bce4c28bad08fab4e52a8436801682a24e50f", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-93fd98f0719d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "93fd98f0719d9fe04ccd4f5b7ccbe416200aadec940d00f0d474dbc1337fd5a6", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-df5d8bf78def-RhyoliteLoader-macOS-Intel.zip", "sha256": "df5d8bf78defd416a8868dce46a45757fcbd45dc9af38dda4989d30c68cf9e00", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/35555d1b3787db53aab70cc0aaf3676b34f85f89/desktop/dist/u-76275fcb6bdc-RhyoliteLoader.exe", "sha256": "76275fcb6bdcaa588a112340160bce4c28bad08fab4e52a8436801682a24e50f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/35555d1b3787db53aab70cc0aaf3676b34f85f89/desktop/dist/u-93fd98f0719d-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "93fd98f0719d9fe04ccd4f5b7ccbe416200aadec940d00f0d474dbc1337fd5a6", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/35555d1b3787db53aab70cc0aaf3676b34f85f89/desktop/dist/u-df5d8bf78def-RhyoliteLoader-macOS-Intel.zip", "sha256": "df5d8bf78defd416a8868dce46a45757fcbd45dc9af38dda4989d30c68cf9e00", "kind": "zip" }
   }
 }

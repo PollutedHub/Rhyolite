@@ -3,8 +3,8 @@
   "notes": "Telegram bot on Mac: clearer messages for screenshots and RAM",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fb62957e4833-RhyoliteLoader.exe", "sha256": "fb62957e4833b5bf0b8c8816071dccad1b2e803a6e86360d3e66fb63b50880dc", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-38b4b30ac63b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "38b4b30ac63b0990a30a9cf639b9d12a1268fdc7ef7ca4131b91e09f0d78d9a2", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ddde5fb9ab1e-RhyoliteLoader-macOS-Intel.zip", "sha256": "ddde5fb9ab1eb0ad787b561a2d2e6bcb20ba0cc2bbdd85b4aa08ba917b0a81c9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1176ac22885bf59d5f290c65b363deccbfd82630/desktop/dist/u-fb62957e4833-RhyoliteLoader.exe", "sha256": "fb62957e4833b5bf0b8c8816071dccad1b2e803a6e86360d3e66fb63b50880dc", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1176ac22885bf59d5f290c65b363deccbfd82630/desktop/dist/u-38b4b30ac63b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "38b4b30ac63b0990a30a9cf639b9d12a1268fdc7ef7ca4131b91e09f0d78d9a2", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1176ac22885bf59d5f290c65b363deccbfd82630/desktop/dist/u-ddde5fb9ab1e-RhyoliteLoader-macOS-Intel.zip", "sha256": "ddde5fb9ab1eb0ad787b561a2d2e6bcb20ba0cc2bbdd85b4aa08ba917b0a81c9", "kind": "zip" }
   }
 }

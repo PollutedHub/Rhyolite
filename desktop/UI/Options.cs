@@ -443,7 +443,10 @@ public static class Options {
                 var code = new SelectableTextBlock { Text = line, FontSize = 16, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }; code.Fg("Acc");
                 box.Children.Add(U.T("Send this to your bot to link your Telegram (each code links one chat):", 13));
                 box.Children.Add(U.Box(U.Row(10, code.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync(line); W.Toast("Copied"); }, height: 30), U.Btn("New code", () => { Telegram.NewPairingCode(); Draw(); }, height: 30)), "Main", "Out", 8, 10));
-                box.Children.Add(SwitchRow("Send me Rhyolite's notifications", "Kicks, expired logins, limits and other alerts go to the linked chats too", Telegram.Notify, v => Telegram.Notify = v));
+                box.Children.Add(SwitchRow("Send me Rhyolite's notifications", "Kicks, expired logins, limits and other alerts go to the linked chats too (kicks come with Rejoin / Close buttons)", Telegram.Notify, v => Telegram.Notify = v));
+                var every = new TextBox { Text = Telegram.ShotEvery > 0 ? Telegram.ShotEvery.ToString() : "", Watermark = "Off", Width = 80, Height = 30, MinHeight = 30, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+                every.TextChanged += (_, _) => Telegram.ShotEvery = int.TryParse(every.Text, out var h) && h > 0 ? Math.Min(h, 48) : 0;
+                box.Children.Add(U.Row(10, U.V(1, U.T("Send a picture every (hours)", 13), U.T("One picture of every running Roblox (like /grid) to the linked chats on a timer, while any are running. Empty = off", 11, .55, wrap: true)).Star(), every));
                 foreach (var (id, name) in Telegram.Chats) {
                     var cid = id;
                     box.Children.Add(U.Box(U.Row(10, Icons.Make("send", 15, "Acc"), U.T("Linked: " + name, 13).Star(), U.Btn("Unlink", () => { Telegram.Forget(cid); Draw(); }, risky: true, height: 28)), "Main", "Out", 8, 8));

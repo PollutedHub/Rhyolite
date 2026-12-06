@@ -84,7 +84,7 @@ public static class Telegram {
         Data.Save(); Changed?.Invoke();
     }
 
-    public static void StartFromSaved() { if (On && Token != "") Start(); }
+    public static void StartFromSaved() { StartShotLoop(); if (On && Token != "") Start(); }
     static void Start() {
         Stop();
         if (Token == "") { SetStatus("Paste the bot's token first"); return; }
@@ -114,7 +114,7 @@ public static class Telegram {
                 Cmd("status", "Rhyolite and what's running"), Cmd("instances", "Running Robloxes"), Cmd("accounts", "Saved accounts"),
                 Cmd("launch", "Start an account (pick from a list)"), Cmd("close", "Close a Roblox (pick from a list)"),
                 Cmd("screenshot", "A picture of a Roblox (pick from a list)"), Cmd("run", "Run Luau (bridge): /run [@name] code"),
-                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("farm", "Start or stop a farm: /farm name"), Cmd("update", "Check for a Rhyolite update"), Cmd("log", "The bot's log, to find out why something was slow"), Cmd("help", "What I can do")) }, ct);
+                Cmd("ram", "Clear a Roblox's RAM: /ram name"), Cmd("farm", "Start or stop a farm: /farm name"), Cmd("grid", "One picture of every running Roblox"), Cmd("stats", "Today's numbers"), Cmd("kicks", "Recent kicks and crashes"), Cmd("update", "Check for a Rhyolite update"), Cmd("log", "The bot's log, to find out why something was slow"), Cmd("help", "What I can do")) }, ct);
         } catch (Exception e) when (!ct.IsCancellationRequested) { SetStatus("Couldn't connect: check the token (" + e.Message + ")"); return; }
         // How long Telegram holds each "anything new?" before answering "nothing". From a bot log: on some networks a
         // connection quiet for ~8 s is dropped without a word, so every "nothing" answer was lost, the check sat there until
@@ -192,7 +192,7 @@ public static class Telegram {
     static async Task Command(long chat, string cmd, string rest, CancellationToken ct) {
         switch (cmd) {
             case "/start": case "/help":
-                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n" + (OperatingSystem.IsWindows() ? "/ram name – clear its RAM\n" : "") + "/farm – farms: start / stop one\n/update – check for an update\n/unpair – unlink this chat", ct);
+                await Say(chat, "Rhyolite bot\n\n/status – Rhyolite and what's running\n/instances – running Robloxes\n/accounts – saved accounts\n/launch – pick an account and game with buttons\n/launch all · /launch name [place ID or link]\n/close – pick which to close · /close all\n/screenshot – pick a Roblox for a picture\n/run [@name|all] code – run Luau through the bridge\n" + (OperatingSystem.IsWindows() ? "/ram name – clear its RAM\n" : "") + "/farm – farms: start / stop one\n/grid – one picture of every Roblox\n/stats – today's numbers · /kicks – recent kicks\n/update – check for an update\n/unpair – unlink this chat", ct);
                 return;
             case "/unpair": Forget(chat); await Say(chat, "Unlinked. Bye 👋", ct); return;
             case "/log": {
@@ -247,6 +247,21 @@ public static class Telegram {
                 if (rest == "") { await Say(chat, "Which? /ram name", ct); return; }
                 await Say(chat, TextOf(await Mcp.Call("clear_ram", new JsonObject { ["account"] = rest.TrimStart('@'), ["now"] = true })), ct); return;
             case "/update": await Say(chat, TextOf(await Mcp.Call("check_update", new())), ct); return;
+            case "/grid": {
+                _ = Post("sendChatAction", new JsonObject { ["chat_id"] = chat, ["action"] = "upload_photo" }, ct);
+                await SendGrid(chat, "", ct); return;
+            }
+            case "/stats": await Say(chat, TodayText(), ct); return;
+            case "/kicks": {
+                var ev = History.Events(7).Take(10).ToList();
+                if (ev.Count == 0) { await Say(chat, "No kicks or crashes in the last 7 days. 🎉", ct); return; }
+                await Say(chat, "Last kicks and crashes\n\n" + string.Join("\n", ev.Select(e => {
+                    var when = DateTimeOffset.FromUnixTimeMilliseconds(e.At).ToLocalTime();
+                    var what = e.Kind switch { "kick" => "🚪 Kicked", "rejoin" => "🔁 Rejoined", "crash" => "💥 Crashed", "frozen" => "🧊 Froze", _ => e.Kind };
+                    return $"{when:ddd HH:mm} {what} · {e.Name}\n   {e.Why}" + (e.BackAfter >= 0 ? $" · back in {(e.BackAfter >= 60 ? $"{e.BackAfter / 60} min" : $"{e.BackAfter} s")}" : "");
+                })), ct);
+                return;
+            }
             case "/farm": {
                 // /farm (list) · /farm name (start) · /farm stop name · /farm stop all
                 var presets = Farm.All();
@@ -361,6 +376,21 @@ public static class Telegram {
                     var args = p[1] == "all" ? new JsonObject { ["all"] = true } : new JsonObject { ["pids"] = new JsonArray((JsonNode)long.Parse(p[1])) };
                     await Edit(chat, mid, TextOf(await Mcp.Call("close_instances", args)), ct); return;
                 }
+                case "R": { // rejoin a kicked account (in the game it was in)
+                    var uid = long.Parse(p[1]);
+                    var acc = AccountStore.All().FirstOrDefault(a => a.UserId == uid) ?? throw new Exception("That account isn't saved any more");
+                    var place = History.Events(1).FirstOrDefault(e => e.User == uid && e.Place != 0)?.Place ?? 0;
+                    var run = (await Running()).FirstOrDefault(x => x.UserId == uid);
+                    if (run != null && place == 0) place = run.PlaceId;
+                    if (run != null) await Edit(chat, mid, await Rejoin.Join(run.Pid, uid, place != 0 ? place : run.PlaceId) + " " + (acc.Display != "" ? acc.Display : acc.Name) + "…", ct);
+                    else { await AccountLauncher.Start(acc, place); await Edit(chat, mid, "Starting " + (acc.Display != "" ? acc.Display : acc.Name) + " again…", ct); }
+                    return;
+                }
+                case "X": { // close a kicked account's Roblox (and leave it closed)
+                    var uid = long.Parse(p[1]); int n = 0;
+                    foreach (var x in (await Running()).Where(x => x.UserId == uid)) { Manager.Kill(x.Pid); n++; }
+                    await Edit(chat, mid, n > 0 ? "Closed it." : "It wasn't running.", ct); return;
+                }
                 case "S": {
                     var r = await Mcp.Call("screenshot_instance", new JsonObject { ["pid"] = long.Parse(p[1]), ["max_width"] = 1280 });
                     var img = (r["content"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(c => c.Str("type") == "image");
@@ -432,6 +462,54 @@ public static class Telegram {
         if (!On || !Notify || cts == null || Token == "") return;
         var ct = cts.Token; var chats = Chats;
         if (chats.Count == 0) return;
-        _ = Task.Run(async () => { foreach (var (id, _) in chats) try { await Say(id, title + (text != "" ? "\n" + text : ""), ct); } catch { } });
+        // a kick / failed recovery: buttons to rejoin or close it from here
+        var first = text.Split('\n')[0].Trim();
+        var acc = title is "Kicked" or "Couldn't recover Roblox" or "Recover stopped" ? AccountStore.All().FirstOrDefault(a => first == a.Name || first == a.Display || first.StartsWith(a.Name + "'s") || first.StartsWith(a.Name + ":") || (a.Display != "" && first.StartsWith(a.Display))) : null;
+        _ = Task.Run(async () => {
+            foreach (var (id, _) in chats) try {
+                var msg = title + (text != "" ? "\n" + text : "");
+                if (acc != null) await Ask(id, msg, new JsonArray(new JsonArray(Btn("🔁 Rejoin", "R|" + acc.UserId), Btn("⏹ Close it", "X|" + acc.UserId))), ct);
+                else await Say(id, msg, ct);
+            } catch { }
+        });
+    }
+
+    /* ---------- the grid and the stats ---------- */
+    static async Task SendGrid(long chat, string caption, CancellationToken ct) {
+        var (jpeg, count, missing) = await ShotGrid.Make(await Running());
+        if (count == 0) { await Say(chat, "No Roblox is running.", ct); return; }
+        if (jpeg == null) { await Say(chat, "Couldn't get a picture of any of them." + (ScreenMirror.MacPermissionNote() is { Length: > 0 } m ? " " + m : " (minimised windows can't be pictured)"), ct); return; }
+        await Photo(chat, jpeg, (caption != "" ? caption + " · " : "") + $"{count} running" + (missing > 0 ? $" ({missing} couldn't be pictured)" : ""), ct);
+    }
+    static string TodayText() {
+        var day = History.Days(1)[0].users; var ev = History.Events(1);
+        if (day.Count == 0 && ev.Count == 0) return "Nothing farmed yet today.";
+        var lines = new List<string> { $"📊 Today: {History.Hours(day.Values.Sum(d => d.Game))} in game", "" };
+        foreach (var (u, d) in day.OrderByDescending(kv => kv.Value.Game)) {
+            var k = ev.Count(e => e.User == u && e.Kind == "kick"); var c = ev.Count(e => e.User == u && e.Kind is "crash" or "frozen");
+            var g = History.Gains(u, 1).Where(x => x.change != 0).Take(2).Select(x => $"{x.stat} {(x.change > 0 ? "+" : "")}{History.Short(x.change)}");
+            lines.Add($"• {History.Name(u)}: {History.Hours(d.Game)}" + (k > 0 ? $", {k} kick{(k == 1 ? "" : "s")}" : "") + (c > 0 ? $", {c} crash{(c == 1 ? "" : "es")}" : "") + (g.Any() ? " · " + string.Join(", ", g) : ""));
+        }
+        return string.Join("\n", lines);
+    }
+
+    /// "Send a picture every N hours" (0 = off): the grid to every linked chat while Robloxes are running
+    public static int ShotEvery { get => (int)Cfg.Num("shotEvery", 0); set { Cfg["shotEvery"] = value; Data.Save(); } }
+    static bool shotLoop;
+    static void StartShotLoop() {
+        if (shotLoop) return; shotLoop = true;
+        _ = Task.Run(async () => {
+            var last = DateTime.UtcNow;
+            while (true) {
+                await Task.Delay(TimeSpan.FromMinutes(1));
+                try {
+                    if (ShotEvery <= 0 || !On || cts == null || DateTime.UtcNow - last < TimeSpan.FromHours(ShotEvery)) continue;
+                    last = DateTime.UtcNow;
+                    var ct = cts.Token;
+                    if ((await Running()).Count(p => p.HasWindow || p.Headless) == 0) continue;
+                    foreach (var (id, _) in Chats) try { await SendGrid(id, "⏰ Scheduled picture", ct); } catch { }
+                } catch { }
+            }
+        });
     }
 }

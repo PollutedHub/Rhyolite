@@ -255,8 +255,8 @@ public static class AccountLauncher {
     /// only a check Roblox asks for (captcha, 2-step) is left to do in the window. They're never saved.
     public static async Task<SavedAccount> SignIn(Action<string> status, CancellationToken ct, string user = "", string pass = "") {
         var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge, Brave or Safari found. Use \"Paste cookie\" instead");
-        if (exe.EndsWith("/Safari", StringComparison.Ordinal)) return await SignInSafari(status, ct);
         bool auto = user.Trim() != "" && pass != "";
+        if (exe.EndsWith("/Safari", StringComparison.Ordinal)) return await SignInSafari(status, ct, auto ? user.Trim() : "", auto ? pass : "");
         int port = FreePort();
         var dir = Path.Combine(Path.GetTempPath(), "rhyolite-signin-" + Guid.NewGuid().ToString("N")[..8]);
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
@@ -292,14 +292,9 @@ public static class AccountLauncher {
         }
     }
 
-    /// Fills the username and password in on Roblox's login page (over the browser's debugging port) and presses
-    /// its sign-in button, once: typed and clicked the way a person would (real key and mouse input), so it works
-    /// on both of Roblox's login pages ("Log In" and the newer "Sign in"). A wrong password isn't tried again
-    /// (Roblox would lock the account out), so the window stays open for the person to fix it. true: it was sent.
-    static async Task<bool> AutoFill(int port, string user, string pass, CancellationToken ct) {
-        // finds the login fields and the button that sends them (by its words, in the same form as the password:
-        // never the search bar's button at the top of the page)
-        const string Find = """
+    /// finds the login fields and the button that sends them (by its words, in the same form as the password: never
+    /// the search bar's button at the top of the page), and turns down a cookie banner first. Shared by both browsers.
+    const string FindLogin = """
             (() => {
               if (!/(^|\.)roblox\.com$/.test(location.hostname)) return JSON.stringify({ wait: 1 });
               const vis = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
@@ -322,6 +317,13 @@ public static class AccountLauncher {
               return JSON.stringify({ u: !!u, p: !!p, uv: u ? u.value : '', pv: p ? p.value.length : 0, b: at, covered: !!at && !(hit === b || b.contains(hit)), bOff: !!b && (b.disabled || b.getAttribute('aria-disabled') === 'true') });
             })()
             """;
+
+    /// Fills the username and password in on Roblox's login page (over the browser's debugging port) and presses
+    /// its sign-in button, once: typed and clicked the way a person would (real key and mouse input), so it works
+    /// on both of Roblox's login pages ("Log In" and the newer "Sign in"). A wrong password isn't tried again
+    /// (Roblox would lock the account out), so the window stays open for the person to fix it. true: it was sent.
+    static async Task<bool> AutoFill(int port, string user, string pass, CancellationToken ct) {
+
         var until = DateTime.UtcNow.AddSeconds(60);
         while (DateTime.UtcNow < until) {
             ct.ThrowIfCancellationRequested();
@@ -336,7 +338,7 @@ public static class AccountLauncher {
                 await cdp.Call("Page.bringToFront", null, ct);
                 int usernameTicks = 0, typedU = 0, typedP = 0;
                 while (DateTime.UtcNow < until) {
-                    var st = JsonNode.Parse(await cdp.Eval(Find, ct)) as JsonObject;
+                    var st = JsonNode.Parse(await cdp.Eval(FindLogin, ct)) as JsonObject;
                     if (st == null || st.Bool("wait") || (!st.Bool("u") && !st.Bool("p"))) { await Task.Delay(500, ct); continue; }
                     // type into a field: focus it, clear it, then real text input
                     async Task Type(string field, string text) {
@@ -379,6 +381,53 @@ public static class AccountLauncher {
         return false;
     }
 
+    /// Safari: the same as AutoFill, through WebDriver (safaridriver): typed with real key input and the button
+    /// pressed with a real click, once.
+    static async Task<bool> AutoFillSafari(string baseUrl, string sid, string user, string pass, CancellationToken ct) {
+        const string El = "element-6066-11e4-a52f-4f735466cecf";
+        async Task<JsonNode?> Wd(HttpMethod m, string path, JsonObject? body = null) {
+            using var req = new HttpRequestMessage(m, $"{baseUrl}/session/{sid}{path}");
+            if (body != null) req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+            using var res = await Api.SendAsync(req, ct);
+            var o = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
+            if (!res.IsSuccessStatusCode) throw new Exception(o?["value"]?["error"]?.ToString() ?? "webdriver");
+            return o?["value"];
+        }
+        Task<JsonNode?> Run(string js) => Wd(HttpMethod.Post, "/execute/sync", new JsonObject { ["script"] = js, ["args"] = new JsonArray() });
+        async Task<string> ElOf(string name) => (await Run("return window." + name + ";"))?[El]?.ToString() ?? throw new Exception("no element");
+        async Task Type(string name, string text) {
+            var id = await ElOf(name);
+            await Wd(HttpMethod.Post, $"/element/{id}/clear", new JsonObject());
+            await Wd(HttpMethod.Post, $"/element/{id}/value", new JsonObject { ["text"] = text });
+            await Task.Delay(150, ct);
+        }
+        var until = DateTime.UtcNow.AddSeconds(60); int typedU = 0, typedP = 0, usernameTicks = 0;
+        while (DateTime.UtcNow < until) {
+            ct.ThrowIfCancellationRequested();
+            try {
+                var st = JsonNode.Parse((await Run("return " + FindLogin.Trim() + ";"))?.ToString() ?? "") as JsonObject;
+                if (st == null || st.Bool("wait") || (!st.Bool("u") && !st.Bool("p"))) { await Task.Delay(500, ct); continue; }
+                if (st.Bool("u") && st.Str("uv") != user && typedU < 3) { await Type("__rhyU", user); typedU++; continue; }
+                if (st.Bool("p") && st.Long("pv") != pass.Length && typedP < 3) { await Type("__rhyP", pass); typedP++; continue; }
+                if (!st.Bool("p") && ++usernameTicks < 4) { await Task.Delay(500, ct); continue; }
+                if (st["b"] is JsonObject) {
+                    await Task.Delay(250, ct);
+                    try { if (st.Bool("covered")) throw new Exception("covered"); await Wd(HttpMethod.Post, $"/element/{await ElOf("__rhyB")}/click", new JsonObject()); }
+                    catch (Exception e) when (e is not OperationCanceledException) {
+                        await Run("const b = window.__rhyB; const f = b.closest('form'); if (f && f.requestSubmit && b.type === 'submit') f.requestSubmit(b); else b.click(); return 1;");
+                    }
+                } else if (st.Bool("bOff")) { await Task.Delay(400, ct); continue; }
+                else {
+                    await Wd(HttpMethod.Post, $"/element/{await ElOf(st.Bool("p") ? "__rhyP" : "__rhyU")}/value", new JsonObject { ["text"] = "\uE007" }); // Enter
+                }
+                if (st.Bool("p")) return true;
+                usernameTicks = -100; await Task.Delay(800, ct);
+            } catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { await Task.Delay(700, ct); }
+        }
+        return false;
+    }
+
     /// a small Chrome DevTools Protocol connection to one page: calls and their answers (events are skipped)
     sealed class Cdp(ClientWebSocket ws) {
         int id; readonly byte[] buf = new byte[1 << 16];
@@ -405,7 +454,7 @@ public static class AccountLauncher {
     /// automation bridge (WebDriver, via safaridriver) instead, and reuses the real Safari window/session
     /// rather than a disposable one — if the person's already signed in to Roblox in Safari this picks
     /// that cookie up immediately, and whatever cookie Roblox sets stays in their real Safari afterward.
-    static async Task<SavedAccount> SignInSafari(Action<string> status, CancellationToken ct) {
+    static async Task<SavedAccount> SignInSafari(Action<string> status, CancellationToken ct, string user = "", string pass = "") {
         int port = FreePort();
         var psi = new ProcessStartInfo("/usr/bin/safaridriver") { UseShellExecute = false };
         psi.ArgumentList.Add("--port"); psi.ArgumentList.Add(port.ToString());
@@ -427,7 +476,16 @@ public static class AccountLauncher {
             }
             await Api.PostAsync($"{baseUrl}/session/{sid}/url",
                 new StringContent("{\"url\":\"https://www.roblox.com/login\"}", Encoding.UTF8, "application/json"), ct);
-            status("Sign in to Roblox in the Safari window that opened");
+            if (user != "") {
+                status("Signing in as " + user + "…");
+                var who = sid;
+                _ = Task.Run(async () => {
+                    try {
+                        var r = await AutoFillSafari(baseUrl, who, user, pass, ct);
+                        status(r ? "Signing in as " + user + "… If Roblox shows a check, finish it in the window" : "Couldn't fill the login in. Sign in in the Safari window that opened");
+                    } catch { }
+                });
+            } else status("Sign in to Roblox in the Safari window that opened");
             var until = DateTime.UtcNow.AddMinutes(10);
             while (DateTime.UtcNow < until) {
                 ct.ThrowIfCancellationRequested();

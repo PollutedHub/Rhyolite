@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices;
 namespace Rhyolite.Core;
 
-/// The monitors on this PC (Windows), and putting windows on the one picked in settings:
+/// The monitors on this computer (Windows and Mac), and putting windows on the one picked in settings:
 ///   Game settings > "Open Roblox on": each new Roblox window is moved there as soon as it shows up
 ///   App settings > "Open Rhyolite on": the app's window opens there
-/// A monitor is remembered by Windows' name for it (\\.\DISPLAY2), so rearranging monitors doesn't lose it;
-/// if it's unplugged, windows open where Windows puts them.
+/// A monitor is remembered by Windows' name for it (\\.\DISPLAY2), or on a Mac by the display itself (maker, model,
+/// serial), so rearranging monitors doesn't lose it; if it's unplugged, windows open where the system puts them.
+/// Mac: positions are in points; moving Roblox needs Rhyolite allowed in Accessibility (MacMonitors).
 public static class Monitors {
     public sealed record Mon(string Id, string Label, Win32.Rect Bounds, Win32.Rect Work, bool Primary);
 
@@ -24,6 +25,7 @@ public static class Monitors {
     public static string App { get => Data.Options.Str(AppKey); set { Data.Options[AppKey] = value; Data.Save(); } }
 
     public static List<Mon> All() {
+        if (OperatingSystem.IsMacOS()) return MacMonitors.All();
         var l = new List<Mon>();
         if (!OperatingSystem.IsWindows()) return l;
         try {
@@ -78,8 +80,11 @@ public static class Monitors {
     static readonly HashSet<uint> done = new();           // already placed (or left where it was)
     static readonly Dictionary<uint, long> seenAt = new(); // when its game window first showed
     static bool started;
+    public static bool Supported => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+    /// Mac: moving another app's window needs Rhyolite allowed in Accessibility
+    public static bool MacNeedsAccess => OperatingSystem.IsMacOS() && !MacMonitors.AXIsProcessTrusted();
     public static void Start() {
-        if (!OperatingSystem.IsWindows() || started) return;
+        if (!Supported || started) return;
         started = true;
         new Thread(() => {
             // Robloxes already open when Rhyolite starts stay where they are
@@ -99,6 +104,15 @@ public static class Monitors {
         foreach (var r in list) {
             if (done.Contains(r.Pid)) continue;
             if (to == null || Docking.IsDocked(r.Pid) || Manager.IsHeadless(r.Pid)) { done.Add(r.Pid); continue; }
+            if (OperatingSystem.IsMacOS()) {
+                if (!MacMonitors.HasWindow((int)r.Pid)) continue; // no window yet (or no Accessibility: tried again later)
+                long t = Environment.TickCount64;
+                if (!seenAt.TryGetValue(r.Pid, out var t0)) { seenAt[r.Pid] = t; continue; }
+                if (t - t0 < 1200) continue;
+                MacMonitors.MoveTo((int)r.Pid, to);
+                done.Add(r.Pid); seenAt.Remove(r.Pid);
+                continue;
+            }
             var hwnd = Win32.GameWindowsOf(r.Pid).FirstOrDefault(Win32.IsWindowVisible);
             if (hwnd == IntPtr.Zero) continue;
             long now = Environment.TickCount64;

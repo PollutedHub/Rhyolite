@@ -74,16 +74,27 @@ public sealed class MainWindow : Window {
 
     /// onto the monitor picked in App settings > Window (kept the same size, in the middle of it)
     public void MoveToMonitor() {
-        if (!OperatingSystem.IsWindows() || Monitors.Find(Monitors.App) is not { } mon) return;
+        if (!Monitors.Supported || Monitors.Find(Monitors.App) is not { } mon) return;
         try {
-            var screen = Screens.All.FirstOrDefault(sc => sc.Bounds.X == mon.Bounds.L && sc.Bounds.Y == mon.Bounds.T);
+            // Windows gives monitors in pixels like Avalonia; a Mac in points (Avalonia: points × the display's scaling)
+            bool mac = OperatingSystem.IsMacOS();
+            var screen = Screens.All.FirstOrDefault(sc => mac
+                ? Math.Abs(sc.Bounds.X - mon.Bounds.L * sc.Scaling) < 3 && Math.Abs(sc.Bounds.Y - mon.Bounds.T * sc.Scaling) < 3
+                : sc.Bounds.X == mon.Bounds.L && sc.Bounds.Y == mon.Bounds.T);
+            if (mac && screen == null) return;
             if (screen != null && Screens.ScreenFromWindow(this)?.Bounds == screen.Bounds) return; // already on it
             bool max = WindowState == WindowState.Maximized;
             if (max) WindowState = WindowState.Normal;
             double k = screen?.Scaling ?? RenderScaling;
-            int w = (int)(Width * k), h = (int)(Height * k);
-            var a = mon.Work; int aw = a.R - a.L, ah = a.B - a.T;
-            Position = new PixelPoint(a.L + Math.Max(0, (aw - w) / 2), a.T + Math.Max(0, (ah - h) / 2));
+            if (mac) {
+                // its usable area as Avalonia knows it (the menu bar and Dock taken off), in pixels
+                var wa = screen!.WorkingArea; int ww = (int)(Width * k), hh = (int)(Height * k);
+                Position = new PixelPoint(wa.X + Math.Max(0, (wa.Width - ww) / 2), wa.Y + Math.Max(0, (wa.Height - hh) / 2));
+            } else {
+                int w = (int)(Width * k), h = (int)(Height * k);
+                var a = mon.Work; int aw = a.R - a.L, ah = a.B - a.T;
+                Position = new PixelPoint(a.L + Math.Max(0, (aw - w) / 2), a.T + Math.Max(0, (ah - h) / 2));
+            }
             if (max) WindowState = WindowState.Maximized;
         } catch { }
     }

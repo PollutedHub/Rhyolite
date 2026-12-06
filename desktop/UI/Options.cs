@@ -164,13 +164,18 @@ public static class Options {
                 var gc = Cards([("", "System default", "Windows decides"), ("power", "Power saving", "Prefers the integrated GPU: lower usage, longer battery"), ("perf", "High performance", "Prefers the discrete GPU")], st.GpuPref, v => { st.GpuPref = v; Save(); Draw(); });
                 gc.Tip("The same per-app setting as Windows Settings > Display > Graphics. It'll show up there too.");
                 box.Children.Add(gc);
+            }
+            if (Monitors.Supported) {
                 var mons = Monitors.All();
                 if (mons.Count > 1 || Monitors.Roblox != "") {
+                    var sys = OperatingSystem.IsMacOS() ? "macOS" : "Windows";
                     box.Children.Add(U.T("Open Roblox on", 13, .8).Margin(0, 10, 0, 0));
-                    box.Children.Add(MonitorCards(mons, Monitors.Roblox, "Where Windows puts it", v => {
+                    box.Children.Add(MonitorCards(mons, Monitors.Roblox, "Where " + sys + " puts it", v => {
                         Monitors.Roblox = v; Draw();
-                        W.Toast(v == "" ? "Roblox opens where Windows puts it" : "New Robloxes open on " + (Monitors.Find(v)?.Label ?? "that monitor"));
+                        W.Toast(v == "" ? "Roblox opens where " + sys + " puts it" : "New Robloxes open on " + (Monitors.Find(v)?.Label ?? "that monitor"));
                     }).Tip("Each Roblox you start is moved to this monitor as soon as its window shows. Robloxes docked in Instances stay docked."));
+                    if (Monitors.MacNeedsAccess && Monitors.Roblox != "")
+                        box.Children.Add(U.T("Allow Rhyolite in System Settings > Privacy & Security > Accessibility so it can move Roblox's window. A Roblox in macOS full screen stays where it is.", 11, fg: "Risky", wrap: true).Margin(0, 2, 0, 0));
                 }
             }
             box.Children.Add(H("Optimisation"));
@@ -492,15 +497,16 @@ public static class Options {
 
     static Control App() {
         var m = new StackPanel { Spacing = 4 };
-        if (OperatingSystem.IsWindows()) {
+        if (Monitors.Supported) {
             var mons = Monitors.All();
+            var sys = OperatingSystem.IsMacOS() ? "macOS" : "Windows";
             if (mons.Count > 1 || Monitors.App != "") {
                 m.Children.Add(H("Window"));
                 m.Children.Add(U.T("Open Rhyolite on", 13, .8));
-                m.Children.Add(MonitorCards(mons, Monitors.App, "Where Windows puts it", v => {
+                m.Children.Add(MonitorCards(mons, Monitors.App, "Where " + sys + " puts it", v => {
                     Monitors.App = v;
                     W.MoveToMonitor();
-                    W.Toast(v == "" ? "Rhyolite opens where Windows puts it" : "Rhyolite opens on " + (Monitors.Find(v)?.Label ?? "that monitor"));
+                    W.Toast(v == "" ? "Rhyolite opens where " + sys + " puts it" : "Rhyolite opens on " + (Monitors.Find(v)?.Label ?? "that monitor"));
                     Settings.Render();
                 }));
             }

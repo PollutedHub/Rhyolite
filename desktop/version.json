@@ -1,10 +1,10 @@
 {
-  "version": "2.1.3",
-  "notes": "No more refresh stutter: clicking the page you're on does nothing, and pictures don't flash when a page is drawn again",
+  "version": "2.1.4",
+  "notes": "Mac: Open Roblox on / Open Rhyolite on monitor pickers, and Add account fills in Safari too",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ded093bc4305bc3372cce8f539ec082400d7abf8/desktop/dist/u-8469c78241fb-RhyoliteLoader.exe", "sha256": "8469c78241fb0d30175ce38478ebb96e8614b900aac5bb5bf972aa7676813e5b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ded093bc4305bc3372cce8f539ec082400d7abf8/desktop/dist/u-ebb3bb224167-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ebb3bb224167c6a7fec4e17a7b4760b68254519d5221bfb18c7df4ea9ecb5620", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ded093bc4305bc3372cce8f539ec082400d7abf8/desktop/dist/u-91bf7b7ca6c6-RhyoliteLoader-macOS-Intel.zip", "sha256": "91bf7b7ca6c6f4450b0f68cf5d85069f946ad7ebfcf8be76b49bdd2c01462a89", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-05ec5826a0f4-RhyoliteLoader.exe", "sha256": "05ec5826a0f47237892b85b214546ee0c6c892bee3a830c733c5f00074fb9c1e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7cf383a11659-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7cf383a116593fdd858c09d6dbd1ea383988d977aae05f248ac0956e9e0dbcb9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c1b89c06295c-RhyoliteLoader-macOS-Intel.zip", "sha256": "c1b89c06295c528a3028b19052f113742212f693288a1119be1bf4243c383050", "kind": "zip" }
   }
 }

@@ -204,12 +204,11 @@ public static class AccountLauncher {
     static string? FindBrowser() {
         var found = new List<string>();
         if (OperatingSystem.IsWindows()) {
-            foreach (var env in new[] { "ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA" }) {
-                if (Environment.GetEnvironmentVariable(env) is not { Length: > 0 } b) continue;
-                found.Add(Path.Combine(b, "Microsoft", "Edge", "Application", "msedge.exe"));
-                found.Add(Path.Combine(b, "Google", "Chrome", "Application", "chrome.exe"));
-                found.Add(Path.Combine(b, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"));
-            }
+            // Chrome first (wherever it's installed), then Brave, then Edge (every Windows PC has Edge)
+            var roots = new[] { "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA" }.Select(Environment.GetEnvironmentVariable).Where(b => !string.IsNullOrEmpty(b)).ToList();
+            foreach (var b in roots) found.Add(Path.Combine(b!, "Google", "Chrome", "Application", "chrome.exe"));
+            foreach (var b in roots) found.Add(Path.Combine(b!, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"));
+            foreach (var b in roots) found.Add(Path.Combine(b!, "Microsoft", "Edge", "Application", "msedge.exe"));
         } else if (OperatingSystem.IsMacOS()) {
             foreach (var d in new[] { "/Applications", Path.Combine(Paths.Home, "Applications") }) {
                 found.Add(Path.Combine(d, "Google Chrome.app", "Contents", "MacOS", "Google Chrome"));
@@ -313,8 +312,14 @@ public static class AccountLauncher {
               if (!b) b = [...scope.querySelectorAll('button, [role="button"], input[type="submit"]')].find(el => vis(el) && words.test(el.innerText || el.value || el.getAttribute('aria-label') || '')) || null;
               if (!b) b = [...document.querySelectorAll('button, [role="button"]')].find(el => vis(el) && words.test(el.innerText || el.getAttribute('aria-label') || '')) || null;
               const box = el => { if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-              window.__rhyU = u; window.__rhyP = p;
-              return JSON.stringify({ u: !!u, p: !!p, uv: u ? u.value : '', pv: p ? p.value.length : 0, b: b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? box(b) : null, bOff: !!b && (b.disabled || b.getAttribute('aria-disabled') === 'true') });
+              // a cookie banner (UK / EU) lays a see-through layer over the whole page: turn it down first (only in
+              // this throwaway window), or a click meant for the button lands on that layer
+              const nope = [...document.querySelectorAll('button, [role="button"]')].find(el => vis(el) && /^\s*(decline all|reject all|decline|reject)\s*$/i.test(el.innerText || ''));
+              if (nope && !window.__rhyCookie) { window.__rhyCookie = 1; nope.click(); return JSON.stringify({ wait: 1 }); }
+              window.__rhyU = u; window.__rhyP = p; window.__rhyB = b;
+              const at = b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? box(b) : null;
+              const hit = at ? document.elementFromPoint(at.x, at.y) : null;
+              return JSON.stringify({ u: !!u, p: !!p, uv: u ? u.value : '', pv: p ? p.value.length : 0, b: at, covered: !!at && !(hit === b || b.contains(hit)), bOff: !!b && (b.disabled || b.getAttribute('aria-disabled') === 'true') });
             })()
             """;
         var until = DateTime.UtcNow.AddSeconds(60);
@@ -345,7 +350,11 @@ public static class AccountLauncher {
                     if (st.Bool("p") && st.Long("pv") != pass.Length && typedP < 3) { await Type("__rhyP", pass); typedP++; continue; }
                     // a page asking for the username first: wait a moment for the password box, then press on
                     if (!st.Bool("p") && ++usernameTicks < 4) { await Task.Delay(500, ct); continue; }
-                    if (st["b"] is JsonObject at) {
+                    if (st["b"] is JsonObject && st.Bool("covered")) {
+                        // something is still on top of the button: press it directly instead of clicking where it is
+                        await Task.Delay(250, ct);
+                        await cdp.Eval("(() => { const b = window.__rhyB; const f = b.closest('form'); if (f && f.requestSubmit && b.type === 'submit') f.requestSubmit(b); else b.click(); return 1; })()", ct);
+                    } else if (st["b"] is JsonObject at) {
                         await Task.Delay(250, ct);
                         double x = at["x"]?.GetValue<double>() ?? 0, y = at["y"]?.GetValue<double>() ?? 0;
                         await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseMoved", ["x"] = x, ["y"] = y }, ct);

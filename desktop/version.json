@@ -1,10 +1,10 @@
 {
-  "version": "2.1.1",
-  "notes": "Add account presses Sign in by itself on Roblox's new login page; staff list only read from GitHub",
+  "version": "2.1.2",
+  "notes": "Add account presses Sign in even with Roblox's cookie banner showing; opens Chrome first",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/31bffd99085087817a099a285dfabe2cc6eb7928/desktop/dist/u-fe2516e9d6f4-RhyoliteLoader.exe", "sha256": "fe2516e9d6f4961b30317c30e01715bcb536c60abcecc410c51c4aec270f023e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/31bffd99085087817a099a285dfabe2cc6eb7928/desktop/dist/u-737762f71a89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "737762f71a895d959f6ed0ce749cf8d1c67399e5302be80df41ea711c7d6520b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/31bffd99085087817a099a285dfabe2cc6eb7928/desktop/dist/u-2583b0a8fc7b-RhyoliteLoader-macOS-Intel.zip", "sha256": "2583b0a8fc7b8dc1f492db077e784736601eef63bd78f52a44780d843aa9ffb0", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e18da5b0a7bd-RhyoliteLoader.exe", "sha256": "e18da5b0a7bd4a155cda3ae9c9629a5b15550ea49d1c8001238dc952350de99d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-51b3599205d3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "51b3599205d3c334b1c06307ccbbb1abf76874af25286009d373e10e3a4ead98", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-84c0511b9f8c-RhyoliteLoader-macOS-Intel.zip", "sha256": "84c0511b9f8cd0e2f56ea86b390f95681f910df60f0ecec8847e6efd166c5712", "kind": "zip" }
   }
 }

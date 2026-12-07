@@ -473,6 +473,7 @@ public static class Manager {
         });
     }
     static readonly Version MinFxBridge = new(1, 38);
+    static long lastRerun = -10_000;
     static void TickHeadless() {
         List<(uint pid, HeadlessProc p, long started)> jobs;
         var starts = Procs.Starts();
@@ -503,7 +504,8 @@ public static class Manager {
                     // a bridge from before Headless settings (started before the update): it's run again, newest version,
                     // and the new one (a new connection) gets the settings. At most every 2 minutes per Roblox
                     if (!Version.TryParse(Hub.Instance.BridgeOf(c), out var bv) || bv < MinFxBridge) {
-                        bool again; lock (mu) { again = Environment.TickCount64 - p.Rerun > 120_000; if (again) p.Rerun = Environment.TickCount64; }
+                        // (one Roblox every 4 seconds: all of them reloading at once, right as Rhyolite starts, was a CPU spike)
+                        bool again; lock (mu) { again = Environment.TickCount64 - p.Rerun > 120_000 && Environment.TickCount64 - lastRerun > 4000; if (again) p.Rerun = lastRerun = Environment.TickCount64; }
                         if (again) c.Send(new System.Text.Json.Nodes.JsonObject { ["type"] = "exec", ["tag"] = "rhy-bg-update", ["source"] = UI.MainWindow.BridgeLine.Replace("RemoteBridge.lua\")", "RemoteBridge.lua?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() + "\")") }.ToJsonString());
                         return;
                     }

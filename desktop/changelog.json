@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.9.3",
+    "date": "2026-12-07",
+    "items": [
+      "Less CPU when Rhyolite opens with Robloxes already running: the Roblox logs are read in one go",
+      "Robloxes are docked one at a time and their bridges refreshed one at a time",
+      "GPU use is read every 3 seconds instead of every second (the same reading that makes Task Manager busy)",
+      "If Rhyolite itself ever keeps using lots of CPU it writes which part was busy to crash-logs"
+    ]
+  },
+  {
     "version": "2.9.2",
     "date": "2026-12-07",
     "items": [

@@ -53,7 +53,18 @@ public static class Accounts {
     static readonly Dictionary<uint, (string path, long started)> exact = new();
     static string[] lastFiles = []; static long filesAt = -10_000;
     static Dictionary<string, DateTime> LogTimes() {
-        if (Environment.TickCount64 - filesAt > 4000) { lastFiles = LogFiles().ToArray(); filesAt = Environment.TickCount64; }
+        if (Environment.TickCount64 - filesAt > 4000) {
+            // (Windows: the folder listing already has each file's creation time, so nothing is opened or asked per file:
+            // a Roblox logs folder can hold thousands, and asking for each one at startup was a big CPU spike)
+            if (OperatingSystem.IsWindows()) {
+                var l = new List<string>();
+                foreach (var dir in Paths.RobloxLogDirs) {
+                    try { foreach (var fi in new DirectoryInfo(dir).EnumerateFiles("*.log")) { l.Add(fi.FullName); lock (createdCache) createdCache.TryAdd(fi.FullName, fi.CreationTimeUtc); } } catch { }
+                }
+                lastFiles = l.ToArray();
+            } else lastFiles = LogFiles().ToArray();
+            filesAt = Environment.TickCount64;
+        }
         var outp = new Dictionary<string, DateTime>();
         lock (createdCache) {
             foreach (var f in lastFiles) {

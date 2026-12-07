@@ -51,10 +51,11 @@ public static class Gpu {
 
     static void Sample() {
         lock (mu) {
-            if ((DateTime.UtcNow - sampledAt).TotalMilliseconds < 800) return;
+            // (reading every GPU engine of every program is heavy, the same thing that makes Task Manager busy: every 3 s is plenty)
+            if ((DateTime.UtcNow - sampledAt).TotalMilliseconds < 3000) return;
             sampledAt = DateTime.UtcNow;
             // the list of engines is read again now and then, so a Roblox started after this began is counted too
-            if (query != IntPtr.Zero && (DateTime.UtcNow - builtAt).TotalSeconds > 30) { try { PdhCloseQuery(query); } catch { } query = IntPtr.Zero; }
+            if (query != IntPtr.Zero && (DateTime.UtcNow - builtAt).TotalSeconds > 90) { try { PdhCloseQuery(query); } catch { } query = IntPtr.Zero; }
             bool fresh = query == IntPtr.Zero;
             if (!Init()) return;
             if (fresh) return; // (just set up: the first reading only primes it; the last numbers stay until the next)

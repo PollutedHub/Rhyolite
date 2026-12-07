@@ -308,7 +308,8 @@ public static class Docking {
                 // found and taken on the side (a Roblox still loading can be slow to answer), so the
                 // ones already in place keep following without waiting
                 lock (mu) {
-                    if (taking.Contains(pid) || (nextLook.TryGetValue(pid, out var at) && DateTime.UtcNow < at)) continue;
+                    // (one at a time: taking every Roblox at once as the app starts was a CPU spike)
+                    if (taking.Count > 0 || (nextLook.TryGetValue(pid, out var at) && DateTime.UtcNow < at)) continue;
                     nextLook[pid] = DateTime.UtcNow.AddMilliseconds(400); taking.Add(pid);
                 }
                 var p0 = pid;

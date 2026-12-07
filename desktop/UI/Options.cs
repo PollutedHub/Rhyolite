@@ -19,7 +19,7 @@ public static class Options {
     /// the pages on Settings' left: the four main ones, and the parts of App settings that have their own page now
     public static readonly (string id, string label, string icon)[] Pages = new (string id, string label, string icon)[] {
         ("game", "Game settings", "gamepad-2"), ("headless", "Headless settings", "eye-off"), ("account", "Account settings", "circle-user"), ("devices", "Device linking", "monitor-smartphone"),
-        ("app", "App settings", "settings"), ("theme", "Theme", "palette"), ("music", "Music player", "music"), ("alerts", "Notifications", "bell"),
+        ("app", "App settings", "settings"), ("configs", "Configs", "save"), ("theme", "Theme", "palette"), ("music", "Music player", "music"), ("alerts", "Notifications", "bell"),
         ("mcp", "AI control (MCP)", "bot"), ("telegram", "Telegram bot", "send"), ("discord", "Discord", "message-circle"),
     }.Where(p => p.id != "headless" || OperatingSystem.IsWindows() || Program.Testing).ToArray(); // (headless is Windows only)
     // pages made of App settings' sections (by their heading)
@@ -34,6 +34,7 @@ public static class Options {
             case "devices": return Devices();
             case "game": return Game();
             case "headless": return HeadlessPage();
+            case "configs": return ConfigsPage();
         }
         var app = App();
         if (app is not StackPanel m) return app;
@@ -144,6 +145,68 @@ public static class Options {
     }
 
     /* ---------- game settings (launch-time) ---------- */
+    /// Configs: settings saved under a name, exported to a file and imported back (never accounts or anything secret)
+    static Control ConfigsPage() {
+        var box = new StackPanel { Spacing = 6 };
+        void Draw() {
+            box.Children.Clear();
+            box.Children.Add(H("Configs"));
+            box.Children.Add(U.T("A config holds your settings: app settings, theme, headless settings, game settings and the Accounts tab's options. Never your accounts, cookies, logins, the password lock, webhooks, the Telegram bot or any key, so a config is safe to share.", 12, .6, wrap: true));
+            // save
+            var name = new TextBox { Watermark = "Config name", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, Width = 260 };
+            void SaveIt() {
+                var n = (name.Text ?? "").Trim(); if (n == "") { W.Toast("Give it a name first"); return; }
+                try { Configs.Save(n); W.Toast("Saved \"" + n + "\""); Draw(); } catch (Exception e) { W.Toast("Couldn't save: " + e.Message); }
+            }
+            name.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) SaveIt(); };
+            box.Children.Add(U.H(8, name, U.Btn("Save config", SaveIt, primary: true, height: 34, icon: "save")));
+            box.Children.Add(U.H(8,
+                U.Btn("Export config", () => ExportConfig(box, Configs.Current("My config"), "RhyoliteConfig"), height: 34, icon: "upload", tip: "Saves your current settings to a file you pick"),
+                U.Btn("Import config", () => ImportConfig(box, Draw), height: 34, icon: "download", tip: "Pick a config .json: its settings replace yours")).Margin(0, 4, 0, 0));
+            // saved ones
+            box.Children.Add(H("Saved configs"));
+            var list = Configs.List();
+            if (list.Count == 0) box.Children.Add(U.T("None yet: type a name and press Save config.", 12, .5));
+            foreach (var c in list) {
+                var cc = c;
+                var row = U.Row(8, U.V(1, U.T(c.Name, 13, bold: true), U.T("Saved " + c.At.ToString("d MMM yyyy, HH:mm"), 11, .5)).Star(),
+                    U.Btn("Load", () => {
+                        try { var res = Configs.Apply((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cc.File))!); AfterLoad(); W.Toast("Loaded \"" + cc.Name + "\": " + res); }
+                        catch (Exception e) { W.Toast("Couldn't load: " + e.Message); }
+                    }, primary: true, height: 30, icon: "check"),
+                    U.Btn("", () => { try { ExportConfig(box, (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cc.File))!, cc.Name); } catch (Exception e) { W.Toast("Couldn't export: " + e.Message); } }, height: 30, icon: "upload", tip: "Export this config to a file"),
+                    U.Btn("", () => { try { File.Delete(cc.File); W.Toast("Deleted \"" + cc.Name + "\""); } catch { } Draw(); }, risky: true, height: 30, icon: "trash-2", tip: "Delete this config"));
+                var b = U.Box(row, "Main", "Out", 10, 10); b.MaxWidth = 640; b.HorizontalAlignment = HorizontalAlignment.Left;
+                box.Children.Add(b);
+            }
+        }
+        Draw();
+        return box;
+    }
+    /// a config's settings are in place: the window shows them (theme, size), and the settings pages are drawn again
+    static void AfterLoad() { W.ApplyAppTheme(); W.ApplyScale(); W.RenderAll(); Settings.Render(); }
+    static async void ExportConfig(Control from, System.Text.Json.Nodes.JsonObject cfg, string name) {
+        try {
+            var sp = TopLevel.GetTopLevel(from)?.StorageProvider; if (sp == null) return;
+            var safe = new string(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray());
+            var f = await sp.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { Title = "Export config", SuggestedFileName = safe + ".json", DefaultExtension = "json", FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType("Rhyolite config") { Patterns = ["*.json"] }] });
+            if (f == null) return;
+            await using var st = await f.OpenWriteAsync(); st.SetLength(0);
+            await using var w = new StreamWriter(st); await w.WriteAsync(cfg.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            W.Toast("Config exported");
+        } catch (Exception e) { W.Toast("Couldn't export: " + e.Message); }
+    }
+    static async void ImportConfig(Control from, Action redraw) {
+        try {
+            var sp = TopLevel.GetTopLevel(from)?.StorageProvider; if (sp == null) return;
+            var files = await sp.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { Title = "Import config", AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Rhyolite config") { Patterns = ["*.json"] }] });
+            if (files.Count == 0) return;
+            await using var st = await files[0].OpenReadAsync(); using var r = new StreamReader(st);
+            var res = Configs.Import(await r.ReadToEndAsync());
+            AfterLoad(); W.Toast("Config imported: " + res);
+        } catch (Exception e) { W.Toast("Couldn't import: " + e.Message); }
+    }
+
     /// Headless settings: headless launching, its game speed, the graphics a headless Roblox runs at (bridge) and
     /// Windows' power savers
     static Control HeadlessPage() {

@@ -6,6 +6,8 @@ namespace Rhyolite.Core;
 public static class HeadlessFx {
     static JsonObject O => Data.Options.Obj("headlessFx");
     public static int Version { get; private set; } = 1;
+    /// settings were replaced (a config was loaded): headless Robloxes get them again
+    public static void Changed() => Version++;
     public static bool Get(string key, bool def) => O[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : def;
     public static void Set(string key, bool on) { var o = (JsonObject)O.DeepClone(); o[key] = on; Data.Options["headlessFx"] = o; Data.Save(); Version++; }
     /// FPS while headless (0 = left as it is)

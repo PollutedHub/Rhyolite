@@ -1,10 +1,10 @@
 {
-  "version": "2.9.9",
-  "notes": "Instances: drag a Roblox's name or picture onto another one and they swap places (the order is remembered)",
+  "version": "2.10.0",
+  "notes": "New Configs page in Settings: save your settings under a name, load them back, export a config to a file and import one, Configs hold app, theme, headless, game and Accounts tab settings only: never accounts, cookies, logins, the password lock, webhooks, the Telegram bot or keys",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b02b0fa1af0a98f48822e6ab73125a8a2b30054d/desktop/dist/u-4e91af31132a-RhyoliteLoader.exe", "sha256": "4e91af31132a9d1847133765687c6117e68883a7b6c656a4912033d71af3fc33", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b02b0fa1af0a98f48822e6ab73125a8a2b30054d/desktop/dist/u-89c728935920-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "89c72893592001db935f33baae56b7a99f2514bb3f57cdeacdcea050687a45f0", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b02b0fa1af0a98f48822e6ab73125a8a2b30054d/desktop/dist/u-9736da8d6414-RhyoliteLoader-macOS-Intel.zip", "sha256": "9736da8d64142000b0600c0fcbd914585f06da7ef5e945ea673a7c0011e6872e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-708e162c003e-RhyoliteLoader.exe", "sha256": "708e162c003ea487d81529a06fbafafad39d0f3bcc6e225ddb114f060b2adbc4", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-78ed6d9ca526-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "78ed6d9ca526f0ddd7b128cc9380c6f958b31c1fb15c33a8d5b1b62212f5adc7", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fbf4b4d320c1-RhyoliteLoader-macOS-Intel.zip", "sha256": "fbf4b4d320c160115ea9d328d9c64b33fdde7f2842881ad95f7abb28e139a8af", "kind": "zip" }
   }
 }

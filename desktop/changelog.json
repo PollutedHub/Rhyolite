@@ -1,5 +1,23 @@
 [
   {
+    "version": "2.10.0",
+    "date": "2026-12-07",
+    "items": [
+      "New Configs page in Settings: save your settings under a name",
+      "load them back",
+      "export a config to a file and import one",
+      "Configs hold app",
+      "theme",
+      "headless",
+      "game and Accounts tab settings only: never accounts",
+      "cookies",
+      "logins",
+      "the password lock",
+      "webhooks",
+      "the Telegram bot or keys"
+    ]
+  },
+  {
     "version": "2.9.9",
     "date": "2026-12-07",
     "items": [

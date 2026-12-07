@@ -1,10 +1,10 @@
 {
-  "version": "2.9.6",
-  "notes": "Less CPU with Robloxes running: the list of running programs and windows is read once and shared instead of many times a second, The headless watcher checks every 15 ms only for a minute after a Roblox opens (5 times a second otherwise), New app FPS log: when Rhyolite's window freezes or stutters it writes what it was busy with to crash-logs",
+  "version": "2.9.7",
+  "notes": "Phones find the PC by name too (rhyolite-<pc>.local), so the bridge line keeps working on another network like a phone's hotspot: copy the line from Device linking again once, Fix firewall also lets phones look the PC up by name",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ccc8617d895cb31b6b1b1f9092aefc2ea997474/desktop/dist/u-397c2563cd34-RhyoliteLoader.exe", "sha256": "397c2563cd343fcbd8c33cedf4af861f37c5c05dc2c8aa80a5b17a8d0fd92805", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ccc8617d895cb31b6b1b1f9092aefc2ea997474/desktop/dist/u-71f975433289-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "71f9754332892929f860645984248ff761b1f9c87099918d652c1a08885dc2f9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ccc8617d895cb31b6b1b1f9092aefc2ea997474/desktop/dist/u-0554fe2af157-RhyoliteLoader-macOS-Intel.zip", "sha256": "0554fe2af15737e24b4ed7c569faa038432086cfba92450065ef405fe6846e52", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-90ef94fcfce3-RhyoliteLoader.exe", "sha256": "90ef94fcfce3cded759aea3a501b236a87a0bccc171480fbc79c6d05513e0924", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5b5e6149822b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "5b5e6149822bfc2212652576610ed5f8bb1f85b191a22eae16d9128d259c1868", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-20c3cc561520-RhyoliteLoader-macOS-Intel.zip", "sha256": "20c3cc5615203b204254f148594bb10a640f42f1b7295e5de630531b002ab1ae", "kind": "zip" }
   }
 }

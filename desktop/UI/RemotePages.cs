@@ -695,7 +695,7 @@ public static class RemotePages {
             col.Add(N.Row(12, N.Txt(st.Code, 22, bold: true, fg: "Acc"), N.Btn("New code", c.A("newCode", () => c.Confirm("Make a new code?", "This phone (and anything else linked) has to enter the new one", "New code", () => Bg(() => Lan.Set(true, true), c))), h: 32)));
             var addr = st.Addresses.FirstOrDefault();
             if (addr != null) {
-                var line = $"getgenv().RhyoliteLoaderURL = \"ws://{addr}:{st.Port}/game?code={st.Code}\"; " + MainWindow.BridgeLine;
+                var line = Lan.PhoneLine(addr, st);
                 col.Add(N.Txt("Run this in the executor on your phone (or other computer):", 13, wrap: true));
                 col.Add(N.Box(N.Row(10, N.Txt(line, 12, wrap: true).Fl(), N.Btn("Copy", c.A("copyLine", () => c.Copy(line)), h: 30)), "Main", "Out", 8, 10));
             }

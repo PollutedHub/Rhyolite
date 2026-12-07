@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.38" }
+local Bridge = { Running = true, Version = "1.39" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil
@@ -3865,7 +3865,40 @@ local function TryConnect()
         Greet()
         return true
     end
-    local Ok, Result = pcall(Connect, URL)
+    local Ok, Result
+    if typeof(Env.RhyoliteLoaderAlt) == "table" and #Env.RhyoliteLoaderAlt > 0 then
+        -- a phone: the PC's address on the network it was copied on, and its name (rhyolite-<pc>.local), which
+        -- also works on other networks (another Wi-Fi, a phone's hotspot). All tried at once; the first in wins
+        local Urls = { URL }
+        for _, Alt in Env.RhyoliteLoaderAlt do
+            if typeof(Alt) == "string" and Alt ~= URL then
+                table.insert(Urls, Alt)
+            end
+        end
+        local Got, Pending, Started = nil, #Urls, os.clock()
+        for _, Url in Urls do
+            task.spawn(function()
+                local GotOk, Sock = pcall(Connect, Url)
+                if GotOk and Sock then
+                    if Got then
+                        pcall(function()
+                            Sock:Close()
+                        end)
+                    else
+                        Got = Sock
+                        URL = Url
+                    end
+                end
+                Pending -= 1
+            end)
+        end
+        while not Got and Pending > 0 and os.clock() - Started < 20 do
+            task.wait(0.05)
+        end
+        Ok, Result = Got ~= nil, Got
+    else
+        Ok, Result = pcall(Connect, URL)
+    end
     if (not Ok or not Result) and not Env.RhyoliteLoaderURL then
         -- some executors only reach the app as "localhost"
         local Ok2, Result2 = pcall(Connect, "ws://localhost:47821/game")

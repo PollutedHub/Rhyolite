@@ -91,7 +91,8 @@ public static class Lan {
         try {
             var exe = Environment.ProcessPath ?? "";
             var args = $"/c netsh advfirewall firewall delete rule name=\"{FirewallRule}\" >nul 2>&1 & netsh advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow protocol=TCP localport={Paths.LanPort} profile=any"
-                + (exe != "" ? $" & netsh advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow program=\"{exe}\" profile=any" : "");
+                + (exe != "" ? $" & netsh advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow program=\"{exe}\" profile=any" : "")
+                + $" & netsh advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow protocol=UDP localport=5353 profile=any"; // phones finding this PC by name
             var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", args) { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden };
             using var p = System.Diagnostics.Process.Start(psi);
             p?.WaitForExit(15000);
@@ -99,8 +100,14 @@ public static class Lan {
         } catch { return false; } // said no to the admin prompt
     }
 
+    /// the line a phone's executor runs: this PC's address on this network, and its name, which also finds it on another
+    /// network (a phone's hotspot, another Wi-Fi) without copying the line again
+    public static string PhoneLine(string addr, Status st) =>
+        $"getgenv().RhyoliteLoaderURL = \"ws://{addr}:{st.Port}/game?code={st.Code}\"; getgenv().RhyoliteLoaderAlt = {{\"ws://{Mdns.Name}:{st.Port}/game?code={st.Code}\"}}; " + UI.MainWindow.BridgeLine;
+
     static void Start() {
         if (app != null) return;
+        Mdns.Start();
         try {
             var b = WebApplication.CreateSlimBuilder();
             b.Logging.ClearProviders();

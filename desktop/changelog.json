@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.9.7",
+    "date": "2026-12-07",
+    "items": [
+      "Phones find the PC by name too (rhyolite-<pc>.local)",
+      "so the bridge line keeps working on another network like a phone's hotspot: copy the line from Device linking again once",
+      "Fix firewall also lets phones look the PC up by name"
+    ]
+  },
+  {
     "version": "2.9.6",
     "date": "2026-12-07",
     "items": [

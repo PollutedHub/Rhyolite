@@ -401,11 +401,12 @@ public static class Options {
             box.Children.Add(U.H(12, code, U.Btn("New code", () => Launched.Bg(() => Lan.Set(true, true), Draw), height: 32)));
             var addr = st.Addresses.FirstOrDefault();
             if (addr == null) { box.Children.Add(Warn("This PC isn't on a local network.")); return; }
-            var line = $"getgenv().RhyoliteLoaderURL = \"ws://{addr}:{st.Port}/game?code={st.Code}\"; " + MainWindow.BridgeLine;
+            var line = Lan.PhoneLine(addr, st);
             box.Children.Add(U.T("Run this in the executor on your phone (or other computer):", 13));
             var codeLine = new SelectableTextBlock { Text = line, TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             box.Children.Add(U.Box(U.Row(10, codeLine.Star(), U.Btn("Copy", () => { _ = W.Clipboard?.SetTextAsync(line); W.Toast("Copied"); }, height: 30)), "Main", "Out", 8, 10));
             if (st.Addresses.Count > 1) box.Children.Add(U.T("Other addresses for this PC: " + string.Join(", ", st.Addresses.Skip(1)), 12, .5));
+            box.Children.Add(U.T($"The line also finds this PC by its name ({Mdns.Name}), so it keeps working on another network, like your phone's hotspot. A line copied before Rhyolite 2.9.7 only has the old address: copy it again.", 12, .5, wrap: true));
             // works on a phone's hotspot but not on home Wi-Fi: almost always the firewall (home Wi-Fi set to Public) or the router
             var fwText = U.T(OperatingSystem.IsWindows() ? "Checking the firewall…" : "", 12, .6, wrap: true);
             var help = U.V(8, U.T("Can't connect on your home Wi-Fi?", 13, bold: true), fwText,

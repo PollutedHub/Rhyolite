@@ -3,8 +3,8 @@
   "notes": "Rhyolite writes a short CPU report a minute after it opens (and whenever it stays busy), showing which of its jobs took the time, to find what makes it busy on startup",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5d3b6cdb6229-RhyoliteLoader.exe", "sha256": "5d3b6cdb6229b61653ded9823c4d61919fa547b4b54ca267d3d139d5def95d4a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-acedec70ad50-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "acedec70ad50a2e67f8b07b95803b4ccc9883ac48a6df53b2982a5e2825f5e3c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8e28261bb761-RhyoliteLoader-macOS-Intel.zip", "sha256": "8e28261bb7611bd2a545303e678de5a8d6efcbd9e543e24c158ef38c38e925a8", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/57b0ee5f93eab4abc5f3ea5b65553933d12cd7d8/desktop/dist/u-5d3b6cdb6229-RhyoliteLoader.exe", "sha256": "5d3b6cdb6229b61653ded9823c4d61919fa547b4b54ca267d3d139d5def95d4a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/57b0ee5f93eab4abc5f3ea5b65553933d12cd7d8/desktop/dist/u-acedec70ad50-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "acedec70ad50a2e67f8b07b95803b4ccc9883ac48a6df53b2982a5e2825f5e3c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/57b0ee5f93eab4abc5f3ea5b65553933d12cd7d8/desktop/dist/u-8e28261bb761-RhyoliteLoader-macOS-Intel.zip", "sha256": "8e28261bb7611bd2a545303e678de5a8d6efcbd9e543e24c158ef38c38e925a8", "kind": "zip" }
   }
 }

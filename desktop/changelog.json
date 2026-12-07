@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.8.2",
+    "date": "2026-12-07",
+    "items": [
+      "Fixed Rhyolite using lots of CPU: one broken part could fail many times a second and write an error log each time",
+      "Fixed Robloxes showing in Accounts but not in Instances",
+      "Instances uses less CPU while you're on another tab"
+    ]
+  },
+  {
     "version": "2.8.1",
     "date": "2026-12-07",
     "items": [

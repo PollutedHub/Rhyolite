@@ -142,7 +142,7 @@ public static class Instances {
     public static void Leave() {
         if (root == null || away) return;
         refresh?.Stop(); ClosePopup(); W.FullContent(false);
-        if (KeepDocked) { away = true; return; } // report keeps sending "hold"
+        if (KeepDocked) { away = true; awaySent = 0; Report(); return; } // report keeps sending "hold"
         report?.Stop();
         Docking.Set(new Docking.Layout(false, false, false, new(), new()));
         root = null; grid = null; tiles.Clear(); tileSig.Clear(); procs = new(); full = false; focus = 0; ListChanged?.Invoke();
@@ -414,8 +414,15 @@ public static class Instances {
     }
 
     /// where each Roblox window goes, in the app window's pixels (the dock follows the app as it moves)
+    static long awaySent;
     static void Report() {
-        if (away) { Docking.Set(new Docking.Layout(true, true, true, new(), new())); return; }
+        // (a mistake in here mustn't throw 20 times a second)
+        try { ReportNow(); } catch (Exception e) { if (Environment.TickCount64 - reportErr > 60_000) { reportErr = Environment.TickCount64; Program.LogCrash(2, "instances", e); } }
+    }
+    static long reportErr = -60_000;
+    static void ReportNow() {
+        // on another tab: the layout doesn't change, so once a second is plenty (keeps the dock from timing out)
+        if (away) { if (Environment.TickCount64 - awaySent < 1000) return; awaySent = Environment.TickCount64; Docking.Set(new Docking.Layout(true, true, true, new(), new())); return; }
         if (root == null || scroll == null || !root.IsVisible) return;
         double k = W.RenderScaling;
         bool over = Settings.IsOpen || Games.Busy;

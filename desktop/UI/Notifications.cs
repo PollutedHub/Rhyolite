@@ -12,7 +12,17 @@ namespace Rhyolite.UI;
 public static class Notifications {
     static MainWindow W => MainWindow.I!;
     static Border? panel; static StackPanel? list;
-    public static Border Badge = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0) };
+    // (made when first used, on the window's thread: a control made in this class's static setup broke the whole class for
+    // the rest of the run if something on another thread, the AI control / Telegram status, touched it first. Every
+    // later use then threw, many times a second, which kept the CPU busy and stopped Instances working)
+    static Border? badge;
+    public static Border Badge {
+        get {
+            if (badge != null) return badge;
+            if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) return Avalonia.Threading.Dispatcher.UIThread.Invoke(() => Badge);
+            return badge = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0) };
+        }
+    }
     public static JsonObject? Update;          // the update message (stage 6 fills this in)
     public static Action<Control>? DrawUpdate;  // draws the update's row
     public static Control? PanelIfOpen => panel?.IsVisible == true ? panel : null;

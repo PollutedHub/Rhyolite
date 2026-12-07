@@ -64,9 +64,21 @@ public static class Errors {
 
     public static string LogDir => Path.Combine(Paths.AppData, "crash-logs");
     /// a new log file for this crash / error, named with its date and time; returns (code, file)
+    static readonly Dictionary<string, (long at, string file)> recent = new();
     public static (string code, string file) Log(Exception e, int where, string what) {
         var code = Code(e, where); var kind = KindFor(code); var area = Area(e);
         string file = "";
+        // the same error again within a minute (something that fails every frame) isn't written again: writing a log
+        // many times a second is what made Rhyolite use a lot of CPU when one thing kept failing
+        if (where != 1) {
+            var key = code + "|" + e.GetType().Name + "|" + e.Message + "|" + (e.StackTrace?.Split('\n').FirstOrDefault() ?? "");
+            long now = Environment.TickCount64;
+            lock (recent) {
+                if (recent.TryGetValue(key, out var r) && now - r.at < 60_000) return (code, r.file);
+                if (recent.Count > 200) recent.Clear();
+                recent[key] = (now, "");
+            }
+        }
         try {
             Directory.CreateDirectory(LogDir);
             // only the newest 50 are kept
@@ -80,6 +92,7 @@ public static class Errors {
                 .AppendLine($"What to do: {kind.Fix}")
                 .AppendLine().AppendLine("---- details (" + what + ") ----").AppendLine(e.ToString()).ToString());
         } catch { }
+        if (where != 1) lock (recent) foreach (var k in recent.Where(kv => kv.Value.file == "" ).Select(kv => kv.Key).ToList()) recent[k] = (recent[k].at, file);
         return (code, file);
     }
 

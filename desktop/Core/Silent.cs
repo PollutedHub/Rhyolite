@@ -72,7 +72,17 @@ public static class Silent {
             if (done) lock (mu) unmarked.Remove(pid);
         }
         lock (mu) if (minimised.Count > 500) minimised.Clear();
+        // every 2 seconds: a Roblox whose game window is already hidden (hidden before Rhyolite started, e.g. after a
+        // restart) but that isn't counted as headless yet. Without this it showed in Accounts but not in Instances
+        if (Environment.TickCount64 - lastSweep > 2000) {
+            lastSweep = Environment.TickCount64;
+            foreach (var pid in Procs.Starts().Keys) {
+                if (Manager.IsHeadless(pid) || Viewing(pid) || !Roblox(pid)) continue;
+                if (Win32.GameWindowsOf(pid).Count > 0 && Win32.VisibleOf(pid).Count == 0) lock (mu) unmarked.Add(pid);
+            }
+        }
     }
+    static long lastSweep;
     static void Catch(uint pid) {
         foreach (var h in Win32.VisibleOf(pid)) {
             ShowWindow(h, 0);

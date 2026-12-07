@@ -1,10 +1,10 @@
 {
-  "version": "2.8.1",
-  "notes": "Headless Robloxes have their own limits: what you set in the limiter while one is headless is kept apart from its normal limits, and its normal limits come back when you view it",
+  "version": "2.8.2",
+  "notes": "Fixed Rhyolite using lots of CPU: one broken part could fail many times a second and write an error log each time, Fixed Robloxes showing in Accounts but not in Instances, Instances uses less CPU while you're on another tab",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/36c9736950c67fbc9dbc73460c4e9e424bf49ed7/desktop/dist/u-82f5292955d7-RhyoliteLoader.exe", "sha256": "82f5292955d7cdce521dbf4969feb3f117c99d1166aa2e27a87df747881c2dde", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/36c9736950c67fbc9dbc73460c4e9e424bf49ed7/desktop/dist/u-997528597d08-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "997528597d08711e8dc02110a9975c71204386681831035be33bcf885670c393", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/36c9736950c67fbc9dbc73460c4e9e424bf49ed7/desktop/dist/u-12dc1a28225e-RhyoliteLoader-macOS-Intel.zip", "sha256": "12dc1a28225eda41a57cdabcf885485d07feaf8451bc12be9d268b01798a9108", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3ac9df39a25a-RhyoliteLoader.exe", "sha256": "3ac9df39a25a8bfa888e29d552a86089f66c075c547852b2160d7d2cf99ba985", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-247f5d1d4bcb-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "247f5d1d4bcb1729e5b3331197af192d44aa4ffc668f8fe4d372b9dff0e497a9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bb0d84425fae-RhyoliteLoader-macOS-Intel.zip", "sha256": "bb0d84425fae997487f4b6ed66c23c3cf7886821d98ebdeff855d92e75e1de66", "kind": "zip" }
   }
 }

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.9.8",
+    "date": "2026-12-07",
+    "items": [
+      "New app setting: only icons in the side panel on Instances",
+      "for more room for the Robloxes",
+      "Hide identity works on Instances too: names show as stars on the tiles and in the side panel (hold the mouse button to see one)",
+      "with the eye button in the Instances bar"
+    ]
+  },
+  {
     "version": "2.9.7",
     "date": "2026-12-07",
     "items": [

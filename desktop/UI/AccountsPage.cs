@@ -40,9 +40,30 @@ public static class AccountsPage {
     static string tagFilter = "";
     /// "Hide identity": names and user IDs on the cards show as stars (for streaming / screenshots); holding the mouse
     /// button down on one shows it until it's let go
-    static bool HideIdentity { get => Data.Options.Bool("hideIdentity"); set { Data.Options["hideIdentity"] = value; Data.Save(); } }
-    static TextBlock Masked(string real, double size, double op, bool bold = false) {
-        var t = U.T(HideIdentity ? "********" /* always 8: the length would be a clue */ : real, size, op, bold);
+    public static bool HideIdentity { get => Data.Options.Bool("hideIdentity"); set { Data.Options["hideIdentity"] = value; Data.Save(); } }
+    public const string Stars = "********";
+    /// a label whose text changes (Instances): shows stars while Hide identity is on, the real text (kept in Tag) while
+    /// the mouse button is held on it
+    public static void HoldToSee(TextBlock t) {
+        t.PointerPressed += (_, e) => { if (!HideIdentity || t.Tag is not string real) return; t.Text = real; e.Pointer.Capture(t); e.Handled = true; };
+        void Back() { if (HideIdentity && t.Tag is string) t.Text = Stars; }
+        t.PointerReleased += (_, e) => { Back(); e.Pointer.Capture(null); };
+        t.PointerCaptureLost += (_, _) => Back();
+    }
+    /// the eye button that turns Hide identity on and off (Accounts and Instances share it)
+    public static Border EyeButton(Action redraw) {
+        var eye = U.Box(new Border(), "Main", "Out", 8); eye.Width = eye.Height = 30; eye.Hover();
+        void Look() {
+            var ic = Icons.Make(HideIdentity ? "eye-off" : "eye", 15, HideIdentity ? "Acc" : "Font"); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center;
+            eye.Child = ic; eye.Edge(HideIdentity ? "Acc" : "Out");
+            ToolTip.SetTip(eye, HideIdentity ? "Hide identity is on: names and IDs show as stars. Click to show them" : "Hide identity: show names and IDs as stars (hold the mouse button on one to see it)");
+        }
+        Look();
+        eye.Click(() => { HideIdentity = !HideIdentity; W.Toast(HideIdentity ? "Identity hidden: hold the mouse button on a name or ID to see it" : "Names and IDs shown"); Look(); redraw(); W.RenderSide(); });
+        return eye;
+    }
+    public static TextBlock Masked(string real, double size, double op, bool bold = false) {
+        var t = U.T(HideIdentity ? Stars /* always 8: the length would be a clue */ : real, size, op, bold);
         if (!HideIdentity) return t;
         var stars = t.Text; t.Background = Brushes.Transparent; t.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
         ToolTip.SetTip(t, "Hidden: hold the mouse button down on it to see it");
@@ -203,9 +224,7 @@ public static class AccountsPage {
         Border? bulk = null;
         bulk = U.Box(Icons.Make("users-round", 15, "Font"), "Main", "Out", 8); bulk.Width = bulk.Height = 30; bulk.Child!.HorizontalAlignment = HorizontalAlignment.Center; bulk.Hover();
         bulk.Click(() => BulkMenu(bulk!, shown.Where(a => !a.Expired).ToList())).Tip("Do something to every account shown: copy an avatar onto them, or friend them with each other");
-        var eye = U.Box(Icons.Make(HideIdentity ? "eye-off" : "eye", 15, HideIdentity ? "Acc" : "Font"), "Main", HideIdentity ? "Acc" : "Out", 8); eye.Width = eye.Height = 30; eye.Child!.HorizontalAlignment = HorizontalAlignment.Center; eye.Hover();
-        eye.Click(() => { HideIdentity = !HideIdentity; W.Toast(HideIdentity ? "Identity hidden: hold the mouse button on a name or ID to see it" : "Names and IDs shown"); Draw(); })
-           .Tip(HideIdentity ? "Hide identity is on: names and IDs show as stars. Click to show them" : "Hide identity: show names and IDs as stars (hold the mouse button on one to see it)");
+        var eye = EyeButton(Draw);
         var head = U.Row(10, U.T("Accounts", 18, bold: true), new Panel().Star(), eye, gameChip, shown.Count > 1 ? launchAll : null, check, shown.Count > 1 ? bulk : null, lockBtn, gear);
         head.Margin = new Thickness(0, 0, 0, 10);
 

@@ -27,6 +27,7 @@ public sealed class MainWindow : Window {
     readonly Border toast = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 40), Padding = new Thickness(14, 8), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
     Border? showPill; SwitchView? showSw; Border? connPill;
     Border ttlBox = null!, sideBox = null!;
+    Control ttlRow = null!; Control[]? sideFoot;
     bool fillingLibs;
 
     public MainWindow() {
@@ -147,7 +148,7 @@ public sealed class MainWindow : Window {
         app.ColumnDefinitions = new ColumnDefinitions("230,*");
         app.RowDefinitions = new RowDefinitions("48,*,24");
         // title (logo + name)
-        var ttl = U.H(10, U.Logo(26), title); ttl.Margin = new Thickness(Paths.IsMac ? 78 : 26, 0, 0, 0);
+        var ttl = U.H(10, U.Logo(26), title); ttl.Margin = new Thickness(Paths.IsMac ? 78 : 26, 0, 0, 0); ttlRow = ttl;
         ttlBox = new Border { Child = ttl, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 1, 1) }; ttlBox.Edge("Out");
         Drag(ttlBox); app.Children.Add(ttlBox);
         // top bar
@@ -192,8 +193,10 @@ public sealed class MainWindow : Window {
         // (Load UI stays in the top bar; the bottom of the sidebar shows your Discord account)
         var load = DiscordCard.Build();
         var side = new DockPanel();
-        DockPanel.SetDock(load, Dock.Bottom); side.Children.Add(load);
-        var music = MusicPlayer.Build(); DockPanel.SetDock(music, Dock.Bottom); side.Children.Add(music);
+        var music = MusicPlayer.Build();
+        var sideHold = new StackPanel { Children = { music, load } }; // (one holder, so hiding it leaves their own showing / hiding alone)
+        DockPanel.SetDock(sideHold, Dock.Bottom); side.Children.Add(sideHold);
+        sideFoot = new Control[] { sideHold };
         side.Children.Add(new ScrollViewer { Content = sideTabs, Padding = new Thickness(0, 6) });
         sideBox = new Border { Child = side, BorderThickness = new Thickness(0, 0, 1, 0) }; sideBox.Edge("Out");
         Grid.SetRow(sideBox, 1); app.Children.Add(sideBox);
@@ -349,8 +352,9 @@ public sealed class MainWindow : Window {
     public void RenderAll() { RenderSide(); RenderContent(); }
 
     Border SideTab(string icon, string text, bool on, Action click) {
-        var b = new Border { MinHeight = 38, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(AppTheme.R), Margin = new Thickness(on ? 0 : 5, 0), Opacity = on ? 1 : .5, Background = Brushes.Transparent };
-        b.Child = U.H(10, Icons.Make(icon, 16), U.T(text, 13));
+        var b = new Border { MinHeight = 38, Padding = new Thickness(compact ? 0 : 12, 0), CornerRadius = new CornerRadius(AppTheme.R), Margin = new Thickness(on ? 0 : 5, 0), Opacity = on ? 1 : .5, Background = Brushes.Transparent };
+        if (compact) { var ic = Icons.Make(icon, 18); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center; b.Child = new StackPanel { Children = { ic }, VerticalAlignment = VerticalAlignment.Center }; ToolTip.SetTip(b, text); ToolTip.SetPlacement(b, PlacementMode.Right); }
+        else b.Child = U.H(10, Icons.Make(icon, 16), U.T(text, 13));
         if (on) b.Bg("Main");
         b.PointerEntered += (_, _) => { if (!on) { b.Opacity = .8; b.Margin = new Thickness(2, 0); b.Bg("MainHalf"); } };
         b.PointerExited += (_, _) => { if (!on) { b.Opacity = .5; b.Margin = new Thickness(5, 0); b.Background = Brushes.Transparent; } };
@@ -364,13 +368,16 @@ public sealed class MainWindow : Window {
     Border InstanceTab(Proc p, StackPanel list, List<Proc> shown) {
         bool on = Instances.FullPid == p.Pid, linked = InputLink.IsLinked(p.Pid);
         var name = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox " + p.Pid);
+        if (AccountsPage.HideIdentity && (p.Display != "" || p.Name != "")) name = AccountsPage.Stars;
         var av = Launched.RemoteImage(p.UserId != 0 ? RobloxWeb.Avatar(p.UserId) : Task.FromResult<byte[]?>(null), 20, 10);
         var t = U.T(name, 12, on ? 1 : .75); t.TextTrimming = TextTrimming.CharacterEllipsis;
         var grip = Icons.Make("grip-vertical", 12, "Font"); grip.Opacity = .35;
         // (each control can only be put in one place: building the row twice for a linked one crashed the side panel)
         var row = linked ? U.Row(8, av, t.Star(), Icons.Make("link", 12, "Acc")) : U.Row(8, av, t.Star());
         row = U.Row(4, grip, row.Star());
-        var b = new Border { MinHeight = 32, Padding = new Thickness(6, 0, 8, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = row, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Classes = { "pad" } };
+        // icons only: just the avatar (the name is in the tooltip)
+        if (compact) { row = U.Row(0, av); av.HorizontalAlignment = HorizontalAlignment.Center; ToolTip.SetTip(av, name); }
+        var b = new Border { MinHeight = 32, Padding = compact ? new Thickness(0, 4) : new Thickness(6, 0, 8, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = row, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Classes = { "pad" } };
         b.Bg("Bg"); b.Edge(on || linked ? "Acc" : "Out");
         if (on) t.Fg("Acc");
         b.PointerEntered += (_, _) => { if (!on && !linked) b.Edge("Font"); }; b.PointerExited += (_, _) => { if (!on && !linked) b.Edge("Out"); };
@@ -471,17 +478,21 @@ public sealed class MainWindow : Window {
     }
     public void FullContent(bool on) => content.Padding = new Thickness(on ? 0 : 8);
 
-    void RenderSide() {
+    /// "Only icons in the side panel on Instances" (App settings): more room for the Robloxes
+    bool compact;
+    public static bool IconSidebar { get => Data.Options.Bool("iconSidebar"); set { Data.Options["iconSidebar"] = value; Data.Save(); } }
+    public void RenderSide() {
+        compact = IconSidebar && S.View == "robloxes";
         sideTabs.Children.Clear();
         if (S.F("dock")) {
             bool here = S.View == "robloxes";
             var open = here ? Instances.Listed : new List<Proc>();
             var it = SideTab("layout-grid", "Instances", here && Instances.FullPid == 0, () => { S.View = "robloxes"; Instances.Show(0); RenderAll(); });
-            if (open.Count > 0 && it.Child is StackPanel sp) { var chev = Icons.Make("chevron-down", 14); chev.Opacity = .6; sp.Children.Add(chev); }
+            if (open.Count > 0 && !compact && it.Child is StackPanel sp) { var chev = Icons.Make("chevron-down", 14); chev.Opacity = .6; sp.Children.Add(chev); }
             sideTabs.Children.Add(it);
             // a shortcut to each Roblox: opens it over the whole page (drag to change the order)
             if (open.Count > 0) {
-                var list = new StackPanel { Spacing = 2, Margin = new Thickness(14, 2, 6, 6) };
+                var list = new StackPanel { Spacing = 2, Margin = compact ? new Thickness(8, 2, 8, 6) : new Thickness(14, 2, 6, 6) };
                 var ordered = Instances.Ordered(open);
                 foreach (var p in ordered) { try { list.Children.Add(InstanceTab(p, list, ordered)); } catch { } } // (one shortcut failing never empties the side panel)
                 sideTabs.Children.Add(list);
@@ -509,8 +520,10 @@ public sealed class MainWindow : Window {
         title.Text = "Rhyolite"; Title = "Rhyolite"; // (the app's name stays, whichever UI is open)
         // a live view gets the whole width (like the web version's full mode)
         bool full = false; // (OffLoads keep the sidebar: each has its own tab there)
-        app.ColumnDefinitions[0].Width = full ? new GridLength(0) : new GridLength(230);
+        app.ColumnDefinitions[0].Width = full ? new GridLength(0) : new GridLength(compact ? 64 : 230);
         sideBox.IsVisible = ttlBox.IsVisible = !full;
+        title.IsVisible = !compact; ttlRow.Margin = new Thickness(compact ? 19 : Paths.IsMac ? 78 : 26, 0, 0, 0);
+        if (sideFoot != null) foreach (var c in sideFoot) c.IsVisible = !compact; // (Discord card and music: too wide)
         if (S.View == "player") sideTabs.Children.Add(SideTab("user", "Player", true, () => { }));
         if (S.Layout == null || S.Mode == "mirror") return;
         var tabs = S.Layout.Arr("tabs").OfType<JsonObject>().ToList();

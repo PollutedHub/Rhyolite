@@ -116,7 +116,8 @@ public static class Instances {
         void LinkLook() { int n = InputLink.Count; linkText!.Text = n >= 2 ? $"{n} linked · input goes to all" : n == 1 ? "Press Link on another one" : ""; unlink!.IsVisible = n > 0; }
         InputLink.Changed -= linkChanged; linkChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { LinkLook(); Draw(); }); InputLink.Changed += linkChanged;
         LinkLook();
-        bar = U.Row(10, U.T("Instances", 16, bold: true), count, linkText, new Panel().Star(), unlink, gridBtn, keep, limitAll, reset, all);
+        var eye = AccountsPage.EyeButton(() => { foreach (var p in procs) if (tiles.TryGetValue(p.Pid, out var t)) t.update(p); });
+        bar = U.Row(10, U.T("Instances", 16, bold: true), count, linkText, new Panel().Star(), unlink, gridBtn, keep, limitAll, eye, reset, all);
         if (InputLink.Supported) ToolTip.SetTip(count, "Click a tile's name to play it · Shift+click names to control several at once");
         bar.IsVisible = !full;
         grid = new WrapPanel();
@@ -258,6 +259,7 @@ public static class Instances {
         l1.HorizontalAlignment = l2.HorizontalAlignment = HorizontalAlignment.Right;
         var stBox = U.Box(st, "Bg", "Out", 999); stBox.Padding = new Thickness(7, 0);
         // the name shrinks (…) instead of running into the stats; the Idle / Active tag sits with the CPU
+        AccountsPage.HoldToSee(nm); AccountsPage.HoldToSee(sub);
         nm.TextTrimming = sub.TextTrimming = TextTrimming.CharacterEllipsis; stBox.VerticalAlignment = VerticalAlignment.Center;
         var info = U.V(1, nm, sub).Star(); info.ClipToBounds = true;
         var top = U.H(6, stBox, l1); top.HorizontalAlignment = HorizontalAlignment.Right;
@@ -330,8 +332,13 @@ public static class Instances {
         var tile = U.Box(body, "Main", "Out", 12); tile.Margin = new Thickness(0, 0, Gap, Gap); tile.Tag = KeyOf(p);
         if (full) { head.IsVisible = false; slot.Margin = default; slot.CornerRadius = default; tile.Margin = default; tile.CornerRadius = default; tile.BorderThickness = default; tile.Padding = default; }
         void Update(Proc q) {
-            nm.Text = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Finding account…");
-            sub.Text = string.Join(" · ", new[] { q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
+            var realName = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Finding account…");
+            var realSub = string.Join(" · ", new[] { q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
+            // Hide identity (the eye in Accounts and here): stars, hold the mouse button on them to see
+            bool hide = AccountsPage.HideIdentity && (q.Display != "" || q.Name != "");
+            nm.Tag = hide ? realName : null; sub.Tag = hide ? realSub : null;
+            nm.Text = hide ? AccountsPage.Stars : realName;
+            sub.Text = hide ? string.Join(" · ", new[] { q.Name != "" ? "@" + AccountsPage.Stars : "", U.Clean(q.Game) }.Where(x => x != "")) : realSub;
             st.Text = q.Headless ? "Headless" : isLinked ? "Linked" : q.Focused ? "Active" : "Idle"; st.Fg(q.Focused || isLinked ? "Acc" : "Font"); stBox.Edge(q.Focused || isLinked ? "Acc" : "Out");
             l1.Text = string.Join(" · ", new[] { q.Fps > 0 ? q.Fps + " FPS" : "", $"{q.Cpu:0.0}% CPU", OperatingSystem.IsWindows() ? Launched.FmtGpu(q.Gpu) + " GPU" : "" }.Where(x => x != ""));
             l2.Text = Launched.FmtRam(q.Ram) + " · up " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - q.Started);

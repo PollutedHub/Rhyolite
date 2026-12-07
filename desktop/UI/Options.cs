@@ -559,6 +559,7 @@ public static class Options {
         m.Children.Add(U.T("Interface size", 13, .8));
         var sizes = new List<(string, string, string)> { ("0.8", "80%", "Compact: most on screen"), ("0.9", "90%", "A little smaller"), ("1", "100%", "Normal"), ("1.1", "110%", "A little bigger"), ("1.25", "125%", "Big") };
         m.Children.Add(Launched.Seg(sizes, MainWindow.UiScale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), v => MainWindow.UiScale = double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)));
+        m.Children.Add(SwitchRow("Only icons in the side panel on Instances", "On the Instances page the side panel shrinks to its icons (names show when you point at them), giving the Robloxes more room", MainWindow.IconSidebar, v => { MainWindow.IconSidebar = v; W.RenderSide(); W.Toast(v ? "The side panel shows only icons on Instances" : "The side panel shows names again"); }));
         m.Children.Add(U.T("Accent and other colours: Custom colours, further down this page. " + (OperatingSystem.IsMacOS() ? "Cmd+K" : "Ctrl+K") + " opens the command palette anywhere.", 11, .5, wrap: true));
 
         m.Children.Add(H("Global hotkeys"));

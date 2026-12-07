@@ -1,10 +1,10 @@
 {
-  "version": "2.9.0",
-  "notes": "New Headless settings page: headless Robloxes get the lightest graphics (no 3D, lowest quality, no bloom, water waves, shadows, clouds, particles or sound) and their own FPS through the bridge (executor required), Extra Windows power saving for headless Robloxes: Roblox's 1 ms timer ignored, lowest memory and disk priority (no executor needed)",
+  "version": "2.9.1",
+  "notes": "Headless settings now reach Robloxes that were already running: their bridge updates itself to the newest version in the background, no restart needed",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0e6bc555e5b481819f907a685bb89b851e81e76e/desktop/dist/u-c612ffe0062c-RhyoliteLoader.exe", "sha256": "c612ffe0062cd433a05e05c7b2a02b62ad8221c5826be493d44e15950198bac5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0e6bc555e5b481819f907a685bb89b851e81e76e/desktop/dist/u-df693bcff31c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "df693bcff31c80724b4c62c717c229895881ef95fa32d95c2eda79dc62201652", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0e6bc555e5b481819f907a685bb89b851e81e76e/desktop/dist/u-5cba8714c1bf-RhyoliteLoader-macOS-Intel.zip", "sha256": "5cba8714c1bf3c444bb139bd6fa04e47728e1dffc02b15f1d138ba70aa470c74", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-475c4b389ae7-RhyoliteLoader.exe", "sha256": "475c4b389ae74e0cea51d92e25c05a4c4b7e7451b9cd665eb36b24bcf21a3e28", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-940ff79bedcc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "940ff79bedcca2084045944c9268e80e861db3c78cc980d952a7be88863716a7", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bc06d32ce1b2-RhyoliteLoader-macOS-Intel.zip", "sha256": "bc06d32ce1b2f56b1c67e13280de11f1bef7b0ae9c2f0597552bdc2f9f9cee19", "kind": "zip" }
   }
 }

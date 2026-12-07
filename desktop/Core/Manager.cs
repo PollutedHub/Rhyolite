@@ -404,7 +404,7 @@ public static class Manager {
     }
 
     /* ---------- headless (Windows): its window hidden, nothing drawn, low power ---------- */
-    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; public readonly Dictionary<IConn, int> FxSent = new(); public bool? Savers; }
+    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; public readonly Dictionary<IConn, int> FxSent = new(); public bool? Savers; public long Rerun = -200_000; }
 
     /// Headless game speed (Game settings), a hard CPU cap from Windows (no bridge):
     ///   full:    no cap, physics and scripts at their normal speed (only drawing stops)
@@ -472,6 +472,7 @@ public static class Manager {
             if (!done) c.Send(msg);
         });
     }
+    static readonly Version MinFxBridge = new(1, 38);
     static void TickHeadless() {
         List<(uint pid, HeadlessProc p, long started)> jobs;
         var starts = Procs.Starts();
@@ -499,6 +500,13 @@ public static class Manager {
             if (user != 0) {
                 int ver = HeadlessFx.Version; string? msg = null;
                 Hub.Instance.EachLocal(user, c => {
+                    // a bridge from before Headless settings (started before the update): it's run again, newest version,
+                    // and the new one (a new connection) gets the settings. At most every 2 minutes per Roblox
+                    if (!Version.TryParse(Hub.Instance.BridgeOf(c), out var bv) || bv < MinFxBridge) {
+                        bool again; lock (mu) { again = Environment.TickCount64 - p.Rerun > 120_000; if (again) p.Rerun = Environment.TickCount64; }
+                        if (again) c.Send(new System.Text.Json.Nodes.JsonObject { ["type"] = "exec", ["tag"] = "rhy-bg-update", ["source"] = UI.MainWindow.BridgeLine.Replace("RemoteBridge.lua\")", "RemoteBridge.lua?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() + "\")") }.ToJsonString());
+                        return;
+                    }
                     bool send; lock (mu) { send = p.FxSent.GetValueOrDefault(c) != ver; p.FxSent[c] = ver; }
                     if (send) c.Send(msg ??= HeadlessFx.Message(true));
                 });

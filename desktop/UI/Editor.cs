@@ -550,7 +550,7 @@ public static class Editor {
             Redraw(); return;
         }
         if (type == "exec") {
-            if (m.Bool("check")) return;
+            if (m.Bool("check") || m.Str("tag").StartsWith("rhy-bg-")) return; // (the app's own background runs)
             if (extra.TryGetValue(m.Str("tag"), out var who)) { // another picked account's answer
                 if (m.Bool("started")) return;
                 if (m.Bool("ok") && m.Bool("done")) Log("ok", $"✓ {who}: finished in {m.Long("ms")} ms");

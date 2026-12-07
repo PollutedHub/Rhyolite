@@ -266,5 +266,7 @@ public sealed class Hub {
         List<IConn> list; lock (mu) list = devices.Where(kv => !kv.Value.Remote && kv.Value.UserId == user).Select(kv => kv.Key).ToList();
         foreach (var c in list) f(c);
     }
+    /// the bridge version of one connection ("" if unknown)
+    public string BridgeOf(IConn c) { lock (mu) return devices.TryGetValue(c, out var d) ? d.Bridge : ""; }
     public void SetLan(bool on) { lock (mu) { LanOn = on; BroadcastDevices(); } }
 }

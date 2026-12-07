@@ -403,7 +403,7 @@ if Env.RhyoliteBridge and Env.RhyoliteBridge.Stop then
     pcall(Env.RhyoliteBridge.Stop)
 end
 
-local Bridge = { Running = true, Version = "1.37" }
+local Bridge = { Running = true, Version = "1.38" }
 Env.RhyoliteBridge = Bridge
 
 local Socket = nil

@@ -48,32 +48,58 @@ public static class Accounts {
     static Dictionary<uint, string> assigned = new();
     static DateTime assignedAt;
 
+    // when each log was started (it never changes: read once per file), and the Roblox each one exactly belongs to
+    static readonly Dictionary<string, DateTime> createdCache = new();
+    static readonly Dictionary<uint, (string path, long started)> exact = new();
+    static string[] lastFiles = []; static long filesAt = -10_000;
+    static Dictionary<string, DateTime> LogTimes() {
+        if (Environment.TickCount64 - filesAt > 4000) { lastFiles = LogFiles().ToArray(); filesAt = Environment.TickCount64; }
+        var outp = new Dictionary<string, DateTime>();
+        lock (createdCache) {
+            foreach (var f in lastFiles) {
+                if (!createdCache.TryGetValue(f, out var c)) { if (Created(f) is not { } cc) continue; createdCache[f] = c = cc; }
+                outp[f] = c;
+            }
+            if (createdCache.Count > lastFiles.Length + 500) { var keep = lastFiles.ToHashSet(); foreach (var k in createdCache.Keys.Where(k => !keep.Contains(k)).ToList()) createdCache.Remove(k); }
+        }
+        return outp;
+    }
+    /// The log for this Roblox. Robloxes already matched to the log they have open keep it; only ones not matched yet are
+    /// looked up, and only against the few logs started around when they did. (It used to ask Windows who had open every
+    /// log started since the oldest running Roblox, again and again: with Robloxes left running for hours, hundreds of
+    /// logs, which used a lot of CPU, worst right after Rhyolite restarted with them still open.)
     public static string LogFor(uint pid, long startedMs) {
         lock (assignMu) {
             if (assigned.TryGetValue(pid, out var p) && DateTime.UtcNow - assignedAt < TimeSpan.FromSeconds(4)) return p;
             if (DateTime.UtcNow - assignedAt < TimeSpan.FromMilliseconds(700)) return assigned.GetValueOrDefault(pid, "");
             var starts = Procs.Starts();
             if (!starts.ContainsKey(pid)) starts[pid] = startedMs;
-            var created = new Dictionary<string, DateTime>();
-            foreach (var f in LogFiles()) if (Created(f) is { } c) created[f] = c;
-            // first: the log each Roblox has open (exact)
-            var recent = created.Where(kv => DateTime.UtcNow - kv.Value < TimeSpan.FromDays(7) && starts.Values.Any(s => kv.Value - DateTimeOffset.FromUnixTimeMilliseconds(s).UtcDateTime > TimeSpan.FromSeconds(-5))).Select(kv => kv.Key).ToList();
-            var owners = LogOwners.Find(recent, starts.Keys.ToHashSet());
+            foreach (var k in exact.Keys.Where(k => !starts.TryGetValue(k, out var st) || st != exact[k].started).ToList()) exact.Remove(k);
+            var created = LogTimes();
             var m = new Dictionary<uint, string>(); var used = new HashSet<string>();
-            foreach (var path in owners.Keys.OrderByDescending(x => created[x])) { // a Roblox with two logs open: its newest
-                var o = owners[path]; if (!m.ContainsKey(o)) { m[o] = path; used.Add(path); }
-            }
-            // then the rest by start time, closest pairs first; no log is given to two
-            var cands = new List<(uint pid, string path, TimeSpan diff)>();
-            foreach (var (path, c) in created) {
-                if (owners.ContainsKey(path)) continue;
-                foreach (var (pp, st) in starts) {
-                    var diff = c - DateTimeOffset.FromUnixTimeMilliseconds(st).UtcDateTime;
-                    if (diff < TimeSpan.FromSeconds(-5) || diff > TimeSpan.FromSeconds(90)) continue;
-                    cands.Add((pp, path, diff.Duration()));
+            foreach (var (k, e) in exact) if (created.ContainsKey(e.path)) { m[k] = e.path; used.Add(e.path); }
+            var todo = starts.Where(kv => !m.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            if (todo.Count > 0) {
+                // a Roblox starts its log as it starts: only logs from around then can be its
+                bool Near(DateTime c, long st) { var d = c - DateTimeOffset.FromUnixTimeMilliseconds(st).UtcDateTime; return d >= TimeSpan.FromSeconds(-5) && d <= TimeSpan.FromSeconds(120); }
+                var near = created.Where(kv => !used.Contains(kv.Key) && todo.Values.Any(st => Near(kv.Value, st))).Select(kv => kv.Key).ToList();
+                var owners = LogOwners.Find(near, todo.Keys.ToHashSet());
+                foreach (var path in owners.Keys.OrderByDescending(x => created[x])) { // a Roblox with two logs open: its newest
+                    var o = owners[path]; if (!m.ContainsKey(o)) { m[o] = path; used.Add(path); exact[o] = (path, starts[o]); }
                 }
+                // then the rest by start time, closest pairs first; no log is given to two
+                var cands = new List<(uint pid, string path, TimeSpan diff)>();
+                foreach (var path in near) {
+                    if (used.Contains(path)) continue;
+                    foreach (var (pp, st) in todo) {
+                        if (m.ContainsKey(pp)) continue;
+                        var diff = created[path] - DateTimeOffset.FromUnixTimeMilliseconds(st).UtcDateTime;
+                        if (diff < TimeSpan.FromSeconds(-5) || diff > TimeSpan.FromSeconds(90)) continue;
+                        cands.Add((pp, path, diff.Duration()));
+                    }
+                }
+                foreach (var c in cands.OrderBy(x => x.diff)) if (!m.ContainsKey(c.pid) && used.Add(c.path)) m[c.pid] = c.path;
             }
-            foreach (var c in cands.OrderBy(x => x.diff)) if (!m.ContainsKey(c.pid) && used.Add(c.path)) m[c.pid] = c.path;
             assigned = m; assignedAt = DateTime.UtcNow;
             return m.GetValueOrDefault(pid, "");
         }
@@ -231,10 +257,12 @@ public static class LogOwners {
             foreach (var path in paths) {
                 lock (cache) {
                     if (cache.TryGetValue(path, out var c)) { if (pids.Contains(c)) outp[path] = c; continue; }
-                    if (miss.TryGetValue(path, out var at) && DateTime.UtcNow - at < TimeSpan.FromSeconds(15)) continue;
+                    if (miss.TryGetValue(path, out var at) && (DateTime.UtcNow - at < TimeSpan.FromSeconds(15) || at == DateTime.MaxValue)) continue;
                 }
                 var pid = WinOwner(path, pids);
-                lock (cache) { if (pid != 0) { cache[path] = pid; miss.Remove(path); outp[path] = pid; } else miss[path] = DateTime.UtcNow; }
+                // (a log no running Roblox has open and that was started over 2 minutes ago is from one that closed: not asked again)
+                bool old; try { old = DateTime.UtcNow - File.GetCreationTimeUtc(path) > TimeSpan.FromMinutes(2); } catch { old = true; }
+                lock (cache) { if (pid != 0) { cache[path] = pid; miss.Remove(path); outp[path] = pid; } else miss[path] = old ? DateTime.MaxValue : DateTime.UtcNow; if (miss.Count > 5000) miss.Clear(); }
             }
             return outp;
         }

@@ -442,7 +442,6 @@ public static class Manager {
     public static bool IsHeadless(uint pid) { lock (mu) return Headless().ContainsKey(pid); }
 
     public static void SetHeadless(uint pid, bool on) {
-        ForgetList();
         if (Silent.On) Silent.Shown(pid, !on); // headless launching on: shown = being viewed (left alone)
         if (!Procs.IsRoblox(pid)) throw new Exception("that isn't a Roblox process");
         HeadlessProc? p;
@@ -450,8 +449,9 @@ public static class Manager {
             Headless().TryGetValue(pid, out p);
             if (on && p == null) Headless()[pid] = new HeadlessProc { Since = DateTime.UtcNow, Before = limits.TryGetValue(pid, out var lim) ? lim.req : null };
             if (!on) Headless().Remove(pid);
-            SaveHeadless();
+            if ((p == null) == on) SaveHeadless(); // (only when it changed)
         }
+        ForgetList();
         if (on) return;
         if (p != null) Win32.Show(p.Hidden.Select(h => (IntPtr)h));
         Win32.Show(Win32.GameWindowsOf(pid));

@@ -67,6 +67,8 @@ public static class Silent {
         // marked headless, so the rest of the app counts it as open (a brand-new process can take a moment to be listed)
         List<uint> todo; lock (mu) todo = unmarked.ToList();
         foreach (var pid in todo) {
+            // (tried at most once a second each: this loop runs every 15 ms)
+            lock (mu) { if (tried.TryGetValue(pid, out var at) && Environment.TickCount64 - at < 1000) continue; tried[pid] = Environment.TickCount64; if (tried.Count > 300) tried.Clear(); }
             bool done;
             try { if (!Manager.IsHeadless(pid) && !Viewing(pid)) Manager.SetHeadless(pid, true); done = true; } catch { done = !Roblox(pid); }
             if (done) lock (mu) unmarked.Remove(pid);
@@ -83,6 +85,7 @@ public static class Silent {
         }
     }
     static long lastSweep;
+    static readonly Dictionary<uint, long> tried = new();
     static void Catch(uint pid) {
         foreach (var h in Win32.VisibleOf(pid)) {
             ShowWindow(h, 0);

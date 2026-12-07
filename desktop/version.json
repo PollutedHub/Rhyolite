@@ -3,8 +3,8 @@
   "notes": "Fixed updates sometimes restarting into the old version when another program still had Rhyolite open (like an AI app using RhyoliteMcp)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2afd214aa90a-RhyoliteLoader.exe", "sha256": "2afd214aa90ab23436c2ea30efa90d102206d5d9188d90a60a65f63bd00e5d78", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6e5cf618b093-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6e5cf618b093508391859019a9c1038c3dde48593ac280f47f2dff0b5fcb49f2", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f1e2afe34a8e-RhyoliteLoader-macOS-Intel.zip", "sha256": "f1e2afe34a8e47dce01804e56c0baf88f55ab48e5bb95a4bcb3a3e3e6d54a681", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/316526a8d17a4baea76edd51e06a6b631ac2116e/desktop/dist/u-2afd214aa90a-RhyoliteLoader.exe", "sha256": "2afd214aa90ab23436c2ea30efa90d102206d5d9188d90a60a65f63bd00e5d78", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/316526a8d17a4baea76edd51e06a6b631ac2116e/desktop/dist/u-6e5cf618b093-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6e5cf618b093508391859019a9c1038c3dde48593ac280f47f2dff0b5fcb49f2", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/316526a8d17a4baea76edd51e06a6b631ac2116e/desktop/dist/u-f1e2afe34a8e-RhyoliteLoader-macOS-Intel.zip", "sha256": "f1e2afe34a8e47dce01804e56c0baf88f55ab48e5bb95a4bcb3a3e3e6d54a681", "kind": "zip" }
   }
 }

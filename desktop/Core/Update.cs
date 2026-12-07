@@ -121,15 +121,33 @@ public static class Update {
     /// files in place and starts the new version
     [System.Runtime.InteropServices.DllImport("shell32")] static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
     public static void Apply(string target, int pid) {
-        try { using var p = Process.GetProcessById(pid); p.WaitForExit(30000); } catch { }
+        // (the old copy was told to close: if it's stuck closing after 30 seconds it's ended, or the new one couldn't start)
+        try { using var p = Process.GetProcessById(pid); if (!p.WaitForExit(30000)) { p.Kill(); p.WaitForExit(5000); } } catch { }
         Thread.Sleep(300);
         var self = Environment.ProcessPath!; var dir = Path.GetDirectoryName(target)!;
-        for (int i = 0; i < 40; i++) { try { File.Copy(self, target, true); break; } catch { Thread.Sleep(250); } }
+        bool copied = false;
+        for (int i = 0; i < 40 && !copied; i++) {
+            try { File.Copy(self, target, true); copied = true; }
+            catch {
+                // Windows: something still has the old program open (often RhyoliteMcp, which an AI app keeps running from
+                // the same file): it can't be overwritten, but it can be renamed out of the way and the new one put in its place
+                if (OperatingSystem.IsWindows() && i >= 2) try { var old = target + ".old"; try { File.Delete(old); } catch { old = target + "." + Environment.TickCount64 + ".old"; } File.Move(target, old); } catch { }
+                Thread.Sleep(250);
+            }
+        }
         foreach (var name in Listed(target)) { var f = Path.Combine(dir, name); try { if (File.Exists(f + ".new")) File.Move(f + ".new", f, true); } catch { } }
         try { File.Delete(ListFile(target)); } catch { }
         if (!OperatingSystem.IsWindows()) try { File.SetUnixFileMode(target, File.GetUnixFileMode(self)); } catch { }
         else try { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); } catch { } // Windows shows the new icon (Explorer, Task Manager)
-        Process.Start(new ProcessStartInfo(target, "--after-update") { UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(target, copied ? "--after-update" : "--after-update --update-failed") { UseShellExecute = false });
+    }
+    /// old copies renamed out of the way by an update (deleted once nothing has them open)
+    public static void CleanOld() {
+        try {
+            var exe = Environment.ProcessPath; if (exe == null) return;
+            var dir = Path.GetDirectoryName(exe)!; var name = Path.GetFileName(exe);
+            foreach (var f in Directory.GetFiles(dir, name + ".*old")) try { File.Delete(f); } catch { }
+        } catch { }
     }
 
     static async Task Download(JsonObject d, string to, Action<int> report) {

@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.8.4";
+    public const string Version = "2.8.5";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -90,6 +90,9 @@ public class App : Application {
                 Core.Hotkeys.Apply();
                 Core.Silent.Start();
                 Core.Update.Start();
+                Task.Run(Core.Update.CleanOld);
+                if (Environment.GetCommandLineArgs().Contains("--update-failed"))
+                    DispatcherTimer.RunOnce(() => UI.MainWindow.I?.Toast("The update couldn't replace Rhyolite's file (something had it open). Try updating again, or close any app using RhyoliteMcp first"), TimeSpan.FromSeconds(4));
                 Core.AccountServices.Start();
                 Core.KeepAwake.Start();
                 Core.AntiAfk.Start();

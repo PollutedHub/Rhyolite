@@ -15,6 +15,10 @@ public sealed class InstanceSettings {
     [JsonPropertyName("cpuClean")] public bool CpuClean { get; set; }
     [JsonPropertyName("no3d")] public bool No3D { get; set; }
     [JsonPropertyName("ramSaver")] public int RamSaver { get; set; }
+    /// limits used while it's headless (its own set: the ones above are for when it's showing)
+    [JsonPropertyName("headless")] public InstanceSettings? Headless { get; set; }
+    public bool HasLimits => Ram > 0 || Cpu > 0 || (Cores?.Length ?? 0) > 0 || (Priority != "" && Priority != "normal");
+    public LimitRequest Request(uint pid) => new() { Pid = pid, Ram = Ram, Cpu = Cpu, Mode = Mode, Cores = Cores ?? [], Priority = Priority };
 }
 
 /// Every running Roblox and what the app does to it: limits, Auto CPU steering, auto clear RAM,
@@ -170,7 +174,8 @@ public static class Manager {
         else SetAutoCpu(req.Pid, 0, 0, false);
         lock (mu) limits[req.Pid] = (new LimitRequest { Pid = req.Pid, Ram = req.Ram, Cpu = req.Cpu, Mode = req.Mode, Cores = fixedCores ? req.Cores : [], Priority = req.Priority }, note);
         ForgetList();
-        if (remember) Remember(req.Pid, s => { s.Ram = req.Ram; s.Cpu = req.Cpu; s.Mode = req.Mode; s.Cores = req.Cores; s.Priority = req.Priority; });
+        // headless Robloxes keep their own limits, apart from the ones used while showing
+        if (remember) { bool hl = IsHeadless(req.Pid); Remember(req.Pid, s => { var t = hl ? (s.Headless ??= new InstanceSettings()) : s; t.Ram = req.Ram; t.Cpu = req.Cpu; t.Mode = req.Mode; t.Cores = req.Cores; t.Priority = req.Priority; }); }
         return note;
     }
 
@@ -383,8 +388,9 @@ public static class Manager {
             InstanceSettings? s;
             lock (mu) { applied.Add(pid); Saved().TryGetValue(user.ToString(), out s); }
             if (s == null) continue;
-            if (s.Ram > 0 || s.Cpu > 0 || (s.Cores?.Length ?? 0) > 0 || (s.Priority != "" && s.Priority != "normal"))
-                try { Limit(new LimitRequest { Pid = pid, Ram = s.Ram, Cpu = s.Cpu, Mode = s.Mode, Cores = s.Cores ?? [], Priority = s.Priority }); } catch { }
+            bool isHl; lock (mu) { isHl = Headless().TryGetValue(pid, out var hp); if (hp != null) hp.Speed = ""; } // headless: its headless limits go on (next tick)
+            if (!isHl && s.HasLimits)
+                try { Limit(s.Request(pid), remember: false); } catch { }
             if (s.Every > 0 || s.CpuClean) {
                 lock (mu) autoClear[pid] = new AutoClearSet { Every = s.Every, Target = s.Target, Cpu = s.CpuClean };
                 if (s.CpuClean) Procs.Os.SetCpuClean(pid, true);
@@ -430,6 +436,9 @@ public static class Manager {
         var o = Headless().ToDictionary(kv => kv.Key.ToString(), kv => new SavedHeadless { Started = starts.GetValueOrDefault(kv.Key), User = kv.Value.User, Hidden = kv.Value.Hidden });
         try { File.WriteAllText(HeadlessPath, JsonSerializer.Serialize(o)); } catch { }
     }
+    static InstanceSettings? SavedFor(long user) { if (user == 0) return null; lock (mu) return Saved().GetValueOrDefault(user.ToString()); }
+    static LimitRequest? HeadlessLimits(uint pid, long user) { var h = SavedFor(user)?.Headless; return h != null && h.HasLimits ? h.Request(pid) : null; }
+    static LimitRequest? ShowingLimits(uint pid, long user) { var s = SavedFor(user != 0 ? user : AccountOf(pid)); return s == null ? null : s.HasLimits ? s.Request(pid) : new LimitRequest { Pid = pid, Mode = "smooth", Priority = "normal" }; }
     public static bool IsHeadless(uint pid) { lock (mu) return Headless().ContainsKey(pid); }
 
     public static void SetHeadless(uint pid, bool on) {
@@ -448,7 +457,7 @@ public static class Manager {
         Win32.Show(Win32.GameWindowsOf(pid));
         Procs.Os.SetLowPower(pid, false);
         // the CPU cap headless set goes; a limit it had before comes back
-        if (OperatingSystem.IsWindows() && p != null && p.Speed is "light" or "minimal") try { Limit(p.Before ?? new LimitRequest { Pid = pid, Mode = "strict" }, remember: false); } catch { }
+        if (p != null && p.Speed != "") try { Limit(ShowingLimits(pid, p.User) ?? p.Before ?? new LimitRequest { Pid = pid, Mode = "smooth", Priority = "normal" }, remember: false); } catch { }
         // (a Roblox made headless by an older version through the bridge gets its graphics back)
         var user = p?.User is > 0 ? p.User : AccountOf(pid);
         if (user != 0) TellHeadless(p ?? new HeadlessProc(), user, false);
@@ -483,10 +492,16 @@ public static class Manager {
             if (first) Procs.Os.SetLowPower(pid, true);
             if (trim && DateTime.UtcNow - p.Since > TimeSpan.FromSeconds(20) && OperatingSystem.IsWindows()) try { Procs.Os.Trim(pid, 0, 0); } catch { }
             // the game speed: a hard CPU cap from Windows, set again whenever the setting changes
-            var speed = HeadlessSpeed;
-            if (OperatingSystem.IsWindows() && p.Speed != speed) {
+            // its headless limits (kept apart from the showing ones), with the game speed's CPU cap when they set no CPU
+            var speed = HeadlessSpeed + "|" + user;
+            if (p.Speed != speed) {
                 p.Speed = speed;
-                try { var cap = SpeedCap(speed); Limit(cap > 0 ? new LimitRequest { Pid = pid, Cpu = cap, Mode = "strict", Ram = p.Before?.Ram ?? 0 } : p.Before ?? new LimitRequest { Pid = pid, Mode = "strict" }, remember: false); } catch { }
+                try {
+                    var req = HeadlessLimits(pid, user) ?? new LimitRequest { Pid = pid, Mode = "smooth", Priority = "normal" };
+                    var cap = OperatingSystem.IsWindows() ? SpeedCap(HeadlessSpeed) : 0;
+                    if (req.Cpu == 0 && cap > 0) { req.Cpu = cap; req.Mode = "strict"; }
+                    Limit(req, remember: false);
+                } catch { }
             }
             // (no bridge needed: the minimised window is what stops the drawing)
         }

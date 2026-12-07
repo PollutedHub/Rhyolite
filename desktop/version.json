@@ -1,10 +1,10 @@
 {
-  "version": "2.8.0",
-  "notes": "Focus FPS: Robloxes you're not looking at drop to a low FPS and the one you click into or view goes back to a steady FPS (Game settings, needs your executor), Decompiler reads scripts from the newest Roblox versions, Explorer redesign with class filters, coloured icons, keyboard navigation and a cleaner properties panel",
+  "version": "2.8.1",
+  "notes": "Headless Robloxes have their own limits: what you set in the limiter while one is headless is kept apart from its normal limits, and its normal limits come back when you view it",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/450a1e01432d76b8b14b70853affc4acdf68693d/desktop/dist/u-2e2000eb3618-RhyoliteLoader.exe", "sha256": "2e2000eb3618289cb4f9ca4c1774fd6a41c8ae2a06bfd82eb4f47841750ece0d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/450a1e01432d76b8b14b70853affc4acdf68693d/desktop/dist/u-f06751d1aaed-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "f06751d1aaedaaec903842643485eb2e84e3482393271fa08f98053be7e306d4", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/450a1e01432d76b8b14b70853affc4acdf68693d/desktop/dist/u-73473cdb2d5f-RhyoliteLoader-macOS-Intel.zip", "sha256": "73473cdb2d5f4b52fe28db295be432ce2c3430d147f87031aa1aa00db9b0e10e", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-82f5292955d7-RhyoliteLoader.exe", "sha256": "82f5292955d7cdce521dbf4969feb3f117c99d1166aa2e27a87df747881c2dde", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-997528597d08-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "997528597d08711e8dc02110a9975c71204386681831035be33bcf885670c393", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-12dc1a28225e-RhyoliteLoader-macOS-Intel.zip", "sha256": "12dc1a28225eda41a57cdabcf885485d07feaf8451bc12be9d268b01798a9108", "kind": "zip" }
   }
 }

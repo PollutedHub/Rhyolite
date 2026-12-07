@@ -215,7 +215,17 @@ public static class Launched {
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     /// the limiter and auto clear for one Roblox (the Instances page shows them in a pop-up)
-    public static Control Limits(Proc p) { var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p); return U.V(10, ThreeD(p), FpsBox(p), auto, panel); }
+    public static Control Limits(Proc p) {
+        var (auto, _) = AutoBox(p); var (panel, _) = LimiterPanel(p);
+        var col = U.V(10, ThreeD(p), FpsBox(p), auto, panel);
+        // headless Robloxes have their own limits: changing them here doesn't touch the ones used while it's showing
+        if (p.Headless) {
+            var ic = Icons.Make("eye-off", 14, "Acc");
+            var note = U.Box(U.Row(8, ic, U.T("Headless limits: used only while it's headless. Its normal limits come back when you view it.", 12, .8, wrap: true).Star()), "AccSoft", "Acc", 8, 8);
+            col.Children.Insert(0, note);
+        }
+        return col;
+    }
 
     /// 3D rendering on / off, at the top of the limiter (through the bridge; a headless Roblox draws nothing anyway)
     static Control ThreeD(Proc p) {

@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.8.1",
+    "date": "2026-12-07",
+    "items": [
+      "Headless Robloxes have their own limits: what you set in the limiter while one is headless is kept apart from its normal limits",
+      "and its normal limits come back when you view it"
+    ]
+  },
+  {
     "version": "2.8.0",
     "date": "2026-12-07",
     "items": [

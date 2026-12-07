@@ -1,10 +1,10 @@
 {
-  "version": "2.8.3",
-  "notes": "Fixed high CPU after Rhyolite restarts with Robloxes still open (headless ones especially): working out which account is in each Roblox looked through every log since the oldest Roblox started, over and over, Headless Robloxes that were already open are picked up again after a restart",
+  "version": "2.8.4",
+  "notes": "Robloxes started from Rhyolite no longer count as part of Rhyolite in Task Manager, so Rhyolite shows only its own CPU and RAM (Windows)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1242244383a19e3d209fe6815a07dec8f1cb4c40/desktop/dist/u-0f6f9898d954-RhyoliteLoader.exe", "sha256": "0f6f9898d9547c30129f7ccf443713818ba3391af6f0558a2983b17924604a6b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1242244383a19e3d209fe6815a07dec8f1cb4c40/desktop/dist/u-6c654814a365-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "6c654814a3657f675904c421859b57aea661bddd42d73c16fcd0c319a9b115db", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1242244383a19e3d209fe6815a07dec8f1cb4c40/desktop/dist/u-37a61ddffdd5-RhyoliteLoader-macOS-Intel.zip", "sha256": "37a61ddffdd5703d04a4c129dd6bf9b2544e7b4c5da7f9cb019f8e85c36248db", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-817bf45bf9f9-RhyoliteLoader.exe", "sha256": "817bf45bf9f9964f1e961d2d97115554f72f5c54c494ebbed9efcfcdf175d92e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4671c5b74a81-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4671c5b74a8112d283b4211102529f18302e05cde4d954f618c607ec879bb097", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b5c06a1029ae-RhyoliteLoader-macOS-Intel.zip", "sha256": "b5c06a1029aec6a041c625fb369b0dd1857ec8fa01248a9f7a6a3b79ec1af9a9", "kind": "zip" }
   }
 }

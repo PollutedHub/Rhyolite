@@ -580,6 +580,13 @@ public static class AccountLauncher {
 
         AllowMultiple(); BeforeLaunch();
         Launch.Apply();
+        // Windows: started with Explorer as its parent, so Task Manager doesn't add the Roblox's CPU and RAM to Rhyolite's
+        if (OperatingSystem.IsWindows() && (exe != null ? Detached.Start(exe, uri.Contains(' ') ? "\"" + uri + "\"" : uri, Path.GetDirectoryName(exe))
+                : Detached.HandlerLine("roblox-player", uri) is { } h && Detached.StartLine(h.cmd, h.dir))) {
+            AccountStore.Used(acc.UserId);
+            AccountServices.Launched(acc, place, job);
+            return;
+        }
         ProcessStartInfo psi;
         bool multi = AccountSettings.Get().Multi;
         if (exe != null && OperatingSystem.IsWindows()) psi = new ProcessStartInfo(exe, [uri]) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) ?? "" };

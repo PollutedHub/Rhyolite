@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.8.4",
+    "date": "2026-12-07",
+    "items": [
+      "Robloxes started from Rhyolite no longer count as part of Rhyolite in Task Manager",
+      "so Rhyolite shows only its own CPU and RAM (Windows)"
+    ]
+  },
+  {
     "version": "2.8.3",
     "date": "2026-12-07",
     "items": [

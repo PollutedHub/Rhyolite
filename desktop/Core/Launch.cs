@@ -240,6 +240,9 @@ public static class Launch {
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_LAUNCH") is { Length: > 0 } testPath) { (Procs.Os as FakeProcs)?.Launched(); File.WriteAllText(testPath, target + "\n"); return; }
         if (OperatingSystem.IsWindows()) AccountLauncher.AllowMultiple(); // (Multi Roblox: the ones already open stay)
         if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch();
+        // Windows: through the link's registered program with Explorer as its parent (not counted as Rhyolite's in Task Manager)
+        if (OperatingSystem.IsWindows() && !target.StartsWith("https://") && target.IndexOf(':') is > 0 and var colon
+            && Detached.HandlerLine(target[..colon], target) is { } h && Detached.StartLine(h.cmd, h.dir)) return;
         ProcessStartInfo psi;
         if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(target) { UseShellExecute = true };
         else if (OperatingSystem.IsMacOS()) psi = new ProcessStartInfo("open", [target]); // the Roblox app handles roblox:// links

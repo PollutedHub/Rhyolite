@@ -3,8 +3,8 @@
   "notes": "New Configs page in Settings: save your settings under a name, load them back, export a config to a file and import one, Configs hold app, theme, headless, game and Accounts tab settings only: never accounts, cookies, logins, the password lock, webhooks, the Telegram bot or keys",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-708e162c003e-RhyoliteLoader.exe", "sha256": "708e162c003ea487d81529a06fbafafad39d0f3bcc6e225ddb114f060b2adbc4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-78ed6d9ca526-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "78ed6d9ca526f0ddd7b128cc9380c6f958b31c1fb15c33a8d5b1b62212f5adc7", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fbf4b4d320c1-RhyoliteLoader-macOS-Intel.zip", "sha256": "fbf4b4d320c160115ea9d328d9c64b33fdde7f2842881ad95f7abb28e139a8af", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d50b8f2ae4fa4cbde7f9b251d70e3da7e1ed3c70/desktop/dist/u-708e162c003e-RhyoliteLoader.exe", "sha256": "708e162c003ea487d81529a06fbafafad39d0f3bcc6e225ddb114f060b2adbc4", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d50b8f2ae4fa4cbde7f9b251d70e3da7e1ed3c70/desktop/dist/u-78ed6d9ca526-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "78ed6d9ca526f0ddd7b128cc9380c6f958b31c1fb15c33a8d5b1b62212f5adc7", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d50b8f2ae4fa4cbde7f9b251d70e3da7e1ed3c70/desktop/dist/u-fbf4b4d320c1-RhyoliteLoader-macOS-Intel.zip", "sha256": "fbf4b4d320c160115ea9d328d9c64b33fdde7f2842881ad95f7abb28e139a8af", "kind": "zip" }
   }
 }

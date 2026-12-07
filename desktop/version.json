@@ -3,8 +3,8 @@
   "notes": "Headless: low memory and disk priority is now its own setting, off by default (on PCs short of RAM it could slow the whole PC down)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ab8d6a9f787a-RhyoliteLoader.exe", "sha256": "ab8d6a9f787a864a379384c8ce10d9ffab362c1c202e60a89a430cd8178bcb4e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-179ed852bd89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "179ed852bd89cbc261a0f8f9f41181ebca3e76bfaef40c096c5427234385cafd", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-035ec4a2dc42-RhyoliteLoader-macOS-Intel.zip", "sha256": "035ec4a2dc420ffc9290a10e270f58c7ee531b665cf4730e76893730219694da", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a9e3666e92d54bbed68f951b50a6567ede09c4e/desktop/dist/u-ab8d6a9f787a-RhyoliteLoader.exe", "sha256": "ab8d6a9f787a864a379384c8ce10d9ffab362c1c202e60a89a430cd8178bcb4e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a9e3666e92d54bbed68f951b50a6567ede09c4e/desktop/dist/u-179ed852bd89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "179ed852bd89cbc261a0f8f9f41181ebca3e76bfaef40c096c5427234385cafd", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7a9e3666e92d54bbed68f951b50a6567ede09c4e/desktop/dist/u-035ec4a2dc42-RhyoliteLoader-macOS-Intel.zip", "sha256": "035ec4a2dc420ffc9290a10e270f58c7ee531b665cf4730e76893730219694da", "kind": "zip" }
   }
 }

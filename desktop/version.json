@@ -3,8 +3,8 @@
   "notes": "New app setting: only icons in the side panel on Instances, for more room for the Robloxes, Hide identity works on Instances too: names show as stars on the tiles and in the side panel (hold the mouse button to see one), with the eye button in the Instances bar",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0637308ef9e0-RhyoliteLoader.exe", "sha256": "0637308ef9e069e81a23c12c7f690dd356c4e08a93262b89aa7c663da47f191d", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7f14227dbe2e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7f14227dbe2e696c2f3b9c5f1ef8b6714e3854a298666a2360a484c21e5b75aa", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-38987716ec77-RhyoliteLoader-macOS-Intel.zip", "sha256": "38987716ec775951a17e300583deab917c551fb3f56f59bea6488fc7f1333704", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2e8e28728115f754809e5be5decdfebc013ab417/desktop/dist/u-0637308ef9e0-RhyoliteLoader.exe", "sha256": "0637308ef9e069e81a23c12c7f690dd356c4e08a93262b89aa7c663da47f191d", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2e8e28728115f754809e5be5decdfebc013ab417/desktop/dist/u-7f14227dbe2e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7f14227dbe2e696c2f3b9c5f1ef8b6714e3854a298666a2360a484c21e5b75aa", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2e8e28728115f754809e5be5decdfebc013ab417/desktop/dist/u-38987716ec77-RhyoliteLoader-macOS-Intel.zip", "sha256": "38987716ec775951a17e300583deab917c551fb3f56f59bea6488fc7f1333704", "kind": "zip" }
   }
 }

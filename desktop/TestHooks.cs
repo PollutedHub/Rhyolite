@@ -52,6 +52,20 @@ static class TestHooks {
                                 w.KeyPress(k, mods, PhysicalKey.None, null); w.KeyRelease(k, mods, PhysicalKey.None, null); Dispatcher.UIThread.RunJobs(); return "pressed";
                             }
                             case "/eval": return q["what"] switch { "view" => w.S.View, "tab" => w.S.Tab ?? "", "values" => System.Text.Json.JsonSerializer.Serialize(w.S.Values.ToDictionary(kv => kv.Key, kv => kv.Value?.ToJsonString())), _ => "?" };
+                            case "/pagetimes": {
+                                // build + measure + arrange each settings page, timed (test only)
+                                var sb = new System.Text.StringBuilder();
+                                var mi = typeof(Options).GetMethod("PageBody", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+                                for (int rep = 0; rep < 2; rep++)
+                                foreach (var (id, _, _) in Options.Pages) {
+                                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                                    var c = (Avalonia.Controls.Control)mi.Invoke(null, new object[] { id })!;
+                                    long build = sw.ElapsedMilliseconds;
+                                    c.Measure(new Avalonia.Size(780, double.PositiveInfinity)); c.Arrange(new Avalonia.Rect(c.DesiredSize));
+                                    sb.AppendLine($"{rep} {id,-10} build {build,4} ms  layout {sw.ElapsedMilliseconds - build,4} ms");
+                                }
+                                return sb.ToString();
+                            }
                             case "/game": w.S.Game = true; w.S.View = q["view"] ?? "explorer"; if (q["probe"] == "1") { try { Explorer.Render(); } catch (Exception pe) { return pe.ToString(); } } w.RenderAll(); Dispatcher.UIThread.RunJobs(); return "game";
                             case "/msg": {
                                 var m = System.Text.Json.Nodes.JsonNode.Parse(q["json"] ?? "{}")!.AsObject();

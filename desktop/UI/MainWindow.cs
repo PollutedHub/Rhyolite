@@ -166,7 +166,7 @@ public sealed class MainWindow : Window {
         ttlBox = new Border { Child = ttl, Background = Brushes.Transparent, BorderThickness = new Thickness(0, 0, 1, 1) }; ttlBox.Edge("Out");
         Drag(ttlBox); app.Children.Add(ttlBox);
         // top bar
-        var top = new Grid { Margin = new Thickness(10, 8, Paths.IsWindows && ExtendClientAreaToDecorationsHint ? 150 : 10, 8) };
+        var top = new Grid { Margin = new Thickness(10, 8, Paths.IsWindows && ExtendClientAreaToDecorationsHint ? 160 / UiScale : 10, 8) }; topBar = top;
         top.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto,Auto,Auto");
         var srch = new Panel { Children = { search, Icons.Make("search", 16, "Font").Margin(12, 0, 0, 0) } };
         ((Control)srch.Children[1]).HorizontalAlignment = HorizontalAlignment.Left; ((Control)srch.Children[1]).IsHitTestVisible = false; srch.Children[1].Opacity = .7;
@@ -238,7 +238,13 @@ public sealed class MainWindow : Window {
     /// "Interface size" (App settings): the whole window drawn smaller or larger (80-125%)
     readonly LayoutTransformControl scaler = new();
     public static double UiScale { get => Math.Clamp(Data.Options.Num("uiScale", 1), .8, 1.25); set { Data.Options["uiScale"] = value; Data.Save(); I?.ApplyScale(); } }
-    public void ApplyScale() { var s = UiScale; scaler.LayoutTransform = Math.Abs(s - 1) < .01 ? null : new ScaleTransform(s, s); }
+    public void ApplyScale() {
+        var s = UiScale; scaler.LayoutTransform = Math.Abs(s - 1) < .01 ? null : new ScaleTransform(s, s);
+        // the room kept for Windows' minimise / maximise / close buttons doesn't shrink with the interface size
+        // (at a smaller size the status pill went under the minimise button)
+        if (topBar != null && Paths.IsWindows && ExtendClientAreaToDecorationsHint) topBar.Margin = new Thickness(10, 8, 160 / s, 8);
+    }
+    Grid? topBar;
     public Grid AppGrid => app;
     /// LB / RB on a controller: the previous / next tab (Settings' own tabs while it's open)
     public void CycleTab(int d) {

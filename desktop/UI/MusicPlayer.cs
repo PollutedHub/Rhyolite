@@ -43,7 +43,13 @@ public static class MusicPlayer {
         title.TextTrimming = sub.TextTrimming = TextTrimming.CharacterEllipsis;
         artBox.Bg("Bg"); artBox.Child = new Panel { Children = { Icons.Make("music", 18, "Acc").Margin(12, 12, 0, 0), art } };
         var info = U.V(2, title, sub); info.VerticalAlignment = VerticalAlignment.Center;
-        var top = U.Row(10, artBox, info.Star(), Lyrics.Button());
+        // the arrow: folds the player down to just the song (and back)
+        var foldIc = new ContentControl { Content = Icons.Make(Folded ? "chevron-up" : "chevron-down", 15, "Font") };
+        var fold = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Brushes.Transparent, Child = foldIc, Opacity = .7, VerticalAlignment = VerticalAlignment.Center };
+        foldIc.HorizontalAlignment = HorizontalAlignment.Center; foldIc.VerticalAlignment = VerticalAlignment.Center;
+        fold.PointerEntered += (_, _) => { fold.Opacity = 1; fold.Bg("MainHalf"); }; fold.PointerExited += (_, _) => { fold.Opacity = .7; fold.Background = Brushes.Transparent; };
+        fold.Click(() => { Folded = !Folded; foldIc.Content = Icons.Make(Folded ? "chevron-up" : "chevron-down", 15, "Font"); ApplySmall(); }).Tip("Smaller / bigger");
+        var top = U.Row(10, artBox, info.Star(), Lyrics.Button(), fold);
         Border Small(string icon, string tip, string what) {
             var b = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Brushes.Transparent, Child = Icons.Make(icon, 16, "Font"), Opacity = .8 };
             b.Child.HorizontalAlignment = HorizontalAlignment.Center;
@@ -69,7 +75,9 @@ public static class MusicPlayer {
         pos.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty && (dragPos || pos.IsPointerOver)) UpdateTimeLabels(pos.Value); };
         var timeRow = U.Row(6, elapsed.Star(), remaining); // (time left on the right)
         posRow = U.V(2, pos, timeRow);
-        var fg = U.V(0, top, controls, posRow, volRow, Lyrics.View);
+        more = U.V(0, controls, posRow, volRow, Lyrics.View);
+        var fg = U.V(0, top, more);
+        ApplySmall();
         // the record: the cover in a circle with a dark rim and a hole in the middle; only its grooves move with the turn
         discArt.Clip = new EllipseGeometry(new Rect(0, 0, DiscSize, DiscSize));
         disc.Children.Add(new Ellipse { Width = DiscSize, Height = DiscSize, Fill = new SolidColorBrush(Color.Parse("#111111")) });
@@ -95,6 +103,17 @@ public static class MusicPlayer {
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick()).Start();
         Poll();
         return Box;
+    }
+    /// folded down to just the song (Data: musicSmall)
+    static bool Folded { get => Data.Options.Bool("musicSmall"); set { Data.Options["musicSmall"] = value; Data.Save(); } }
+    /// Settings > Music player: off = never shown
+    public static bool Enabled { get => !Data.Options.Bool("musicOff"); set { Data.Options["musicOff"] = !value; Data.Save(); if (!value) Box.IsVisible = false; else Poll(); } }
+    static StackPanel? more;
+    static void ApplySmall() {
+        bool s = Folded;
+        if (more != null) more.IsVisible = !s;
+        disc.Opacity = s ? 0 : 1; // (the record is too big for the small player)
+        artBox.Width = artBox.Height = s ? 34 : 42;
     }
     static Border? shuffleBtn, repeatBtn; static int shuffle = -1, repeat = -1; static DateTime holdModes;
     static readonly IBrush green = new SolidColorBrush(Color.Parse("#1ed760"));
@@ -153,6 +172,7 @@ public static class MusicPlayer {
     static void Act(string what) { _ = Media.Do(what).ContinueWith(_ => Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(Poll, TimeSpan.FromMilliseconds(400)))); }
 
     static async void Poll() {
+        if (!Enabled) { Box.IsVisible = false; return; }
         if (polling || W.WindowState == WindowState.Minimized) return;
         polling = true;
         try {

@@ -302,9 +302,6 @@ public static class Options {
                 }
             }
             box.Children.Add(H("Optimisation"));
-            var specs = U.T("Looking at this PC…", 12, .55, wrap: true); specs.MaxWidth = 640; specs.HorizontalAlignment = HorizontalAlignment.Left;
-            Launched.Bg(Optimise.Specs, sp => specs.Text = $"This PC: {sp.TotalMB / 1024.0:0.#} GB RAM ({sp.FreeMB / 1024.0:0.#} GB free), {sp.Cores} CPU threads" + (sp.Cpu != "" ? " · " + sp.Cpu : "") + (sp.Gpu != "" ? " · " + sp.Gpu : ""), _ => specs.Text = "");
-            box.Children.Add(specs);
             var best = U.Btn("Choose best settings for PC", () => {
                 W.Toast("Working out the best settings…");
                 Launched.Bg(Optimise.ChooseBest, msg => { st = Launch.Load(); Draw(); W.Toast(msg); Notifications.Notify("Best settings chosen", msg); }, _ => W.Toast("Couldn't work them out"));
@@ -418,9 +415,12 @@ public static class Options {
                 var av = Launched.RemoteImage(RobloxWeb.Avatar(id), 46, 23);
                 var who = U.V(2, U.T(U.Clean(a.display != "" ? a.display : a.name != "" ? a.name : "User " + id), 15, bold: true), U.T((a.name != "" ? "@" + U.Clean(a.name) + " · " : "") + "ID " + id, 12, .5));
                 var tags = new WrapPanel(); foreach (var w in a.where) tags.Children.Add(Tag(w));
-                var row = U.H(8, U.Btn("Copy user ID", () => { _ = W.Clipboard?.SetTextAsync(id.ToString()); W.Toast("Copied " + id); }, height: 32),
-                    U.Btn("Copy profile link", () => { _ = W.Clipboard?.SetTextAsync($"https://www.roblox.com/users/{id}/profile"); W.Toast("Copied profile link"); }, height: 32));
-                if (S.Game && S.UserId == id) row.Children.Add(U.Btn("Player settings", () => { Settings.Close(); S.View = "player"; W.RenderAll(); }, height: 32));
+                // (buttons wrap onto a second line in a narrow card instead of running out of it)
+                var row = new WrapPanel();
+                void Btn(Control c) { c.Margin = new Thickness(0, 0, 8, 8); row.Children.Add(c); }
+                Btn(U.Btn("Copy user ID", () => { _ = W.Clipboard?.SetTextAsync(id.ToString()); W.Toast("Copied " + id); }, height: 32));
+                Btn(U.Btn("Copy profile link", () => { _ = W.Clipboard?.SetTextAsync($"https://www.roblox.com/users/{id}/profile"); W.Toast("Copied profile link"); }, height: 32));
+                if (S.Game && S.UserId == id) Btn(U.Btn("Player settings", () => { Settings.Close(); S.View = "player"; W.RenderAll(); }, height: 32));
                 grid.Children.Add(U.Box(U.V(10, U.Row(12, av, who.Star()), tags, row), "Main", "Out", 14, 14));
             }
         }
@@ -706,6 +706,7 @@ public static class Options {
         m.Children.Add(SwitchRow("Back under the limit", "", Al()["normal"] is not JsonValue n || n.GetValue<bool>(), v => SetAl("normal", v)));
         m.Children.Add(SwitchRow("RAM cleared", "Auto clear, at most every 2 minutes", Al()["cleared"] is not JsonValue c || c.GetValue<bool>(), v => SetAl("cleared", v)));
         m.Children.Add(H("Music player"));
+        m.Children.Add(SwitchRow("Show the music player", "The song that's playing, in the side panel", MusicPlayer.Enabled, v => MusicPlayer.Enabled = v));
         m.Children.Add(SwitchRow("Spotify: close when an ad plays", "Closes Spotify, opens it again straight away and carries on with the song",
             Data.Options.Bool("spotifyAdRestart"), v => { Data.Options["spotifyAdRestart"] = v; Data.Save(); }));
         // theme

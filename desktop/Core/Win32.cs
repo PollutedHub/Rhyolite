@@ -61,11 +61,41 @@ public static class Win32 {
     public static List<IntPtr> MinimiseHide(uint pid) {
         var l = VisibleOf(pid);
         if (l.Count > 0) ForgetWindows();
-        foreach (var h in l) { if (!IsIconic(h)) ShowWindow(h, 7 /* SW_SHOWMINNOACTIVE */); ShowWindow(h, 0 /* SW_HIDE */); }
+        foreach (var h in l) { Conceal(h); if (!IsIconic(h)) ShowWindow(h, 7 /* SW_SHOWMINNOACTIVE */); ShowWindow(h, 0 /* SW_HIDE */); }
         return l;
     }
     /// shown again; a minimised one is restored to its size (SW_SHOW would leave it minimised)
-    public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) ShowWindow(h, IsIconic(h) ? 9 : 5); ForgetWindows(); }
+    public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) { Reveal(h); ShowWindow(h, IsIconic(h) ? 9 : 5); } ForgetWindows(); }
+
+    // headless windows are made invisible as well as hidden: fully see-through, no taskbar button and no minimise
+    // animation. Roblox shows its window again by itself now and then; it used to flicker on screen (and play the
+    // minimise animation) each time before it was hidden again. Now there's nothing to see when it does
+    static readonly Dictionary<IntPtr, long> concealed = new(); // window -> its extended style before
+    [DllImport("user32", EntryPoint = "GetWindowLongPtrW")] static extern long GetWindowLongPtr(IntPtr h, int i);
+    [DllImport("user32", EntryPoint = "SetWindowLongPtrW")] static extern long SetWindowLongPtr(IntPtr h, int i, long v);
+    [DllImport("user32")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+    [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
+    public static void Conceal(IntPtr h) {
+        if (!OperatingSystem.IsWindows() || h == IntPtr.Zero) return;
+        try {
+            long ex = GetWindowLongPtr(h, -20);
+            lock (concealed) { if (concealed.ContainsKey(h)) return; concealed[h] = ex; if (concealed.Count > 500) concealed.Clear(); }
+            int on = 1; DwmSetWindowAttribute(h, 3 /* DWMWA_TRANSITIONS_FORCEDISABLED */, ref on, 4);
+            SetWindowLongPtr(h, -20, (ex | 0x80000 /* LAYERED */ | 0x80 /* TOOLWINDOW */) & ~0x40000L /* APPWINDOW */);
+            SetLayeredWindowAttributes(h, 0, 0, 2 /* LWA_ALPHA */);
+        } catch { }
+    }
+    public static void Reveal(IntPtr h) {
+        if (!OperatingSystem.IsWindows() || h == IntPtr.Zero) return;
+        long ex; lock (concealed) { if (!concealed.Remove(h, out ex)) return; }
+        try {
+            SetLayeredWindowAttributes(h, 0, 255, 2);
+            SetWindowLongPtr(h, -20, ex);
+            int off = 0; DwmSetWindowAttribute(h, 3, ref off, 4);
+        } catch { }
+    }
+    public static void RevealAllOf(uint pid) { List<IntPtr> hs; lock (concealed) hs = concealed.Keys.ToList(); foreach (var h in hs) if (Pid(h) == pid || !IsWindow(h)) Reveal(h); }
+    [DllImport("user32")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     /// puts a window in front with the keyboard (an Alt tap lets Windows allow it)

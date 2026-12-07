@@ -13,6 +13,8 @@ public static class Fx {
     /// behind other windows, and hardly at all when minimised (a full-window redraw 30 times a second kept laptops,
     /// Macs especially, warm even with Rhyolite in the background)
     /// App settings > Performance (on unless switched off)
+    /// background effects stop while Settings covers them (they made Settings stutter)
+    public static bool Paused;
     public static bool SlowWhenUnfocused {
         get => Core.Data.Options["fxSlowUnfocused"] is not System.Text.Json.Nodes.JsonValue v || !v.TryGetValue<bool>(out var b) || b;
         set { Core.Data.Options["fxSlowUnfocused"] = value; Core.Data.Save(); }
@@ -74,6 +76,7 @@ sealed class SynthView : Control {
     public void Stop() { timer.Stop(); if (listening) { Audio.Stop(); listening = false; } }
 
     void Tick() {
+        if (Fx.Paused) return; // (Settings open over it: nothing to see, nothing drawn)
         timer.Interval = Fx.Frame(win, 16);
         // minimised: stop reading the sound until it's back
         bool hidden = win.WindowState == WindowState.Minimized || !win.IsVisible;
@@ -162,6 +165,7 @@ sealed class SirMemeView : Canvas {
     }
     static double Lerp(double a, double b, double f) => a + (b - a) * f;
     void Tick() {
+        if (Fx.Paused) return; // (Settings open over it: nothing to see, nothing drawn)
         double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;
         double bw = Math.Min(W * .58, 640); big.Width = bw;
         double bh = big.Source is Bitmap b ? bw * b.PixelSize.Height / b.PixelSize.Width : bw;
@@ -209,6 +213,7 @@ sealed class ChristmasView : Control {
         };
     }
     void Tick() {
+        if (Fx.Paused) return; // (Settings open over it: nothing to see, nothing drawn)
         using var _perf = Rhyolite.Core.Perf.Of("ui: christmas effect");
         timer.Interval = Fx.Frame(win, 33);
         if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
@@ -326,6 +331,7 @@ sealed class NewYearView : Control {
     }
 
     void Tick() {
+        if (Fx.Paused) return; // (Settings open over it: nothing to see, nothing drawn)
         timer.Interval = Fx.Frame(win, 33);
         if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
         var now = DateTime.UtcNow; double dt = Math.Min(.06, (now - last).TotalSeconds); last = now; t += dt;

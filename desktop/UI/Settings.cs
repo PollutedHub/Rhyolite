@@ -19,7 +19,7 @@ public static class Settings {
         if (tab != null) Tab = tab;
         if (overlay == null) Build();
         bool was = overlay!.IsVisible && !IsClosing;
-        overlay.IsVisible = true; overlay.IsHitTestVisible = true; IsClosing = false;
+        overlay.IsVisible = true; overlay.IsHitTestVisible = true; IsClosing = false; Fx.Paused = true;
         Render();
         if (!was) Anim.In(overlay, 0, .985);
     }
@@ -27,6 +27,7 @@ public static class Settings {
         if (overlay == null || !overlay.IsVisible) return;
         IsClosing = true;
         overlay.IsHitTestVisible = false; // nothing in it can be clicked while it fades (or if the fade never finishes)
+        Fx.Paused = false;
         Anim.Out(overlay, () => { overlay.IsVisible = false; main!.Content = null; IsClosing = false; }, 0, .985);
     }
     public static bool IsClosing { get; private set; }

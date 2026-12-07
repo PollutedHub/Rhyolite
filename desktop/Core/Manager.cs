@@ -458,6 +458,7 @@ public static class Manager {
         }
         ForgetList();
         if (on) return;
+        if (OperatingSystem.IsWindows()) Win32.RevealAllOf(pid);
         if (p != null) Win32.Show(p.Hidden.Select(h => (IntPtr)h));
         Win32.Show(Win32.GameWindowsOf(pid));
         Procs.Os.SetLowPower(pid, false);

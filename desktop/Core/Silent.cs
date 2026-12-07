@@ -58,13 +58,23 @@ public static class Silent {
         if (started || !OperatingSystem.IsWindows()) return;
         started = true;
         Launch.LaunchingHeadless += () => newAt = Environment.TickCount64;
+        // Windows tells this thread the moment any window is shown (or restored from minimised): a headless Roblox
+        // showing itself again is hidden there and then, instead of up to a check later (it flickered on screen)
+        new Thread(() => {
+            try {
+                onShow = OnShow;
+                SetWinEventHook(0x8002 /* EVENT_OBJECT_SHOW */, 0x8002, IntPtr.Zero, onShow, 0, 0, 0x0002 /* OUTOFCONTEXT | SKIPOWNPROCESS */);
+                SetWinEventHook(0x0017 /* EVENT_SYSTEM_MINIMIZEEND */, 0x0017, IntPtr.Zero, onShow, 0, 0, 0x0002);
+                while (GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref msg); DispatchMessageW(ref msg); }
+            } catch { }
+        }) { IsBackground = true, Name = "headless hook" }.Start();
         new Thread(() => {
             while (true) {
                 // fast, so a new Roblox is caught before it draws much (every 15 ms costs next to nothing and is
                 // still under a frame)
                 // (every 15 ms for a minute after a new Roblox appears, so it's caught before it draws much; otherwise
                 // 5 times a second, which still catches a window that shows again)
-                Thread.Sleep(On ? (Environment.TickCount64 - newAt < 60_000 ? 15 : 200) : 1000);
+                Thread.Sleep(On ? (Environment.TickCount64 - newAt < 60_000 ? 50 : 500) : 1000); // (the window hook above does the instant part)
                 try { CheckPeek(); } catch { }
                 try { if (On) { var now = Procs.Starts().Keys.ToHashSet(); if (now.Any(p => !seen.Contains(p))) newAt = Environment.TickCount64; seen = now; } } catch { }
                 try { if (On) Step(); else lock (mu) { minimised.Clear(); viewing.Clear(); } } catch { }
@@ -86,6 +96,7 @@ public static class Silent {
             if (!Roblox(pid)) continue; // (the launcher / installer windows are other programs)
             bool first;
             lock (mu) { if (viewing.Contains(pid)) continue; first = minimised.Add(h); }
+            Win32.Conceal(h);
             ShowWindow(h, 0 /* SW_HIDE */);
             if (first) PostMessageW(h, WM_SYSCOMMAND, (IntPtr)SC_MINIMIZE, IntPtr.Zero); // ensures rendering is off
             lock (mu) unmarked.Add(pid);
@@ -111,10 +122,32 @@ public static class Silent {
         }
     }
     static long lastSweep;
+    delegate void WinEventProc(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint thread, uint time);
+    static WinEventProc? onShow; // (kept: Windows calls it)
+    static void OnShow(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint thread, uint time) {
+        if (obj != 0 || child != 0 || h == IntPtr.Zero) return;
+        try {
+            var title = new StringBuilder(16); Win32.GetWindowTextW(h, title, 16);
+            if (title.ToString() != "Roblox") return;
+            uint pid = Win32.Pid(h);
+            if (Viewing(pid) || !Roblox(pid) || !(On || Manager.IsHeadless(pid))) return;
+            bool first; lock (mu) first = minimised.Add(h);
+            Win32.Conceal(h);
+            ShowWindow(h, 0);
+            if (first) PostMessageW(h, WM_SYSCOMMAND, (IntPtr)SC_MINIMIZE, IntPtr.Zero);
+            if (On) lock (mu) unmarked.Add(pid);
+        } catch { }
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Msg { public IntPtr hwnd; public uint message; public IntPtr w, l; public uint time; public int x, y; }
+    [DllImport("user32")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint thread, uint flags);
+    [DllImport("user32")] static extern int GetMessageW(out Msg m, IntPtr h, uint min, uint max);
+    [DllImport("user32")] static extern bool TranslateMessage(ref Msg m);
+    [DllImport("user32")] static extern IntPtr DispatchMessageW(ref Msg m);
     static long newAt; static HashSet<uint> seen = new();
     static readonly Dictionary<uint, long> tried = new();
     static void Catch(uint pid) {
         foreach (var h in Win32.VisibleOf(pid)) {
+            Win32.Conceal(h);
             ShowWindow(h, 0);
             bool first; lock (mu) first = minimised.Add(h);
             if (first) PostMessageW(h, WM_SYSCOMMAND, (IntPtr)SC_MINIMIZE, IntPtr.Zero);

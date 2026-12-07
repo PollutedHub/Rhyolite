@@ -3,8 +3,8 @@
   "notes": "Fixed Rhyolite using lots of CPU when it opens with Robloxes running: it read each Roblox's whole log (can be hundreds of MB after hours) from the start, several times at once. Now it reads from the end back to the last game joined, once",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8286403a2d39-RhyoliteLoader.exe", "sha256": "8286403a2d39a6e046dfd2bf120a5b0c65da3cbdb204502d4707c7beb5d66362", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-efaaf63574da-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "efaaf63574dad68369ea16f5b26420be1191838f55931b95a1f514cee89e8aaa", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ba4db1e60ced-RhyoliteLoader-macOS-Intel.zip", "sha256": "ba4db1e60ced535be59132c330bee994a13251b4b5e76e6f2a4e098e10108bad", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/334e52097750a92560f9f646c7da14ce588fe230/desktop/dist/u-8286403a2d39-RhyoliteLoader.exe", "sha256": "8286403a2d39a6e046dfd2bf120a5b0c65da3cbdb204502d4707c7beb5d66362", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/334e52097750a92560f9f646c7da14ce588fe230/desktop/dist/u-efaaf63574da-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "efaaf63574dad68369ea16f5b26420be1191838f55931b95a1f514cee89e8aaa", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/334e52097750a92560f9f646c7da14ce588fe230/desktop/dist/u-ba4db1e60ced-RhyoliteLoader-macOS-Intel.zip", "sha256": "ba4db1e60ced535be59132c330bee994a13251b4b5e76e6f2a4e098e10108bad", "kind": "zip" }
   }
 }

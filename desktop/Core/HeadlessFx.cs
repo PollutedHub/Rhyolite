@@ -42,4 +42,6 @@ public static class HeadlessFx {
     }
     /// Windows' own power savers for headless Robloxes (no executor)
     public static bool WinSavers { get => Get("winSavers", true); set => Set("winSavers", value); }
+    /// lower memory and disk priority too (off by default: can slow a PC that's short of RAM)
+    public static bool LowPriority { get => Get("lowPriority", false); set => Set("lowPriority", value); }
 }

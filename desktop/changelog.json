@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.9.2",
+    "date": "2026-12-07",
+    "items": [
+      "Headless: low memory and disk priority is now its own setting",
+      "off by default (on PCs short of RAM it could slow the whole PC down)"
+    ]
+  },
+  {
     "version": "2.9.1",
     "date": "2026-12-07",
     "items": [

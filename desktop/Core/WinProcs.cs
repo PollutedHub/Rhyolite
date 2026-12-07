@@ -187,15 +187,17 @@ public sealed class WinProcs : IProcs {
     ///  - its 1 ms timer request is ignored (Roblox asks Windows to wake it 1000 times a second; headless it doesn't need to)
     ///  - very low memory priority: its memory is the first Windows hands to other programs when RAM is short
     ///  - very low disk priority
-    public static void Savers(uint pid, bool on) {
+    public static void Savers(uint pid, bool on, bool lowPriority) {
         var h = OpenProcess(SetInfo | QueryLimited, false, pid);
         if (h == IntPtr.Zero) return;
         try {
             var st = new PowerThrottling { Version = 1, ControlMask = on ? 1u | 4u : 4u, StateMask = on ? 1u | 4u : 0 }; // (off: only the timer part; efficiency mode is headless's own)
             try { SetProcessInformation(h, 4, ref st, (uint)Marshal.SizeOf<PowerThrottling>()); } catch { }
-            uint mem = on ? 1u : 5u; // MEMORY_PRIORITY_VERY_LOW / NORMAL
+            // (separate and off unless asked for: on a PC short of RAM, the lowest memory and disk priority can leave a
+            // lot of Robloxes reading themselves back from disk at once, which slows the whole PC right down)
+            uint mem = on && lowPriority ? 2u : 5u; // MEMORY_PRIORITY_LOW / NORMAL
             try { SetProcessInformationU(h, 0, ref mem, 4); } catch { }
-            int io = on ? 0 : 2;     // very low / normal
+            int io = on && lowPriority ? 1 : 2;    // low / normal
             try { NtSetInformationProcess(h, 33, ref io, 4); } catch { }
         } finally { CloseHandle(h); }
     }

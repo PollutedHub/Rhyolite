@@ -180,7 +180,8 @@ public static class Options {
             // Windows
             box.Children.Add(H("Windows power saving"));
             box.Children.Add(U.T("No executor needed. Every headless Roblox already runs at idle priority in Windows' efficiency mode.", 12, .5, wrap: true));
-            box.Children.Add(SwitchRow("Extra power saving", "Windows ignores Roblox's 1 ms timer (it wakes up far less often), and its memory and disk use get the lowest priority, so other programs come first when RAM is short", HeadlessFx.WinSavers, v => { HeadlessFx.WinSavers = v; W.Toast(v ? "Extra power saving on for headless Robloxes" : "Extra power saving off"); }));
+            box.Children.Add(SwitchRow("Extra power saving", "Windows ignores Roblox's 1 ms timer, so a headless Roblox wakes up far less often", HeadlessFx.WinSavers, v => { HeadlessFx.WinSavers = v; W.Toast(v ? "Extra power saving on for headless Robloxes" : "Extra power saving off"); }));
+            box.Children.Add(SwitchRow("Low memory and disk priority", "Other programs come first for RAM and the disk. Only for PCs with plenty of RAM: when RAM is short it can make many Robloxes reload from disk at once and slow the whole PC", HeadlessFx.LowPriority, v => { HeadlessFx.LowPriority = v; W.Toast(v ? "Headless Robloxes get low memory and disk priority" : "Normal memory and disk priority"); }));
         }
         Draw();
         return box;

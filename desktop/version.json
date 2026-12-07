@@ -1,10 +1,10 @@
 {
-  "version": "2.9.1",
-  "notes": "Headless settings now reach Robloxes that were already running: their bridge updates itself to the newest version in the background, no restart needed",
+  "version": "2.9.2",
+  "notes": "Headless: low memory and disk priority is now its own setting, off by default (on PCs short of RAM it could slow the whole PC down)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3af946d629c37b7c1e19c7bf96db48a431916846/desktop/dist/u-475c4b389ae7-RhyoliteLoader.exe", "sha256": "475c4b389ae74e0cea51d92e25c05a4c4b7e7451b9cd665eb36b24bcf21a3e28", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3af946d629c37b7c1e19c7bf96db48a431916846/desktop/dist/u-940ff79bedcc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "940ff79bedcca2084045944c9268e80e861db3c78cc980d952a7be88863716a7", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3af946d629c37b7c1e19c7bf96db48a431916846/desktop/dist/u-bc06d32ce1b2-RhyoliteLoader-macOS-Intel.zip", "sha256": "bc06d32ce1b2f56b1c67e13280de11f1bef7b0ae9c2f0597552bdc2f9f9cee19", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ab8d6a9f787a-RhyoliteLoader.exe", "sha256": "ab8d6a9f787a864a379384c8ce10d9ffab362c1c202e60a89a430cd8178bcb4e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-179ed852bd89-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "179ed852bd89cbc261a0f8f9f41181ebca3e76bfaef40c096c5427234385cafd", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-035ec4a2dc42-RhyoliteLoader-macOS-Intel.zip", "sha256": "035ec4a2dc420ffc9290a10e270f58c7ee531b665cf4730e76893730219694da", "kind": "zip" }
   }
 }

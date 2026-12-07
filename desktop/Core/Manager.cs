@@ -404,7 +404,7 @@ public static class Manager {
     }
 
     /* ---------- headless (Windows): its window hidden, nothing drawn, low power ---------- */
-    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; public readonly Dictionary<IConn, int> FxSent = new(); public bool? Savers; public long Rerun = -200_000; }
+    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; public readonly Dictionary<IConn, int> FxSent = new(); public bool? Savers; public bool LowPrio; public long Rerun = -200_000; }
 
     /// Headless game speed (Game settings), a hard CPU cap from Windows (no bridge):
     ///   full:    no cap, physics and scripts at their normal speed (only drawing stops)
@@ -463,7 +463,7 @@ public static class Manager {
         if (user != 0) TellHeadless(p ?? new HeadlessProc(), user, false);
         // its normal graphics back (Headless settings), and Windows' power savers off
         if (user != 0) { var off = HeadlessFx.Message(false); Hub.Instance.EachLocal(user, c => c.Send(off)); }
-        if (OperatingSystem.IsWindows() && p?.Savers == true) WinProcs.Savers(pid, false);
+        if (OperatingSystem.IsWindows() && p?.Savers != null) WinProcs.Savers(pid, false, false);
     }
     static void TellHeadless(HeadlessProc p, long user, bool on) {
         var msg = on ? "{\"type\":\"headless\",\"on\":true}" : "{\"type\":\"headless\",\"on\":false}";
@@ -495,7 +495,7 @@ public static class Manager {
             }
             if (first) Procs.Os.SetLowPower(pid, true);
             // Windows' own power savers (Headless settings), set again if the setting changes
-            if (OperatingSystem.IsWindows() && p.Savers != HeadlessFx.WinSavers) { p.Savers = HeadlessFx.WinSavers; WinProcs.Savers(pid, p.Savers == true); }
+            if (OperatingSystem.IsWindows() && (p.Savers != HeadlessFx.WinSavers || p.LowPrio != HeadlessFx.LowPriority)) { p.Savers = HeadlessFx.WinSavers; p.LowPrio = HeadlessFx.LowPriority; WinProcs.Savers(pid, p.Savers == true, p.LowPrio); }
             // the Headless graphics, to each bridge in it (again when the settings change or the bridge reconnects)
             if (user != 0) {
                 int ver = HeadlessFx.Version; string? msg = null;

@@ -2114,7 +2114,7 @@ local FogOriginal, AtmosphereStash, ShadowOriginal = nil, {}, nil
 -- CpuFps: an FPS cap from RhyoliteLoader's CPU limiter (Auto), which tunes it to hit the CPU %
 -- CpuLean: the limiter's FPS is at its lowest and still over: 3D off and lowest graphics too
 -- RamSaver: RhyoliteLoader's RAM saver level (macOS / Linux, where RAM can't be capped), 0-4
-local Headless = { On = false, No3D = false, CpuFps = 0, CpuLean = false, RamSaver = 0, UserFps = 0 }
+local Headless = { On = false, No3D = false, CpuFps = 0, CpuLean = false, RamSaver = 0, UserFps = 0, Fx = nil }
 -- a Roblox that closed while muted by the app: put its volume back (a new Roblox starts unmuted)
 pcall(function()
     if isfile and readfile and isfile("rhyolite_mute_restore.txt") then
@@ -2527,10 +2527,32 @@ local function ApplyGfx()
         return -- headless overrides the graphics settings until it's turned off
     end
     local G = SaverGfx(Settings.gfx)
+    -- Headless settings from the app (while this Roblox is headless): the lightest graphics on top of yours
+    local Fx = Headless.Fx
+    if Fx then
+        G = table.clone(G)
+        if Fx.quality then
+            G.quality = 1
+        end
+        for _, Key in { "particles", "effects", "shadows", "clouds", "water", "textures", "sound" } do
+            if Fx[Key] == false then
+                G[Key] = false
+            end
+        end
+        if Fx.plastic then
+            G.plastic = true
+        end
+        if Fx.render3d == false then
+            G.render3d = false
+        end
+    end
     -- FPS cap (executor function; 0 = no cap)
     local Fps = math.floor(tonumber(G.fps) or 0)
     if (Headless.UserFps or 0) > 0 then
         Fps = Headless.UserFps -- the live FPS cap from the app's Limits
+    end
+    if Fx and (tonumber(Fx.fps) or 0) > 0 then
+        Fps = math.floor(tonumber(Fx.fps)) -- headless: its own FPS
     end
     local CpuFps = Headless.CpuFps or 0
     if CpuFps > 0 and (Fps == 0 or CpuFps < Fps) then
@@ -2603,7 +2625,7 @@ local function ApplyGfx()
         pcall(function()
             RunService:Set3dRenderingEnabled(Render)
         end)
-        NoRenderScreen(not Render)
+        NoRenderScreen(not Render and not Fx) -- (headless: nobody sees it, so no standby screen to animate)
     end
 end
 
@@ -3633,6 +3655,10 @@ local function OnMessage(Raw)
     elseif Type == "cpulimit" then
         Headless.CpuFps = math.max(math.floor(tonumber(Data.fps) or 0), 0)
         Headless.CpuLean = Data.lean == true
+        pcall(ApplyGfx)
+    elseif Type == "headlessfx" then
+        -- the app's Headless settings, while this Roblox is headless (on = false: back to normal)
+        Headless.Fx = Data.on == true and Data or nil
         pcall(ApplyGfx)
     elseif Type == "fpscap" then
         Headless.UserFps = math.max(math.floor(tonumber(Data.fps) or 0), 0)

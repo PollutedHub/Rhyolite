@@ -404,7 +404,7 @@ public static class Manager {
     }
 
     /* ---------- headless (Windows): its window hidden, nothing drawn, low power ---------- */
-    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; }
+    sealed class HeadlessProc { public DateTime Since, Trimmed; public long User; public bool LowPower; public List<long> Hidden = new(); public readonly HashSet<IConn> Told = new(); public string Speed = ""; public LimitRequest? Before; public readonly Dictionary<IConn, int> FxSent = new(); public bool? Savers; }
 
     /// Headless game speed (Game settings), a hard CPU cap from Windows (no bridge):
     ///   full:    no cap, physics and scripts at their normal speed (only drawing stops)
@@ -461,6 +461,9 @@ public static class Manager {
         // (a Roblox made headless by an older version through the bridge gets its graphics back)
         var user = p?.User is > 0 ? p.User : AccountOf(pid);
         if (user != 0) TellHeadless(p ?? new HeadlessProc(), user, false);
+        // its normal graphics back (Headless settings), and Windows' power savers off
+        if (user != 0) { var off = HeadlessFx.Message(false); Hub.Instance.EachLocal(user, c => c.Send(off)); }
+        if (OperatingSystem.IsWindows() && p?.Savers == true) WinProcs.Savers(pid, false);
     }
     static void TellHeadless(HeadlessProc p, long user, bool on) {
         var msg = on ? "{\"type\":\"headless\",\"on\":true}" : "{\"type\":\"headless\",\"on\":false}";
@@ -490,6 +493,16 @@ public static class Manager {
                 if (changed) SaveHeadless();
             }
             if (first) Procs.Os.SetLowPower(pid, true);
+            // Windows' own power savers (Headless settings), set again if the setting changes
+            if (OperatingSystem.IsWindows() && p.Savers != HeadlessFx.WinSavers) { p.Savers = HeadlessFx.WinSavers; WinProcs.Savers(pid, p.Savers == true); }
+            // the Headless graphics, to each bridge in it (again when the settings change or the bridge reconnects)
+            if (user != 0) {
+                int ver = HeadlessFx.Version; string? msg = null;
+                Hub.Instance.EachLocal(user, c => {
+                    bool send; lock (mu) { send = p.FxSent.GetValueOrDefault(c) != ver; p.FxSent[c] = ver; }
+                    if (send) c.Send(msg ??= HeadlessFx.Message(true));
+                });
+            }
             if (trim && DateTime.UtcNow - p.Since > TimeSpan.FromSeconds(20) && OperatingSystem.IsWindows()) try { Procs.Os.Trim(pid, 0, 0); } catch { }
             // the game speed: a hard CPU cap from Windows, set again whenever the setting changes
             // its headless limits (kept apart from the showing ones), with the game speed's CPU cap when they set no CPU

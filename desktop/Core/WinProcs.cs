@@ -183,6 +183,25 @@ public sealed class WinProcs : IProcs {
     /// headless: idle priority and efficiency mode
     public void SetLowPower(uint pid, bool on) => Power(pid, on ? 0x40u : 0x20u, on);
 
+    /// headless, Windows' own power savers on top (no executor needed):
+    ///  - its 1 ms timer request is ignored (Roblox asks Windows to wake it 1000 times a second; headless it doesn't need to)
+    ///  - very low memory priority: its memory is the first Windows hands to other programs when RAM is short
+    ///  - very low disk priority
+    public static void Savers(uint pid, bool on) {
+        var h = OpenProcess(SetInfo | QueryLimited, false, pid);
+        if (h == IntPtr.Zero) return;
+        try {
+            var st = new PowerThrottling { Version = 1, ControlMask = on ? 1u | 4u : 4u, StateMask = on ? 1u | 4u : 0 }; // (off: only the timer part; efficiency mode is headless's own)
+            try { SetProcessInformation(h, 4, ref st, (uint)Marshal.SizeOf<PowerThrottling>()); } catch { }
+            uint mem = on ? 1u : 5u; // MEMORY_PRIORITY_VERY_LOW / NORMAL
+            try { SetProcessInformationU(h, 0, ref mem, 4); } catch { }
+            int io = on ? 0 : 2;     // very low / normal
+            try { NtSetInformationProcess(h, 33, ref io, 4); } catch { }
+        } finally { CloseHandle(h); }
+    }
+    [DllImport("kernel32", EntryPoint = "SetProcessInformation")] static extern bool SetProcessInformationU(IntPtr h, int cls, ref uint value, uint size);
+    [DllImport("ntdll")] static extern int NtSetInformationProcess(IntPtr h, int cls, ref int value, int size);
+
     public void Kill(uint pid) {
         if (Get(pid) == null) throw new Exception("that isn't a Roblox process");
         try { using var p = Process.GetProcessById((int)pid); p.Kill(true); } catch { }

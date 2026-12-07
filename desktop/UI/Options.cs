@@ -17,11 +17,11 @@ public static class Options {
     static string page = Prefs.Get("optPage", "game");
 
     /// the pages on Settings' left: the four main ones, and the parts of App settings that have their own page now
-    public static readonly (string id, string label, string icon)[] Pages = {
-        ("game", "Game settings", "gamepad-2"), ("account", "Account settings", "circle-user"), ("devices", "Device linking", "monitor-smartphone"),
+    public static readonly (string id, string label, string icon)[] Pages = new (string id, string label, string icon)[] {
+        ("game", "Game settings", "gamepad-2"), ("headless", "Headless settings", "eye-off"), ("account", "Account settings", "circle-user"), ("devices", "Device linking", "monitor-smartphone"),
         ("app", "App settings", "settings"), ("theme", "Theme", "palette"), ("music", "Music player", "music"), ("alerts", "Notifications", "bell"),
         ("mcp", "AI control (MCP)", "bot"), ("telegram", "Telegram bot", "send"), ("discord", "Discord", "message-circle"),
-    };
+    }.Where(p => p.id != "headless" || OperatingSystem.IsWindows() || Program.Testing).ToArray(); // (headless is Windows only)
     // pages made of App settings' sections (by their heading)
     static readonly Dictionary<string, string> fromApp = new() {
         ["theme"] = "Theme", ["music"] = "Music player", ["alerts"] = "Notifications", ["mcp"] = "RhyoliteMcp (AI control)", ["telegram"] = "Telegram bot", ["discord"] = "Discord Rich Presence",
@@ -33,6 +33,7 @@ public static class Options {
             case "account": return Accounts();
             case "devices": return Devices();
             case "game": return Game();
+            case "headless": return HeadlessPage();
         }
         var app = App();
         if (app is not StackPanel m) return app;
@@ -143,6 +144,48 @@ public static class Options {
     }
 
     /* ---------- game settings (launch-time) ---------- */
+    /// Headless settings: headless launching, its game speed, the graphics a headless Roblox runs at (bridge) and
+    /// Windows' power savers
+    static Control HeadlessPage() {
+        var box = new StackPanel { Spacing = 4 };
+        var st = Launch.Load();
+        void Draw() {
+            box.Children.Clear();
+            box.Children.Add(H("Headless"));
+            box.Children.Add(SwitchRow("Launch Roblox headless", "Every Roblox is hidden and minimised as soon as its window shows: nothing is drawn, the game keeps running. See and show them in Launched or Instances", st.Headless, v => {
+                st.Headless = v; var c = st.Copy();
+                Launched.Bg(() => Launch.Save(c), _ => W.Toast(v ? "Robloxes are now hidden as they open (headless)" : "Robloxes open normally again"), _ => W.Toast("Couldn't save"));
+                Draw();
+            }));
+            box.Children.Add(U.T("Game speed while headless", 13, .8).Margin(0, 6, 0, 0));
+            box.Children.Add(Launched.Seg(new() { ("full", "Full", "Physics and scripts at their normal speed: only the drawing stops"), ("light", "Light", "About half a CPU core each: the game runs, slower"), ("minimal", "Minimal", "A tiny slice of CPU: stays in the server, barely updating (can lose connection in heavy games)") },
+                Manager.HeadlessSpeed, v => { Manager.HeadlessSpeed = v; W.Toast(v == "full" ? "Headless Robloxes run at full speed" : v == "light" ? "Headless Robloxes capped to about half a core" : "Headless Robloxes capped to a tiny slice of CPU"); }));
+
+            // in-game graphics: the bridge
+            box.Children.Add(H("Graphics while headless"));
+            var warn = U.Box(U.Row(10, Icons.Make("triangle-alert", 18, "Acc"), U.V(2, U.T("EXECUTOR REQUIRED", 13, bold: true, fg: "Acc"),
+                U.T("These are set inside the game by Rhyolite's bridge, so run the bridge line in your executor in each Roblox (put it in autoexec). They're used only while a Roblox is headless: viewing it puts its normal graphics back.", 12, .75, wrap: true)).Star()), "AccSoft", "Acc", 10, 12);
+            warn.Margin = new Thickness(0, 4, 0, 6); warn.MaxWidth = 640; warn.HorizontalAlignment = HorizontalAlignment.Left;
+            box.Children.Add(warn);
+            var fpsRow = U.Row(12, U.V(2, U.T("FPS while headless", 13), U.T("With the lightest graphics below, a higher FPS costs little: physics and scripts stay smooth", 11, .5, wrap: true)).Star(),
+                Launched.Seg(new[] { (0, "Roblox"), (10, "10"), (15, "15"), (20, "20"), (30, "30"), (45, "45"), (60, "60") }.Select(o => (o.Item1.ToString(), o.Item2, "")).ToList(), HeadlessFx.Fps.ToString(),
+                    v => { HeadlessFx.Fps = int.Parse(v); W.Toast(v == "0" ? "Headless Robloxes keep their own FPS" : $"Headless Robloxes run at {v} FPS"); }));
+            fpsRow.MaxWidth = 640; fpsRow.HorizontalAlignment = HorizontalAlignment.Left; fpsRow.MinWidth = 560;
+            box.Children.Add(fpsRow);
+            foreach (var (key, label, sub, def) in HeadlessFx.Options) {
+                var k = key;
+                box.Children.Add(SwitchRow(label, sub, HeadlessFx.Get(k, def), v => { HeadlessFx.Set(k, v); W.Toast("Saved: headless Robloxes change straight away"); }));
+            }
+
+            // Windows
+            box.Children.Add(H("Windows power saving"));
+            box.Children.Add(U.T("No executor needed. Every headless Roblox already runs at idle priority in Windows' efficiency mode.", 12, .5, wrap: true));
+            box.Children.Add(SwitchRow("Extra power saving", "Windows ignores Roblox's 1 ms timer (it wakes up far less often), and its memory and disk use get the lowest priority, so other programs come first when RAM is short", HeadlessFx.WinSavers, v => { HeadlessFx.WinSavers = v; W.Toast(v ? "Extra power saving on for headless Robloxes" : "Extra power saving off"); }));
+        }
+        Draw();
+        return box;
+    }
+
     static Control Game() {
         var box = new StackPanel { Spacing = 4 };
         var st = Launch.Load(); List<string> installs = new();
@@ -226,13 +269,9 @@ public static class Options {
             box.Children.Add(SwitchRow("Freeze lighting updates (less CPU)", "DFFlagDebugPauseVoxelizer", st.PauseVoxels, v => { st.PauseVoxels = v; Save(); }));
             box.Children.Add(SwitchRow("Ignore display scaling (sharper)", "DFFlagDisableDPIScale", st.NoDpiScale, v => { st.NoDpiScale = v; Save(); }));
             if (OperatingSystem.IsWindows()) {
-                box.Children.Add(H("Headless"));
-                box.Children.Add(SwitchRow("Launch Roblox headless", "Every Roblox is hidden and minimised as soon as its window shows: nothing is drawn, the game keeps running, no bridge needed. It runs at the lowest graphics to use less RAM. See and show them in Launched or Instances", st.Headless, v => { st.Headless = v; Save(v ? "Robloxes are now hidden as they open (headless)" : "Robloxes open normally again"); }));
-                if (st.Headless) {
-                    box.Children.Add(U.T("Game speed while headless", 13, .8));
-                    box.Children.Add(Launched.Seg(new() { ("full", "Full", "Physics and scripts at their normal speed: only the drawing stops"), ("light", "Light", "About half a CPU core each: the game runs, slower"), ("minimal", "Minimal", "A tiny slice of CPU: stays in the server, barely updating (can lose connection in heavy games)") },
-                        Manager.HeadlessSpeed, v => { Manager.HeadlessSpeed = v; W.Toast(v == "full" ? "Headless Robloxes run at full speed" : v == "light" ? "Headless Robloxes capped to about half a core" : "Headless Robloxes capped to a tiny slice of CPU"); }));
-                }
+                var go = U.T("Headless mode and its settings have their own page: Headless settings", 12, .7, fg: "Acc"); go.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+                go.PointerPressed += (_, _) => { Page = "headless"; Settings.Render(); };
+                box.Children.Add(H("Headless")); box.Children.Add(go);
             }
             box.Children.Add(H("Focus FPS"));
             box.Children.Add(SwitchRow("Cap Robloxes you're not looking at", "Needs your executor (Rhyolite's bridge running in each Roblox). Robloxes in the background drop to a low FPS, and the one you click into or view goes back to a steady FPS straight away, so you never have to change it by hand", FocusFps.On, v => { FocusFps.On = v; W.Toast(v ? "Background Robloxes will be capped (bridge needed)" : "Focus FPS off: the usual FPS cap is back"); Settings.Render(); }));

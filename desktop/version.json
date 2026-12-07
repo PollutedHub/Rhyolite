@@ -3,8 +3,8 @@
   "notes": "Headless settings now reach Robloxes that were already running: their bridge updates itself to the newest version in the background, no restart needed",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-475c4b389ae7-RhyoliteLoader.exe", "sha256": "475c4b389ae74e0cea51d92e25c05a4c4b7e7451b9cd665eb36b24bcf21a3e28", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-940ff79bedcc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "940ff79bedcca2084045944c9268e80e861db3c78cc980d952a7be88863716a7", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bc06d32ce1b2-RhyoliteLoader-macOS-Intel.zip", "sha256": "bc06d32ce1b2f56b1c67e13280de11f1bef7b0ae9c2f0597552bdc2f9f9cee19", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3af946d629c37b7c1e19c7bf96db48a431916846/desktop/dist/u-475c4b389ae7-RhyoliteLoader.exe", "sha256": "475c4b389ae74e0cea51d92e25c05a4c4b7e7451b9cd665eb36b24bcf21a3e28", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3af946d629c37b7c1e19c7bf96db48a431916846/desktop/dist/u-940ff79bedcc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "940ff79bedcca2084045944c9268e80e861db3c78cc980d952a7be88863716a7", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/3af946d629c37b7c1e19c7bf96db48a431916846/desktop/dist/u-bc06d32ce1b2-RhyoliteLoader-macOS-Intel.zip", "sha256": "bc06d32ce1b2f56b1c67e13280de11f1bef7b0ae9c2f0597552bdc2f9f9cee19", "kind": "zip" }
   }
 }

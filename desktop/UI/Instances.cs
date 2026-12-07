@@ -53,6 +53,30 @@ public static class Instances {
         ListChanged?.Invoke();
     }
 
+    /// two swap places (a tile dragged onto another)
+    public static void Swap(Proc a, Proc b) {
+        var shown = Ordered(procs);
+        var keys = shown.Select(KeyOf).ToList();
+        int i = keys.IndexOf(KeyOf(a)), j = keys.IndexOf(KeyOf(b));
+        if (i < 0 || j < 0 || i == j) return;
+        (keys[i], keys[j]) = (keys[j], keys[i]);
+        foreach (var old in SavedOrder) if (!keys.Contains(old)) keys.Add(old);
+        Prefs.Set("instanceOrder", new JsonArray(keys.Take(200).Select(x => (JsonNode)x).ToArray()));
+        procs = Ordered(procs);
+        if (root != null) Draw();
+        ListChanged?.Invoke();
+    }
+    /// the tile under a point on the grid (for dragging one onto another)
+    static uint TileAt(Point at, uint not) {
+        if (grid == null) return 0;
+        foreach (var (pid, t) in tiles) {
+            if (pid == not || t.tile.GetVisualRoot() == null) continue;
+            var o = t.tile.TranslatePoint(new Point(0, 0), grid); if (o is not { } tl) continue;
+            if (at.X >= tl.X && at.Y >= tl.Y && at.X <= tl.X + t.tile.Bounds.Width && at.Y <= tl.Y + t.tile.Bounds.Height) return pid;
+        }
+        return 0;
+    }
+
     /// the volume pop-up under a tile's speaker (the Roblox windows get a hole where it sits)
     static Avalonia.Controls.Primitives.Popup? volPop;
     static void OpenVolume(Control anchor, uint pid, long uid, Action look) {
@@ -314,13 +338,40 @@ public static class Instances {
         // the name: click to play it (it's focused straight away), Shift+click to link it with others
         { var pid2 = p.Pid;
           info.Background = Brushes.Transparent; info.Cursor = new Cursor(StandardCursorType.Hand);
+          // drag the name (or the picture) onto another tile: the two swap places
+          Point? down = null; bool dragging = false; uint over = 0;
+          void Mark(uint pid, bool on) { if (pid != 0 && tiles.TryGetValue(pid, out var t)) { t.tile.Edge(on ? "Acc" : "Out"); t.tile.BorderThickness = new Thickness(on ? 2 : 1); } }
+          bool EndDrag() {
+              bool wasDrag = dragging; down = null; dragging = false; info.Cursor = new Cursor(StandardCursorType.Hand);
+              if (!wasDrag) return false;
+              if (tiles.TryGetValue(pid2, out var me)) me.tile.Opacity = 1;
+              var target = over; Mark(over, false); over = 0;
+              var a = procs.FirstOrDefault(q => q.Pid == pid2); var b = procs.FirstOrDefault(q => q.Pid == target);
+              if (a != null && b != null) Dispatcher.UIThread.Post(() => { Swap(a, b); W.Toast("Swapped"); });
+              return true;
+          }
+          void Draggable(Control c) {
+              c.PointerPressed += (_, e) => { if (full || grid == null || !e.GetCurrentPoint(c).Properties.IsLeftButtonPressed) return; down = e.GetPosition(grid); dragging = false; e.Pointer.Capture(c); };
+              c.PointerMoved += (_, e) => {
+                  if (down is not { } d0 || grid == null) return;
+                  var at = e.GetPosition(grid);
+                  if (!dragging && Math.Abs(at.X - d0.X) + Math.Abs(at.Y - d0.Y) < 10) return;
+                  if (!dragging) { dragging = true; c.Cursor = info.Cursor = new Cursor(StandardCursorType.DragMove); if (tiles.TryGetValue(pid2, out var me)) me.tile.Opacity = .55; }
+                  var t = TileAt(at, pid2);
+                  if (t != over) { Mark(over, false); Mark(t, true); over = t; }
+              };
+          }
+          Draggable(info); Draggable(av);
+          av.Cursor = new Cursor(StandardCursorType.Hand);
+          av.PointerReleased += (_, e) => { if (e.InitialPressMouseButton != MouseButton.Left) return; e.Pointer.Capture(null); if (EndDrag()) e.Handled = true; };
           info.PointerReleased += (_, e) => {
               if (e.InitialPressMouseButton != MouseButton.Left) return;
-              e.Handled = true;
+              e.Handled = true; e.Pointer.Capture(null);
+              if (EndDrag()) return;
               if ((e.KeyModifiers.HasFlag(KeyModifiers.Shift) || Win32.ShiftDown()) && InputLink.Supported) { InputLink.Toggle(pid2); W.Toast(InputLink.IsLinked(pid2) ? (InputLink.Count >= 2 ? "Linked: what you do in one goes to all of them" : "Shift+click another one to link them") : "Unlinked"); }
               else Docking.Focus(pid2);
           };
-          ToolTip.SetTip(info, InputLink.Supported ? "Click to play this one · Shift+click to control it together with others" : "Click to play this one"); }
+          ToolTip.SetTip(info, (InputLink.Supported ? "Click to play this one · Shift+click to control it together with others" : "Click to play this one") + " · drag onto another one to swap them"); }
         bool isLinked = InputLink.IsLinked(p.Pid);
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");
         var inside = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

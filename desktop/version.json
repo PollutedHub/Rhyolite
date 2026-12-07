@@ -3,8 +3,8 @@
   "notes": "Robloxes started from Rhyolite no longer count as part of Rhyolite in Task Manager, so Rhyolite shows only its own CPU and RAM (Windows)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-817bf45bf9f9-RhyoliteLoader.exe", "sha256": "817bf45bf9f9964f1e961d2d97115554f72f5c54c494ebbed9efcfcdf175d92e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4671c5b74a81-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4671c5b74a8112d283b4211102529f18302e05cde4d954f618c607ec879bb097", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b5c06a1029ae-RhyoliteLoader-macOS-Intel.zip", "sha256": "b5c06a1029aec6a041c625fb369b0dd1857ec8fa01248a9f7a6a3b79ec1af9a9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/65d78a7cf308da33a474b6490a04e889f633236f/desktop/dist/u-817bf45bf9f9-RhyoliteLoader.exe", "sha256": "817bf45bf9f9964f1e961d2d97115554f72f5c54c494ebbed9efcfcdf175d92e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/65d78a7cf308da33a474b6490a04e889f633236f/desktop/dist/u-4671c5b74a81-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "4671c5b74a8112d283b4211102529f18302e05cde4d954f618c607ec879bb097", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/65d78a7cf308da33a474b6490a04e889f633236f/desktop/dist/u-b5c06a1029ae-RhyoliteLoader-macOS-Intel.zip", "sha256": "b5c06a1029aec6a041c625fb369b0dd1857ec8fa01248a9f7a6a3b79ec1af9a9", "kind": "zip" }
   }
 }

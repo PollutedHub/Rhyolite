@@ -3,8 +3,8 @@
   "notes": "Less CPU with Robloxes running: the list of running programs and windows is read once and shared instead of many times a second, The headless watcher checks every 15 ms only for a minute after a Roblox opens (5 times a second otherwise), New app FPS log: when Rhyolite's window freezes or stutters it writes what it was busy with to crash-logs",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-397c2563cd34-RhyoliteLoader.exe", "sha256": "397c2563cd343fcbd8c33cedf4af861f37c5c05dc2c8aa80a5b17a8d0fd92805", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-71f975433289-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "71f9754332892929f860645984248ff761b1f9c87099918d652c1a08885dc2f9", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0554fe2af157-RhyoliteLoader-macOS-Intel.zip", "sha256": "0554fe2af15737e24b4ed7c569faa038432086cfba92450065ef405fe6846e52", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ccc8617d895cb31b6b1b1f9092aefc2ea997474/desktop/dist/u-397c2563cd34-RhyoliteLoader.exe", "sha256": "397c2563cd343fcbd8c33cedf4af861f37c5c05dc2c8aa80a5b17a8d0fd92805", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ccc8617d895cb31b6b1b1f9092aefc2ea997474/desktop/dist/u-71f975433289-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "71f9754332892929f860645984248ff761b1f9c87099918d652c1a08885dc2f9", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ccc8617d895cb31b6b1b1f9092aefc2ea997474/desktop/dist/u-0554fe2af157-RhyoliteLoader-macOS-Intel.zip", "sha256": "0554fe2af15737e24b4ed7c569faa038432086cfba92450065ef405fe6846e52", "kind": "zip" }
   }
 }

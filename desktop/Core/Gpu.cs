@@ -50,6 +50,7 @@ public static class Gpu {
     }
 
     static void Sample() {
+        using var _perf = Perf.Of("gpu sample");
         lock (mu) {
             // (reading every GPU engine of every program is heavy, the same thing that makes Task Manager busy: every 3 s is plenty)
             if ((DateTime.UtcNow - sampledAt).TotalMilliseconds < 3000) return;

@@ -273,6 +273,7 @@ public static class Docking {
 
     static DateTime taskbarChecked;
     static void Tick(Layout l) {
+        using var _perf = Perf.Of("dock tick");
         var app = AppWindow;
         if (app == IntPtr.Zero || !IsWindow(app)) return;
         bool parked = l.Parked || IsIconic(app) || !IsWindowVisible(app);

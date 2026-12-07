@@ -252,6 +252,7 @@ public sealed class MainWindow : Window {
     public void Set(string k, JsonNode? v) { S.Values[k] = v?.DeepClone(); SendSet(k, v); }
 
     void Handle(JsonObject m) {
+        using var _perf = Perf.Of("ui: bridge message " + m.Str("type"));
         switch (m.Str("type")) {
             case "game":
                 S.Game = m.Bool("connected");
@@ -345,7 +346,7 @@ public sealed class MainWindow : Window {
     }
 
     /* ---------- rendering ---------- */
-    public void RenderAll() { RenderSide(); RenderContent(); }
+    public void RenderAll() { using var _perf = Perf.Of("ui: redraw page"); RenderSide(); RenderContent(); }
 
     Border SideTab(string icon, string text, bool on, Action click) {
         var b = new Border { MinHeight = 38, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(AppTheme.R), Margin = new Thickness(on ? 0 : 5, 0), Opacity = on ? 1 : .5, Background = Brushes.Transparent };

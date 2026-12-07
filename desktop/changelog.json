@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.9.4",
+    "date": "2026-12-07",
+    "items": [
+      "Rhyolite writes a short CPU report a minute after it opens (and whenever it stays busy)",
+      "showing which of its jobs took the time",
+      "to find what makes it busy on startup"
+    ]
+  },
+  {
     "version": "2.9.3",
     "date": "2026-12-07",
     "items": [

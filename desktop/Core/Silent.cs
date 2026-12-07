@@ -48,6 +48,7 @@ public static class Silent {
     }
 
     static void Step() {
+        using var _perf = Perf.Of("headless watcher");
         var title = new StringBuilder(16);
         var found = new List<(IntPtr h, uint pid)>();
         Win32.EnumWindows((h, _) => {

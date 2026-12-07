@@ -229,6 +229,7 @@ public static class Instances {
     }
 
     static void Draw() {
+        using var _perf = Perf.Of("ui: instances tiles");
         if (grid == null) return;
         var list = procs.Where(p => focus == 0 || p.Pid == focus).ToList();
         if (list.Count == 0) {
@@ -421,6 +422,7 @@ public static class Instances {
     }
     static long reportErr = -60_000;
     static void ReportNow() {
+        using var _perf = Perf.Of("ui: instances dock report");
         // on another tab: the layout doesn't change, so once a second is plenty (keeps the dock from timing out)
         if (away) { if (Environment.TickCount64 - awaySent < 1000) return; awaySent = Environment.TickCount64; Docking.Set(new Docking.Layout(true, true, true, new(), new())); return; }
         if (root == null || scroll == null || !root.IsVisible) return;

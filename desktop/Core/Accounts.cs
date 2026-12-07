@@ -80,6 +80,7 @@ public static class Accounts {
     /// log started since the oldest running Roblox, again and again: with Robloxes left running for hours, hundreds of
     /// logs, which used a lot of CPU, worst right after Rhyolite restarted with them still open.)
     public static string LogFor(uint pid, long startedMs) {
+        using var _perf = Perf.Of("match logs");
         lock (assignMu) {
             if (assigned.TryGetValue(pid, out var p) && DateTime.UtcNow - assignedAt < TimeSpan.FromSeconds(4)) return p;
             if (DateTime.UtcNow - assignedAt < TimeSpan.FromMilliseconds(700)) return assigned.GetValueOrDefault(pid, "");
@@ -138,6 +139,7 @@ public static class Accounts {
     public static long Known(uint pid) { lock (mu) return pidUsers.GetValueOrDefault(pid); }
 
     static long UserInLog(string path) {
+        using var _perf = Perf.Of("read log user");
         if (path == "") return 0;
         try {
             // the account is written near the start: the first 2 MB, in a borrowed buffer (this ran every 3 seconds per
@@ -154,6 +156,7 @@ public static class Accounts {
 
     /// the place this Roblox is in now: the last one its log says it joined (so teleports count)
     public static long PlaceFor(uint pid) {
+        using var _perf = Perf.Of("read log place");
         if (Procs.Fake) return FakeProcs.PlaceOf(pid);
         string path; long place = 0, read = 0, joined = 0; bool left = false;
         lock (mu) {
@@ -262,6 +265,7 @@ public static class LogOwners {
     }
 
     public static Dictionary<string, uint> Find(List<string> paths, HashSet<uint> pids) {
+        using var _perf = Perf.Of("log owners");
         var outp = new Dictionary<string, uint>();
         if (Procs.Fake) return outp;
         if (OperatingSystem.IsWindows()) {

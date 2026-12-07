@@ -209,6 +209,7 @@ sealed class ChristmasView : Control {
         };
     }
     void Tick() {
+        using var _perf = Rhyolite.Core.Perf.Of("ui: christmas effect");
         timer.Interval = Fx.Frame(win, 33);
         if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
         var now = DateTime.UtcNow; double dt = Math.Min(.06, (now - last).TotalSeconds); last = now; t += dt;
@@ -234,6 +235,7 @@ sealed class ChristmasView : Control {
     static readonly IBrush driftBrush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
         GradientStops = { new(Color.FromArgb(60, 255, 255, 255), 0), new(Color.FromArgb(20, 220, 235, 255), 1) } }.ToImmutable();
     public override void Render(DrawingContext dc) {
+        using var _perf = Rhyolite.Core.Perf.Of("ui: christmas draw");
         double W = Bounds.Width, H = Bounds.Height; if (W < 10) return;
         // snow
         foreach (var f in flakes) {

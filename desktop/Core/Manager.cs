@@ -51,6 +51,7 @@ public static class Manager {
     /// the last list if it's recent (a few seconds), without waiting for a new one: null otherwise
     public static List<Proc>? Peek() { var l = listCache; return l != null && Environment.TickCount64 - listAt < 5000 ? new List<Proc>(l) : null; } // (no waiting: whoever's working it out sets it again)
     static List<Proc> ListNow() {
+        using var _perf = Perf.Of("process list");
         var raw = Procs.Os.List();
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var outp = new List<Proc>(); var alive = new HashSet<uint>();
@@ -375,6 +376,7 @@ public static class Manager {
 
     /// a Roblox that just opened gets its account's saved settings (once its account is known)
     static void WatchInstances() {
+        using var _perf = Perf.Of("saved settings");
         var starts = Procs.Starts();
         List<uint> todo; List<uint> on3d;
         lock (mu) {
@@ -475,6 +477,7 @@ public static class Manager {
     static readonly Version MinFxBridge = new(1, 38);
     static long lastRerun = -10_000;
     static void TickHeadless() {
+        using var _perf = Perf.Of("headless tick");
         List<(uint pid, HeadlessProc p, long started)> jobs;
         var starts = Procs.Starts();
         lock (mu) {

@@ -3,8 +3,8 @@
   "notes": "Reset all settings at the bottom of the Settings side panel (accounts, PIN, webhooks and Telegram bot are kept), Cleaner settings: every switch is a tidy row with a short line, the full explanation is in its tooltip, Headless settings: Show the one you click (a headless Roblox shows while you use it, then goes back to headless), The limiter button on a headless Roblox opens Headless settings, Fixed docked Robloxes flashing black when clicking off them, Headless is Windows only for now (hidden on Mac)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-85f0be2ffcc5-RhyoliteLoader.exe", "sha256": "85f0be2ffcc553bdeef1077418249c6e1ce99a36006c4f39e75f190dd02956ba", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d9df6170ab79-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d9df6170ab790b06733892715b6df2bcce07981a1f5316d264aca8ee91cd1057", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4cc7ab29dce1-RhyoliteLoader-macOS-Intel.zip", "sha256": "4cc7ab29dce1a8df3e1c5864354c647533acd2ea5a31aa368bca696e934ff032", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bb311da469509cd6424d85ad9959ac3bdeba2e5c/desktop/dist/u-85f0be2ffcc5-RhyoliteLoader.exe", "sha256": "85f0be2ffcc553bdeef1077418249c6e1ce99a36006c4f39e75f190dd02956ba", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bb311da469509cd6424d85ad9959ac3bdeba2e5c/desktop/dist/u-d9df6170ab79-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d9df6170ab790b06733892715b6df2bcce07981a1f5316d264aca8ee91cd1057", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bb311da469509cd6424d85ad9959ac3bdeba2e5c/desktop/dist/u-4cc7ab29dce1-RhyoliteLoader-macOS-Intel.zip", "sha256": "4cc7ab29dce1a8df3e1c5864354c647533acd2ea5a31aa368bca696e934ff032", "kind": "zip" }
   }
 }

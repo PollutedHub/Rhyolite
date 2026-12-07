@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.9.5",
+    "date": "2026-12-07",
+    "items": [
+      "Fixed Rhyolite using lots of CPU when it opens with Robloxes running: it read each Roblox's whole log (can be hundreds of MB after hours) from the start",
+      "several times at once. Now it reads from the end back to the last game joined",
+      "once"
+    ]
+  },
+  {
     "version": "2.9.4",
     "date": "2026-12-07",
     "items": [

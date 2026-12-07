@@ -18,7 +18,7 @@ public static class Accounts {
     /// joining a game (its place id), or leaving one: back at Roblox's main menu (no game), disconnected or kicked
     // joined a game (its place) | left it | connected to a game server (back in the game it last joined: a
     // reconnect, where Roblox logs the old connection closing after the new join, used to read as "left")
-    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason|Lost connection due to)|(Connection accepted from|Replicator created|ClientReplicator ?created)");
+    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason|Lost connection due to)|(Connection accepted from|Replicator created|ClientReplicator ?created)", RegexOptions.Compiled);
     static readonly Dictionary<uint, long> pidJoined = new(); // the last game each Roblox's log said it joined
     static readonly Regex Stamp = new(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z");
 
@@ -168,11 +168,22 @@ public static class Accounts {
                 if (DateTime.UtcNow - c.at < TimeSpan.FromSeconds(8)) return c.place;
                 place = c.place; read = c.read;
             }
+            // already being read by another caller: its last answer for now (several reading the same huge log at
+            // once, from the start, is what used 8 CPU threads flat out as Rhyolite opened)
+            if (!placeBusy.Add(pid)) return place;
         }
+        try { return ReadPlace(pid, path, place, read, joined, left); }
+        finally { lock (mu) placeBusy.Remove(pid); }
+    }
+    static readonly HashSet<uint> placeBusy = new();
+    static long ReadPlace(uint pid, string path, long place, long read, long joined, bool left) {
         // reads on from where it got to last time, so the join line is found even in a log hours long
         try {
             using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (read > f.Length) { read = 0; place = 0; }
+            // first look at a log: from its end backwards to the last join / leave, not the whole log from the start
+            // (a Roblox left running for hours can have a log hundreds of MB long)
+            if (read == 0 && f.Length > (2 << 20)) { (place, joined, left) = Backwards(f, joined); read = f.Length; }
             long from = Math.Max(0, read - 512); // a little overlap so a line cut in half last time still matches
             var buf = System.Buffers.ArrayPool<byte>.Shared.Rent(1 << 20); // borrowed, not a new 4 MB each time
             try {
@@ -195,6 +206,30 @@ public static class Accounts {
         lock (mu) { pidPlaces[pid] = (place, DateTime.UtcNow, read); pidLeft[pid] = left; if (joined != 0) pidJoined[pid] = joined; }
         return place;
     }
+    /// the last join or leave in a log, reading 1 MB at a time from the end (at most 64 MB back)
+    static (long place, long joined, bool left) Backwards(FileStream f, long joined) {
+        const int Chunk = 1 << 20;
+        var buf = System.Buffers.ArrayPool<byte>.Shared.Rent(Chunk + 512);
+        bool connected = false; // "connected again" seen after the last join: it's in that game
+        try {
+            for (long end = f.Length; end > 0 && f.Length - end < (64L << 20);) {
+                long from = Math.Max(0, end - Chunk);
+                int len = (int)Math.Min(Chunk + 512, f.Length - from);
+                f.Seek(from, SeekOrigin.Begin);
+                int n = 0; while (n < len) { int r = f.Read(buf, n, len - n); if (r <= 0) break; n += r; }
+                var all = PlaceRe.Matches(Encoding.UTF8.GetString(buf, 0, n));
+                for (int i = all.Count - 1; i >= 0; i--) {
+                    var mt = all[i];
+                    if (mt.Groups[1].Success && long.TryParse(mt.Groups[1].Value, out var pl)) return (pl, pl, false);
+                    if (mt.Groups[2].Success && !connected) return (0, joined, true);
+                    if (mt.Groups[3].Success) connected = true;
+                }
+                end = from;
+            }
+        } finally { System.Buffers.ArrayPool<byte>.Shared.Return(buf); }
+        return (connected ? joined : 0, joined, false);
+    }
+
     /// the server (job ID) this Roblox joined last, from its log ("" until it has joined one)
     static readonly Regex JobRe = new(@"Joining game '([0-9a-fA-F-]{36})'", RegexOptions.Compiled);
     public static string JobFor(uint pid) {

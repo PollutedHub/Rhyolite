@@ -37,11 +37,15 @@ public static class Silent {
     public static void Start() {
         if (started || !OperatingSystem.IsWindows()) return;
         started = true;
+        Launch.LaunchingHeadless += () => newAt = Environment.TickCount64;
         new Thread(() => {
             while (true) {
                 // fast, so a new Roblox is caught before it draws much (every 15 ms costs next to nothing and is
                 // still under a frame)
-                Thread.Sleep(On ? 15 : 1000);
+                // (every 15 ms for a minute after a new Roblox appears, so it's caught before it draws much; otherwise
+                // 5 times a second, which still catches a window that shows again)
+                Thread.Sleep(On ? (Environment.TickCount64 - newAt < 60_000 ? 15 : 200) : 1000);
+                try { if (On) { var now = Procs.Starts().Keys.ToHashSet(); if (now.Any(p => !seen.Contains(p))) newAt = Environment.TickCount64; seen = now; } } catch { }
                 try { if (On) Step(); else lock (mu) { minimised.Clear(); viewing.Clear(); } } catch { }
             }
         }) { IsBackground = true, Name = "headless", Priority = ThreadPriority.AboveNormal }.Start();
@@ -86,6 +90,7 @@ public static class Silent {
         }
     }
     static long lastSweep;
+    static long newAt; static HashSet<uint> seen = new();
     static readonly Dictionary<uint, long> tried = new();
     static void Catch(uint pid) {
         foreach (var h in Win32.VisibleOf(pid)) {

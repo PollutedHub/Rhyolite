@@ -28,7 +28,20 @@ public static class Win32 {
         EnumWindows((h, _) => { if (keep(h)) l.Add(h); return true; }, IntPtr.Zero);
         return l;
     }
-    public static List<IntPtr> VisibleOf(uint pid) => All(h => Pid(h) == pid && IsWindowVisible(h));
+    public static List<IntPtr> VisibleOf(uint pid) { var m = VisibleByPid(); return m.TryGetValue(pid, out var l) ? new List<IntPtr>(l) : new(); }
+    // every visible window by its program, from one pass over the windows, shared for 250 ms (this was a full pass over
+    // every window on the PC for each Roblox, several times a second)
+    static Dictionary<uint, List<IntPtr>>? visCache; static long visAt; static readonly object visMu = new();
+    public static Dictionary<uint, List<IntPtr>> VisibleByPid() {
+        lock (visMu) {
+            if (visCache != null && Environment.TickCount64 - visAt < 250) return visCache;
+            var m = new Dictionary<uint, List<IntPtr>>();
+            EnumWindows((h, _) => { if (IsWindowVisible(h)) { var p = Pid(h); if (!m.TryGetValue(p, out var l)) m[p] = l = new(); l.Add(h); } return true; }, IntPtr.Zero);
+            visCache = m; visAt = Environment.TickCount64; return m;
+        }
+    }
+    /// after hiding or showing windows: the next look is fresh
+    public static void ForgetWindows() { lock (visMu) visCache = null; }
     /// Roblox's game window (class WINDOWSCLIENT), else its biggest visible window
     public static IntPtr RobloxWindow(uint pid) {
         IntPtr best = IntPtr.Zero; long area = 0;
@@ -41,16 +54,17 @@ public static class Win32 {
     }
     /// the game window(s), shown or hidden (to bring back one hidden before the app restarted)
     public static List<IntPtr> GameWindowsOf(uint pid) => All(h => Pid(h) == pid && ClassOf(h) == "WINDOWSCLIENT");
-    public static List<IntPtr> HideAllOf(uint pid) { var l = VisibleOf(pid); foreach (var h in l) ShowWindow(h, 0); return l; }
+    public static List<IntPtr> HideAllOf(uint pid) { var l = VisibleOf(pid); foreach (var h in l) ShowWindow(h, 0); ForgetWindows(); return l; }
     /// headless: each visible window is really minimised (without taking focus), then hidden. Minimised is what makes
     /// Roblox stop drawing frames (it's told SIZE_MINIMIZED), while the game keeps running.
     /// (Posting a minimise to an already hidden window over and over can make it show again and flicker.)
     public static List<IntPtr> MinimiseHide(uint pid) {
         var l = VisibleOf(pid);
+        if (l.Count > 0) ForgetWindows();
         foreach (var h in l) { if (!IsIconic(h)) ShowWindow(h, 7 /* SW_SHOWMINNOACTIVE */); ShowWindow(h, 0 /* SW_HIDE */); }
         return l;
     }
     /// shown again; a minimised one is restored to its size (SW_SHOW would leave it minimised)
-    public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) ShowWindow(h, IsIconic(h) ? 9 : 5); }
+    public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) ShowWindow(h, IsIconic(h) ? 9 : 5); ForgetWindows(); }
     public static uint ForegroundPid() { if (!OperatingSystem.IsWindows()) return 0; var h = GetForegroundWindow(); return h == IntPtr.Zero ? 0 : Pid(h); }
 }

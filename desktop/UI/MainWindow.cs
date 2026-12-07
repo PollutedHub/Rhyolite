@@ -346,7 +346,7 @@ public sealed class MainWindow : Window {
     }
 
     /* ---------- rendering ---------- */
-    public void RenderAll() { using var _perf = Perf.Of("ui: redraw page"); RenderSide(); RenderContent(); }
+    public void RenderAll() { RenderSide(); RenderContent(); }
 
     Border SideTab(string icon, string text, bool on, Action click) {
         var b = new Border { MinHeight = 38, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(AppTheme.R), Margin = new Thickness(on ? 0 : 5, 0), Opacity = on ? 1 : .5, Background = Brushes.Transparent };
@@ -525,6 +525,7 @@ public sealed class MainWindow : Window {
     string shownMirror = "";
     Border? targetPill;
     public void RenderContent() {
+        using var _perf = Perf.Of("ui: page " + S.View);
         S.Updaters.Clear(); Menu.Close();
         if (S.View != "robloxes") Instances.Leave();
         if (S.View != "editor") Editor.Closed();

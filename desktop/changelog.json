@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.9.6",
+    "date": "2026-12-07",
+    "items": [
+      "Less CPU with Robloxes running: the list of running programs and windows is read once and shared instead of many times a second",
+      "The headless watcher checks every 15 ms only for a minute after a Roblox opens (5 times a second otherwise)",
+      "New app FPS log: when Rhyolite's window freezes or stutters it writes what it was busy with to crash-logs"
+    ]
+  },
+  {
     "version": "2.9.5",
     "date": "2026-12-07",
     "items": [

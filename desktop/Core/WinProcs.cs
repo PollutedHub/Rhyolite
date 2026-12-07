@@ -47,7 +47,18 @@ public sealed class WinProcs : IProcs {
         } finally { CloseHandle(snap); }
         return 0;
     }
+    // (a snapshot of every process on the PC is heavy, and many parts of the app ask several times a second: they
+    // share one for 400 ms. A Roblox that just started or closed is seen at most that much later)
+    static List<(uint pid, uint threads)>? pidsCache; static long pidsAt;
+    static readonly object pidsMu = new();
     static List<(uint pid, uint threads)> Pids() {
+        lock (pidsMu) {
+            if (pidsCache != null && Environment.TickCount64 - pidsAt < 400) return pidsCache;
+            pidsCache = PidsNow(); pidsAt = Environment.TickCount64; return pidsCache;
+        }
+    }
+    static List<(uint pid, uint threads)> PidsNow() {
+        using var _perf = Perf.Of("process snapshot");
         var outp = new List<(uint, uint)>();
         var snap = CreateToolhelp32Snapshot(0x2, 0);
         if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return outp;

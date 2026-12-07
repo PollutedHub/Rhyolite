@@ -23,8 +23,11 @@ public static class Launched {
     public static string FmtGpu(double v) => v < 0 ? "–" : v > 0 && v < 0.05 ? "<0.1%" : $"{Math.Min(100, v):0.0}%";
 
     /// runs `work` off the window's thread, then `done` back on it
-    public static void Bg<T>(Func<T> work, Action<T> done, Action<Exception>? fail = null) =>
-        Task.Run(() => { try { var r = work(); Dispatcher.UIThread.Post(() => done(r)); } catch (Exception e) { Dispatcher.UIThread.Post(() => (fail ?? (x => W.Toast(x.Message)))(e)); } });
+    public static void Bg<T>(Func<T> work, Action<T> done, Action<Exception>? fail = null,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "") {
+        var tag = "ui: " + Path.GetFileNameWithoutExtension(file) + "." + member;
+        Task.Run(() => { try { var r = work(); Dispatcher.UIThread.Post(() => { using var _perf = Perf.Of(tag); done(r); }); } catch (Exception e) { Dispatcher.UIThread.Post(() => (fail ?? (x => W.Toast(x.Message)))(e)); } });
+    }
 
     public static Control Render() {
         var grid = new CardGrid(380, 12);

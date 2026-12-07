@@ -45,8 +45,8 @@ public static class CpuWatch {
         try { var l = Manager.Peek(); if (l != null) sb.AppendLine($"Robloxes {l.Count} · headless {l.Count(p => p.Headless)} · bridges {Hub.Instance.Devices.Count}"); } catch { }
         sb.AppendLine().AppendLine("Busiest threads over 2 seconds (ms of CPU):");
         foreach (var (id, ms) in rows) sb.AppendLine($"  {ms,7:0}  #{id}  {Name(id)}");
-        sb.AppendLine().AppendLine("Time in each job since the last report (ms total · times · longest):");
-        foreach (var (name, ms, count, max) in Perf.Take().Take(30)) sb.AppendLine($"  {ms,9:0}  ×{count,-6}  {max,7:0}  {name}");
+        sb.AppendLine().AppendLine("Each job since the last report (CPU in million cycles · ms total · times · longest ms):");
+        foreach (var r in Perf.Take().Take(30)) sb.AppendLine($"  {r.MCycles,9:0}  {r.Ms,9:0}  ×{r.Count,-6}  {r.MaxMs,7:0}  {r.Name}");
         try { Directory.CreateDirectory(Errors.LogDir); File.WriteAllText(Path.Combine(Errors.LogDir, $"cpu_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt"), sb.ToString()); } catch { }
     }
     static string Name(int tid) {

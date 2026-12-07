@@ -150,6 +150,7 @@ public static class Instances {
 
     static void Refresh() {
         Launched.Bg(Manager.List, list => {
+            using var _perf = Perf.Of("ui: instances refresh");
             list = Ordered(list.Where(p => p.HasWindow || p.Headless)); // not ones left in the tray with no window
             InputLink.Keep(list.Select(p => p.Pid));
             string Sig(List<Proc> l) => string.Join(",", l.Select(p => $"{p.Pid}:{(p.Headless ? 1 : 0)}:{p.UserId}"));

@@ -62,6 +62,7 @@ public static class Settings {
 
     /// (Games, Launched and the groups have their own tabs in the sidebar now: Settings is the options)
     public static void Render() {
+        using var _perf = Core.Perf.Of("ui: settings");
         if (nav == null || main == null) return;
         nav.Children.Clear();
         Tab = "options";

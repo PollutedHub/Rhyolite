@@ -3,8 +3,8 @@
   "notes": "New Headless settings page: headless Robloxes get the lightest graphics (no 3D, lowest quality, no bloom, water waves, shadows, clouds, particles or sound) and their own FPS through the bridge (executor required), Extra Windows power saving for headless Robloxes: Roblox's 1 ms timer ignored, lowest memory and disk priority (no executor needed)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c612ffe0062c-RhyoliteLoader.exe", "sha256": "c612ffe0062cd433a05e05c7b2a02b62ad8221c5826be493d44e15950198bac5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-df693bcff31c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "df693bcff31c80724b4c62c717c229895881ef95fa32d95c2eda79dc62201652", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5cba8714c1bf-RhyoliteLoader-macOS-Intel.zip", "sha256": "5cba8714c1bf3c444bb139bd6fa04e47728e1dffc02b15f1d138ba70aa470c74", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0e6bc555e5b481819f907a685bb89b851e81e76e/desktop/dist/u-c612ffe0062c-RhyoliteLoader.exe", "sha256": "c612ffe0062cd433a05e05c7b2a02b62ad8221c5826be493d44e15950198bac5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0e6bc555e5b481819f907a685bb89b851e81e76e/desktop/dist/u-df693bcff31c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "df693bcff31c80724b4c62c717c229895881ef95fa32d95c2eda79dc62201652", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0e6bc555e5b481819f907a685bb89b851e81e76e/desktop/dist/u-5cba8714c1bf-RhyoliteLoader-macOS-Intel.zip", "sha256": "5cba8714c1bf3c444bb139bd6fa04e47728e1dffc02b15f1d138ba70aa470c74", "kind": "zip" }
   }
 }

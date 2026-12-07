@@ -3,8 +3,8 @@
   "notes": "Less CPU when Rhyolite opens with Robloxes already running: the Roblox logs are read in one go, Robloxes are docked one at a time and their bridges refreshed one at a time, GPU use is read every 3 seconds instead of every second (the same reading that makes Task Manager busy), If Rhyolite itself ever keeps using lots of CPU it writes which part was busy to crash-logs",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-673f45f730b7-RhyoliteLoader.exe", "sha256": "673f45f730b7ee2d58116a1b047524a58e657b950b9d4d45dc6d67d34b10d28e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0f963ee6b5cd-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0f963ee6b5cdaf6e61aa4c2d3dd7e9633105683bc6d457055a3a1eaba37820ae", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5949a05a6676-RhyoliteLoader-macOS-Intel.zip", "sha256": "5949a05a6676296a20f035642a7d55ca866ff893f51cad7bdd906b67dbb74509", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/82dc7bb86f7a6a3e381ffc599882fd304d11b494/desktop/dist/u-673f45f730b7-RhyoliteLoader.exe", "sha256": "673f45f730b7ee2d58116a1b047524a58e657b950b9d4d45dc6d67d34b10d28e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/82dc7bb86f7a6a3e381ffc599882fd304d11b494/desktop/dist/u-0f963ee6b5cd-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "0f963ee6b5cdaf6e61aa4c2d3dd7e9633105683bc6d457055a3a1eaba37820ae", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/82dc7bb86f7a6a3e381ffc599882fd304d11b494/desktop/dist/u-5949a05a6676-RhyoliteLoader-macOS-Intel.zip", "sha256": "5949a05a6676296a20f035642a7d55ca866ff893f51cad7bdd906b67dbb74509", "kind": "zip" }
   }
 }

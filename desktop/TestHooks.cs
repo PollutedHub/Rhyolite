@@ -52,6 +52,12 @@ static class TestHooks {
                                 w.KeyPress(k, mods, PhysicalKey.None, null); w.KeyRelease(k, mods, PhysicalKey.None, null); Dispatcher.UIThread.RunJobs(); return "pressed";
                             }
                             case "/eval": return q["what"] switch { "view" => w.S.View, "tab" => w.S.Tab ?? "", "values" => System.Text.Json.JsonSerializer.Serialize(w.S.Values.ToDictionary(kv => kv.Key, kv => kv.Value?.ToJsonString())), _ => "?" };
+                            case "/game": w.S.Game = true; w.S.View = q["view"] ?? "explorer"; if (q["probe"] == "1") { try { Explorer.Render(); } catch (Exception pe) { return pe.ToString(); } } w.RenderAll(); Dispatcher.UIThread.RunJobs(); return "game";
+                            case "/msg": {
+                                var m = System.Text.Json.Nodes.JsonNode.Parse(q["json"] ?? "{}")!.AsObject();
+                                typeof(MainWindow).GetMethod("Handle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, new object[] { m });
+                                Dispatcher.UIThread.RunJobs(); return "handled";
+                            }
                             case "/size": w.Width = double.Parse(q["w"]!); w.Height = double.Parse(q["h"]!); return "sized";
                         }
                         return "unknown";

@@ -9,6 +9,8 @@ namespace Rhyolite.Core;
 /// table constructors, method calls and closures are rebuilt; locals get names from what they hold
 /// (Players, LocalPlayer, Character...). A function it can't rebuild is shown as its bytecode instead.
 public static class Decompiler {
+    /// the newest Luau bytecode version this reads (Luau's LBC_VERSION_MAX when it was last updated)
+    public const int MaxVersion = 14;
     public static string Decompile(byte[] data, string name = "script") {
         var sw = Stopwatch.StartNew();
         Chunk chunk;
@@ -67,7 +69,9 @@ public static class DecompService {
 /* ======================= reading the bytecode ======================= */
 
 enum KT { Nil, Bool, Num, Str, Import, Table, Closure, Vector }
-sealed class KConst { public KT T; public bool B; public double N; public byte[]? S; public uint Imp; public int Proto; public float[]? V; }
+sealed class KConst { public KT T; public bool B; public double N; public byte[]? S; public uint Imp; public int Proto; public float[]? V;
+    /// v7+ table templates: each key's constant and the constant it starts with (-1: filled in by code)
+    public List<(int key, int val)>? Prefilled; }
 
 struct Ins { public int Op, A, B, C, D, E, Size; public uint Aux; public bool IsAux; }
 
@@ -78,6 +82,7 @@ sealed class Proto {
     public Ins[] Code = Array.Empty<Ins>();
     public KConst[] K = Array.Empty<KConst>();
     public int[] Kids = Array.Empty<int>();
+    public int Flags;
     public string? Name;
     public List<(string name, int start, int end, int reg)> Locs = new();
     public List<string> UpNames = new();
@@ -92,7 +97,10 @@ static class Op {
         ORK = 48, CONCAT = 49, NOT = 50, MINUS = 51, LENGTH = 52, NEWTABLE = 53, DUPTABLE = 54, SETLIST = 55, FORNPREP = 56, FORNLOOP = 57,
         FORGLOOP = 58, FORGPREP_INEXT = 59, FASTCALL3 = 60, FORGPREP_NEXT = 61, NATIVECALL = 62, GETVARARGS = 63, DUPCLOSURE = 64,
         PREPVARARGS = 65, LOADKX = 66, JUMPX = 67, FASTCALL = 68, COVERAGE = 69, CAPTURE = 70, SUBRK = 71, DIVRK = 72, FASTCALL1 = 73,
-        FASTCALL2 = 74, FASTCALL2K = 75, FORGPREP = 76, JUMPXEQKNIL = 77, JUMPXEQKB = 78, JUMPXEQKN = 79, JUMPXEQKS = 80, IDIV = 81, IDIVK = 82;
+        FASTCALL2 = 74, FASTCALL2K = 75, FORGPREP = 76, JUMPXEQKNIL = 77, JUMPXEQKB = 78, JUMPXEQKN = 79, JUMPXEQKS = 80, IDIV = 81, IDIVK = 82,
+        // bytecode v9+: (83-85 are in-memory forms of GETTABLEKS / SETTABLEKS / NAMECALL; read as those)
+        GETUDATAKS = 83, SETUDATAKS = 84, NAMECALLUDATA = 85, NEWCLASSMEMBER = 86, CALLFB = 87, CMPPROTO = 88, FASTPCALL = 89,
+        NEWCLASS = 90, CONSTRUCT = 91, FINCONSTRUCT = 92, GETPRIVATEFIELD = 93, SETPRIVATEFIELD = 94;
 
     public static readonly string[] Names = {
         "NOP","BREAK","LOADNIL","LOADB","LOADN","LOADK","MOVE","GETGLOBAL","SETGLOBAL","GETUPVAL","SETUPVAL","CLOSEUPVALS","GETIMPORT",
@@ -101,13 +109,15 @@ static class Op {
         "ADDK","SUBK","MULK","DIVK","MODK","POWK","AND","OR","ANDK","ORK","CONCAT","NOT","MINUS","LENGTH","NEWTABLE","DUPTABLE","SETLIST",
         "FORNPREP","FORNLOOP","FORGLOOP","FORGPREP_INEXT","FASTCALL3","FORGPREP_NEXT","NATIVECALL","GETVARARGS","DUPCLOSURE","PREPVARARGS",
         "LOADKX","JUMPX","FASTCALL","COVERAGE","CAPTURE","SUBRK","DIVRK","FASTCALL1","FASTCALL2","FASTCALL2K","FORGPREP","JUMPXEQKNIL",
-        "JUMPXEQKB","JUMPXEQKN","JUMPXEQKS","IDIV","IDIVK",
+        "JUMPXEQKB","JUMPXEQKN","JUMPXEQKS","IDIV","IDIVK","GETUDATAKS","SETUDATAKS","NAMECALLUDATA","NEWCLASSMEMBER","CALLFB","CMPPROTO",
+        "FASTPCALL","NEWCLASS","CONSTRUCT","FINCONSTRUCT","GETPRIVATEFIELD","SETPRIVATEFIELD",
     };
     public static string Name(int op) => op >= 0 && op < Names.Length ? Names[op] : "OP_" + op;
 
     public static bool HasAux(int op) => op is GETGLOBAL or SETGLOBAL or GETIMPORT or GETTABLEKS or SETTABLEKS or NAMECALL
         or JUMPIFEQ or JUMPIFLE or JUMPIFLT or JUMPIFNOTEQ or JUMPIFNOTLE or JUMPIFNOTLT or NEWTABLE or SETLIST or FORGLOOP
-        or LOADKX or FASTCALL2 or FASTCALL2K or FASTCALL3 or JUMPXEQKNIL or JUMPXEQKB or JUMPXEQKN or JUMPXEQKS;
+        or LOADKX or FASTCALL2 or FASTCALL2K or FASTCALL3 or JUMPXEQKNIL or JUMPXEQKB or JUMPXEQKN or JUMPXEQKS
+        or GETUDATAKS or SETUDATAKS or NAMECALLUDATA or NEWCLASSMEMBER or CALLFB or CMPPROTO or NEWCLASS or CONSTRUCT or GETPRIVATEFIELD or SETPRIVATEFIELD;
     public static bool IsCond(int op) => op is JUMPIF or JUMPIFNOT or (>= JUMPIFEQ and <= JUMPIFNOTLT) or (>= JUMPXEQKNIL and <= JUMPXEQKS);
     public static bool IsFast(int op) => op is FASTCALL or FASTCALL1 or FASTCALL2 or FASTCALL2K or FASTCALL3;
 }
@@ -123,6 +133,8 @@ sealed class Chunk {
         public Rd(byte[] b) { this.b = b; }
         void Need(int n) { if (p + n > b.Length) throw new Exception("The bytecode ends too early (is it complete?)"); }
         public byte U8() { Need(1); return b[p++]; }
+        public int Pos { get => p; set { if (value < 0 || value > b.Length) throw new Exception("Bad function size in the bytecode"); p = value; } }
+        public ulong Var64() { ulong r = 0; int s = 0; byte x; do { x = U8(); r |= (ulong)(x & 127) << s; s += 7; } while ((x & 128) != 0 && s < 70); return r; }
         public int Var() { int r = 0, s = 0; byte x; do { x = U8(); r |= (x & 127) << s; s += 7; } while ((x & 128) != 0 && s < 35); return r; }
         public uint U32() { Need(4); var v = BitConverter.ToUInt32(b, p); p += 4; return v; }
         public int I32() => (int)U32();
@@ -139,15 +151,19 @@ sealed class Chunk {
         var r = new Rd(data);
         var c = new Chunk { Version = r.U8() };
         if (c.Version == 0) throw new Exception("This bytecode is a compile error: " + Encoding.UTF8.GetString(data, 1, data.Length - 1));
-        if (c.Version < 3 || c.Version > 6) throw new Exception($"Luau bytecode version {c.Version} isn't supported (3 to 6 are). Is this bytecode?");
+        if (c.Version < 3 || c.Version > Decompiler.MaxVersion) throw new Exception(c.Version > Decompiler.MaxVersion && c.Version < 64
+            ? $"This script uses Luau bytecode version {c.Version}, newer than Rhyolite Decomp reads (3 to {Decompiler.MaxVersion}). Update Rhyolite"
+            : $"Luau bytecode version {c.Version} isn't one Rhyolite Decomp knows (3 to {Decompiler.MaxVersion}). Is this bytecode?");
         int typesVersion = c.Version >= 4 ? r.U8() : 0;
         c.Strings = new byte[r.Var()][];
         for (int i = 0; i < c.Strings.Length; i++) c.Strings[i] = r.Bytes(r.Var());
         if (typesVersion == 3) while (true) { int idx = r.U8(); if (idx == 0) break; r.Var(); }
         c.Protos = new Proto[r.Var()];
         for (int pi = 0; pi < c.Protos.Length; pi++) {
+            // v12+: each function starts with its size, so whatever comes after its known parts can be skipped
+            int size = c.Version >= 12 ? r.Var() : -1, start = r.Pos;
             var p = new Proto { Id = pi, MaxStack = r.U8(), NumParams = r.U8(), NumUps = r.U8(), Vararg = r.U8() != 0 };
-            if (c.Version >= 4) { r.U8(); r.Skip(r.Var()); }
+            if (c.Version >= 4) { p.Flags = r.U8(); r.Skip(r.Var()); }
             p.Raw = new uint[r.Var()];
             for (int i = 0; i < p.Raw.Length; i++) p.Raw[i] = r.U32();
             p.K = new KConst[r.Var()];
@@ -162,7 +178,13 @@ sealed class Chunk {
                     case 5: { k.T = KT.Table; int n = r.Var(); for (int j = 0; j < n; j++) r.Var(); break; }
                     case 6: k.T = KT.Closure; k.Proto = r.Var(); break;
                     case 7: k.T = KT.Vector; k.V = new[] { r.F32(), r.F32(), r.F32(), r.F32() }; break;
-                    case 8: { k.T = KT.Table; int n = r.Var(); for (int j = 0; j < n; j++) { r.Var(); r.I32(); } break; }
+                    case 8: { k.T = KT.Table; int n = r.Var(); k.Prefilled = new(); for (int j = 0; j < n; j++) { int key = r.Var(); int val = r.I32(); k.Prefilled.Add((key, val)); } break; }
+                    case 9: k.T = KT.Num; k.N = (double)(long)r.Var64(); break; // (v8's integer constants, no longer made)
+                    case 10: { // a class shape (Luau classes): skipped, shown as nil
+                        k.T = KT.Nil; r.Var(); int privF = r.U8(), privM = r.U8(); int props = r.Var(), meths = r.Var();
+                        int n = (props - privF) + (meths - privM); for (int j = 0; j < n; j++) r.Var(); break;
+                    }
+                    case 11: k.T = KT.Vector; k.V = new[] { (float)r.F64(), (float)r.F64(), (float)r.F64(), (float)r.F64() }; break; // v13: a double-precision vector
                     default: throw new Exception($"Unknown constant type {t} (newer bytecode than this decompiler knows)");
                 }
                 p.K[i] = k;
@@ -182,6 +204,8 @@ sealed class Chunk {
                 int nu = r.Var();
                 for (int i = 0; i < nu; i++) p.UpNames.Add(c.Str(r.Var()));
             }
+            if (size >= 0) r.Pos = start + size; // v12+: the feedback vector, cost and anything newer, skipped
+            else if (c.Version >= 11) { int fb = r.Var(); for (int i = 0; i < fb; i++) { r.U8(); r.Var(); } }
             c.Protos[pi] = p;
         }
         c.Main = r.Var();
@@ -203,8 +227,18 @@ sealed class Chunk {
         for (int pc = 0; pc < raw.Length; pc++) {
             uint w = raw[pc];
             int op = (int)(w & 0xFF); if (encoded) op = (op * 203) & 0xFF;
-            var x = new Ins { Op = op, A = (int)((w >> 8) & 0xFF), B = (int)((w >> 16) & 0xFF), C = (int)((w >> 24) & 0xFF), D = (int)w >> 16, E = (int)w >> 8, Size = 1 };
-            if (Op.HasAux(op) && pc + 1 < raw.Length) { x.Aux = raw[pc + 1]; x.Size = 2; code[pc] = x; pc++; code[pc] = new Ins { IsAux = true, Op = -1, Size = 1 }; continue; }
+            bool aux = Op.HasAux(op);
+            // newer opcodes that mean an older one for decompiling: the userdata forms, a call that records stats, and
+            // pcall's fast path / a proto check (both only shortcuts: skipped like the other fast calls)
+            int as_ = op switch { Op.GETUDATAKS => Op.GETTABLEKS, Op.SETUDATAKS => Op.SETTABLEKS, Op.NAMECALLUDATA => Op.NAMECALL, Op.CALLFB => Op.CALL, Op.FASTPCALL => Op.FASTCALL, Op.CMPPROTO => Op.NOP, _ => op };
+            var x = new Ins { Op = as_, A = (int)((w >> 8) & 0xFF), B = (int)((w >> 16) & 0xFF), C = (int)((w >> 24) & 0xFF), D = (int)w >> 16, E = (int)w >> 8, Size = 1 };
+            if (op is >= Op.NEWCLASSMEMBER and <= Op.SETPRIVATEFIELD && op is not (Op.CALLFB or Op.CMPPROTO or Op.FASTPCALL))
+                throw new Exception("This script uses Luau classes (" + Op.Name(op) + "), which Rhyolite Decomp can't rebuild yet");
+            if (aux && pc + 1 < raw.Length) {
+                x.Aux = raw[pc + 1];
+                if (op is Op.GETUDATAKS or Op.SETUDATAKS or Op.NAMECALLUDATA) x.Aux &= 0xFFFF; // (the top half is an atom id)
+                x.Size = 2; code[pc] = x; pc++; code[pc] = new Ins { IsAux = true, Op = -1, Size = 1 }; continue;
+            }
             code[pc] = x;
         }
         return code;

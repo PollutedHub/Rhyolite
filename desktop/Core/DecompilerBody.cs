@@ -479,7 +479,16 @@ sealed class FuncDecoder {
                 case Op.NOT: Def(A, X.Not(Read(B)), i); break;
                 case Op.MINUS: Def(A, new Un { Op = "-", E = Read(B) }, i); break;
                 case Op.LENGTH: Def(A, new Un { Op = "#", E = Read(B) }, i); break;
-                case Op.NEWTABLE: case Op.DUPTABLE: if (pending.ContainsKey(A)) Flush(A); building[A] = new TableE(); break;
+                case Op.NEWTABLE: case Op.DUPTABLE: {
+                    if (pending.ContainsKey(A)) Flush(A);
+                    var tb = new TableE(); building[A] = tb;
+                    // v7+: a template's fields that start with a constant value (no code sets them)
+                    if (x.Op == Op.DUPTABLE && x.D >= 0 && x.D < P.K.Length && P.K[x.D].Prefilled is { } pre)
+                        foreach (var (key, val) in pre)
+                            if (val >= 0 && val < P.K.Length && P.K[val].T != KT.Nil && key >= 0 && key < P.K.Length && P.K[key].T == KT.Str)
+                                tb.Field(X.Str(System.Text.Encoding.UTF8.GetString(P.K[key].S!)), K(val));
+                    break;
+                }
                 case Op.SETLIST: {
                     var vals = new List<Ex>();
                     int last = Cc == 0 ? top : B + Cc - 2;

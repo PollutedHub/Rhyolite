@@ -234,6 +234,12 @@ public static class Options {
                         Manager.HeadlessSpeed, v => { Manager.HeadlessSpeed = v; W.Toast(v == "full" ? "Headless Robloxes run at full speed" : v == "light" ? "Headless Robloxes capped to about half a core" : "Headless Robloxes capped to a tiny slice of CPU"); }));
                 }
             }
+            box.Children.Add(H("Focus FPS"));
+            box.Children.Add(SwitchRow("Cap Robloxes you're not looking at", "Needs your executor (Rhyolite's bridge running in each Roblox). Robloxes in the background drop to a low FPS, and the one you click into or view goes back to a steady FPS straight away, so you never have to change it by hand", FocusFps.On, v => { FocusFps.On = v; W.Toast(v ? "Background Robloxes will be capped (bridge needed)" : "Focus FPS off: the usual FPS cap is back"); Settings.Render(); }));
+            if (FocusFps.On) {
+                box.Children.Add(SegRow("In the background", FocusFps.Background, [(5, "5"), (10, "10"), (15, "15"), (20, "20"), (30, "30")], v => FocusFps.Background = v));
+                box.Children.Add(SegRow("When you're looking at it", FocusFps.Focused, [(30, "30"), (60, "60"), (120, "120"), (144, "144"), (240, "240"), (0, "No cap")], v => FocusFps.Focused = v));
+            }
             if (S.F("tray")) {
                 box.Children.Add(H("System tray"));
                 box.Children.Add(SwitchRow("Close Roblox fully when its window is closed", "No system tray", st.NoTray, v => { st.NoTray = v; Save(v ? "Roblox will close fully when you close its window" : "Saved"); }));

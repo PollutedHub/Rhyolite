@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.7.2";
+    public const string Version = "2.8.0";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -86,6 +86,7 @@ public class App : Application {
                 Core.Farm.StartLoop();
                 Core.History.Start();
                 Core.Battery.Start();
+                Core.FocusFps.Start();
                 Core.Hotkeys.Apply();
                 Core.Silent.Start();
                 Core.Update.Start();

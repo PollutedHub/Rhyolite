@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.8.0",
+    "date": "2026-12-07",
+    "items": [
+      "Focus FPS: Robloxes you're not looking at drop to a low FPS and the one you click into or view goes back to a steady FPS (Game settings",
+      "needs your executor)",
+      "Decompiler reads scripts from the newest Roblox versions",
+      "Explorer redesign with class filters",
+      "coloured icons",
+      "keyboard navigation and a cleaner properties panel"
+    ]
+  },
+  {
     "version": "2.7.2",
     "date": "2026-12-06",
     "items": [

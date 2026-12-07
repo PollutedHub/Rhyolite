@@ -369,6 +369,7 @@ public static class Instances {
               e.Handled = true; e.Pointer.Capture(null);
               if (EndDrag()) return;
               if ((e.KeyModifiers.HasFlag(KeyModifiers.Shift) || Win32.ShiftDown()) && InputLink.Supported) { InputLink.Toggle(pid2); W.Toast(InputLink.IsLinked(pid2) ? (InputLink.Count >= 2 ? "Linked: what you do in one goes to all of them" : "Shift+click another one to link them") : "Unlinked"); }
+              else if (procs.FirstOrDefault(q => q.Pid == pid2) is { Headless: true } && Silent.PeekOn) Launched.Bg(() => { Silent.Peek(pid2); return 0; }, _ => { }); // shown while it has the keyboard
               else Docking.Focus(pid2);
           };
           ToolTip.SetTip(info, (InputLink.Supported ? "Click to play this one · Shift+click to control it together with others" : "Click to play this one") + " · drag onto another one to swap them"); }
@@ -376,7 +377,7 @@ public static class Instances {
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");
         var inside = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         if (outside.Contains(p.Pid)) inside.Children.Add(U.V(8, U.T("On your desktop", 13, .6), U.Btn("Bring it back", () => { outside.Remove(p.Pid); Draw(); })));
-        else if (p.Headless) inside.Children.Add(U.V(8, U.T("Headless (hidden, not drawing)", 13, .6), U.Btn("View it", () => Launched.Bg(() => { if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); return 0; }, _ => Refresh()))));
+        else if (p.Headless) inside.Children.Add(U.V(8, U.T("Headless (hidden, not drawing)", 13, .6), U.Btn("View it", () => Launched.Bg(() => { if (Silent.PeekOn) Silent.Peek(p.Pid); else if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); return 0; }, _ => Refresh()))));
         else inside.Children.Add(U.T("Placing the Roblox window…", 13, .5));
         slot.Child = inside;
         var body = new DockPanel(); DockPanel.SetDock(head, Dock.Top); body.Children.Add(head); body.Children.Add(slot);
@@ -525,6 +526,8 @@ public static class Instances {
     /// the limiter for one instance (the Roblox windows get a hole where it sits)
     static void OpenLimits(uint pid) {
         var p = procs.FirstOrDefault(q => q.Pid == pid); if (p == null) return;
+        // headless: its limits are the Headless settings page
+        if (p.Headless) { Options.Page = "headless"; Settings.Open("options"); return; }
         ClosePopup();
         var done = U.Btn("Done", ClosePopup, height: 30);
         var hd = U.Row(10, U.T("Limits · " + U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox"), 15, bold: true).Star(), done);

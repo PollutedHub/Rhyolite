@@ -571,7 +571,7 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
             if (a["msaa"] != null) q.Msaa = (int)a.Num("msaa");
             if (a.Str("render") != "") q.Render = a.Str("render");
             if (a["fullscreen"] != null) q.Fullscreen = a.Bool("fullscreen");
-            if (a["headless"] != null) q.Headless = a.Bool("headless");
+            if (a["headless"] != null) q.Headless = a.Bool("headless") && Manager.HeadlessSupported;
             var notes = Launch.Save(q);
             return Task.FromResult(Text("Saved. Applies the next time Roblox starts." + (notes.Count > 0 ? "\n" + string.Join("\n", notes) : "")));
         }),

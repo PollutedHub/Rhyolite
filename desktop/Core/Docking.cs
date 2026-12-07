@@ -55,6 +55,18 @@ public static class Docking {
         if (hs.Count == 0) return;
         ThreadPool.QueueUserWorkItem(_ => { foreach (var h in hs) try { Raise(h); } catch { } wake.Set(); });
     }
+    /// the docked Roblox window lowest in the Z order (the app's window goes just under it when it comes to the front,
+    /// so the Robloxes never drop behind it: that showed the black tiles for a moment on clicking off a Roblox)
+    public static IntPtr LowestDocked() {
+        if (!OperatingSystem.IsWindows() || Owned) return IntPtr.Zero;
+        HashSet<IntPtr> hs; lock (mu) hs = docked.Values.Where(d => d.Offset != null).Select(d => (IntPtr)d.Hwnd).ToHashSet();
+        if (hs.Count == 0) return IntPtr.Zero;
+        IntPtr low = IntPtr.Zero; int n = 0, seen = 0;
+        for (var x = GetTopWindow(IntPtr.Zero); x != IntPtr.Zero && n < 3000; x = GetWindow(x, 2 /* GW_HWNDNEXT */), n++)
+            if (hs.Contains(x)) { low = x; if (++seen == hs.Count) break; }
+        return low;
+    }
+    [DllImport("user32")] static extern IntPtr GetTopWindow(IntPtr h);
     static void Raise(IntPtr hw) => SetWindowPos(hw, AboveApp(), 0, 0, 0, 0, NoMove | NoSize | NoActivate | NoOwnerZ | Async);
     [DllImport("user32")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32")] static extern bool IsIconic(IntPtr h);

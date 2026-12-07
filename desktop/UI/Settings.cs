@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Rhyolite.Core;
+using Avalonia.Threading;
 namespace Rhyolite.UI;
 
 /// The settings panel over the app: Games, Groups, Launched, Options, and Close Roblox.
@@ -35,9 +36,18 @@ public static class Settings {
         nav = new StackPanel { Spacing = 3 };
         var brand = U.H(8, U.Logo(24), U.T("Settings", 16, bold: true)); brand.Margin = new Thickness(10, 6, 10, 12);
         var close = Tab2("power", "Close Roblox", false, () => Launched.Bg(() => { Manager.CloseAll(); return 0; }, _ => W.Toast("Closed Roblox")), "Risky");
+        // every setting back to default (asks with a second click; accounts and private settings are kept)
+        bool armed = false;
+        var reset = Tab2("rotate-ccw", "Reset all settings", false, () => {
+            if (!armed) { armed = true; W.Toast("Click Reset all settings again to put every setting back to default (your accounts, PIN, webhooks and Telegram bot are kept)"); DispatcherTimer.RunOnce(() => armed = false, TimeSpan.FromSeconds(4)); return; }
+            armed = false;
+            try { Configs.ResetAll(); W.ApplyAppTheme(); W.ApplyScale(); W.RenderAll(); Render(); W.Toast("Every setting is back to default"); }
+            catch (Exception e) { W.Toast("Couldn't reset: " + e.Message); }
+        }, "Risky");
+        var bottom = new StackPanel { Spacing = 3, Children = { reset, close } };
         var navDock = new DockPanel { Margin = new Thickness(8, 10) };
-        DockPanel.SetDock(brand, Dock.Top); DockPanel.SetDock(close, Dock.Bottom);
-        navDock.Children.Add(brand); navDock.Children.Add(close); navDock.Children.Add(nav);
+        DockPanel.SetDock(brand, Dock.Top); DockPanel.SetDock(bottom, Dock.Bottom);
+        navDock.Children.Add(brand); navDock.Children.Add(bottom); navDock.Children.Add(nav);
         var navBox = new Border { Child = navDock, BorderThickness = new Thickness(0, 0, 1, 0) }; navBox.Edge("Out");
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("200,*") };
         var scroll = U.Scroll(new Border { Padding = new Thickness(18), Child = main });

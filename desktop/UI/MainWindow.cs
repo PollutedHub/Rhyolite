@@ -74,6 +74,20 @@ public sealed class MainWindow : Window {
         RenderAll();
         WatchRunning();
         Activated += (_, _) => Docking.AppActivated(); // docked Robloxes straight back above the app
+        // Windows: when the app's window is about to come to the front, it goes just under the docked Robloxes instead
+        // of over them (clicking off a Roblox onto the app flashed its black tile until they were raised again)
+        if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(this, (IntPtr h, uint msg, IntPtr wp, IntPtr lp, ref bool handled) => {
+            if (msg == 0x0046 /* WM_WINDOWPOSCHANGING */ && lp != IntPtr.Zero) {
+                try {
+                    var pos = System.Runtime.InteropServices.Marshal.PtrToStructure<WinPos>(lp);
+                    if ((pos.flags & 0x0004 /* SWP_NOZORDER */) == 0 && pos.hwndInsertAfter == IntPtr.Zero /* HWND_TOP */ && Docking.LowestDocked() is var low && low != IntPtr.Zero) {
+                        pos.hwndInsertAfter = low;
+                        System.Runtime.InteropServices.Marshal.StructureToPtr(pos, lp, false);
+                    }
+                } catch { }
+            }
+            return IntPtr.Zero;
+        });
         Pad.Start();
         // what you're doing, for Discord Rich Presence
         new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => { var (a, d) = Activity(); Discord.SetApp(a, d); }).Start();
@@ -692,4 +706,6 @@ public sealed class MainWindow : Window {
             f(e.Key == Key.Escape ? "None" : LayoutView.KeyName(e));
         }
     }
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+struct WinPos { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
 }

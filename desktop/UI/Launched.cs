@@ -159,7 +159,9 @@ public static class Launched {
             () => Bg(() => { if (p.Headless) { if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); } else if (Silent.On) Silent.Hide(p.Pid); else Manager.SetHeadless(p.Pid, true); return 0; },
                      _ => W.Toast(p.Headless ? "Showing its window" : "Headless: hidden and not drawing")), on: p.Headless));
         var panelHolder = new ContentControl();
-        AddHd(IconBtn("memory-stick", "Limit RAM / CPU", () => { OpenLimit = OpenLimit == p.Pid ? 0 : p.Pid; panelHolder.IsVisible = OpenLimit == p.Pid; }));
+        AddHd(IconBtn("memory-stick", p.Headless ? "Headless settings" : "Limit RAM / CPU", () => {
+            if (p.Headless) { Options.Page = "headless"; Settings.Open("options"); return; } // headless: its limits are the Headless settings page
+            OpenLimit = OpenLimit == p.Pid ? 0 : p.Pid; panelHolder.IsVisible = OpenLimit == p.Pid; }));
         AddHd(IconBtn("power", "End this Roblox", () => Bg(() => { Manager.Kill(p.Pid); return 0; }, _ => W.Toast("Ended Roblox (PID " + p.Pid + ")")), danger: true));
         var col = new StackPanel { Spacing = 10 };
         col.Children.Add(head);

@@ -71,6 +71,19 @@ public static class Configs {
         return string.Join(", ", parts);
     }
 
+    /// every setting back to how a new install has it. Accounts, saved configs and private things (the password lock,
+    /// webhooks, the Telegram bot, keys) are kept
+    public static void ResetAll() {
+        foreach (var k in Data.Options.Select(kv => kv.Key).ToList())
+            if (!SkipOptions.Contains(k) && !Secret.IsMatch(k) && k is not ("christmasDefault" or "seenNews" or "dismissedNews")) Data.Options.Remove(k);
+        Data.Options["theme"] = "christmas";
+        Data.Save(); HeadlessFx.Changed();
+        Launch.Save(new LaunchSettings());
+        var cur = AccountSettings.Get(); var fresh = new AccountSettings();
+        foreach (var p in typeof(AccountSettings).GetProperties().Where(p => p.CanWrite && !SkipAccount.Contains(p.Name))) p.SetValue(cur, p.GetValue(fresh));
+        AccountSettings.Save();
+    }
+
     public sealed record Saved(string Name, string File, DateTime At);
     public static List<Saved> List() {
         var l = new List<Saved>();

@@ -31,6 +31,26 @@ public static class Silent {
         lock (mu) { viewing.Remove(pid); foreach (var h in Win32.GameWindowsOf(pid)) minimised.Remove(h); }
         Catch(pid);
     }
+    // "Show the one you click" (Headless settings): the Roblox shown while it has the keyboard, headless again after
+    static uint peek; static long peekAt; static bool peekHadFocus;
+    public static bool PeekOn => HeadlessFx.Get("peek", false);
+    /// shows a headless Roblox and puts it in front; once something else is clicked it goes back to headless
+    public static void Peek(uint pid) {
+        var was = peek;
+        if (was != 0 && was != pid) try { Hide(was); } catch { }
+        lock (mu) viewing.Add(pid);
+        Manager.SetHeadless(pid, false);
+        peek = pid; peekAt = Environment.TickCount64; peekHadFocus = false;
+        new Thread(() => { for (int i = 0; i < 20; i++) { Thread.Sleep(100); var w = Win32.RobloxWindow(pid); if (w != IntPtr.Zero) { Win32.Front(w); break; } } }) { IsBackground = true }.Start();
+    }
+    static void CheckPeek() {
+        uint pid = peek; if (pid == 0) return;
+        if (!Roblox(pid)) { peek = 0; return; }
+        var fg = Win32.ForegroundPid();
+        if (fg == pid) { peekHadFocus = true; return; }
+        // clicked off (after it had the keyboard, or 4 seconds without ever getting it): headless again
+        if (peekHadFocus || Environment.TickCount64 - peekAt > 4000) { peek = 0; try { Hide(pid); } catch { } }
+    }
     /// Manager.SetHeadless calls this: turning headless off while this is on = viewing it
     internal static void Shown(uint pid, bool shown) { lock (mu) { if (shown) viewing.Add(pid); else viewing.Remove(pid); } }
 
@@ -45,6 +65,7 @@ public static class Silent {
                 // (every 15 ms for a minute after a new Roblox appears, so it's caught before it draws much; otherwise
                 // 5 times a second, which still catches a window that shows again)
                 Thread.Sleep(On ? (Environment.TickCount64 - newAt < 60_000 ? 15 : 200) : 1000);
+                try { CheckPeek(); } catch { }
                 try { if (On) { var now = Procs.Starts().Keys.ToHashSet(); if (now.Any(p => !seen.Contains(p))) newAt = Environment.TickCount64; seen = now; } } catch { }
                 try { if (On) Step(); else lock (mu) { minimised.Clear(); viewing.Clear(); } } catch { }
             }

@@ -67,7 +67,8 @@ public static class Options {
     public static Control Render() {
         if (!Pages.Any(p => p.id == page)) page = "game";
         // search: every page's settings, only the ones that match (a matching heading shows its whole section)
-        var holder = new ContentControl();
+        // (pages keep a readable width, left-aligned: their rows line up like a list)
+        var holder = new ContentControl { MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var title = U.T(Pages.First(p => p.id == page).label, 20, bold: true);
         void Show() {
             var q = query.Trim();
@@ -127,11 +128,24 @@ public static class Options {
 
     static Control H(string t) => U.T(t, 14, bold: true).Margin(0, 10, 0, 2);
     static Border SwitchRow(string text, string sub, bool on, Action<bool> toggle) {
-        var sw = new SwitchView { On = on };
-        var t = sub != "" ? U.V(1, U.T(text, 13), U.T(sub, 11, .5, wrap: true)) : (Control)U.T(text, 13);
-        var r = new Border { Child = U.Row(10, t.Star(), sw), Background = Brushes.Transparent, Padding = new Thickness(0, 6), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
-        r.MinWidth = 420;
+        var sw = new SwitchView { On = on, VerticalAlignment = VerticalAlignment.Center };
+        // a short line under the name (its first sentence); the whole explanation is in the tooltip
+        var shortSub = Short(sub);
+        var title = U.T(text, 13, bold: true);
+        Control t = shortSub != "" ? U.V(2, title, new TextBlock { Text = shortSub, FontSize = 11, Opacity = .5, TextTrimming = TextTrimming.CharacterEllipsis }.Fg("Font")) : title;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        var r = new Border { Child = U.Row(14, t.Star(), sw), Padding = new Thickness(14, 10), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, 4), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Stretch };
+        r.Bg("Main"); r.BorderThickness = new Thickness(1); r.Edge("Main"); r.Hover("Main", "Out");
+        if (sub != "" && sub != shortSub) ToolTip.SetTip(r, sub);
         return r.Click(() => { sw.On = !sw.On; toggle(sw.On); });
+    }
+    /// the first sentence of an explanation, kept short
+    static string Short(string sub) {
+        if (string.IsNullOrWhiteSpace(sub)) return "";
+        var s = sub.Trim();
+        foreach (var stop in new[] { ". ", ": ", " (", "; ", ", so ", ", and " }) { int i = s.IndexOf(stop, StringComparison.Ordinal); if (i > 12) s = s[..i]; }
+        s = s.TrimEnd('.', ':', ',');
+        return s.Length > 90 ? s[..87].TrimEnd() + "…" : s;
     }
     static Control Cards(List<(string id, string label, string desc)> items, string cur, Action<string> pick) {
         var g = new WrapPanel();
@@ -224,13 +238,15 @@ public static class Options {
             box.Children.Add(Launched.Seg(new() { ("full", "Full", "Physics and scripts at their normal speed: only the drawing stops"), ("light", "Light", "About half a CPU core each: the game runs, slower"), ("minimal", "Minimal", "A tiny slice of CPU: stays in the server, barely updating (can lose connection in heavy games)") },
                 Manager.HeadlessSpeed, v => { Manager.HeadlessSpeed = v; W.Toast(v == "full" ? "Headless Robloxes run at full speed" : v == "light" ? "Headless Robloxes capped to about half a core" : "Headless Robloxes capped to a tiny slice of CPU"); }));
 
+            box.Children.Add(SwitchRow("Show the one you click", "Clicking a headless Roblox in Instances shows it; clicking anything else puts it back to headless", Silent.PeekOn, v => { HeadlessFx.Set("peek", v); W.Toast(v ? "Click a headless Roblox in Instances to show it" : "Off"); }));
+
             // in-game graphics: the bridge
             box.Children.Add(H("Graphics while headless"));
             var warn = U.Box(U.Row(10, Icons.Make("triangle-alert", 18, "Acc"), U.V(2, U.T("EXECUTOR REQUIRED", 13, bold: true, fg: "Acc"),
-                U.T("These are set inside the game by Rhyolite's bridge, so run the bridge line in your executor in each Roblox (put it in autoexec). They're used only while a Roblox is headless: viewing it puts its normal graphics back.", 12, .75, wrap: true)).Star()), "AccSoft", "Acc", 10, 12);
+                U.T("Needs Rhyolite's bridge running in each Roblox (autoexec). Only used while headless.", 12, .75, wrap: true)).Star()), "AccSoft", "Acc", 10, 12);
             warn.Margin = new Thickness(0, 4, 0, 6); warn.MaxWidth = 640; warn.HorizontalAlignment = HorizontalAlignment.Left;
             box.Children.Add(warn);
-            var fpsRow = U.Row(12, U.V(2, U.T("FPS while headless", 13), U.T("With the lightest graphics below, a higher FPS costs little: physics and scripts stay smooth", 11, .5, wrap: true)).Star(),
+            var fpsRow = U.Row(12, U.T("FPS while headless", 13, bold: true).Star(),
                 Launched.Seg(new[] { (0, "Roblox"), (10, "10"), (15, "15"), (20, "20"), (30, "30"), (45, "45"), (60, "60") }.Select(o => (o.Item1.ToString(), o.Item2, "")).ToList(), HeadlessFx.Fps.ToString(),
                     v => { HeadlessFx.Fps = int.Parse(v); W.Toast(v == "0" ? "Headless Robloxes keep their own FPS" : $"Headless Robloxes run at {v} FPS"); }));
             fpsRow.MaxWidth = 640; fpsRow.HorizontalAlignment = HorizontalAlignment.Left; fpsRow.MinWidth = 560;

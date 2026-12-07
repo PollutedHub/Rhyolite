@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.10.1",
+    "date": "2026-12-07",
+    "items": [
+      "Reset all settings at the bottom of the Settings side panel (accounts",
+      "PIN",
+      "webhooks and Telegram bot are kept)",
+      "Cleaner settings: every switch is a tidy row with a short line",
+      "the full explanation is in its tooltip",
+      "Headless settings: Show the one you click (a headless Roblox shows while you use it",
+      "then goes back to headless)",
+      "The limiter button on a headless Roblox opens Headless settings",
+      "Fixed docked Robloxes flashing black when clicking off them",
+      "Headless is Windows only for now (hidden on Mac)"
+    ]
+  },
+  {
     "version": "2.10.0",
     "date": "2026-12-07",
     "items": [

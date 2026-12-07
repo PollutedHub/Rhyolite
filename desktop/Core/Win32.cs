@@ -66,5 +66,9 @@ public static class Win32 {
     }
     /// shown again; a minimised one is restored to its size (SW_SHOW would leave it minimised)
     public static void Show(IEnumerable<IntPtr> list) { foreach (var h in list) ShowWindow(h, IsIconic(h) ? 9 : 5); ForgetWindows(); }
+    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    /// puts a window in front with the keyboard (an Alt tap lets Windows allow it)
+    public static void Front(IntPtr h) { if (!OperatingSystem.IsWindows() || h == IntPtr.Zero) return; keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); SetForegroundWindow(h); }
     public static uint ForegroundPid() { if (!OperatingSystem.IsWindows()) return 0; var h = GetForegroundWindow(); return h == IntPtr.Zero ? 0 : Pid(h); }
 }

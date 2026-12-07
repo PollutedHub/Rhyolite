@@ -87,7 +87,7 @@ public static class RemotePages {
         var tools = N.Row(6,
             N.IcBtn(muted ? "volume-x" : "volume-2", c.A("mute:" + pid, () => Bg(() => Mute.Toggle(pid, p.UserId), c)), on: muted),
             N.IcBtn("memory-stick", c.A("limits:" + pid, () => c.Go("limits:" + pid))),
-            S.F("headless") ? N.IcBtn(p.Headless ? "eye-off" : "eye", c.A("headless:" + pid, () => Bg(() => Manager.SetHeadless(pid, !p.Headless), c, p.Headless ? "Showing its window again" : "Headless: hidden and not drawing")), on: p.Headless) : null,
+            S.F("headless") && Manager.HeadlessSupported ? N.IcBtn(p.Headless ? "eye-off" : "eye", c.A("headless:" + pid, () => Bg(() => Manager.SetHeadless(pid, !p.Headless), c, p.Headless ? "Showing its window again" : "Headless: hidden and not drawing")), on: p.Headless) : null,
             N.Space(),
             N.IcBtn("power", c.A("kill:" + pid, () => c.Confirm("End " + Name(p) + "?", "Closes this Roblox on the PC", "End it", () => Bg(() => Manager.Kill(pid), c, "Ended Roblox (PID " + pid + ")"))), risky: true));
         return N.Box(N.Col(8, head, pic, N.Txt(stats, 11, .8), N.Txt(Launched.FmtRam(p.Ram) + " · up " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - p.Started), 11, .6), tools),
@@ -641,7 +641,7 @@ public static class RemotePages {
         box.Add(Toggle("still", "Grass doesn't move", "FIntGrassMovementReducedMotionFactor", st.StillGrass, v => st.StillGrass = v));
         box.Add(Toggle("voxels", "Freeze lighting updates (less CPU)", "DFFlagDebugPauseVoxelizer", st.PauseVoxels, v => st.PauseVoxels = v));
         box.Add(Toggle("dpi", "Ignore display scaling (sharper)", "DFFlagDisableDPIScale", st.NoDpiScale, v => st.NoDpiScale = v));
-        if (S.F("headless")) { box.Add(N.H("Headless client")); box.Add(Toggle("headless", "Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.Headless, v => st.Headless = v, !st.Headless ? "Games you launch now run headless" : "Saved")); }
+        if (S.F("headless") && Manager.HeadlessSupported) { box.Add(N.H("Headless client")); box.Add(Toggle("headless", "Launch Roblox headless", "Hidden, nothing drawn, low CPU / RAM", st.Headless, v => st.Headless = v, !st.Headless ? "Games you launch now run headless" : "Saved")); }
         if (S.F("tray")) { box.Add(N.H("System tray")); box.Add(Toggle("tray", "Close Roblox fully when its window is closed", "No system tray", st.NoTray, v => st.NoTray = v)); }
         box.Add(N.H("Loading screen"));
         if (S.F("cover")) box.Add(Toggle("cover", "Replace Roblox's loading screen", "The background picture is picked on the PC", st.Cover, v => { st.Cover = v; st.CoverSet = true; }));

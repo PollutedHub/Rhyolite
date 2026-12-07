@@ -443,7 +443,10 @@ public static class Manager {
     static LimitRequest? ShowingLimits(uint pid, long user) { var s = SavedFor(user != 0 ? user : AccountOf(pid)); return s == null ? null : s.HasLimits ? s.Request(pid) : new LimitRequest { Pid = pid, Mode = "smooth", Priority = "normal" }; }
     public static bool IsHeadless(uint pid) { lock (mu) return Headless().ContainsKey(pid); }
 
+    /// headless works on Windows only for now (hiding and minimising Roblox's window the Windows way)
+    public static bool HeadlessSupported => OperatingSystem.IsWindows();
     public static void SetHeadless(uint pid, bool on) {
+        if (on && !HeadlessSupported) throw new Exception("Headless is only on Windows for now");
         if (Silent.On) Silent.Shown(pid, !on); // headless launching on: shown = being viewed (left alone)
         if (!Procs.IsRoblox(pid)) throw new Exception("that isn't a Roblox process");
         HeadlessProc? p;

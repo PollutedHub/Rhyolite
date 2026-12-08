@@ -3,8 +3,8 @@
   "notes": "Accounts Roblox locked for suspicious activity are spotted (E423): the card says so, and Take me there opens Roblox.com already signed in as that account to confirm you're human, Rhyolite notices when it's unlocked",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-85bb470e7b04-RhyoliteLoader.exe", "sha256": "85bb470e7b04d256039b37ce48d772dce66c98c11b2ea5fbdf98c548001e3da5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-529cea7e870f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "529cea7e870f514ac55825bf056cb30c78cd3bb7a68b9a63ccd82602b2f12643", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1b50a08bfda7-RhyoliteLoader-macOS-Intel.zip", "sha256": "1b50a08bfda7a9244ca13603644d5bb32e372723c03ff7a2ba773a303ce565bc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4afa031b5dad3f747fda8914cd0e0651ae6bf065/desktop/dist/u-85bb470e7b04-RhyoliteLoader.exe", "sha256": "85bb470e7b04d256039b37ce48d772dce66c98c11b2ea5fbdf98c548001e3da5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4afa031b5dad3f747fda8914cd0e0651ae6bf065/desktop/dist/u-529cea7e870f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "529cea7e870f514ac55825bf056cb30c78cd3bb7a68b9a63ccd82602b2f12643", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4afa031b5dad3f747fda8914cd0e0651ae6bf065/desktop/dist/u-1b50a08bfda7-RhyoliteLoader-macOS-Intel.zip", "sha256": "1b50a08bfda7a9244ca13603644d5bb32e372723c03ff7a2ba773a303ce565bc", "kind": "zip" }
   }
 }

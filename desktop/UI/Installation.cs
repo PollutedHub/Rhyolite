@@ -162,8 +162,8 @@ public static class Installation {
         string Ago(long at) { if (at == 0) return ""; var d = DateTime.UtcNow - DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime; return d.TotalDays >= 1 ? $"{(int)d.TotalDays}d {d.Hours}h ago" : d.TotalHours >= 1 ? $"{(int)d.TotalHours}h ago" : $"{Math.Max(1, (int)d.TotalMinutes)}m ago"; }
         TextBlock Mono(string s) { var t = U.T(s, 12, .9); t.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono"); return t; }
         var rows = new StackPanel { Spacing = 8 };
-        rows.Children.Add(U.Row(10, Icons.Make("radio", 16, "Acc"), U.T("Live now", 13, bold: true), Mono(v.Current), U.T((v.CurrentNumber != "" ? v.CurrentNumber + " · " : "") + "out " + Ago(v.CurrentAt), 12, .55), new Panel().Star()));
-        if (v.HasNext) rows.Children.Add(U.Row(10, Icons.Make("clock", 16, "Acc"), U.T("Next", 13, bold: true), Mono(v.Future), U.T((v.FutureNumber != "" ? v.FutureNumber + " · " : "") + "ready since " + Ago(v.FutureAt), 12, .55), new Panel().Star()));
+        rows.Children.Add(U.Row(10, Icons.Make("radio", 16, "Acc"), U.T("Live now", 13, bold: true), Mono(v.Current), U.T((v.CurrentNumber != "" ? v.CurrentNumber + " · " : "") + "current since " + Ago(v.CurrentAt), 12, .55), new Panel().Star()));
+        if (v.HasNext) rows.Children.Add(U.Row(10, Icons.Make("clock", 16, "Acc"), U.T("Next", 13, bold: true), Mono(v.Future), U.T((v.FutureNumber != "" ? v.FutureNumber + " · " : "") + "upcoming since " + Ago(v.FutureAt), 12, .55), new Panel().Star()));
         if (v.Past != "") rows.Children.Add(U.Row(10, Icons.Make("history", 16, "Font"), U.T("Before", 13, bold: true), Mono(v.Past), U.T((v.PastNumber != "" ? v.PastNumber + " · " : "") + "out " + Ago(v.PastAt), 12, .55), new Panel().Star()));
         if (v.NextLiveEstimate is { } est) {
             var timer = U.T("", 13, bold: true, fg: "Acc");

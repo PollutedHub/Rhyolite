@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.10.7",
+    "date": "2026-12-08",
+    "items": [
+      "Fixed Rhyolite closing by itself while reading GPU use for the instances",
+      "Roblox versions card says current and upcoming instead of out and ready"
+    ]
+  },
+  {
     "version": "2.10.6",
     "date": "2026-12-08",
     "items": [

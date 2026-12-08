@@ -72,7 +72,8 @@ public static class Gpu {
                 int size = 0, count = 0;
                 int r = PdhGetFormattedCounterArray(counter, PDH_FMT_DOUBLE, ref size, ref count, Array.Empty<byte>());
                 if (r != PDH_MORE_DATA && r != 0) { LastError = r; return; }
-                var buf = new byte[size];
+                // pinned: Windows writes the names as addresses inside this buffer, so it must never be moved by memory clean-up
+                var buf = GC.AllocateUninitializedArray<byte>(size + 4096, pinned: true); size = buf.Length;
                 if (PdhGetFormattedCounterArray(counter, PDH_FMT_DOUBLE, ref size, ref count, buf) != 0) return;
                 LastError = 0;
                 var byPid = new Dictionary<uint, double>();
@@ -82,7 +83,7 @@ public static class Gpu {
                         for (int i = 0; i < count; i++) {
                             var item = Marshal.PtrToStructure<ItemDouble>((IntPtr)(p0 + i * itemSize));
                             if ((item.Status != 0 && item.Status != 1) || item.V <= 0 || double.IsNaN(item.V)) continue; // (1: new data, also fine)
-                            var name = Marshal.PtrToStringUni(item.Name) ?? ""; var pid = PidFromInstance(name);
+                            var name = NameAt(item.Name, p0, buf.Length); var pid = PidFromInstance(name);
                             if (pid == 0) continue;
                             byPid[pid] = byPid.GetValueOrDefault(pid) + item.V; // every engine (3D, Copy, Video...) for that process
                         }
@@ -99,7 +100,8 @@ public static class Gpu {
         int size = 0, count = 0;
         int r = PdhGetRawCounterArrayW(counter, ref size, ref count, Array.Empty<byte>());
         if (r != PDH_MORE_DATA && r != 0) { LastError = r; return; }
-        var buf = new byte[size + 4096];
+        // pinned: Windows writes the names as addresses inside this buffer, so it must never be moved by memory clean-up
+        var buf = GC.AllocateUninitializedArray<byte>(size + 4096, pinned: true);
         size = buf.Length;
         r = PdhGetRawCounterArrayW(counter, ref size, ref count, buf);
         if (r != 0) { LastError = r; return; }
@@ -108,11 +110,12 @@ public static class Gpu {
         var byPid = new Dictionary<uint, double>(); var seen = new HashSet<string>();
         unsafe {
             fixed (byte* p0 = buf) {
-                for (int i = 0; i < count; i++) {
+                for (int i = 0; i < count && (i + 1) * 48 <= buf.Length; i++) {
                     byte* item = p0 + i * 48; // PDH_RAW_COUNTER_ITEM_W: name, then CStatus, TimeStamp, FirstValue (at 24)...
                     int status = *(int*)(item + 8);
                     if (status != 0 && status != 1) continue;
-                    var name = Marshal.PtrToStringUni(*(IntPtr*)item) ?? "";
+                    var name = NameAt(*(IntPtr*)item, p0, buf.Length);
+                    if (name == "") continue;
                     long busy = *(long*)(item + 24);
                     seen.Add(name);
                     if (prev.TryGetValue(name, out var pv) && now > pv.at && busy >= pv.busy) {
@@ -128,6 +131,14 @@ public static class Gpu {
         last = byPid;
     }
 
+    /// a name Windows put in the buffer: only read when it really points inside it, and never past its end
+    static unsafe string NameAt(IntPtr ptr, byte* p0, int len) {
+        long off = (long)ptr - (long)p0;
+        if (ptr == IntPtr.Zero || off < 0 || off >= len) return "";
+        int max = (int)((len - off) / 2); char* c = (char*)ptr; int n = 0;
+        while (n < max && c[n] != 0) n++;
+        return n == max ? "" : new string(c, 0, n);
+    }
     /// 0-100-ish (several engines can add past 100 on a busy GPU; callers clamp for display if they want)
     public static double For(uint pid) { Sample(); lock (mu) return query == IntPtr.Zero ? -1 : last.GetValueOrDefault(pid); }
     /// why there's no reading (shown when it can't be read)

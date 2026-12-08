@@ -74,12 +74,13 @@ public static class Silent {
                 // still under a frame)
                 // (every 15 ms for a minute after a new Roblox appears, so it's caught before it draws much; otherwise
                 // 5 times a second, which still catches a window that shows again)
-                Thread.Sleep(On ? (Environment.TickCount64 - newAt < 60_000 ? 50 : 500) : 1000); // (the window hook above does the instant part)
+                // (the window hook catches a window the instant it shows; this only backs it up, so it needn't run often)
+                Thread.Sleep(On ? (Environment.TickCount64 - newAt < 60_000 ? 150 : 1000) : 1000); // (the window hook above does the instant part)
                 try { CheckPeek(); } catch { }
                 try { if (On) { var now = Procs.Starts().Keys.ToHashSet(); if (now.Any(p => !seen.Contains(p))) newAt = Environment.TickCount64; seen = now; } } catch { }
                 try { if (On) Step(); else lock (mu) { minimised.Clear(); viewing.Clear(); } } catch { }
             }
-        }) { IsBackground = true, Name = "headless", Priority = ThreadPriority.AboveNormal }.Start();
+        }) { IsBackground = true, Name = "headless" }.Start();
     }
 
     static void Step() {

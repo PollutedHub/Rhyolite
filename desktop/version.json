@@ -1,10 +1,10 @@
 {
-  "version": "2.10.7",
-  "notes": "Fixed Rhyolite closing by itself while reading GPU use for the instances,Roblox versions card says current and upcoming instead of out and ready",
+  "version": "2.10.8",
+  "notes": "Headless uses less CPU on weak PCs: its RAM is only cleaned once and then only when the PC is short of RAM (cleaning it every 30 seconds made each Roblox take it straight back),Headless Robloxes get the lowest graphics card priority and slightly lower memory priority,Rhyolite checks for headless windows less often (Windows tells it instantly anyway)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7b46b20cba9382760c3ecf0345128fae4098c1e5/desktop/dist/u-782d135d9e28-RhyoliteLoader.exe", "sha256": "782d135d9e28bfae8c51543babd0cfaf7d2f583f848a66091b14b951709f53e4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7b46b20cba9382760c3ecf0345128fae4098c1e5/desktop/dist/u-129ab5464031-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "129ab5464031dffa9e6bc1f5bbcf5e3c395a5833a64fb4c8b6c4f61b25fbad90", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7b46b20cba9382760c3ecf0345128fae4098c1e5/desktop/dist/u-a99b91bca637-RhyoliteLoader-macOS-Intel.zip", "sha256": "a99b91bca637271324f3eceb5d0f24686b3d300d7e9fcbb511cac0a2826a2b99", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-752d728b049c-RhyoliteLoader.exe", "sha256": "752d728b049c0375e055b4fd8740c47131ff8e43c68617891d6e0059c061dafa", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-be7c55978a71-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "be7c55978a71ecffc199b0e268b24479549ce045f981ee30a7432ccc14faa23a", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5ed3f6ac8272-RhyoliteLoader-macOS-Intel.zip", "sha256": "5ed3f6ac8272a7012e94bfce01c41a52cea5cd8d9a5170501491f1e581c860a5", "kind": "zip" }
   }
 }

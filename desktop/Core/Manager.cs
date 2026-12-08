@@ -496,7 +496,12 @@ public static class Manager {
             lock (mu) {
                 foreach (var h in hidden) if (!p.Hidden.Contains((long)h)) { p.Hidden.Add((long)h); changed = true; }
                 first = !p.LowPower; p.LowPower = true;
-                trim = DateTime.UtcNow - p.Trimmed > TimeSpan.FromSeconds(30); if (trim) p.Trimmed = DateTime.UtcNow;
+                // RAM clean-up: once, 20 seconds in (what drawing used goes), then only while the PC is short of RAM and at most
+                // once a minute. (Every 30 seconds whatever the RAM made each Roblox take its memory straight back, over and
+                // over: CPU spent for nothing, and a stutter each time on a weak PC)
+                bool due = p.Trimmed == default ? DateTime.UtcNow - p.Since > TimeSpan.FromSeconds(20)
+                         : DateTime.UtcNow - p.Trimmed > TimeSpan.FromSeconds(60) && OperatingSystem.IsWindows() && WinProcs.RamLoad() >= 80;
+                trim = due; if (trim) p.Trimmed = DateTime.UtcNow;
                 if (p.User == 0) { p.User = Accounts.UserFor(pid, started); changed |= p.User != 0; }
                 user = p.User;
                 if (changed) SaveHeadless();
@@ -520,7 +525,7 @@ public static class Manager {
                     if (send) c.Send(msg ??= HeadlessFx.Message(true));
                 });
             }
-            if (trim && DateTime.UtcNow - p.Since > TimeSpan.FromSeconds(20) && OperatingSystem.IsWindows()) try { Procs.Os.Trim(pid, 0, 0); } catch { }
+            if (trim && OperatingSystem.IsWindows()) try { Procs.Os.Trim(pid, 0, 0); } catch { }
             // the game speed: a hard CPU cap from Windows, set again whenever the setting changes
             // its headless limits (kept apart from the showing ones), with the game speed's CPU cap when they set no CPU
             var speed = HeadlessSpeed + "|" + user;

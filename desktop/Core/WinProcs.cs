@@ -198,20 +198,29 @@ public sealed class WinProcs : IProcs {
     ///  - its 1 ms timer request is ignored (Roblox asks Windows to wake it 1000 times a second; headless it doesn't need to)
     ///  - very low memory priority: its memory is the first Windows hands to other programs when RAM is short
     ///  - very low disk priority
+    ///  - lowest graphics card priority: what little it still sends the GPU waits behind the game in front
+    ///  - memory a bit below normal: after a clean-up, what it freed is the first thing Windows reuses
     public static void Savers(uint pid, bool on, bool lowPriority) {
         var h = OpenProcess(SetInfo | QueryLimited, false, pid);
         if (h == IntPtr.Zero) return;
         try {
             var st = new PowerThrottling { Version = 1, ControlMask = on ? 1u | 4u : 4u, StateMask = on ? 1u | 4u : 0 }; // (off: only the timer part; efficiency mode is headless's own)
             try { SetProcessInformation(h, 4, ref st, (uint)Marshal.SizeOf<PowerThrottling>()); } catch { }
-            // (separate and off unless asked for: on a PC short of RAM, the lowest memory and disk priority can leave a
-            // lot of Robloxes reading themselves back from disk at once, which slows the whole PC right down)
-            uint mem = on && lowPriority ? 2u : 5u; // MEMORY_PRIORITY_LOW / NORMAL
+            try { D3DKMTSetProcessSchedulingPriorityClass(h, on ? 0 /* IDLE */ : 2 /* NORMAL */); } catch { }
+            // (the lowest memory and disk priority stay separate and off unless asked for: on a PC short of RAM they can
+            // leave a lot of Robloxes reading themselves back from disk at once, which slows the whole PC right down)
+            uint mem = on && lowPriority ? 2u : on ? 4u : 5u; // MEMORY_PRIORITY_LOW / BELOW_NORMAL / NORMAL
             try { SetProcessInformationU(h, 0, ref mem, 4); } catch { }
             int io = on && lowPriority ? 1 : 2;    // low / normal
             try { NtSetInformationProcess(h, 33, ref io, 4); } catch { }
         } finally { CloseHandle(h); }
     }
+    [DllImport("kernel32")] static extern bool SetProcessPriorityBoost(IntPtr h, bool disable);
+    [DllImport("gdi32")] static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr h, int cls);
+    [StructLayout(LayoutKind.Sequential)] struct MemStatus { public uint Length, Load; public ulong TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirt, AvailVirt, AvailExt; }
+    [DllImport("kernel32")] static extern bool GlobalMemoryStatusEx(ref MemStatus m);
+    /// how full the PC's RAM is, 0-100 (-1: unknown)
+    public static int RamLoad() { var m = new MemStatus { Length = (uint)Marshal.SizeOf<MemStatus>() }; return GlobalMemoryStatusEx(ref m) ? (int)m.Load : -1; }
     [DllImport("kernel32", EntryPoint = "SetProcessInformation")] static extern bool SetProcessInformationU(IntPtr h, int cls, ref uint value, uint size);
     [DllImport("ntdll")] static extern int NtSetInformationProcess(IntPtr h, int cls, ref int value, int size);
 

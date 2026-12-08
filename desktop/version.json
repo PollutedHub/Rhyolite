@@ -3,8 +3,8 @@
   "notes": "Create account in Accounts (or create one under Add account): type a username / email or phone / password / date of birth and pick a gender and Rhyolite opens Roblox's own sign-up page and fills it in and presses Sign Up for you then adds the new account once Roblox has made it",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-871f6d59906b-RhyoliteLoader.exe", "sha256": "871f6d59906bb7e8c8eadd589abbb5202190af548b668059cd44ad224601464a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c14607aad729-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c14607aad729f6480585b3b1469336d9ddd835db70d4fbfe6a8b512e6873fdfd", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e3ea4be51534-RhyoliteLoader-macOS-Intel.zip", "sha256": "e3ea4be515342444db9e798c69228f8dc144810bb7c910a7191ea0b94e6a9463", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7485e33717235798a35318af4dc077ad681059cf/desktop/dist/u-871f6d59906b-RhyoliteLoader.exe", "sha256": "871f6d59906bb7e8c8eadd589abbb5202190af548b668059cd44ad224601464a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7485e33717235798a35318af4dc077ad681059cf/desktop/dist/u-c14607aad729-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c14607aad729f6480585b3b1469336d9ddd835db70d4fbfe6a8b512e6873fdfd", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7485e33717235798a35318af4dc077ad681059cf/desktop/dist/u-e3ea4be51534-RhyoliteLoader-macOS-Intel.zip", "sha256": "e3ea4be515342444db9e798c69228f8dc144810bb7c910a7191ea0b94e6a9463", "kind": "zip" }
   }
 }

@@ -72,8 +72,11 @@ public static class Update {
         FixMacBundle();
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_NO_UPDATE") is { Length: > 0 }) return;
         CleanupOld();
-        _ = Task.Run(async () => { await Task.Delay(3000); while (true) { await Check(false); await Task.Delay(TimeSpan.FromMinutes(10)); } });
+        _ = Task.Run(async () => { await Task.Delay(3000); while (true) { await Check(false); await Task.Delay(TimeSpan.FromMinutes(Every)); } });
     }
+    /// App settings: how often to look for an update (minutes), and whether to install it straight away
+    public static int Every { get { var n = (int)Data.Options.Num("updateEvery", 2); return n is 2 or 5 or 10 or 30 ? n : 2; } set { Data.Options["updateEvery"] = value; Data.Save(); } }
+    public static bool Auto { get => Data.Options.Bool("autoUpdate"); set { Data.Options["autoUpdate"] = value; Data.Save(); if (value && pending != null) _ = Install(); } }
     /// manual: say so when there's nothing new (the footer's "check for updates")
     public static async Task Check(bool manual) {
         if (!await busy.WaitAsync(0)) return; // already checking / installing
@@ -86,7 +89,10 @@ public static class Update {
             if (Mine(m) == null) return; // not built for this system yet
             pending = m; Set("available", m);
         } finally { busy.Release(); }
+        // auto update: installed straight away (not while a Roblox is being started)
+        if (Auto && pending != null && !Launching()) _ = Install();
     }
+    static bool Launching() { try { return Rhyolite.UI.AccountsPage.Busy; } catch { return false; } }
 
     /// downloads the update (reporting 0-100%), then restarts into it. The files are swapped by the new
     /// version itself once this one has closed (a running single-file app reads its own file as it goes,

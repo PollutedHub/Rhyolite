@@ -154,9 +154,35 @@ public static class Installation {
         return Card(U.Row(10, Icons.Make("circle-alert", 18, "Acc"), line.Star(), pick), 12);
     }
 
+    /// Roblox's versions right now (from WEAO): the live one and how long ago it came out, the next one if Roblox has
+    /// already put it out ahead, and a countdown to when the live one probably stops being the newest
+    static Control? VersionsCard() {
+        if (versions == null) return null;
+        var v = versions;
+        string Ago(long at) { if (at == 0) return ""; var d = DateTime.UtcNow - DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime; return d.TotalDays >= 1 ? $"{(int)d.TotalDays}d {d.Hours}h ago" : d.TotalHours >= 1 ? $"{(int)d.TotalHours}h ago" : $"{Math.Max(1, (int)d.TotalMinutes)}m ago"; }
+        TextBlock Mono(string s) { var t = U.T(s, 12, .9); t.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono"); return t; }
+        var rows = new StackPanel { Spacing = 8 };
+        rows.Children.Add(U.Row(10, Icons.Make("radio", 16, "Acc"), U.T("Live now", 13, bold: true), Mono(v.Current), U.T((v.CurrentNumber != "" ? v.CurrentNumber + " · " : "") + "out " + Ago(v.CurrentAt), 12, .55), new Panel().Star()));
+        if (v.HasNext) rows.Children.Add(U.Row(10, Icons.Make("clock", 16, "Acc"), U.T("Next", 13, bold: true), Mono(v.Future), U.T((v.FutureNumber != "" ? v.FutureNumber + " · " : "") + "ready since " + Ago(v.FutureAt), 12, .55), new Panel().Star()));
+        if (v.Past != "") rows.Children.Add(U.Row(10, Icons.Make("history", 16, "Font"), U.T("Before", 13, bold: true), Mono(v.Past), U.T((v.PastNumber != "" ? v.PastNumber + " · " : "") + "out " + Ago(v.PastAt), 12, .55), new Panel().Star()));
+        if (v.NextLiveEstimate is { } est) {
+            var timer = U.T("", 13, bold: true, fg: "Acc");
+            void Tick() {
+                var left = est - DateTime.UtcNow;
+                timer.Text = left.TotalSeconds <= 0 ? "any time now" : (left.TotalDays >= 1 ? $"{(int)left.TotalDays}d " : "") + $"{left.Hours}h {left.Minutes:00}m {left.Seconds:00}s";
+            }
+            Tick();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; t.Tick += (_, _) => { if (timer.GetVisualRoot() == null) { t.Stop(); return; } Tick(); }; t.Start();
+            rows.Children.Add(U.Row(10, Icons.Make("timer", 16, "Acc"), U.T(v.HasNext ? "Next goes live in about" : "Live version probably old in", 13), timer,
+                U.T("(estimate, " + est.ToLocalTime().ToString("ddd d MMM, HH:mm") + ")", 11, .45), new Panel().Star()).Tip("Worked out from how far apart Roblox's last two updates were. Roblox can update early or late."));
+        }
+        return Card(rows, 12);
+    }
+
     /* ---------- the Roblox page ---------- */
     static void Installs(StackPanel p) {
         if (versions == null && loading) p.Children.Add(U.T("Loading versions…", 13, .5));
+        if (VersionsCard() is { } vc) p.Children.Add(vc);
         if (!CanInstall) p.Children.Add(Card(U.T("On Linux, Roblox runs through Sober (install it from Flathub). Installed versions and the executors list still show here.", 13, .8, wrap: true)));
         p.Children.Add(Section("Download"));
         if (CanInstall) {

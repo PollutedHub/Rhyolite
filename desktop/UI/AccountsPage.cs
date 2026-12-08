@@ -153,6 +153,8 @@ public static class AccountsPage {
     static HashSet<long> running = new();
     // launched but not seen running yet: hidden straight away (until it shows up, the launch fails, or 40 seconds)
     static readonly Dictionary<long, DateTime> launching = new();
+    /// a Roblox being started right now (an update waits for it)
+    public static bool Busy => starting.Count > 0 || launching.Count > 0;
     static DispatcherTimer? runTimer;
     static bool checking, killHooked;
     // not known yet which are running (just opened, e.g. after Rhyolite restarted with Robloxes still open): no cards

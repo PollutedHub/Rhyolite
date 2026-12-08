@@ -58,7 +58,10 @@ public static class RobloxWeb {
 
     public static async Task<Dictionary<long, GameInfo>> GameDetails(IEnumerable<long> universes) {
         var outp = new Dictionary<long, GameInfo>();
-        var ids = universes.Distinct().Take(100).ToList(); if (ids.Count == 0) return outp;
+        var all = universes.Distinct().ToList(); if (all.Count == 0) return outp;
+        // (Roblox takes 100 at a time)
+        if (all.Count > 100) { foreach (var chunk in all.Chunk(100)) foreach (var (k, v) in await GameDetails(chunk)) outp[k] = v; return outp; }
+        var ids = all;
         var b = await Get("https://games.roblox.com/v1/games?universeIds=" + string.Join(",", ids));
         foreach (var d in b.Arr("data").OfType<JsonObject>())
             outp[d.Long("id")] = new GameInfo { UniverseId = d.Long("id"), PlaceId = d.Long("rootPlaceId"), Name = d.Str("name"), Playing = d.Long("playing"), Creator = d.Obj("creator").Str("name"), Desc = d.Str("description"),
@@ -72,11 +75,12 @@ public static class RobloxWeb {
 
     public static async Task<Dictionary<long, string>> Icons(IEnumerable<long> universes) {
         var outp = new Dictionary<long, string>();
-        var ids = universes.Distinct().ToList(); if (ids.Count == 0) return outp;
-        try {
-            var b = await Get("https://thumbnails.roblox.com/v1/games/icons?universeIds=" + string.Join(",", ids) + "&size=256x256&format=Png&returnPolicy=PlaceHolder");
-            foreach (var d in b.Arr("data").OfType<JsonObject>()) if (d.Str("state") == "Completed" && d.Str("imageUrl") != "") outp[d.Long("targetId")] = d.Str("imageUrl");
-        } catch { }
+        var all = universes.Distinct().ToList(); if (all.Count == 0) return outp;
+        foreach (var ids in all.Chunk(100)) // (Roblox takes 100 at a time)
+            try {
+                var b = await Get("https://thumbnails.roblox.com/v1/games/icons?universeIds=" + string.Join(",", ids) + "&size=256x256&format=Png&returnPolicy=PlaceHolder");
+                foreach (var d in b.Arr("data").OfType<JsonObject>()) if (d.Str("state") == "Completed" && d.Str("imageUrl") != "") outp[d.Long("targetId")] = d.Str("imageUrl");
+            } catch { }
         return outp;
     }
 

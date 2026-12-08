@@ -638,6 +638,8 @@ public static class Options {
         m.Children.Add(U.T("Interface size", 13, .8));
         var sizes = new List<(string, string, string)> { ("0.8", "80%", "Compact: most on screen"), ("0.9", "90%", "A little smaller"), ("1", "100%", "Normal"), ("1.1", "110%", "A little bigger"), ("1.25", "125%", "Big") };
         m.Children.Add(Launched.Seg(sizes, MainWindow.UiScale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), v => MainWindow.UiScale = double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)));
+        m.Children.Add(SwitchRow("Auto update", "Installs a new Rhyolite version as soon as it's out (docked and headless Robloxes stay open)", Update.Auto, v => { Update.Auto = v; W.Toast(v ? "Updates install by themselves" : "Updates wait for you to press Update"); }));
+        m.Children.Add(U.Row(12, U.T("Check for updates every", 13, bold: true).Star(), Launched.Seg([("2", "2 min", ""), ("5", "5 min", ""), ("10", "10 min", ""), ("30", "30 min", "")], Update.Every.ToString(), v => { Update.Every = int.Parse(v); W.Toast("Checking every " + v + " minutes"); })).Margin(14, 4, 0, 8));
         m.Children.Add(SwitchRow("Only icons in the side panel on Instances", "On the Instances page the side panel shrinks to its icons (names show when you point at them), giving the Robloxes more room", MainWindow.IconSidebar, v => { MainWindow.IconSidebar = v; W.RenderSide(); W.Toast(v ? "The side panel shows only icons on Instances" : "The side panel shows names again"); }));
         m.Children.Add(U.T("Accent and other colours: Custom colours, further down this page. " + (OperatingSystem.IsMacOS() ? "Cmd+K" : "Ctrl+K") + " opens the command palette anywhere.", 11, .5, wrap: true));
 
@@ -657,7 +659,6 @@ public static class Options {
 
         // testers get builds first (staff in desktop/staff.json; once on, it stays visible to turn off)
         if (Staff.Of(Discord.User?.Id) != null || Core.Update.Beta) {
-            m.Children.Add(H("Updates"));
             m.Children.Add(SwitchRow("Beta updates", "Get testers' builds before everyone else (for Rhyolite staff). Turn off to go back to normal releases at the next update", Core.Update.Beta, v => { Core.Update.Beta = v; _ = Core.Update.Check(true); }));
         }
         if (Monitors.Supported) {
@@ -763,7 +764,6 @@ public static class Options {
             var pair = U.H(6, k, U.T(what, 12, .7)); pair.Margin = new Thickness(0, 0, 14, 6); help.Children.Add(pair);
         }
         m.Children.Add(help);
-        m.Children.Add(H("Updates"));
         var upText = U.T("Rhyolite v" + Rhyolite.App.Version + " · updates install when you press Update (the bell shows them)", 13, .8, wrap: true); upText.VerticalAlignment = VerticalAlignment.Center;
         m.Children.Add(U.Row(10, upText.Star(), U.Btn("Check for updates", () => _ = Rhyolite.Core.Update.Check(true), height: 32)));
         return m;

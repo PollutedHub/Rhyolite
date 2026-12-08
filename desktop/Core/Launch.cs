@@ -262,22 +262,30 @@ public static class Launch {
             long place = o.Long("rootPlaceId"); if (place == 0) place = o.Long("placeId");
             var name = o.Str("name");
             if (uni != 0 && place != 0 && name != "" && seen.Add(uni))
-                into.Add(new GameInfo { UniverseId = uni, PlaceId = place, Name = name, Playing = o.Long("playerCount") + o.Long("playing"), Up = o.Long("totalUpVotes"), Down = o.Long("totalDownVotes") });
+                into.Add(new GameInfo { UniverseId = uni, PlaceId = place, Name = name, Playing = o.Long("playerCount") + o.Long("playing"), Up = o.Long("totalUpVotes"), Down = o.Long("totalDownVotes"), Genre = o.Str("genreL1") });
             foreach (var (_, c) in o) Walk(c, seen, into);
         } else if (v is JsonArray a) foreach (var c in a) Walk(c, seen, into);
     }
-    public static async Task<List<GameInfo>> Search(string query) {
+    public static async Task<List<GameInfo>> Search(string query) => (await SearchPage(query, "")).games;
+    /// one page of games: with a search, Roblox's search (40 a page); without one, Roblox's own lists (trending,
+    /// most playing, up and coming...: a few hundred a page). next: what to pass for the page after ("" = no more)
+    public static async Task<(List<GameInfo> games, string next)> SearchPage(string query, string token) {
         query = query.Trim();
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_FAKE_GAMES") != null)
-            return [new() { PlaceId = 72858262610964, UniverseId = 1, Name = "Tap Simulator REBORN", Playing = 30500, Up = 93000, Down = 7000 }, new() { PlaceId = 292439477, UniverseId = 2, Name = "Prison Life", Playing = 3000, Up = 85000, Down = 15000 }];
+            return ([new() { PlaceId = 72858262610964, UniverseId = 1, Name = "Tap Simulator REBORN", Playing = 30500, Up = 93000, Down = 7000 }, new() { PlaceId = 292439477, UniverseId = 2, Name = "Prison Life", Playing = 3000, Up = 85000, Down = 15000 }], "");
         var id = ParsePlace(query);
-        if (id != 0 && (query == id.ToString() || query.Contains("roblox.com"))) return await RobloxWeb.GameByPlace(id) is { } g ? [g] : [];
-        var raw = await RobloxWeb.Get("https://apis.roblox.com/search-api/omni-search?pageType=Games&sessionId=rhyolite&searchQuery=" + Uri.EscapeDataString(query == "" ? "simulator" : query));
+        if (id != 0 && (query == id.ToString() || query.Contains("roblox.com"))) return (await RobloxWeb.GameByPlace(id) is { } g ? [g] : [], "");
+        bool explore = query == "" || query.Equals("popular", StringComparison.OrdinalIgnoreCase);
+        var url = explore
+            ? "https://apis.roblox.com/explore-api/v1/get-sorts?sessionId=rhyolite&device=computer&country=all" + (token != "" ? "&sortsPageToken=" + Uri.EscapeDataString(token) : "")
+            : "https://apis.roblox.com/search-api/omni-search?pageType=Games&sessionId=rhyolite&searchQuery=" + Uri.EscapeDataString(query) + (token != "" ? "&pageToken=" + Uri.EscapeDataString(token) : "");
+        var raw = await RobloxWeb.Get(url);
         var games = new List<GameInfo>(); Walk(raw, new(), games);
-        games = games.Take(36).ToList();
+        var next = raw?[explore ? "nextSortsPageToken" : "nextPageToken"]?.ToString() ?? "";
+        if (games.Count == 0) next = "";
         var icons = await RobloxWeb.Icons(games.Select(x => x.UniverseId));
         foreach (var g in games) g.Icon = icons.GetValueOrDefault(g.UniverseId, "");
-        return games;
+        return (games, next);
     }
 }
 

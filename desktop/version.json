@@ -1,10 +1,10 @@
 {
-  "version": "2.10.4",
-  "notes": "Accounts Roblox locked for suspicious activity are spotted (E423): the card says so, and Take me there opens Roblox.com already signed in as that account to confirm you're human, Rhyolite notices when it's unlocked",
+  "version": "2.10.5",
+  "notes": "Script Hub and Games load more by themselves as you scroll (no Load more button), Games shows hundreds of games: Roblox's trending, most playing and up and coming lists, and search pages keep coming, Auto update in App settings, and update checks every 2 minutes by default (2, 5, 10 or 30), Installation shows Roblox's live, next and previous versions with a countdown to when the live one is likely to be replaced",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4afa031b5dad3f747fda8914cd0e0651ae6bf065/desktop/dist/u-85bb470e7b04-RhyoliteLoader.exe", "sha256": "85bb470e7b04d256039b37ce48d772dce66c98c11b2ea5fbdf98c548001e3da5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4afa031b5dad3f747fda8914cd0e0651ae6bf065/desktop/dist/u-529cea7e870f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "529cea7e870f514ac55825bf056cb30c78cd3bb7a68b9a63ccd82602b2f12643", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4afa031b5dad3f747fda8914cd0e0651ae6bf065/desktop/dist/u-1b50a08bfda7-RhyoliteLoader-macOS-Intel.zip", "sha256": "1b50a08bfda7a9244ca13603644d5bb32e372723c03ff7a2ba773a303ce565bc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-33d98dca2901-RhyoliteLoader.exe", "sha256": "33d98dca2901e007480b66177dc0076a622387a8e7b161a8fb4490c7bad4228b", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8234badc2d3e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8234badc2d3e67b2220b642ddf5ba9fce8d78eb2453498a07f8d42ea17e5ce83", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bd65e7ea0204-RhyoliteLoader-macOS-Intel.zip", "sha256": "bd65e7ea0204fc2bf1e7455b651b80407019295c487187319f062f3b63e59bc5", "kind": "zip" }
   }
 }

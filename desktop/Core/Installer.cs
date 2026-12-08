@@ -25,13 +25,32 @@ public static class Weao {
         }
         lock (cache) return cache.TryGetValue(path, out var old) ? old.node : null;
     }
-    public sealed record Versions(string Current, string CurrentNumber, string Past, string Future, string CurrentDate);
+    public sealed record Versions(string Current, string CurrentNumber, string Past, string Future, string CurrentDate) {
+        public long CurrentAt { get; init; } public long PastAt { get; init; } public long FutureAt { get; init; } // (unix seconds: when each came out)
+        public string FutureNumber { get; init; } = ""; public string PastNumber { get; init; } = "";
+        /// a newer build is waiting (deployed, not live yet)
+        public bool HasNext => Future != "" && Future != Current && Future != Past && FutureAt > CurrentAt;
+        /// when the newest version will probably stop being the newest: Roblox updates on a steady rhythm, so the gap
+        /// between the last two updates is added to the last one (an estimate; Roblox can go early or late)
+        public DateTime? NextLiveEstimate {
+            get {
+                if (CurrentAt == 0 || PastAt == 0 || CurrentAt <= PastAt) return null;
+                long gap = CurrentAt - PastAt; if (gap < 3 * 86400 || gap > 30 * 86400) gap = 7 * 86400;
+                var t = CurrentAt + gap; var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                while (t < now) t += 7 * 86400; // already past it: the week after
+                return DateTimeOffset.FromUnixTimeSeconds(t).UtcDateTime;
+            }
+        }
+    }
     /// mac: the Mac versions (else Windows)
     public static async Task<Versions?> RobloxVersions(bool mac) {
         var key = mac ? "Mac" : "Windows";
         var cur = await Get("/api/versions/current") as JsonObject; if (cur == null) return null;
         var past = await Get("/api/versions/past") as JsonObject; var fut = await Get("/api/versions/future") as JsonObject;
-        return new Versions(cur.Str(key), cur.Obj(key + "Response").Str("version"), past?.Str(key) ?? "", fut?.Str(key) ?? "", cur.Str(key + "Date"));
+        long At(JsonObject? o) => o?.Obj(key + "Response").Long("timestamp") ?? 0;
+        return new Versions(cur.Str(key), cur.Obj(key + "Response").Str("version"), past?.Str(key) ?? "", fut?.Str(key) ?? "", cur.Str(key + "Date")) {
+            CurrentAt = At(cur), PastAt = At(past), FutureAt = At(fut),
+            FutureNumber = fut?.Obj(key + "Response").Str("version") ?? "", PastNumber = past?.Obj(key + "Response").Str("version") ?? "" };
     }
     public static async Task<List<JsonObject>> Exploits() => (await Get("/api/status/exploits") as JsonArray)?.OfType<JsonObject>().Where(e => !e.Bool("hidden")).ToList() ?? new();
     public static string PlatformOf(JsonObject e) => e.Str("platform");

@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.10.5",
+    "date": "2026-12-08",
+    "items": [
+      "Script Hub and Games load more by themselves as you scroll (no Load more button)",
+      "Games shows hundreds of games: Roblox's trending",
+      "most playing and up and coming lists",
+      "and search pages keep coming",
+      "Auto update in App settings",
+      "and update checks every 2 minutes by default (2",
+      "5",
+      "10 or 30)",
+      "Installation shows Roblox's live",
+      "next and previous versions with a countdown to when the live one is likely to be replaced"
+    ]
+  },
+  {
     "version": "2.10.4",
     "date": "2026-12-08",
     "items": [

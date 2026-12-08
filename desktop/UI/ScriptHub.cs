@@ -22,11 +22,21 @@ public static class ScriptHub {
     static Panel? host;
 
     public static Control Render() { host = new Panel(); Redraw(); if (list.Count == 0 && !loading) Load(true); return host; }
-    static void Redraw() { if (host == null) return; host.Children.Clear(); host.Children.Add(view != null ? U.Scroll(Details(view)) : Page()); }
+    static ScrollViewer? listScroll; static double keepY;
+    static void Redraw() {
+        if (host == null) return;
+        if (listScroll != null && view == null) keepY = listScroll.Offset.Y; // (the list stays where it was scrolled to)
+        host.Children.Clear(); host.Children.Add(view != null ? U.Scroll(Details(view)) : Page());
+    }
+    // more scripts load by themselves as you scroll near the bottom (and while the page isn't full yet)
+    static void NearBottom(ScrollViewer sv) {
+        if (loading || !more || view != null || list.Count == 0) return;
+        if (sv.Offset.Y + sv.Viewport.Height > sv.Extent.Height - 600) { page++; Load(false); }
+    }
     public static bool Back() { if (view == null || MainWindow.I?.S.View != "hub") return false; view = null; Redraw(); return true; }
 
     static void Load(bool fresh) {
-        if (fresh) { list.Clear(); page = 1; more = false; }
+        if (fresh) { list.Clear(); page = 1; more = false; keepY = 0; }
         loading = true; error = null; Redraw();
         int me = ++token; var q = query; var so = sort; var src = source; var nk = noKey; int pg = page;
         Task.Run(async () => {
@@ -66,13 +76,16 @@ public static class ScriptHub {
         var grid = new CardGrid(220, 12);
         foreach (var s in list) grid.Children.Add(Card(s));
         var col = U.V(14, U.Row(10, U.T("Script Hub", 20, bold: true), new Panel().Star(), Targets.Pill(32)), U.Row(10, box.Star(), go), filters, grid);
-        if (loading) col.Children.Add(U.T("Loading…", 13, .5));
+        if (loading) col.Children.Add(U.T(list.Count > 0 ? "Loading more scripts…" : "Loading…", 13, .5));
         else if (error != null) col.Children.Add(U.T(error, 13, .6, wrap: true));
         else if (list.Count == 0) col.Children.Add(U.T("No scripts found.", 13, .5));
-        if (!loading && more && list.Count > 0) { var mb = U.Btn("Load more", () => { page++; Load(false); }, height: 34); mb.HorizontalAlignment = HorizontalAlignment.Center; mb.MinWidth = 160; col.Children.Add(mb); }
         col.Children.Add(U.T("Scripts come from ScriptBlox and Rscripts, written by their users. Only run what you trust.", 11, .4, wrap: true));
         col.Margin = new Thickness(0, 0, 8, 20);
-        return U.Scroll(col);
+        var sv = U.Scroll(col); listScroll = sv;
+        var y = keepY;
+        sv.ScrollChanged += (_, _) => NearBottom(sv);
+        Dispatcher.UIThread.Post(() => { if (y > 0) sv.Offset = new Vector(0, y); NearBottom(sv); }, DispatcherPriority.Loaded);
+        return sv;
     }
 
     static Control Badge(string text, string fg) { var b = U.Box(U.T(text, 10, bold: true, fg: fg), "Bg", "Out", 6); b.Padding = new Thickness(6, 1); return b; }

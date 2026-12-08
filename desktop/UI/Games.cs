@@ -28,27 +28,48 @@ public static class Games {
     static double LikeRatio(GameInfo g) => g.Up + g.Down > 0 ? g.Up / (double)(g.Up + g.Down) : 0;
 
     public static Control Render() { host = new Panel(); Redraw(); if (games == null && view == null && !viewLoading) Run(); return host; }
+    static ScrollViewer? listScroll; static double keepY;
     static void Redraw() {
         if (host == null) return;
+        if (listScroll != null && view == null) keepY = listScroll.Offset.Y; // (the list stays where it was scrolled to)
         host.Children.Clear();
         host.Children.Add(view != null || viewLoading ? U.Scroll(Details()) : List());
     }
 
+    // more games load by themselves as you scroll near the bottom (and while the page isn't full yet)
+    static string next = ""; static bool loadingMore; static int runToken;
     static void Run() {
-        games = null; gamesError = null; Redraw();
-        var q = query;
+        games = null; gamesError = null; next = ""; loadingMore = false; keepY = 0; Redraw();
+        Fetch(true);
+    }
+    static void Fetch(bool fresh) {
+        var q = query; var tok = fresh ? "" : next; int me = fresh ? ++runToken : runToken;
+        if (!fresh) { if (loadingMore || next == "") return; loadingMore = true; }
         Task.Run(async () => {
-            List<GameInfo> r; string? err = null;
+            List<GameInfo> r; string nx = ""; string? err = null;
             try {
-                r = await Launch.Search(q.Trim() == "" ? "popular" : q);
-                // genres (and creators) for the filter, all in one request
+                (r, nx) = await Launch.SearchPage(q, tok);
+                // genres (and creators) for the filter, for the ones that came without
                 try {
-                    var more = await RobloxWeb.GameDetails(r.Select(x => x.UniverseId));
-                    foreach (var g in r) if (more.TryGetValue(g.UniverseId, out var d)) { g.Genre = d.Genre; if (g.Creator == "") g.Creator = d.Creator; if (g.Playing == 0) g.Playing = d.Playing; }
+                    var need = r.Where(g => g.Genre == "" || g.Creator == "").Select(x => x.UniverseId).ToList();
+                    if (need.Count > 0) {
+                        var more = await RobloxWeb.GameDetails(need);
+                        foreach (var g in r) if (more.TryGetValue(g.UniverseId, out var d)) { if (g.Genre == "") g.Genre = d.Genre; if (g.Creator == "") g.Creator = d.Creator; if (g.Playing == 0) g.Playing = d.Playing; }
+                    }
                 } catch { }
-            } catch { r = new(); err = "Couldn't reach Roblox. Search, or paste a place ID or game link."; }
-            Dispatcher.UIThread.Post(() => { games = r; gamesError = err; genre = ""; if (host?.GetVisualRoot() != null) Redraw(); });
+            } catch { r = new(); err = fresh ? "Couldn't reach Roblox. Search, or paste a place ID or game link." : null; }
+            Dispatcher.UIThread.Post(() => {
+                if (me != runToken) return;
+                loadingMore = false; next = nx;
+                if (fresh) { games = r; gamesError = err; genre = ""; }
+                else if (games != null) { var seen = games.Select(g => g.UniverseId).ToHashSet(); games.AddRange(r.Where(g => seen.Add(g.UniverseId))); }
+                if (host?.GetVisualRoot() != null) Redraw();
+            });
         });
+    }
+    static void NearBottom(ScrollViewer sv) {
+        if (games == null || loadingMore || next == "" || view != null) return;
+        if (sv.Offset.Y + sv.Viewport.Height > sv.Extent.Height - 600) Fetch(false);
     }
 
     static Control List() {
@@ -74,8 +95,14 @@ public static class Games {
             foreach (var g in list) grid.Children.Add(Card(g));
         }
         var page = U.V(14, U.T("Games", 20, bold: true), bar, filters, grid);
+        if (loadingMore) page.Children.Add(U.T("Loading more games…", 12, .5));
         page.Margin = new Thickness(0, 0, 8, 20);
-        return U.Scroll(page);
+        var sv = U.Scroll(page); listScroll = sv;
+        var y = keepY;
+        sv.ScrollChanged += (_, _) => NearBottom(sv);
+        // put it back where it was, then fill the page if it isn't full yet
+        Dispatcher.UIThread.Post(() => { if (y > 0) sv.Offset = new Vector(0, y); NearBottom(sv); }, DispatcherPriority.Loaded);
+        return sv;
     }
 
     static Control Card(GameInfo g) {

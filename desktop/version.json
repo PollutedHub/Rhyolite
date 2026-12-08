@@ -3,8 +3,8 @@
   "notes": "Space theme is much darker (pitch black with dimmer nebulae / galaxies / Milky Way and stars) and flies through space faster,Exploding planets redone: the planet shudders as its cracks glow and then bursts. The middle vaporises in a fireball that breaks out through the crust. Over a hundred rock pieces of every size tumble away (some towards you) with molten inner faces cooling to black. A dark dust cloud spreads and blots out the stars. A thin flat shock ring races out",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5d8b4e4c909e-RhyoliteLoader.exe", "sha256": "5d8b4e4c909e304320eac5fccbf4b12e5680001460c5ba361db4ccdaa76c3865", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c6e21511398c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c6e21511398c603e53bc974081fb619716b6700ca51defce745b826adfa88761", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-6230a72646f1-RhyoliteLoader-macOS-Intel.zip", "sha256": "6230a72646f1ff2cf301c9bd96afc2df33851c77f2e884ead4abdfe5cd40801f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/32ac9b2b6b696cfe408e0f4bbcef5bcd0e124074/desktop/dist/u-5d8b4e4c909e-RhyoliteLoader.exe", "sha256": "5d8b4e4c909e304320eac5fccbf4b12e5680001460c5ba361db4ccdaa76c3865", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/32ac9b2b6b696cfe408e0f4bbcef5bcd0e124074/desktop/dist/u-c6e21511398c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c6e21511398c603e53bc974081fb619716b6700ca51defce745b826adfa88761", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/32ac9b2b6b696cfe408e0f4bbcef5bcd0e124074/desktop/dist/u-6230a72646f1-RhyoliteLoader-macOS-Intel.zip", "sha256": "6230a72646f1ff2cf301c9bd96afc2df33851c77f2e884ead4abdfe5cd40801f", "kind": "zip" }
   }
 }

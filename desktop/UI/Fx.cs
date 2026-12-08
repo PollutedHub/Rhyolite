@@ -55,6 +55,9 @@ public static class Fx {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
                 GradientStops = { new(Color.Parse("#0b1033"), 0), new(Color.Parse("#140b2e"), .55), new(Color.Parse("#05040d"), 1) } };
             Layer.Children.Add(new NewYearView(w));
+        } else if (fx == "space") {
+            w.Background = Brushes.Black;
+            Layer.Children.Add(new SpaceView(w));
         } else w.Bind(Window.BackgroundProperty, U.Res("Bg"));
     }
 }

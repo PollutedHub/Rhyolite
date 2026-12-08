@@ -800,6 +800,16 @@ public static class Options {
             var year = new TextBlock { Text = "2027", FontSize = 26, FontWeight = FontWeight.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#ffc44d"), 0), new(Color.Parse("#fff3c4"), .5), new(Color.Parse("#e69632"), 1) } } };
             sw = new Grid { Height = 54, Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#0b1033"), 0), new(Color.Parse("#140b2e"), .6), new(Color.Parse("#05040d"), 1) } }, Children = { sky, year } };
+        } else if (id == "space") {
+            // a little night sky: a glowing teal-blue cloud, stars, a planet with its lit edge
+            var sky = new Canvas { Height = 54 };
+            var rnd = new Random(11);
+            var cloud = new Avalonia.Controls.Shapes.Ellipse { Width = 120, Height = 44, Fill = new RadialGradientBrush { GradientStops = { new(Color.FromArgb(150, 70, 200, 220), 0), new(Color.FromArgb(70, 40, 80, 200), .5), new(Colors.Transparent, 1) } } };
+            Canvas.SetLeft(cloud, 2); Canvas.SetTop(cloud, 4); sky.Children.Add(cloud);
+            for (int i = 0; i < 40; i++) { double r = rnd.NextDouble() < .1 ? 1.8 : .9 + rnd.NextDouble() * .6; var e = new Avalonia.Controls.Shapes.Ellipse { Width = r, Height = r, Fill = new SolidColorBrush(Color.FromArgb((byte)(110 + rnd.Next(145)), 220, 232, 255)) }; Canvas.SetLeft(e, rnd.NextDouble() * 140); Canvas.SetTop(e, rnd.NextDouble() * 52); sky.Children.Add(e); }
+            var planet = new Avalonia.Controls.Shapes.Ellipse { Width = 30, Height = 30, Fill = new RadialGradientBrush { Center = new RelativePoint(.3, .3, RelativeUnit.Relative), GradientOrigin = new RelativePoint(.3, .3, RelativeUnit.Relative), RadiusX = new RelativeScalar(.8, RelativeUnit.Relative), RadiusY = new RelativeScalar(.8, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#f2c08a"), 0), new(Color.Parse("#a8542a"), .45), new(Color.Parse("#160804"), .85) } }, Stroke = new SolidColorBrush(Color.FromArgb(90, 255, 178, 122)), StrokeThickness = 1 };
+            Canvas.SetLeft(planet, 102); Canvas.SetTop(planet, 18); sky.Children.Add(planet);
+            sw = new Grid { Height = 54, Background = Brushes.Black, Children = { sky } };
         } else for (int i = 0; i < 4; i++) { var c = AppTheme.Parse(cols[i]); var b = new Border { Background = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)) }; Grid.SetColumn(b, i); sw.Children.Add(b); }
         var pic = new Border { Child = sw, CornerRadius = new CornerRadius(8), ClipToBounds = true };
         var card = U.Box(U.V(8, pic, U.T(name, 13, bold: true)), "Main", on ? "Acc" : "Out", 12, 8); card.Width = 150; card.Margin = new Thickness(0, 0, 8, 8);

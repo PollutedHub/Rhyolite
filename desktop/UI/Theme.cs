@@ -18,6 +18,7 @@ public static class AppTheme {
         ["ocean"] = new("Ocean", "#061418", "#0d2229", "#2fd0c4", "#173840", "#ffffff"),
         ["crimson"] = new("Crimson", "#120708", "#22100f", "#ff4757", "#3a1a1c", "#ffffff"),
         ["sirmeme"] = new("SirMeme", "rgba(8,3,10,.80)", "rgba(34,10,38,.88)", "#ff2ad9", "#4a1a52", "#ffffff", "sirmeme"),
+        ["space"] = new("Space", "rgba(0,0,0,.28)", "rgba(8,11,22,.78)", "#7cc4ff", "#24324e", "#f4f7ff", "space"),
         ["synth"] = new("Synthesiser", "rgba(6,4,16,.62)", "rgba(20,11,38,.84)", "#d462ff", "#3b2763", "#ffffff", "synth"),
     };
     public static Palette Current { get; private set; } = All["auto"];

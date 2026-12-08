@@ -1,10 +1,10 @@
 {
-  "version": "2.10.9",
-  "notes": "Create account in Accounts (or create one under Add account): type a username / email or phone / password / date of birth and pick a gender and Rhyolite opens Roblox's own sign-up page and fills it in and presses Sign Up for you then adds the new account once Roblox has made it",
+  "version": "2.11.0",
+  "notes": "New live theme: Space (Settings > Theme). Fly through deep space past a 3D starfield / the Milky Way / glowing nebulae / spiral galaxies and planets (gas giants with storms and rings / an Earth with clouds and city lights / lava worlds / ice giants / cratered deserts / moons). Some planets blow apart. Shooting stars too. Everything is painted by Rhyolite the first time (about half a minute in the background) and kept for next time",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7485e33717235798a35318af4dc077ad681059cf/desktop/dist/u-871f6d59906b-RhyoliteLoader.exe", "sha256": "871f6d59906bb7e8c8eadd589abbb5202190af548b668059cd44ad224601464a", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7485e33717235798a35318af4dc077ad681059cf/desktop/dist/u-c14607aad729-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c14607aad729f6480585b3b1469336d9ddd835db70d4fbfe6a8b512e6873fdfd", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7485e33717235798a35318af4dc077ad681059cf/desktop/dist/u-e3ea4be51534-RhyoliteLoader-macOS-Intel.zip", "sha256": "e3ea4be515342444db9e798c69228f8dc144810bb7c910a7191ea0b94e6a9463", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-99bf3be7ddba-RhyoliteLoader.exe", "sha256": "99bf3be7ddbad9028849d84a2b16470cdb7fb1cbe244339bd2e8a4cf05eeb8c5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-bde13d603264-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "bde13d60326418c781b0b6ca62036bacd89a4e7c704b4c10e2e03c8c971d0e98", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8a89ad0e100f-RhyoliteLoader-macOS-Intel.zip", "sha256": "8a89ad0e100f4c4dced7d864be333e56ad452c5c7aa3dce5e992d5b522f26f5f", "kind": "zip" }
   }
 }

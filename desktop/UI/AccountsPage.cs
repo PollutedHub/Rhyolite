@@ -356,7 +356,8 @@ public static class AccountsPage {
         tools.Children.Add(info); tools.Children.Add(cog); tools.Children.Add(bin);
 
         Border go;
-        if (a.Expired) go = U.Btn("Sign in again", () => OpenLogin(a.Name), risky: true, height: 36, icon: "log-in", tip: "Roblox ended this login (E401). Sign in once more to fix it");
+        if (a.Locked && !a.Expired) go = U.Btn("Take me there", () => Unlock(a), primary: true, height: 36, icon: "external-link", tip: "Opens Roblox.com signed in as this account, so you can confirm you're human");
+        else if (a.Expired) go = U.Btn("Sign in again", () => OpenLogin(a.Name), risky: true, height: 36, icon: "log-in", tip: "Roblox ended this login (E401). Sign in once more to fix it");
         else if (starting.Contains(a.UserId)) go = U.Btn("Starting…", () => { }, primary: true, height: 36);
         else go = U.Btn("Launch", () => LaunchOne(a), primary: true, height: 36, icon: "play", tip: "Start Roblox as this account");
         go.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -381,9 +382,23 @@ public static class AccountsPage {
             foreach (var t in a.Tags) { var chip = U.Box(U.T("#" + t, 10, .8), "Bg", "Out", 999); chip.Padding = new Thickness(7, 1); chip.Margin = new Thickness(2); chip.Hand(); chip.Click(() => { tagFilter = t; Draw(); }); tw.Children.Add(chip); }
             col.Children.Add(tw);
         }
+        if (a.Locked && !a.Expired) {
+            var why = U.T("This account has been flagged for suspicious activity. Go to Roblox.com and confirm you're human to launch with it.", 11, .85, wrap: true, fg: "Risky");
+            why.TextAlignment = TextAlignment.Center; why.MaxWidth = 230; why.HorizontalAlignment = HorizontalAlignment.Center;
+            col.Children.Add(why);
+        }
         if (a.Expired) { var chip = U.Box(U.T("Login expired", 11, fg: "Risky"), "Bg", "Risky", 6); chip.Padding = new Thickness(8, 2); chip.HorizontalAlignment = HorizontalAlignment.Center; col.Children.Add(chip); }
         col.Children.Add(tools); col.Children.Add(go);
         return U.Box(col, "Main", "Out", 14, 14);
+    }
+
+    /// a locked account: Roblox.com signed in as it, to confirm you're human
+    static void Unlock(SavedAccount a) {
+        W.Toast("Opening Roblox.com as " + Name(a) + "…");
+        Launched.Bg(() => { AccountLauncher.OpenSignedIn(a, msg => Dispatcher.UIThread.Post(() => {
+            if (msg == "unlocked") { W.Toast(Name(a) + " is unlocked: you can launch it again"); Redraw(); }
+            else W.Toast(msg);
+        })).GetAwaiter().GetResult(); return 0; }, _ => { }, e => W.Toast("Couldn't open Roblox.com: " + e.Message));
     }
 
     /// the notes and tags of one account, in a box over the page
@@ -630,6 +645,15 @@ public static class AccountsPage {
             });
             return false;
         }
+        catch (AccountException e) when (e.Code == "E423") {
+            Dispatcher.UIThread.Post(() => {
+                launching.Remove(a.UserId);
+                W.Toast($"{Name(a)} is locked by Roblox: press Take me there and confirm you're human");
+                Notifications.Notify("Account locked", $"Roblox flagged {Name(a)} for suspicious activity. Open Accounts and press Take me there to confirm you're human.");
+                Redraw();
+            });
+            return false;
+        }
         catch (AccountException e) { Dispatcher.UIThread.Post(() => { launching.Remove(a.UserId); W.Toast($"{Name(a)}: {e.Message} ({e.Code})"); }); return false; }
         catch (Exception e) { Dispatcher.UIThread.Post(() => { launching.Remove(a.UserId); W.Toast($"{Name(a)}: {e.Message}"); }); return false; }
         finally { Dispatcher.UIThread.Post(() => { starting.Remove(a.UserId); Redraw(); }); }
@@ -693,6 +717,8 @@ public static class AccountsPage {
                 var (st, _) = await AccountLauncher.Check(cookie);
                 if (st == 401 && !a.Expired) { AccountStore.SetExpired(a.UserId, true); changed = true; }
                 else if (st == 200 && a.Expired) { AccountStore.SetExpired(a.UserId, false); changed = true; }
+                if (st == 403 && !a.Locked) { AccountStore.SetLocked(a.UserId, true); changed = true; }
+                else if (st == 200 && a.Locked) { AccountStore.SetLocked(a.UserId, false); changed = true; }
                 await Task.Delay(400);
             }
             if (changed) Dispatcher.UIThread.Post(Redraw);

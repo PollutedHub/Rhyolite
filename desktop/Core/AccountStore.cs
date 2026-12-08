@@ -21,6 +21,8 @@ public sealed class SavedAccount {
     public string Group { get; set; } = "";
     /// Roblox ended this login (cookie expired): the account has to be signed in again
     public bool Expired { get; set; }
+    /// Roblox locked it for suspicious activity: someone has to confirm they're human on roblox.com before it can launch
+    public bool Locked { get; set; }
     public DateTime Refreshed { get; set; }
     public string Notes { get; set; } = "";
     public List<string> Tags { get; set; } = new();
@@ -78,6 +80,7 @@ public static class AccountStore {
         lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null && a.Expired != expired) { a.Expired = expired; Save(); now = expired; } }
         if (now) try { ExpiredNow?.Invoke(id); } catch { }
     }
+    public static void SetLocked(long id, bool locked) { lock (mu) { All(); var a = list!.FirstOrDefault(x => x.UserId == id); if (a != null && a.Locked != locked) { a.Locked = locked; Save(); } } }
     public static string? Cookie(SavedAccount a) => Vault.Unprotect(a.Secret);
 }
 
@@ -258,6 +261,48 @@ public static class AccountLauncher {
                 if (c.Str("name") == CookieName && c.Str("domain").Contains("roblox.com")) return c.Str("value");
             return null;
         }
+    }
+
+    /// Opens Roblox.com already signed in as this account, in a clean browser window (its own empty profile), so a
+    /// locked account can be unlocked there ("confirm you're human"). The window stays open for the person; Rhyolite
+    /// checks every 10 seconds (for 15 minutes) and says when the account works again.
+    public static async Task OpenSignedIn(SavedAccount acc, Action<string> status) {
+        var cookie = AccountStore.Cookie(acc) ?? throw new Exception("Couldn't read this account's saved login");
+        var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge or Brave found");
+        if (exe.EndsWith("/Safari", StringComparison.Ordinal)) {
+            // Safari can't be handed a login: Roblox's page, to sign in by hand
+            Process.Start(new ProcessStartInfo("https://www.roblox.com/login") { UseShellExecute = true });
+            status("Sign in as " + acc.Name + " on Roblox.com and confirm you're human");
+        } else {
+            int port = FreePort();
+            var dir = Path.Combine(Path.GetTempPath(), "rhyolite-unlock-" + Guid.NewGuid().ToString("N")[..8]);
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
+            foreach (var a in new[] { "--remote-debugging-port=" + port, "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window", "about:blank" }) psi.ArgumentList.Add(a);
+            Process.Start(psi);
+            // the login goes into that window's own profile, then it opens Roblox's home page (where Roblox asks)
+            string url = "";
+            for (int i = 0; i < 40 && url == ""; i++) { await Task.Delay(250); try { url = JsonNode.Parse(await Api.GetStringAsync($"http://127.0.0.1:{port}/json/version")).Str("webSocketDebuggerUrl"); } catch { } }
+            if (url == "") throw new Exception("Couldn't control the browser window");
+            using var ws = new ClientWebSocket();
+            await ws.ConnectAsync(new Uri(url), CancellationToken.None);
+            async Task Send(string json) { await ws.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, CancellationToken.None); await Task.Delay(300); }
+            var set = new JsonObject { ["id"] = 1, ["method"] = "Storage.setCookies", ["params"] = new JsonObject { ["cookies"] = new JsonArray(new JsonObject {
+                ["name"] = CookieName, ["value"] = cookie, ["domain"] = ".roblox.com", ["path"] = "/", ["secure"] = true, ["httpOnly"] = true, ["sameSite"] = "Lax",
+                ["expires"] = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds() }) } };
+            await Send(set.ToJsonString());
+            await Send(new JsonObject { ["id"] = 2, ["method"] = "Target.createTarget", ["params"] = new JsonObject { ["url"] = "https://www.roblox.com/home" } }.ToJsonString());
+            try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None); } catch { }
+            status("Press Continue on Roblox.com and confirm you're human");
+        }
+        // when it works again: unlocked
+        _ = Task.Run(async () => {
+            for (int i = 0; i < 90; i++) {
+                await Task.Delay(10_000);
+                var (st, who) = await Check(cookie);
+                if (who != null) { AccountStore.SetLocked(acc.UserId, false); status("unlocked"); return; }
+                if (st == 401) return;
+            }
+        });
     }
 
     /// Opens a clean browser window (its own empty profile) on Roblox's login page, waits until the
@@ -541,9 +586,11 @@ public static class AccountLauncher {
         var (st, who) = await Check(cookie);
         if (who == null) {
             if (st == 401) { AccountStore.SetExpired(acc.UserId, true); throw new AccountException("E401", "Login expired"); }
-            throw new AccountException(st == 429 ? "E429" : "E503", st == 429 ? "Roblox says too many tries, wait a minute" : "Couldn't reach Roblox");
+            // a signed-in account Roblox refuses (403): locked for suspicious activity until someone confirms they're human
+            if (st == 403) { AccountStore.SetLocked(acc.UserId, true); throw new AccountException("E423", "Locked by Roblox: confirm you're human on Roblox.com"); }
+            throw new AccountException(st == 429 ? "E429" : "E503", st == 429 ? "Roblox says too many tries, wait a minute" : "Couldn't reach Roblox" + (st != 0 ? " (" + st + ")" : ""));
         }
-        AccountStore.SetExpired(acc.UserId, false);
+        AccountStore.SetExpired(acc.UserId, false); AccountStore.SetLocked(acc.UserId, false);
         // the ticket needs a CSRF token: Roblox hands one out with its first refusal
         string csrf;
         using (var first = await Api.SendAsync(Req(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket", cookie))) {

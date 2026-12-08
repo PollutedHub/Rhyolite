@@ -1,10 +1,10 @@
 {
-  "version": "2.10.3",
-  "notes": "Discord status shows which settings page you're on (Managing Headless Client, Managing the Music Player, Managing the Telegram Bot and so on)",
+  "version": "2.10.4",
+  "notes": "Accounts Roblox locked for suspicious activity are spotted (E423): the card says so, and Take me there opens Roblox.com already signed in as that account to confirm you're human, Rhyolite notices when it's unlocked",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/55b8ba7a0bbc50eea656aa22b2a2a001c60e3ea3/desktop/dist/u-73976fa85467-RhyoliteLoader.exe", "sha256": "73976fa85467f49af75792e234afbcd85d1bb0694e97438fb66a6f722345fd9e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/55b8ba7a0bbc50eea656aa22b2a2a001c60e3ea3/desktop/dist/u-2fccb707e533-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2fccb707e5334fc859b53eba691bb852d23641c62e67743e72b91dac61835422", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/55b8ba7a0bbc50eea656aa22b2a2a001c60e3ea3/desktop/dist/u-54d5c9682a1b-RhyoliteLoader-macOS-Intel.zip", "sha256": "54d5c9682a1b18816cfe276ffab9b1e5eeca9ce4f44d6b11b9b6457f7b252bd9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-85bb470e7b04-RhyoliteLoader.exe", "sha256": "85bb470e7b04d256039b37ce48d772dce66c98c11b2ea5fbdf98c548001e3da5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-529cea7e870f-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "529cea7e870f514ac55825bf056cb30c78cd3bb7a68b9a63ccd82602b2f12643", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1b50a08bfda7-RhyoliteLoader-macOS-Intel.zip", "sha256": "1b50a08bfda7a9244ca13603644d5bb32e372723c03ff7a2ba773a303ce565bc", "kind": "zip" }
   }
 }

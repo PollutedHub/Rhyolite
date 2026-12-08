@@ -29,6 +29,7 @@ public static class Errors {
         ("E401", "The account's saved login has run out (or couldn't be read).", "Accounts → sign that account in again."),
         ("E403", "Roblox wouldn't sign the account in right now.", "Wait a little and try again; sign the account in again if it keeps happening."),
         ("E429", "Roblox says too many tries.", "Wait a minute before launching again."),
+        ("E423", "Roblox locked the account for suspicious activity.", "Accounts → Take me there, then confirm you're human on Roblox.com."),
         ("E503", "Couldn't reach Roblox.", "Check the internet connection; Roblox may be down."),
     };
 

@@ -314,20 +314,40 @@ public static class AccountLauncher {
         var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge, Brave or Safari found. Use \"Paste cookie\" instead");
         bool auto = user.Trim() != "" && pass != "";
         if (exe.EndsWith("/Safari", StringComparison.Ordinal)) return await SignInSafari(status, ct, auto ? user.Trim() : "", auto ? pass : "");
+        return await OpenAndWait(exe, "https://www.roblox.com/login", auto ? "Signing in as " + user.Trim() + "…" : "Sign in to Roblox in the window that opened",
+            !auto ? null : async (port, tok) => {
+                var r = await AutoFill(port, user.Trim(), pass, tok);
+                status(r ? "Signing in as " + user.Trim() + "… If Roblox shows a check, finish it in the window" : "Couldn't fill the login in. Sign in in the window that opened");
+            }, status, ct);
+    }
+
+    /// what's typed into Rhyolite for a new account (only handed to Roblox's own sign-up page, never saved)
+    public sealed record NewAccount(string Username, string Contact, string Password, DateTime Birthday, string Gender);
+
+    /// Create account: opens Roblox's own sign-up page in a clean browser window, fills the form in and presses its
+    /// Sign Up button, once. Roblox creates the account itself; any check it shows (captcha) is done by the person in
+    /// that window. Once Roblox has signed the new account in, it's saved like any other and the window closes.
+    public static async Task<SavedAccount> SignUp(NewAccount info, Action<string> status, CancellationToken ct) {
+        var exe = FindBrowser() ?? throw new Exception("No Chrome, Edge or Brave found");
+        if (exe.EndsWith("/Safari", StringComparison.Ordinal)) throw new Exception("Creating an account needs Chrome, Edge or Brave installed");
+        return await OpenAndWait(exe, "https://www.roblox.com/", "Creating " + info.Username + "…", async (port, tok) => {
+            var r = await AutoSignUp(port, info, tok);
+            status(r == "" ? "Creating " + info.Username + "… Finish Roblox's check in the window if it shows one" : r);
+        }, status, ct);
+    }
+
+    /// a clean browser window (its own empty profile) on url, with fill run against it; waits until Roblox has signed
+    /// someone in there, saves that account and closes the window
+    static async Task<SavedAccount> OpenAndWait(string exe, string url, string first, Func<int, CancellationToken, Task>? fill, Action<string> status, CancellationToken ct) {
         int port = FreePort();
         var dir = Path.Combine(Path.GetTempPath(), "rhyolite-signin-" + Guid.NewGuid().ToString("N")[..8]);
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
-        foreach (var a in new[] { "--remote-debugging-port=" + port, "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window", "https://www.roblox.com/login" }) psi.ArgumentList.Add(a);
+        foreach (var a in new[] { "--remote-debugging-port=" + port, "--user-data-dir=" + dir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window", url }) psi.ArgumentList.Add(a);
         using var proc = Process.Start(psi) ?? throw new Exception("Couldn't open the browser");
         using var fillCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try {
-            status(auto ? "Signing in as " + user.Trim() + "…" : "Sign in to Roblox in the window that opened");
-            if (auto) _ = Task.Run(async () => {
-                try {
-                    var r = await AutoFill(port, user.Trim(), pass, fillCts.Token);
-                    status(r ? "Signing in as " + user.Trim() + "… If Roblox shows a check, finish it in the window" : "Couldn't fill the login in. Sign in in the window that opened");
-                } catch { }
-            });
+            status(first);
+            if (fill != null) _ = Task.Run(async () => { try { await fill(port, fillCts.Token); } catch { } });
             var until = DateTime.UtcNow.AddMinutes(10); int fails = 0;
             while (DateTime.UtcNow < until) {
                 ct.ThrowIfCancellationRequested();
@@ -483,6 +503,104 @@ public static class AccountLauncher {
             catch { await Task.Delay(700, ct); }
         }
         return false;
+    }
+
+    /// Roblox's sign-up form: birthday boxes, username, password, email / phone (when the page asks), gender, and the
+    /// Sign Up button. The selects are set the way React notices (its own value setter, then a change event)
+    const string FindSignUp = """
+            ((m, d, y, gender) => {
+              if (!/(^|\.)roblox\.com$/.test(location.hostname)) return JSON.stringify({ wait: 1 });
+              const vis = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+              const pick = sels => { for (const s of sels) for (const el of document.querySelectorAll(s)) if (vis(el)) return el; return null; };
+              const nope = [...document.querySelectorAll('button, [role="button"]')].find(el => vis(el) && /^\s*(decline all|reject all|decline|reject)\s*$/i.test(el.innerText || ''));
+              if (nope && !window.__rhyCookie) { window.__rhyCookie = 1; nope.click(); return JSON.stringify({ wait: 1 }); }
+              const u = pick(['#signup-username', 'input[name="signupUsername"]', 'input[placeholder*="sername" i]']);
+              const p = pick(['#signup-password', 'input[name="signupPassword"]', 'input[type="password"]']);
+              if (!u || !p) return JSON.stringify({ wait: 1 });
+              const setSel = (sel, test) => {
+                if (!sel) return false;
+                const o = [...sel.options].find(test); if (!o) return false;
+                if (sel.value === o.value) return true;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, o.value);
+                sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+                return true;
+              };
+              const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+              const ms = pick(['#MonthDropdown', 'select[name*="month" i]', 'select[id*="month" i]']);
+              const ds = pick(['#DayDropdown', 'select[name*="day" i]', 'select[id*="day" i]']);
+              const ys = pick(['#YearDropdown', 'select[name*="year" i]', 'select[id*="year" i]']);
+              const bm = setSel(ms, o => o.text.trim().toLowerCase().startsWith(months[m - 1]) || o.value.toLowerCase() === months[m - 1] || (o.value === String(m) && o.index > 0));
+              const bd = setSel(ds, o => o.text.trim() === String(d) || o.text.trim() === String(d).padStart(2, '0'));
+              const by = setSel(ys, o => o.text.trim() === String(y));
+              const e = pick(['#signup-email', 'input[name="signupEmail"]', 'input[type="email"]']);
+              const t = pick(['#signup-phone', 'input[name="signupPhone"]', 'input[type="tel"]']);
+              let g = null;
+              if (gender) g = pick(gender === 'f' ? ['#FemaleButton', 'button[aria-label="Female" i]', '[title="Female" i]'] : ['#MaleButton', 'button[aria-label="Male" i]', '[title="Male" i]']);
+              if (g && !window.__rhyG) { window.__rhyG = 1; g.click(); }
+              let b = pick(['#signup-button']);
+              if (!b) b = [...document.querySelectorAll('button, [role="button"], input[type="submit"]')].find(el => vis(el) && /^\s*(sign\s*up|create( account)?|continue)\s*$/i.test(el.innerText || el.value || '')) || null;
+              window.__rhyU = u; window.__rhyP = p; window.__rhyE = e; window.__rhyT = t; window.__rhyB = b;
+              const box = el => { if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+              const at = b && !b.disabled ? box(b) : null;
+              const hit = at ? document.elementFromPoint(at.x, at.y) : null;
+              return JSON.stringify({ uv: u.value, pv: p.value.length, e: !!e, ev: e ? e.value : '', t: !!t, tv: t ? t.value : '', birthday: bm && bd && by, b: at, covered: !!at && !(hit === b || b.contains(hit)) });
+            })
+            """;
+
+    /// fills Roblox's sign-up form in and presses Sign Up once. "": sent; otherwise what's left for the person to do
+    static async Task<string> AutoSignUp(int port, NewAccount info, CancellationToken ct) {
+        var until = DateTime.UtcNow.AddSeconds(60);
+        bool phone = !info.Contact.Contains('@') && info.Contact.Any(char.IsDigit);
+        string g = info.Gender switch { "female" => "f", "male" => "m", _ => "" };
+        string call = $"{FindSignUp}({info.Birthday.Month},{info.Birthday.Day},{info.Birthday.Year},{JsonValue.Create(g).ToJsonString()})";
+        while (DateTime.UtcNow < until) {
+            ct.ThrowIfCancellationRequested();
+            try {
+                var targets = JsonNode.Parse(await Api.GetStringAsync($"http://127.0.0.1:{port}/json/list", ct)) as JsonArray;
+                var page = targets?.OfType<JsonObject>().FirstOrDefault(t => t.Str("type") == "page" && t.Str("url").Contains("roblox.com"));
+                var url = page?.Str("webSocketDebuggerUrl") ?? "";
+                if (url == "") { await Task.Delay(500, ct); continue; }
+                using var ws = new ClientWebSocket();
+                await ws.ConnectAsync(new Uri(url), ct);
+                var cdp = new Cdp(ws);
+                await cdp.Call("Page.bringToFront", null, ct);
+                int tu = 0, tp = 0, tc = 0, waits = 0;
+                bool contactAsked = false;
+                while (DateTime.UtcNow < until) {
+                    var st = JsonNode.Parse(await cdp.Eval(call, ct)) as JsonObject;
+                    if (st == null || st.Bool("wait")) { await Task.Delay(500, ct); continue; }
+                    async Task Type(string field, string text) {
+                        await cdp.Eval($"(() => {{ const el = window.{field}; el.focus(); el.select && el.select(); return 1; }})()", ct);
+                        await cdp.Call("Input.dispatchKeyEvent", new JsonObject { ["type"] = "rawKeyDown", ["key"] = "Backspace", ["code"] = "Backspace", ["windowsVirtualKeyCode"] = 8 }, ct);
+                        await cdp.Call("Input.dispatchKeyEvent", new JsonObject { ["type"] = "keyUp", ["key"] = "Backspace", ["code"] = "Backspace", ["windowsVirtualKeyCode"] = 8 }, ct);
+                        await cdp.Call("Input.insertText", new JsonObject { ["text"] = text }, ct);
+                        await Task.Delay(150, ct);
+                    }
+                    if (!st.Bool("birthday") && ++waits < 6) { await Task.Delay(400, ct); continue; } // (the boxes fill in a moment after the page)
+                    if (st.Str("uv") != info.Username && tu < 3) { await Type("__rhyU", info.Username); tu++; continue; }
+                    if (st.Long("pv") != info.Password.Length && tp < 3) { await Type("__rhyP", info.Password); tp++; continue; }
+                    if (info.Contact != "") {
+                        string field = phone ? (st.Bool("t") ? "__rhyT" : st.Bool("e") ? "__rhyE" : "") : (st.Bool("e") ? "__rhyE" : "");
+                        string have = field == "__rhyT" ? st.Str("tv") : st.Str("ev");
+                        if (field != "") { contactAsked = true; if (have != info.Contact && tc < 3) { await Type(field, info.Contact); tc++; continue; } }
+                    }
+                    if (st["b"] is not JsonObject at) { await Task.Delay(500, ct); continue; }
+                    await Task.Delay(300, ct);
+                    if (st.Bool("covered")) await cdp.Eval("(() => { window.__rhyB.click(); return 1; })()", ct);
+                    else {
+                        double x = at["x"]?.GetValue<double>() ?? 0, y = at["y"]?.GetValue<double>() ?? 0;
+                        await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseMoved", ["x"] = x, ["y"] = y }, ct);
+                        await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mousePressed", ["x"] = x, ["y"] = y, ["button"] = "left", ["clickCount"] = 1 }, ct);
+                        await cdp.Call("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseReleased", ["x"] = x, ["y"] = y, ["button"] = "left", ["clickCount"] = 1 }, ct);
+                    }
+                    var note = !st.Bool("birthday") ? "Couldn't pick the birthday: set it in the window, then press Sign Up" : "";
+                    if (note == "" && info.Contact != "" && !contactAsked) note = "Creating " + info.Username + "… Roblox didn't ask for the " + (phone ? "phone" : "email") + " here: add it in Roblox's settings afterwards";
+                    return note;
+                }
+            } catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { await Task.Delay(700, ct); }
+        }
+        return "Couldn't fill the form in. Fill it in in the window and press Sign Up";
     }
 
     /// a small Chrome DevTools Protocol connection to one page: calls and their answers (events are skipped)

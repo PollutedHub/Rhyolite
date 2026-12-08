@@ -16,7 +16,7 @@ public static class AccountsPage {
     static Panel? host;
     static CancellationTokenSource? signing;
     static string status = ""; static TextBlock? statusText;
-    static bool pasting, loggingIn, namingGroup; static long moveAfterNaming;
+    static bool pasting, loggingIn, creating, namingGroup; static long moveAfterNaming;
     static string loginUser = ""; // filled in when "Sign in again" opens the form
     static string group = "";                       // "" = every account
     static string customPlace = Prefs.Get("accountsCustomPlace");
@@ -277,6 +277,7 @@ public static class AccountsPage {
         }
 
         if (loggingIn && signing == null) body.Children.Add(LoginForm());
+        if (creating && signing == null) body.Children.Add(CreateForm());
 
         var grid = new CardGrid(190, 12);
         foreach (var a in shown) {
@@ -486,8 +487,9 @@ public static class AccountsPage {
         } else {
             var plus = Icons.Make("plus", 26, "Font"); plus.Opacity = .6; plus.HorizontalAlignment = HorizontalAlignment.Center;
             var t = U.T("Add account", 13, .6, bold: true); t.HorizontalAlignment = HorizontalAlignment.Center;
-            var paste = U.T("or paste a cookie", 11, .45); paste.HorizontalAlignment = HorizontalAlignment.Center; paste.Hand(); paste.Click(() => { pasting = !pasting; loggingIn = false; Draw(); });
-            inner.Children.Add(plus); inner.Children.Add(t); inner.Children.Add(paste);
+            var paste = U.T("or paste a cookie", 11, .45); paste.HorizontalAlignment = HorizontalAlignment.Center; paste.Hand(); paste.Click(() => { pasting = !pasting; loggingIn = creating = false; Draw(); });
+            var create = U.T("or create one", 11, .45); create.HorizontalAlignment = HorizontalAlignment.Center; create.Hand(); create.Click(() => { creating = !creating; loggingIn = pasting = false; Draw(); });
+            inner.Children.Add(plus); inner.Children.Add(t); inner.Children.Add(paste); inner.Children.Add(create);
         }
         var tile = new Panel { Height = 214, Background = Brushes.Transparent };
         tile.Children.Add(dash); tile.Children.Add(inner);
@@ -512,7 +514,7 @@ public static class AccountsPage {
 
     /* ---------- sign in ---------- */
     static void SignIn() { _ = DoSignIn(""); }
-    static void OpenLogin(string user) { loginUser = user; loggingIn = true; pasting = false; Draw(); }
+    static void OpenLogin(string user) { loginUser = user; loggingIn = true; pasting = creating = false; Draw(); }
 
     /// username and password, typed here: the browser window opens, they're filled in and sent, and the window closes
     /// once Roblox has signed in. They're only handed to that window, never saved.
@@ -535,6 +537,8 @@ public static class AccountsPage {
         var add = U.Btn("Add", Go, primary: true, height: 34, icon: "log-in");
         var cancel = U.Btn("Cancel", () => { loggingIn = false; loginUser = ""; Draw(); }, height: 34);
         var manual = U.T("Sign in in the browser myself instead", 11, .5); manual.Hand();
+        var makeNew = U.T("Create a new account", 11, .5); makeNew.Hand();
+        makeNew.Click(() => { loggingIn = false; creating = true; Draw(); });
         manual.Click(() => { loggingIn = false; loginUser = ""; SignIn(); });
         var passRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         passRow.Children.Add(passBox); Grid.SetColumn(eyeBtn, 1); passRow.Children.Add(eyeBtn);
@@ -542,10 +546,82 @@ public static class AccountsPage {
             U.T("Add account", 14, bold: true),
             U.T("Rhyolite opens the browser, fills these in and presses Log In for you, then closes it once you're signed in. If Roblox asks for a check (captcha or 2-step code), finish it in that window. The password isn't saved.", 11, .55, wrap: true),
             userBox, passRow,
-            U.Row(8, add, cancel, new Panel().Star(), manual));
-        col.MaxWidth = 520; col.HorizontalAlignment = HorizontalAlignment.Left;
+            U.Row(8, add, cancel, new Panel().Star(), makeNew, manual));
+        col.MaxWidth = 560; col.HorizontalAlignment = HorizontalAlignment.Left;
         Dispatcher.UIThread.Post(() => { if (userBox.Text is { Length: > 0 }) passBox.Focus(); else userBox.Focus(); }, DispatcherPriority.Loaded);
         return U.Box(col, "Main", "Out", 12, 14);
+    }
+
+    static string newGender = "";
+    /// Create account: what Roblox's sign-up page asks for, typed here. Rhyolite opens Roblox's own page, fills it in and
+    /// presses Sign Up; Roblox creates the account (and shows its check, done in that window). Nothing here is saved
+    static Control CreateForm() {
+        TextBox Box(string hint, bool secret = false) => new() { Watermark = hint, Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, PasswordChar = secret ? '•' : '\0' };
+        var userBox = Box("Username"); var contactBox = Box("Email or phone (if Roblox asks)"); var passBox = Box("Password", true);
+        var eye = Icons.Make("eye", 15, "Font"); eye.Opacity = .6;
+        var eyeBtn = new Border { Child = eye, Padding = new Thickness(8), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
+        eyeBtn.Hand(); eyeBtn.Tip("Show / hide the password"); eyeBtn.Click(() => passBox.RevealPassword = !passBox.RevealPassword);
+        var passRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        passRow.Children.Add(passBox); Grid.SetColumn(eyeBtn, 1); passRow.Children.Add(eyeBtn);
+        ComboBox Pick(string hint, IEnumerable<string> items, double w) {
+            var c = new ComboBox { PlaceholderText = hint, Width = w, Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center };
+            foreach (var i in items) c.Items.Add(i);
+            return c;
+        }
+        var months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames.Take(12).ToList();
+        var month = Pick("Month", months, 140); var day = Pick("Day", Enumerable.Range(1, 31).Select(i => i.ToString()), 80);
+        var year = Pick("Year", Enumerable.Range(DateTime.Now.Year - 100, 101).Reverse().Select(i => i.ToString()), 96);
+        // gender: icons, pressed again to leave it unset (Roblox doesn't need it)
+        var genders = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        void DrawGenders() {
+            genders.Children.Clear();
+            foreach (var (id, icon, tip) in new[] { ("male", "mars", "Male"), ("female", "venus", "Female") }) {
+                bool on = newGender == id;
+                var b = U.Box(Icons.Make(icon, 16, on ? "Acc" : "Font"), on ? "Hover" : "Main", on ? "Acc" : "Out", 8, 8);
+                b.Width = 34; b.Height = 34; b.Hand(); b.Tip(tip + (on ? " (press again to leave it unset)" : ""));
+                b.Click(() => { newGender = newGender == id ? "" : id; DrawGenders(); });
+                genders.Children.Add(b);
+            }
+        }
+        DrawGenders();
+        void Go() {
+            var u = (userBox.Text ?? "").Trim(); var p = passBox.Text ?? ""; var c = (contactBox.Text ?? "").Trim();
+            if (u.Length < 3 || u.Length > 20 || !System.Text.RegularExpressions.Regex.IsMatch(u, "^[A-Za-z0-9_]+$")) { W.Toast("Usernames are 3 to 20 letters, numbers or _"); userBox.Focus(); return; }
+            if (p.Length < 8) { W.Toast("The password needs at least 8 characters"); passBox.Focus(); return; }
+            if (month.SelectedIndex < 0 || day.SelectedIndex < 0 || year.SelectedIndex < 0) { W.Toast("Pick the date of birth"); return; }
+            int y = int.Parse((string)year.SelectedItem!), m = month.SelectedIndex + 1, d = Math.Min(day.SelectedIndex + 1, DateTime.DaysInMonth(y, m));
+            var info = new AccountLauncher.NewAccount(u, c, p, new DateTime(y, m, d), newGender);
+            passBox.Text = ""; creating = false;
+            _ = DoCreate(info, p);
+        }
+        passBox.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Go(); };
+        var go = U.Btn("Create", Go, primary: true, height: 34, icon: "user-plus");
+        var cancel = U.Btn("Cancel", () => { creating = false; Draw(); }, height: 34);
+        var label = (string s) => { var t = U.T(s, 11, .55); t.VerticalAlignment = VerticalAlignment.Center; return t; };
+        var col = U.V(8,
+            U.T("Create account", 14, bold: true),
+            U.T("Rhyolite opens Roblox's sign-up page, fills this in and presses Sign Up for you. Roblox creates the account; if it shows a check, finish it in that window. Once it's made, it's added here. Nothing you type is saved.", 11, .55, wrap: true),
+            userBox, contactBox, passRow,
+            U.Row(8, label("Date of birth"), month, day, year),
+            U.Row(8, label("Gender"), genders),
+            U.Row(8, go, cancel));
+        col.MaxWidth = 560; col.HorizontalAlignment = HorizontalAlignment.Left;
+        Dispatcher.UIThread.Post(() => userBox.Focus(), DispatcherPriority.Loaded);
+        return U.Box(col, "Main", "Out", 12, 14);
+    }
+    static async Task DoCreate(AccountLauncher.NewAccount info, string pass) {
+        if (signing != null) return;
+        if (!AccountLauncher.HasBrowser) { W.Toast("No Chrome, Edge or Brave found"); return; }
+        var cts = signing = new CancellationTokenSource(); status = "Opening Roblox's sign-up page…"; Redraw();
+        try {
+            var acc = await Task.Run(() => AccountLauncher.SignUp(info, x => Dispatcher.UIThread.Post(() => { status = x; if (statusText != null) statusText.Text = status; }), cts.Token));
+            if (AccountSettings.Get().RememberPasswords) Keychain.Set(acc.UserId, pass);
+            _ = AccountApi.Check(acc);
+            if (group != "" && acc.Group == "") AccountStore.SetGroup(acc.UserId, group);
+            W.Toast("Created and saved " + Name(acc));
+        } catch (OperationCanceledException) { }
+        catch (Exception e) { W.Toast(e.Message); }
+        signing = null; Redraw();
     }
 
     /// opens the sign-in window; label is shown while waiting (used by import). With a username and password they're filled in for you.

@@ -1,10 +1,10 @@
 {
-  "version": "2.10.8",
-  "notes": "Headless uses less CPU on weak PCs: its RAM is only cleaned once and then only when the PC is short of RAM (cleaning it every 30 seconds made each Roblox take it straight back),Headless Robloxes get the lowest graphics card priority and slightly lower memory priority,Rhyolite checks for headless windows less often (Windows tells it instantly anyway)",
+  "version": "2.10.9",
+  "notes": "Create account in Accounts (or create one under Add account): type a username / email or phone / password / date of birth and pick a gender and Rhyolite opens Roblox's own sign-up page and fills it in and presses Sign Up for you then adds the new account once Roblox has made it",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8f39cd273cb0b707ebdc1cae9c289e9b468b74f9/desktop/dist/u-752d728b049c-RhyoliteLoader.exe", "sha256": "752d728b049c0375e055b4fd8740c47131ff8e43c68617891d6e0059c061dafa", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8f39cd273cb0b707ebdc1cae9c289e9b468b74f9/desktop/dist/u-be7c55978a71-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "be7c55978a71ecffc199b0e268b24479549ce045f981ee30a7432ccc14faa23a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8f39cd273cb0b707ebdc1cae9c289e9b468b74f9/desktop/dist/u-5ed3f6ac8272-RhyoliteLoader-macOS-Intel.zip", "sha256": "5ed3f6ac8272a7012e94bfce01c41a52cea5cd8d9a5170501491f1e581c860a5", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-871f6d59906b-RhyoliteLoader.exe", "sha256": "871f6d59906bb7e8c8eadd589abbb5202190af548b668059cd44ad224601464a", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c14607aad729-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c14607aad729f6480585b3b1469336d9ddd835db70d4fbfe6a8b512e6873fdfd", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e3ea4be51534-RhyoliteLoader-macOS-Intel.zip", "sha256": "e3ea4be515342444db9e798c69228f8dc144810bb7c910a7191ea0b94e6a9463", "kind": "zip" }
   }
 }

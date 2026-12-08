@@ -3,8 +3,8 @@
   "notes": "Discord status shows which settings page you're on (Managing Headless Client, Managing the Music Player, Managing the Telegram Bot and so on)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-73976fa85467-RhyoliteLoader.exe", "sha256": "73976fa85467f49af75792e234afbcd85d1bb0694e97438fb66a6f722345fd9e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2fccb707e533-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2fccb707e5334fc859b53eba691bb852d23641c62e67743e72b91dac61835422", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-54d5c9682a1b-RhyoliteLoader-macOS-Intel.zip", "sha256": "54d5c9682a1b18816cfe276ffab9b1e5eeca9ce4f44d6b11b9b6457f7b252bd9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/55b8ba7a0bbc50eea656aa22b2a2a001c60e3ea3/desktop/dist/u-73976fa85467-RhyoliteLoader.exe", "sha256": "73976fa85467f49af75792e234afbcd85d1bb0694e97438fb66a6f722345fd9e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/55b8ba7a0bbc50eea656aa22b2a2a001c60e3ea3/desktop/dist/u-2fccb707e533-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2fccb707e5334fc859b53eba691bb852d23641c62e67743e72b91dac61835422", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/55b8ba7a0bbc50eea656aa22b2a2a001c60e3ea3/desktop/dist/u-54d5c9682a1b-RhyoliteLoader-macOS-Intel.zip", "sha256": "54d5c9682a1b18816cfe276ffab9b1e5eeca9ce4f44d6b11b9b6457f7b252bd9", "kind": "zip" }
   }
 }

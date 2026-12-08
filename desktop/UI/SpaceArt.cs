@@ -12,11 +12,11 @@ static class SpaceArt {
         public SKImage Band = null!;
         public List<SKImage> Nebulae = new(), Galaxies = new(), Planets = new(), Moons = new();
         public SKImage[] StarGlow = null!; public SKImage Spikes = null!;
-        public SKImage Cracks = null!, Fireball = null!, Shock = null!;
+        public SKImage Cracks = null!, Fireball = null!, Shock = null!, Smoke = null!;
     }
     public static Set? Ready { get; private set; }
     static int started;
-    const int CacheVersion = 5;
+    const int CacheVersion = 6;
     static string Dir => Core.Paths.File("space-art");
 
     // the colours stars come in (blue giants to red dwarfs): the starfield uses the same ones
@@ -45,7 +45,7 @@ static class SpaceArt {
         for (int i = 0; i < 5; i++) { int k = i; s.Galaxies.Add(Img(Cached("gal" + k, () => Galaxy(512, k, 300 + k * 13)))); }
         var kinds = new[] { PlanetKind.Gas, PlanetKind.Earth, PlanetKind.Lava, PlanetKind.Ice, PlanetKind.Desert, PlanetKind.GasRinged, PlanetKind.IceRinged };
         for (int i = 0; i < kinds.Length; i++) { int k = i; s.Planets.Add(Img(Cached("pl" + k, () => Planet(kinds[k] is PlanetKind.GasRinged or PlanetKind.IceRinged ? 1600 : 1024, kinds[k], 500 + k * 29)))); }
-        s.Cracks = Img(Cached("cracks", () => Cracks(768))); s.Fireball = Img(Cached("fireball", () => Fireball(768))); s.Shock = Img(Cached("shock", () => Shock(768)));
+        s.Cracks = Img(Cached("cracks", () => Cracks(768))); s.Fireball = Img(Cached("fireball", () => Fireball(1024))); s.Shock = Img(Cached("shock", () => Shock(1024))); s.Smoke = Img(Cached("smoke", () => Smoke(1024)));
         for (int i = 0; i < 2; i++) { int k = i; s.Moons.Add(Img(Cached("moon" + k, () => Planet(384, PlanetKind.Moon, 800 + k * 7)))); }
         return s;
     }
@@ -625,7 +625,7 @@ static class SpaceArt {
         });
         return ToPic(s, s, buf, null);
     }
-    /// the fireball: white-hot in the middle, boiling orange, red, then smoke at the edges
+    /// the fireball: a hot core, boiling orange and deep red, ragged and full of fine turbulence (not a flat white disc)
     static Pic Fireball(int s) {
         var buf = new Vector3[s * s]; float c0 = s / 2f;
         Parallel.For(0, s, Par, py => {
@@ -633,33 +633,54 @@ static class SpaceArt {
                 float u = (px + .5f - c0) / c0, v = (py + .5f - c0) / c0, r = MathF.Sqrt(u * u + v * v);
                 if (r > 1) continue;
                 float ang = MathF.Atan2(v, u);
-                float turb = Fbm(u * 3.5f + Fbm(u * 2, v * 2, 3), v * 3.5f, 7) * .5f + .5f;
-                float rays = MathF.Pow(Fbm(MathF.Cos(ang) * 4 + 3, MathF.Sin(ang) * 4 + 3, 4) * .5f + .5f, 2);
-                float edge = .55f + .35f * turb + .25f * rays;
+                float w1 = Fbm(u * 2.2f + 3, v * 2.2f, 4), w2 = Fbm(u * 2.2f, v * 2.2f + 7, 4);
+                float turb = Fbm(u * 4.5f + w1 * 1.2f, v * 4.5f + w2 * 1.2f, 8) * .5f + .5f;
+                float billow = 1 - MathF.Abs(Fbm(u * 9 + w2, v * 9 + w1, 6));
+                float rays = MathF.Pow(Fbm(MathF.Cos(ang) * 5 + 3, MathF.Sin(ang) * 5 + 3, 5) * .5f + .5f, 1.5f);
+                float edge = .45f + .32f * turb + .28f * rays;
                 float d = r / edge;
-                float heat = Math.Clamp(1.15f - d, 0, 1) * (.6f + .7f * turb);
-                var col = Ramp(new[] { (0f, C("#000000")), (.15f, C("#3a0c06")), (.35f, C("#b02a08")), (.6f, C("#ff7a1a")), (.82f, C("#ffd27a")), (1f, C("#ffffff")) }, Math.Min(heat * 1.2f, 1)) * heat * 2.2f;
-                // smoky, dusty rim
-                col += C("#5a3a2a") * SS(1.2f, .8f, d) * SS(.5f, .95f, d) * turb * .25f;
-                buf[py * s + px] = col * SS(1, .9f, r);
+                float heat = Math.Clamp(1.1f - d, 0, 1) * (.45f + .75f * turb) * (.7f + .45f * billow);
+                var col = Ramp(new[] { (0f, C("#000000")), (.18f, C("#1e0603")), (.38f, C("#6e1405")), (.58f, C("#c8420c")), (.78f, C("#ff8a2a")), (.93f, C("#ffd08a")), (1f, C("#fff2d8")) }, Math.Min(heat * 1.1f, 1)) * heat * 1.5f;
+                buf[py * s + px] = col * SS(1, .85f, r);
             }
         });
         return ToPic(s, s, buf, null);
     }
-    /// the shock wave: a thin bright ring, torn a little
+    /// the shock wave, seen nearly edge-on: a thin, faint ring with fine streaks of debris inside it
     static Pic Shock(int s) {
         var buf = new Vector3[s * s]; float c0 = s / 2f;
         Parallel.For(0, s, Par, py => {
             for (int px = 0; px < s; px++) {
                 float u = (px + .5f - c0) / c0, v = (py + .5f - c0) / c0, r = MathF.Sqrt(u * u + v * v);
+                if (r > 1) continue;
                 float ang = MathF.Atan2(v, u);
-                float wob = Fbm(MathF.Cos(ang) * 3 + 5, MathF.Sin(ang) * 3 + 5, 5) * .03f;
-                float d = (r - .9f - wob) / .025f;
-                float ring = MathF.Exp(-d * d) + .35f * MathF.Exp(-MathF.Pow((r - .86f - wob) / .07f, 2)) * (r < .9f ? 1 : 0);
-                float tear = .6f + .4f * (Fbm(MathF.Cos(ang) * 8, MathF.Sin(ang) * 8, 4) * .5f + .5f);
-                buf[py * s + px] = Vector3.Lerp(C("#ffb06a"), C("#bfe6ff"), .5f + .5f * MathF.Sin(ang * 3)) * ring * tear * 1.4f;
+                float wob = Fbm(MathF.Cos(ang) * 4 + 5, MathF.Sin(ang) * 4 + 5, 5) * .015f;
+                float d = (r - .93f - wob) / .008f;
+                float ring = MathF.Exp(-d * d) + .25f * MathF.Exp(-MathF.Pow((r - .9f - wob) / .03f, 2));
+                float streak = MathF.Pow(Fbm(MathF.Cos(ang) * 60, MathF.Sin(ang) * 60, 3) * .5f + .5f, 6) * SS(.45f, .9f, r) * SS(.96f, .9f, r) * 1.6f;
+                float tear = .45f + .55f * MathF.Pow(Fbm(MathF.Cos(ang) * 7, MathF.Sin(ang) * 7, 5) * .5f + .5f, 1.4f);
+                buf[py * s + px] = (C("#cfe4ff") * ring + C("#ffc89a") * streak * .5f) * tear;
             }
         });
         return ToPic(s, s, buf, null);
+    }
+    /// the dust and rock left behind: a dark cloud that blots out the stars, its sunward side faintly lit
+    static Pic Smoke(int s) {
+        var rgb = new Vector3[s * s]; var alpha = new float[s * s]; float c0 = s / 2f;
+        var sun = new Vector2(Sun.X, -Sun.Y);
+        Parallel.For(0, s, Par, py => {
+            for (int px = 0; px < s; px++) {
+                float u = (px + .5f - c0) / c0, v = (py + .5f - c0) / c0, r = MathF.Sqrt(u * u + v * v);
+                if (r > 1) continue;
+                float w1 = Fbm(u * 1.8f + 9, v * 1.8f, 4), w2 = Fbm(u * 1.8f, v * 1.8f + 4, 4);
+                float dens = Fbm(u * 3.5f + w1, v * 3.5f + w2, 8) * .5f + .5f;
+                float shell = SS(1, .55f, r + (dens - .5f) * .4f) * (.35f + .65f * SS(.1f, .6f, r)); // thinner in the middle, like a blown-out shell
+                float a = Math.Clamp((dens - .3f) * 1.8f, 0, 1) * shell;
+                float lit = Math.Clamp(.25f + Vector2.Dot(Vector2.Normalize(new Vector2(u, v) + new Vector2(1e-4f)), sun) * .5f * r + (dens - .5f) * .6f, 0, 1);
+                var col = Vector3.Lerp(C("#0c0a09"), C("#5a4a3c"), lit * lit);
+                rgb[py * s + px] = col * Math.Min(1, a * 1.3f); alpha[py * s + px] = Math.Min(1, a * 1.3f);
+            }
+        });
+        return ToPic(s, s, rgb, alpha, tonemap: false);
     }
 }

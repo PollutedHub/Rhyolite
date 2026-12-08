@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.11.1",
+    "date": "2026-12-08",
+    "items": [
+      "Space theme is much darker (pitch black with dimmer nebulae / galaxies / Milky Way and stars) and flies through space faster",
+      "Exploding planets redone: the planet shudders as its cracks glow and then bursts. The middle vaporises in a fireball that breaks out through the crust. Over a hundred rock pieces of every size tumble away (some towards you) with molten inner faces cooling to black. A dark dust cloud spreads and blots out the stars. A thin flat shock ring races out"
+    ]
+  },
+  {
     "version": "2.11.0",
     "date": "2026-12-08",
     "items": [

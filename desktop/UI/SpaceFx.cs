@@ -23,9 +23,11 @@ sealed class SpaceView : Control {
 
     struct Star { public float X, Y, Z, Mag, Tw; public byte C; }
     Star[] stars = Array.Empty<Star>();
-    sealed class Obj { public int Img; public float X, Y, Z, Rot, Spin, Speed, K; public int Moon = -1; public float MoonAng, MoonDist; public float BoomAt; public double Boom = -1; public Shard[]? Shards; public Spark[]? Sparks; }
+    sealed class Obj { public int Img; public float X, Y, Z, Rot, Spin, Speed, K; public int Moon = -1; public float MoonAng, MoonDist; public float BoomAt; public double Boom = -1; public Shard[]? Shards; public Spark[]? Sparks; public Dust[]? Dust; }
     /// a piece of a planet blowing apart: its outline in the picture's pixels (around the middle), where it flies and how it tumbles
-    internal sealed record Shard(SKPath Path, float Cx, float Cy, float Vx, float Vy, float Spin, float Life);
+    internal sealed record Shard(SKPath Path, float Cx, float Cy, float Vx, float Vy, float Vz, float Spin, float Size, bool Burn);
+    /// a grain of the rock and dust cloud: a direction (3D), how fast, how big, how lit by the sun
+    internal struct Dust { public float Dx, Dy, Speed, Size, Lit; }
     internal struct Spark { public float Vx, Vy, Life, Size; public byte C; }
     readonly List<Obj> nebs = new(), gals = new();
     Obj? planet; double nextPlanet = 4;
@@ -69,7 +71,7 @@ sealed class SpaceView : Control {
         return new Obj {
             Img = img, Z = z, X = ox * w * z / F, Y = oy * h * z / F,
             Rot = (float)(rnd.NextDouble() * Math.PI * 2), Spin = (float)(rnd.NextDouble() - .5) * (nebula ? .004f : .01f),
-            Speed = nebula ? .11f : .33f, K = nebula ? 10f : 2.1f,
+            Speed = nebula ? .2f : .55f, K = nebula ? 10f : 2.1f,
         };
     }
     void NewPlanet() {
@@ -80,7 +82,7 @@ sealed class SpaceView : Control {
         float side = rnd.Next(2) == 0 ? -1 : 1;
         float ox = side * (float)(.035 + rnd.NextDouble() * .035), oy = (float)(rnd.NextDouble() - .5) * .07f;
         planet = new Obj {
-            Img = img, Z = z, X = ox * w * z / F, Y = oy * h * z / F, Rot = (float)(rnd.NextDouble() - .5) * .5f, Speed = .34f, K = 0,
+            Img = img, Z = z, X = ox * w * z / F, Y = oy * h * z / F, Rot = (float)(rnd.NextDouble() - .5) * .5f, Speed = .6f, K = 0,
             Moon = rnd.NextDouble() < .55 ? rnd.Next(art.Moons.Count) : -1, MoonAng = (float)(rnd.NextDouble() * Math.PI * 2), MoonDist = (float)(1.7 + rnd.NextDouble() * .9),
             // about one in three blows up on the way past
             BoomAt = rnd.NextDouble() < .35 ? (float)(3.2 + rnd.NextDouble() * 3) : 0,
@@ -97,7 +99,7 @@ sealed class SpaceView : Control {
         // stars: more on a bigger window
         int want = (int)Math.Clamp(W * H / 420, 1000, 2800);
         if (stars.Length != want) { var old = stars; stars = new Star[want]; for (int i = 0; i < want; i++) stars[i] = i < old.Length ? old[i] : NewStar(true); }
-        const float vs = .05f;
+        const float vs = .09f;
         for (int i = 0; i < stars.Length; i++) {
             ref var s = ref stars[i];
             s.Z -= vs * dt; s.Tw += dt * (1.5f + s.Mag);
@@ -115,10 +117,10 @@ sealed class SpaceView : Control {
             for (int i = 0; i < gals.Count; i++) if (gals[i].Z < 3 || Off(gals[i], 1.6f)) gals[i] = NewFar(false, 30, gals.Select(o => o.Img));
             if (planet != null) {
                 var p = planet;
-                p.Z -= p.Speed * (p.Boom >= 0 ? .35f : 1) * dt; p.MoonAng += dt * .05f;
+                p.Z -= p.Speed * (p.Boom >= 0 ? .25f : 1) * dt; p.MoonAng += dt * .05f;
                 if (p.Boom < 0 && p.BoomAt > 0 && p.Z <= p.BoomAt) { p.Boom = t; MakeShards(p, art); }
-                bool over = p.Boom >= 0 ? t - p.Boom > 11 : p.Z < .9f || Off(p, 2.2f);
-                if (over) { planet = null; nextPlanet = t + 6 + rnd.NextDouble() * 10; }
+                bool over = p.Boom >= 0 ? t - p.Boom > 14 : p.Z < .9f || Off(p, 2.2f);
+                if (over) { planet = null; nextPlanet = t + 4 + rnd.NextDouble() * 7; }
             }
             else if (t >= nextPlanet) {
                 NewPlanet();
@@ -139,42 +141,64 @@ sealed class SpaceView : Control {
         for (int i = comets.Count - 1; i >= 0; i--) { var c = comets[i]; c.Age += dt; c.X += c.Dx * dt; c.Y += c.Dy * dt; if (c.Age > c.Life) comets.RemoveAt(i); else comets[i] = c; }
         InvalidateVisual();
     }
-    /// the planet's picture cut into pieces: wedges round the middle, split into rings, every edge jagged
+    /// the planet's picture broken into pieces the way rock breaks (Voronoi cells: irregular, all sizes), each flying out from
+    /// the middle, some towards you and some away, tumbling. Plus a cloud of dust and grit, and a few sparks
     void MakeShards(Obj p, SpaceArt.Set art) {
         var img = art.Planets[p.Img]; float R = img.Width > 1300 ? img.Width / 5f : img.Width / 2.35f;
-        int sectors = 9 + rnd.Next(4); var radii = new[] { 0f, .38f, .7f, 1.02f };
-        var angles = Enumerable.Range(0, sectors).Select(i => (float)((i + rnd.NextDouble() * .6 - .3) / sectors * Math.PI * 2)).ToArray();
-        var list = new List<Shard>();
-        // jagged edge between two corners
-        void Edge(SKPath path, SKPoint a, SKPoint b) {
-            for (int k = 1; k <= 3; k++) {
-                float f = k / 4f; float jx = (float)(rnd.NextDouble() - .5) * R * .05f, jy = (float)(rnd.NextDouble() - .5) * R * .05f;
-                path.LineTo(a.X + (b.X - a.X) * f + jx, a.Y + (b.Y - a.Y) * f + jy);
+        int n = 115 + rnd.Next(30);
+        var seeds = new List<SKPoint>();
+        // a few big chunks among many small ones: seeds closer together near the blast's centre
+        while (seeds.Count < n) { double a = rnd.NextDouble() * Math.PI * 2, rr = Math.Pow(rnd.NextDouble(), .75) * R * .98; seeds.Add(new SKPoint((float)(Math.Cos(a) * rr), (float)(Math.Sin(a) * rr))); }
+        var circle = Enumerable.Range(0, 48).Select(i => new SKPoint(MathF.Cos(i * MathF.PI / 24) * R * 1.01f, MathF.Sin(i * MathF.PI / 24) * R * 1.01f)).ToList();
+        static List<SKPoint> Clip(List<SKPoint> poly, SKPoint m, SKPoint nrm) { // keep the side where (x - m)·nrm <= 0
+            var o = new List<SKPoint>(poly.Count + 2);
+            for (int i = 0; i < poly.Count; i++) {
+                var a = poly[i]; var b = poly[(i + 1) % poly.Count];
+                float da = (a.X - m.X) * nrm.X + (a.Y - m.Y) * nrm.Y, db = (b.X - m.X) * nrm.X + (b.Y - m.Y) * nrm.Y;
+                if (da <= 0) o.Add(a);
+                if ((da <= 0) != (db <= 0)) { float t = da / (da - db); o.Add(new SKPoint(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)); }
             }
-            path.LineTo(b);
+            return o;
         }
-        for (int i = 0; i < sectors; i++) {
-            float a0 = angles[i], a1 = i + 1 < sectors ? angles[i + 1] : angles[0] + MathF.PI * 2;
-            for (int k = 0; k < radii.Length - 1; k++) {
-                float r0 = radii[k] * R, r1 = radii[k + 1] * R;
-                if (k == 0 && rnd.Next(2) == 0) r0 = 0;
-                SKPoint P(float a, float r) => new(MathF.Cos(a) * r, MathF.Sin(a) * r);
-                var path = new SKPath();
-                var c0 = P(a0, r0); path.MoveTo(c0);
-                Edge(path, c0, P(a0, r1));
-                for (int q = 1; q <= 4; q++) path.LineTo(P(a0 + (a1 - a0) * q / 4f, r1)); // (the outside follows the planet's round edge)
-                if (r0 > 0) { Edge(path, P(a1, r1), P(a1, r0)); for (int q = 3; q >= 0; q--) path.LineTo(P(a0 + (a1 - a0) * q / 4f, r0)); }
-                else Edge(path, P(a1, r1), new SKPoint(0, 0));
-                path.Close();
-                float am = (a0 + a1) / 2, rm = (r0 + r1) / 2;
-                float cx = MathF.Cos(am) * rm, cy = MathF.Sin(am) * rm;
-                float sp = (float)(.25 + rnd.NextDouble() * .55) * (1.25f - radii[k] * .4f);
-                list.Add(new Shard(path, cx, cy, (MathF.Cos(am) + (float)(rnd.NextDouble() - .5) * .5f) * sp, (MathF.Sin(am) + (float)(rnd.NextDouble() - .5) * .5f) * sp,
-                    (float)(rnd.NextDouble() - .5) * 1.6f, (float)(5 + rnd.NextDouble() * 4)));
+        var list = new List<Shard>();
+        for (int i = 0; i < seeds.Count; i++) {
+            var poly = new List<SKPoint>(circle);
+            for (int j = 0; j < seeds.Count && poly.Count > 2; j++) {
+                if (i == j) continue;
+                var m = new SKPoint((seeds[i].X + seeds[j].X) / 2, (seeds[i].Y + seeds[j].Y) / 2);
+                poly = Clip(poly, m, new SKPoint(seeds[j].X - seeds[i].X, seeds[j].Y - seeds[i].Y));
             }
+            if (poly.Count < 3) continue;
+            float cx = poly.Average(q => q.X), cy = poly.Average(q => q.Y);
+            float size = MathF.Sqrt(poly.Max(q => (q.X - cx) * (q.X - cx) + (q.Y - cy) * (q.Y - cy)));
+            // rough, broken edges: each side split with small kinks
+            var path = new SKPath(); path.MoveTo(poly[0]);
+            for (int k = 0; k < poly.Count; k++) {
+                var a = poly[k]; var b = poly[(k + 1) % poly.Count];
+                float len = MathF.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+                int steps = Math.Clamp((int)(len / (R * .04f)), 1, 6);
+                for (int q = 1; q < steps; q++) { float f = q / (float)steps; float j = (float)(rnd.NextDouble() - .5) * len * .12f; path.LineTo(a.X + (b.X - a.X) * f - (b.Y - a.Y) / len * j, a.Y + (b.Y - a.Y) * f + (b.X - a.X) / len * j); }
+                path.LineTo(b);
+            }
+            path.Close();
+            float dl = MathF.Sqrt(cx * cx + cy * cy) + 1e-3f;
+            // the outside of the planet flies fastest; small pieces faster than big ones
+            float sp = (float)(.55 + rnd.NextDouble() * .6) * (.5f + dl / R) * (1.3f - Math.Min(size / R, .6f));
+            float jx = (float)(rnd.NextDouble() - .5) * .35f, jy = (float)(rnd.NextDouble() - .5) * .35f;
+            // most of the middle is vaporised in the blast; the rest breaks off as rock
+            bool burn = rnd.NextDouble() < .75 - dl / R * .65;
+            list.Add(new Shard(path, cx, cy, (cx / dl + jx) * sp, (cy / dl + jy) * sp, (float)(rnd.NextDouble() - .5) * 1.4f, (float)(rnd.NextDouble() - .5) * 2.6f * (1.2f - size / R), size, burn));
         }
         p.Shards = list.ToArray();
-        p.Sparks = Enumerable.Range(0, 260).Select(_ => { double a = rnd.NextDouble() * Math.PI * 2, v = .4 + Math.Pow(rnd.NextDouble(), 2) * 2.6; return new Spark { Vx = (float)(Math.Cos(a) * v), Vy = (float)(Math.Sin(a) * v), Life = (float)(1.2 + rnd.NextDouble() * 2.8), Size = (float)(.8 + rnd.NextDouble() * 1.6), C = (byte)(rnd.Next(3) == 0 ? 3 : rnd.Next(2) == 0 ? 4 : 5) }; }).ToArray();
+        p.Sparks = Enumerable.Range(0, 90).Select(_ => { double a = rnd.NextDouble() * Math.PI * 2, v = .8 + Math.Pow(rnd.NextDouble(), 2) * 2.4; return new Spark { Vx = (float)(Math.Cos(a) * v), Vy = (float)(Math.Sin(a) * v), Life = (float)(.5 + rnd.NextDouble() * 1.3), Size = (float)(.6 + rnd.NextDouble()), C = (byte)(rnd.Next(2) == 0 ? 4 : 5) }; }).ToArray();
+        var sun = SpaceArt.Sun;
+        p.Dust = Enumerable.Range(0, 2600).Select(_ => {
+            // a direction on a sphere, seen from the front
+            double z = rnd.NextDouble() * 2 - 1, a = rnd.NextDouble() * Math.PI * 2, rr = Math.Sqrt(1 - z * z);
+            float dx = (float)(rr * Math.Cos(a)), dy = (float)(rr * Math.Sin(a));
+            float lit = Math.Clamp(.15f + .85f * (dx * sun.X - dy * sun.Y + (float)z * sun.Z), 0, 1);
+            return new Dust { Dx = dx, Dy = dy, Speed = (float)(.35 + Math.Pow(rnd.NextDouble(), 1.5) * 1.4), Size = (float)(.6 + Math.Pow(rnd.NextDouble(), 4) * 2.2), Lit = lit };
+        }).ToArray();
     }
     /// gone past the edge of the view
     bool Off(Obj o, float margin) {
@@ -187,7 +211,7 @@ sealed class SpaceView : Control {
     internal struct ImgCmd { public byte Kind; public short Idx; public float X, Y, Scale, Rot, Alpha; }
     internal struct GlowCmd { public float X, Y, Size, Alpha; public byte C; public bool Spike; }
     internal struct LineCmd { public float X0, Y0, X1, Y1, Width, Alpha; public byte C; }
-    internal sealed class Boom { public float X, Y, Scale, R, Te; public short Img; public Shard[] Shards = Array.Empty<Shard>(); }
+    internal sealed class Boom { public float X, Y, Scale, R, Te; public short Img; public Shard[] Shards = Array.Empty<Shard>(); public SKPoint[][] Dust = Array.Empty<SKPoint[]>(); public float DustA; }
     internal sealed class Frame {
         public float W, H, Roll, BandX, BandY, BandScale, BandRot;
         public Boom? Boom;
@@ -202,7 +226,7 @@ sealed class SpaceView : Control {
     readonly List<SKPoint>[] ptLists = Enumerable.Range(0, 6 * Levels * Sizes).Select(_ => new List<SKPoint>(256)).ToArray();
     readonly List<GlowCmd> glowList = new(512); readonly List<LineCmd> lineList = new(256), lineExtra = new(300);
     /// when, after it starts breaking up, the planet bursts (seconds)
-    internal const float Bang = 2.2f;
+    internal const float Bang = 1.7f;
 
     public override void Render(DrawingContext dc) {
         double W = Bounds.Width, H = Bounds.Height; if (W < 10 || H < 10) return;
@@ -218,12 +242,12 @@ sealed class SpaceView : Control {
         var back = new List<ImgCmd>(); var front = new List<ImgCmd>(); lineExtra.Clear();
         if (art != null) {
             foreach (var o in nebs.OrderByDescending(o => o.Z)) {
-                float a = Ss(20, 14.5f, o.Z) * Ss(2.4f, 6.5f, o.Z) * .75f; if (a <= .01f) continue;
+                float a = Ss(20, 14.5f, o.Z) * Ss(2.4f, 6.5f, o.Z) * .38f; if (a <= .01f) continue;
                 var img = art.Nebulae[o.Img];
                 back.Add(new ImgCmd { Kind = 1, Idx = (short)o.Img, X = cx + (o.X - camX) / o.Z * foc, Y = cy + (o.Y - camY) / o.Z * foc, Scale = o.K / o.Z * f.W / img.Width, Rot = o.Rot, Alpha = a });
             }
             foreach (var o in gals.OrderByDescending(o => o.Z)) {
-                float a = Ss(30, 24, o.Z) * Ss(3, 6, o.Z); if (a <= .01f) continue;
+                float a = Ss(30, 24, o.Z) * Ss(3, 6, o.Z) * .6f; if (a <= .01f) continue;
                 var img = art.Galaxies[o.Img];
                 back.Add(new ImgCmd { Kind = 2, Idx = (short)o.Img, X = cx + (o.X - camX) / o.Z * foc, Y = cy + (o.Y - camY) / o.Z * foc, Scale = o.K / o.Z * f.W / img.Width, Rot = o.Rot, Alpha = a });
             }
@@ -246,16 +270,24 @@ sealed class SpaceView : Control {
                 if (p.Boom >= 0) {
                     float te = (float)(t - p.Boom);
                     f.Boom = new Boom { X = px, Y = py, Scale = scale, R = rImg, Te = te, Img = (short)p.Img, Shards = p.Shards ?? Array.Empty<Shard>() };
+                    // the dust and grit: a shell spreading out, slowing, thinning; by how lit it is (4 levels) and size (2)
+                    if (te > Bang && p.Dust != null) {
+                        float tt = te - Bang, pr = rImg * scale, dist = (1 - MathF.Exp(-tt * .55f)) / .55f * pr * 1.25f;
+                        var buckets = Enumerable.Range(0, 8).Select(_ => new List<SKPoint>()).ToArray();
+                        foreach (var d in p.Dust) buckets[Math.Min(3, (int)(d.Lit * 4)) * 2 + (d.Size > 1.4f ? 1 : 0)].Add(new SKPoint(px + d.Dx * d.Speed * dist, py + d.Dy * d.Speed * dist));
+                        f.Boom.Dust = buckets.Select(l => l.ToArray()).ToArray();
+                        f.Boom.DustA = Math.Clamp(tt / .4f, 0, 1) * Math.Clamp(1 - (tt - 6) / 6, 0, 1);
+                    }
                     // sparks: streaks flying out from the blast, slowing and cooling
                     if (te > Bang && p.Sparks != null) {
                         float tt = te - Bang, pr = rImg * scale;
                         foreach (var sp in p.Sparks) {
                             if (tt > sp.Life) continue;
-                            float k = 1 - tt / sp.Life, dist = (1 - MathF.Exp(-tt * 1.4f)) / 1.4f;
+                            float k = 1 - tt / sp.Life, dist = (1 - MathF.Exp(-tt * 1.8f)) / 1.8f;
                             float x1 = px + sp.Vx * dist * pr * 1.6f, y1 = py + sp.Vy * dist * pr * 1.6f;
                             float tailLen = .06f * pr * MathF.Exp(-tt * 1.2f) * 1.6f;
                             float vl = MathF.Sqrt(sp.Vx * sp.Vx + sp.Vy * sp.Vy);
-                            lineExtra.Add(new LineCmd { X0 = x1 - sp.Vx * tailLen, Y0 = y1 - sp.Vy * tailLen, X1 = x1, Y1 = y1, Width = sp.Size * Math.Clamp(pr / 120, .7f, 2f), Alpha = k * k, C = sp.C });
+                            lineExtra.Add(new LineCmd { X0 = x1 - sp.Vx * tailLen, Y0 = y1 - sp.Vy * tailLen, X1 = x1, Y1 = y1, Width = sp.Size * Math.Clamp(pr / 140, .6f, 1.6f), Alpha = k * k * .7f, C = sp.C });
                         }
                     }
                 } else front.Add(new ImgCmd { Kind = 3, Idx = (short)p.Img, X = px, Y = py, Scale = scale, Rot = p.Rot, Alpha = a });
@@ -271,7 +303,7 @@ sealed class SpaceView : Control {
             float sx = cx + (s.X - camX) / s.Z * foc, sy = cy + (s.Y - camY) / s.Z * foc;
             if (sx < -40 || sy < -40 || sx > f.W + 40 || sy > f.H + 40) continue;
             float near = 1 - s.Z;
-            float lum = s.Mag * (.16f + .84f * near * near * MathF.Sqrt(near)) * Ss(1, .88f, s.Z) * (.86f + .14f * MathF.Sin(s.Tw));
+            float lum = .72f * s.Mag * (.14f + .86f * near * near * MathF.Sqrt(near)) * Ss(1, .88f, s.Z) * (.86f + .14f * MathF.Sin(s.Tw));
             float size = (.55f + s.Mag * 2.4f * near * near) * sizeK;
             if (lum < .02f) continue;
             if (s.Z < .32f) { // close: a short streak of where it's just been
@@ -314,7 +346,7 @@ sealed class SpaceOp : ICustomDrawOperation {
         using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.Medium, IsAntialias = true };
         using var over = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
         if (art != null) {
-            add.Color = new SKColor(255, 255, 255, 235);
+            add.Color = new SKColor(255, 255, 255, 120);
             Place(c, art.Band, f.BandX, f.BandY, f.BandScale, f.BandRot, add);
             foreach (var o in f.Back) {
                 var img = o.Kind == 1 ? art.Nebulae[o.Idx] : art.Galaxies[o.Idx];
@@ -369,76 +401,109 @@ sealed class SpaceOp : ICustomDrawOperation {
         c.Restore();
         // the edges fall away into darkness, like a lens
         c.Save(); c.ClipRect(new SKRect(0, 0, W, H));
-        using (var vg = SKShader.CreateRadialGradient(new SKPoint(cx, cy), MathF.Sqrt(cx * cx + cy * cy), new[] { SKColors.Transparent, SKColors.Transparent, new SKColor(0, 0, 0, 170) }, new[] { 0f, .55f, 1f }, SKShaderTileMode.Clamp))
+        using (var vg = SKShader.CreateRadialGradient(new SKPoint(cx, cy), MathF.Sqrt(cx * cx + cy * cy), new[] { SKColors.Transparent, SKColors.Transparent, new SKColor(0, 0, 0, 215) }, new[] { 0f, .5f, 1f }, SKShaderTileMode.Clamp))
         using (var vp = new SKPaint { Shader = vg }) c.DrawRect(0, 0, W, H, vp);
         c.Restore();
     }
-    /// a planet blowing up: it shakes and its cracks glow white-hot, then a flash, the pieces fly apart and tumble
-    /// (lit red from inside, cooling to black), a boiling fireball, a shock wave racing out, sparks
+    /// a planet blowing up. Breaking up: it shudders and its cracks glow. Then a short flash; a thin flat shock ring races
+    /// out; the crust breaks into rock pieces of every size, molten on their inner faces, cooling and darkening as they
+    /// tumble away (some towards you, some away); a fireball that quickly cools to dull red; and a dark cloud of dust and
+    /// grit that spreads, blots out the stars behind and slowly thins. Lit only by the sun and its own heat
     void Explode(SKCanvas c, SpaceView.Boom b, SKPaint add, SKPaint over) {
         var img = art!.Planets[b.Img]; float te = b.Te, bang = SpaceView.Bang, pr = b.R * b.Scale;
         float tt = te - bang;
         if (tt < 0) {
-            // breaking up: shaking harder, the cracks brightening
-            float k = te / bang, shake = k * k * pr * .02f;
-            float sx = b.X + MathF.Sin(te * 63) * shake, sy = b.Y + MathF.Cos(te * 57) * shake;
+            float k = te / bang, shake = k * k * k * pr * .012f;
+            float sx = b.X + MathF.Sin(te * 71) * shake, sy = b.Y + MathF.Cos(te * 59) * shake;
             over.Color = SKColors.White; Place(c, img, sx, sy, b.Scale, 0, over);
-            add.Color = new SKColor(255, 255, 255, (byte)(Math.Min(1, k * 1.3f) * 255));
-            float cs = pr / (art.Cracks.Width / 2.35f);
-            Place(c, art.Cracks, sx, sy, cs, te * .05f, add);
-            if (k > .6f) Place(c, art.Cracks, sx, sy, cs, te * .05f, add); // (white-hot just before)
-            add.Color = new SKColor(255, 255, 255, (byte)(k * k * 200)); float g = pr * (2.2f + k * 2);
+            add.Color = new SKColor(255, 255, 255, (byte)(MathF.Pow(k, 1.6f) * 230));
+            Place(c, art.Cracks, sx, sy, pr / (art.Cracks.Width / 2.35f), 0, add);
+            add.Color = new SKColor(255, 255, 255, (byte)(MathF.Pow(k, 3) * 90)); float g = pr * 2.6f;
             c.DrawImage(art.StarGlow[5], SKRect.Create(b.X - g / 2, b.Y - g / 2, g, g), add);
             return;
         }
-        // the fireball, growing and fading
-        float fb = pr * (1.1f + 3.6f * (1 - MathF.Exp(-tt * .9f)));
-        float fa = Math.Clamp(1 - tt / 12f, 0, 1); fa *= fa;
-        add.Color = new SKColor(255, 255, 255, (byte)(fa * 255));
-        Place(c, art.Fireball, b.X, b.Y, fb * 2 / art.Fireball.Width, tt * .08f, add);
-        if (tt < 3) Place(c, art.Fireball, b.X, b.Y, fb * 1.3f / art.Fireball.Width, -tt * .12f + 1.3f, add);
+        // the dust cloud first: dark, it sits behind the bright parts and hides the stars behind it
+        if (tt < 13) {
+            float grow = (1 - MathF.Exp(-tt * .45f)) / .45f;
+            float sr = pr * (1.1f + grow * 1.15f), a = Math.Clamp(tt / .8f, 0, 1) * Math.Clamp(1 - (tt - 5) / 8, 0, 1);
+            using var sm = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(a * 215)) };
+            Place(c, art.Smoke, b.X, b.Y, sr * 2 / art.Smoke.Width, tt * .02f + b.Img, sm);
+        }
+        // the dust and grit, lit on its sunward side
+        if (b.DustA > .01f && b.Dust.Length == 8) {
+            using var dp = new SKPaint { StrokeCap = SKStrokeCap.Round, IsAntialias = true, Style = SKPaintStyle.Stroke };
+            for (int lv = 0; lv < 4; lv++) for (int sz = 0; sz < 2; sz++) {
+                var pts = b.Dust[lv * 2 + sz]; if (pts.Length == 0) continue;
+                byte v = (byte)(38 + lv * 34);
+                dp.StrokeWidth = sz == 0 ? 1.1f : 2f; dp.Color = new SKColor(v, (byte)(v * .9f), (byte)(v * .8f), (byte)(b.DustA * 210));
+                c.DrawPoints(SKPointMode.Points, pts, dp);
+            }
+            // still glowing at first
+            if (tt < 1.6f) { var hot = new SKColor(255, 150, 60, (byte)((1 - tt / 1.6f) * 120)); dp.Color = hot; dp.BlendMode = SKBlendMode.Plus; dp.StrokeWidth = 1.2f; foreach (var pts in b.Dust) c.DrawPoints(SKPointMode.Points, pts, dp); }
+        }
         // the pieces
         float sc = b.Scale;
-        using var hot = new SKPaint { BlendMode = SKBlendMode.Plus, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeJoin = SKStrokeJoin.Round };
-        foreach (var s in b.Shards) {
-            if (tt > s.Life) continue;
-            float life = tt / s.Life, dist = (1 - MathF.Exp(-tt * .8f)) / .8f;
-            float ox = s.Vx * dist * b.R * 1.05f, oy = s.Vy * dist * b.R * 1.05f;
+        using var shade = new SKPaint { IsAntialias = true };
+                foreach (var s in b.Shards) {
+            float dist = (1 - MathF.Exp(-tt * .5f)) / .5f;
+            float ox = s.Vx * dist * b.R * .8f, oy = s.Vy * dist * b.R * .8f;
+            if (s.Burn && tt > .55f) continue;
+            float zs = Math.Clamp(1 + s.Vz * dist * .18f, .35f, 2.4f); // towards you or away
+            float fade = Math.Clamp(1 - (tt - 7) / 5, 0, 1) * Math.Clamp(zs < .6f ? zs / .6f : 1, 0, 1) * (s.Burn ? 1 - Ss01(tt / .55f) : 1);
+            if (fade <= .01f) continue;
             c.Save();
             c.Translate(b.X, b.Y); c.Scale(sc);
-            c.Translate(s.Cx + ox, s.Cy + oy); c.RotateRadians(s.Spin * tt); c.Translate(-s.Cx, -s.Cy);
+            c.Translate(s.Cx * zs + ox, s.Cy * zs + oy); c.Scale(zs); c.RotateRadians(s.Spin * tt); c.Translate(-s.Cx, -s.Cy);
             c.ClipPath(s.Path, SKClipOperation.Intersect, true);
-            over.Color = new SKColor(255, 255, 255, (byte)(Math.Clamp((1 - life) * 1.6f, 0, 1) * 255));
+            over.Color = new SKColor(255, 255, 255, (byte)(fade * 255));
             c.DrawImage(img, -img.Width / 2f, -img.Height / 2f, over);
-            c.Restore();
-            // edges still glowing from the blast, cooling
-            float heat = MathF.Exp(-tt * .6f) * (1 - life);
-            if (heat > .03f) {
-                c.Save(); c.Translate(b.X, b.Y); c.Scale(sc); c.Translate(s.Cx + ox, s.Cy + oy); c.RotateRadians(s.Spin * tt); c.Translate(-s.Cx, -s.Cy);
-                hot.StrokeWidth = 3 / sc + b.R * .012f; hot.Color = new SKColor(255, (byte)(120 + heat * 120), (byte)(40 + heat * 60), (byte)(Math.Min(1, heat * 1.4f) * 255));
-                c.DrawPath(s.Path, hot);
-                c.Restore();
+            // turned away from the sun as it tumbles, and scorched: darker over time
+            float dark = Math.Clamp(.25f + tt * .09f + .25f * MathF.Sin(s.Spin * tt * 1.3f + s.Cx), 0, .85f);
+            shade.Color = new SKColor(4, 3, 3, (byte)(dark * fade * 255));
+            c.DrawRect(-img.Width, -img.Height, img.Width * 2, img.Height * 2, shade);
+            // the broken inside face, molten, towards the blast: glowing, cooling
+            // (only once the pieces have come apart: the faces were inside the planet until then)
+            float heat = MathF.Exp(-tt * .45f) * fade * Ss01(tt / .35f);
+            if (heat > .02f) {
+                float dl = MathF.Sqrt(s.Cx * s.Cx + s.Cy * s.Cy) + 1e-3f;
+                var inner = new SKPoint(s.Cx - s.Cx / dl * s.Size, s.Cy - s.Cy / dl * s.Size);
+                using var g = SKShader.CreateLinearGradient(inner, new SKPoint(s.Cx, s.Cy), new[] { new SKColor(255, (byte)(80 + heat * 110), (byte)(20 + heat * 40), (byte)(heat * 170)), new SKColor(120, 20, 0, 0) }, null, SKShaderTileMode.Clamp);
+                using var gp = new SKPaint { Shader = g, BlendMode = SKBlendMode.Plus };
+                c.DrawRect(-img.Width, -img.Height, img.Width * 2, img.Height * 2, gp);
+                if (s.Burn) { shade.Color = new SKColor(255, 120, 40, (byte)(Ss01(tt / .4f) * 200 * fade)); shade.BlendMode = SKBlendMode.Plus; c.DrawRect(-img.Width, -img.Height, img.Width * 2, img.Height * 2, shade); shade.BlendMode = SKBlendMode.SrcOver; }
             }
+            c.Restore();
         }
-        // the flash
-        if (tt < 1.4f) {
-            float k = MathF.Exp(-tt * 3.2f);
-            add.Color = new SKColor(255, 255, 255, (byte)(k * 255)); float g = pr * (5 + tt * 10);
+        // the fireball: brief, cooling from orange to deep red
+        if (tt < 6) { // (over the pieces: it bursts out through them and lights them)
+            float fb = pr * (.9f + 2.1f * (1 - MathF.Exp(-tt * 1.5f)));
+            float fa = MathF.Exp(-tt * .6f) * Math.Clamp(tt / .06f, 0, 1);
+            add.Color = new SKColor(255, (byte)(255 * Math.Clamp(1.1f - tt * .25f, .45f, 1)), (byte)(255 * Math.Clamp(1 - tt * .35f, .2f, 1)), (byte)(fa * 230));
+            Place(c, art.Fireball, b.X, b.Y, fb * 2 / art.Fireball.Width, tt * .15f, add);
+            add.Color = new SKColor(255, 200, 160, (byte)(fa * 140));
+            Place(c, art.Fireball, b.X, b.Y, fb * 1.45f / art.Fireball.Width, -tt * .22f + 2.1f, add);
+        }
+        // the flash: short, not blinding
+        if (tt < .6f) {
+            float k = MathF.Exp(-tt * 7);
+            add.Color = new SKColor(255, 244, 230, (byte)(k * 230)); float g = pr * (2.4f + tt * 4);
             c.DrawImage(art.StarGlow[2], SKRect.Create(b.X - g / 2, b.Y - g / 2, g, g), add);
-            c.DrawImage(art.StarGlow[2], SKRect.Create(b.X - g, b.Y - g, g * 2, g * 2), add);
-            add.Color = new SKColor(255, 255, 255, (byte)(k * 200)); float sp = pr * 7;
+            add.Color = new SKColor(255, 255, 255, (byte)(k * 120)); float sp = pr * 3.2f;
             c.DrawImage(art.Spikes, SKRect.Create(b.X - sp / 2, b.Y - sp / 2, sp, sp), add);
         }
-        // the shock wave
-        if (tt < 5) {
-            float rr = pr * (1 + tt * 2.4f + tt * tt * .35f), k = Math.Clamp(1 - tt / 5, 0, 1);
-            add.Color = new SKColor(255, 255, 255, (byte)(k * k * 255));
-            float s2 = rr * 2 / (art.Shock.Width * .9f);
-            c.Save(); c.Translate(b.X, b.Y); c.Scale(1, .35f + .1f * MathF.Sin(b.Img)); c.RotateRadians(.3f); c.Scale(s2);
+        // the shock ring: thin and flat, racing out
+        if (tt < 3.2f) {
+            float rr = pr * (1.05f + tt * 4.2f), k = MathF.Pow(Math.Clamp(1 - tt / 3.2f, 0, 1), 1.5f) * Math.Clamp(tt / .1f, 0, 1);
+            add.Color = new SKColor(255, 255, 255, (byte)(k * 200));
+            float s2 = rr * 2 / (art.Shock.Width * .93f);
+            c.Save(); c.Translate(b.X, b.Y); c.RotateRadians(.22f + .1f * MathF.Sin(b.Img)); c.Scale(1, .16f); c.Scale(s2);
             c.DrawImage(art.Shock, -art.Shock.Width / 2f, -art.Shock.Height / 2f, add);
             c.Restore();
         }
+        // what's left at the middle, dull red, fading
+        if (tt < 8) { add.Color = new SKColor(255, 255, 255, (byte)(MathF.Exp(-tt * .5f) * 110)); float g = pr * 1.2f; c.DrawImage(art.StarGlow[5], SKRect.Create(b.X - g / 2, b.Y - g / 2, g, g), add); }
     }
+    static float Ss01(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     static void Place(SKCanvas c, SKImage img, float x, float y, float scale, float rot, SKPaint p) {
         c.Save(); c.Translate(x, y); c.RotateRadians(rot); c.Scale(scale);
         c.DrawImage(img, -img.Width / 2f, -img.Height / 2f, p);

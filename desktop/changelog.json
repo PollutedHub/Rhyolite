@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.10.6",
+    "date": "2026-12-08",
+    "items": [
+      "If Rhyolite closes by itself it now notices on the next start and saves what Windows recorded about it in crash-logs (closed_ file)",
+      "New Software rendering option in App settings for PCs where the graphics driver closes Rhyolite (switched on by itself when that is seen)",
+      "FPS logs now tell a real window freeze apart from the whole PC being busy or memory clean-up and show the PC's CPU use"
+    ]
+  },
+  {
     "version": "2.10.5",
     "date": "2026-12-08",
     "items": [

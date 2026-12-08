@@ -33,6 +33,12 @@ static class Program {
 
     public static AppBuilder BuildAvaloniaApp() {
         var b = AppBuilder.Configure<App>().WithInterFont().LogToTrace();
-        return Testing ? b.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }) : b.UsePlatformDetect();
+        if (Testing) return b.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        b = b.UsePlatformDetect();
+        // Software rendering (App settings, or switched on after the graphics driver crashed Rhyolite): drawn by the CPU
+        bool soft = false; try { soft = Core.CloseWatch.SoftwareRender; } catch { }
+        if (soft) b = b.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] })
+                       .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Software] });
+        return b;
     }
 }

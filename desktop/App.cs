@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.10.5";
+    public const string Version = "2.10.6";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {
@@ -88,6 +88,7 @@ public class App : Application {
                 Core.Battery.Start();
                 Core.FocusFps.Start();
                 Core.CpuWatch.Start();
+                Core.CloseWatch.Start();
                 Core.AppFps.Start();
                 Core.Hotkeys.Apply();
                 Core.Silent.Start();
@@ -112,7 +113,7 @@ public class App : Application {
                     }
                 }) { IsBackground = true, Name = "memory tidy", Priority = ThreadPriority.BelowNormal }.Start();
                 d.MainWindow = new MainWindow();
-                d.Exit += (_, _) => { MultiRoblox.BeforeExit(); Docking.UndockAllBounded(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
+                d.Exit += (_, _) => { Core.CloseWatch.Clean(); MultiRoblox.BeforeExit(); Docking.UndockAllBounded(); Core.Procs.Os.ReleaseAll(); Core.Server.Stop(); };
                 d.MainWindow.Opened += (_, _) => { if (d.MainWindow.TryGetPlatformHandle() is { } h) Docking.AppWindow = h.Handle; };
                 // after an update with Robloxes docked: straight back to Instances, so they go back in place
                 if (Docking.DockedPids.Count > 0 && d.MainWindow is UI.MainWindow mw0) d.MainWindow.Opened += (_, _) => { mw0.S.View = "robloxes"; mw0.RenderAll(); };

@@ -1,10 +1,10 @@
 {
-  "version": "2.10.5",
-  "notes": "Script Hub and Games load more by themselves as you scroll (no Load more button), Games shows hundreds of games: Roblox's trending, most playing and up and coming lists, and search pages keep coming, Auto update in App settings, and update checks every 2 minutes by default (2, 5, 10 or 30), Installation shows Roblox's live, next and previous versions with a countdown to when the live one is likely to be replaced",
+  "version": "2.10.6",
+  "notes": "If Rhyolite closes by itself it now notices on the next start and saves what Windows recorded about it in crash-logs (closed_ file),New Software rendering option in App settings for PCs where the graphics driver closes Rhyolite (switched on by itself when that is seen),FPS logs now tell a real window freeze apart from the whole PC being busy or memory clean-up and show the PC's CPU use",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ebd8d1f7a6284325b7047d9aee18071d9a984c73/desktop/dist/u-33d98dca2901-RhyoliteLoader.exe", "sha256": "33d98dca2901e007480b66177dc0076a622387a8e7b161a8fb4490c7bad4228b", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ebd8d1f7a6284325b7047d9aee18071d9a984c73/desktop/dist/u-8234badc2d3e-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8234badc2d3e67b2220b642ddf5ba9fce8d78eb2453498a07f8d42ea17e5ce83", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ebd8d1f7a6284325b7047d9aee18071d9a984c73/desktop/dist/u-bd65e7ea0204-RhyoliteLoader-macOS-Intel.zip", "sha256": "bd65e7ea0204fc2bf1e7455b651b80407019295c487187319f062f3b63e59bc5", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5a779253cacd-RhyoliteLoader.exe", "sha256": "5a779253cacd9abcea5eff42e008ad0a6fc88c93fe2d7db69d4587f744b7c748", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fa59d1b93503-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fa59d1b93503df54acdd1aa8099d1bb7536126a8ded2f1a9da49b5a44962f22c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7b4040143462-RhyoliteLoader-macOS-Intel.zip", "sha256": "7b404014346278aec294a1059e64c22ea9ed26bf435a4918564077d71f8f9936", "kind": "zip" }
   }
 }

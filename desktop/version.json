@@ -1,10 +1,10 @@
 {
-  "version": "2.10.2",
-  "notes": "Headless Robloxes no longer flicker on screen: their windows are made invisible with no minimise animation, and hidden the moment Roblox shows them again, Smoother app: built ahead of time so pages open without first-use stutters, background effects pause while Settings is open, Fixed the status pill going under the minimise button at smaller interface sizes, Fixed buttons running out of the account cards in Account settings, Music player: an arrow folds it down to just the song, and it can be turned off in Settings, PC details no longer shown in Game settings",
+  "version": "2.10.3",
+  "notes": "Discord status shows which settings page you're on (Managing Headless Client, Managing the Music Player, Managing the Telegram Bot and so on)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/59fc847dfec4b610651fd75c0123f48cff3edb98/desktop/dist/u-a0aedb969766-RhyoliteLoader.exe", "sha256": "a0aedb969766a6f2136c33c19ba74e95620a3a7542dbd95f522b9dc464119e68", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/59fc847dfec4b610651fd75c0123f48cff3edb98/desktop/dist/u-be35b199cbdd-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "be35b199cbdd079362de4cf3796d3c0ef1dc5ab37b4bd890a40f3283547900a2", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/59fc847dfec4b610651fd75c0123f48cff3edb98/desktop/dist/u-c62a7efa6f8a-RhyoliteLoader-macOS-Intel.zip", "sha256": "c62a7efa6f8a26755459dd95cd9b1aa97969056983bac199ca3d214fb9df92c5", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-73976fa85467-RhyoliteLoader.exe", "sha256": "73976fa85467f49af75792e234afbcd85d1bb0694e97438fb66a6f722345fd9e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2fccb707e533-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "2fccb707e5334fc859b53eba691bb852d23641c62e67743e72b91dac61835422", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-54d5c9682a1b-RhyoliteLoader-macOS-Intel.zip", "sha256": "54d5c9682a1b18816cfe276ffab9b1e5eeca9ce4f44d6b11b9b6457f7b252bd9", "kind": "zip" }
   }
 }

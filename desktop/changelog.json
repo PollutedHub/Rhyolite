@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.10.3",
+    "date": "2026-12-08",
+    "items": [
+      "Discord status shows which settings page you're on (Managing Headless Client",
+      "Managing the Music Player",
+      "Managing the Telegram Bot and so on)"
+    ]
+  },
+  {
     "version": "2.10.2",
     "date": "2026-12-07",
     "items": [

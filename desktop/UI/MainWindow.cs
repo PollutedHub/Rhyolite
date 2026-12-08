@@ -120,8 +120,25 @@ public sealed class MainWindow : Window {
         } catch { }
     }
 
+    /// tells Discord what you're doing now (as well as every 5 seconds), e.g. straight after changing settings page
+    public void ReportActivity() { var (a, d) = Activity(); Discord.SetApp(a, d); }
     (string, string) Activity() {
-        if (Settings.IsOpen) return ("Changing Settings", "");
+        if (Settings.IsOpen) return (Options.Page switch {
+            // Discord shows which settings page you're on
+            "game" => "Managing Game Settings",
+            "headless" => "Managing Headless Client",
+            "account" => "Managing Accounts",
+            "devices" => "Managing Device Linking",
+            "app" => "Managing App Settings",
+            "configs" => "Managing Configs",
+            "theme" => "Changing the Theme",
+            "music" => "Managing the Music Player",
+            "alerts" => "Managing Notifications",
+            "mcp" => "Managing AI Control",
+            "telegram" => "Managing the Telegram Bot",
+            "discord" => "Managing Discord Rich Presence",
+            _ => "Changing Settings",
+        }, "");
         switch (S.View) {
             case "games": return Games.Viewing is { } g ? ("Looking at a game", U.Clean(g)) : ("Browsing Games", "");
             case "launched": return ("Checking Launched", "");

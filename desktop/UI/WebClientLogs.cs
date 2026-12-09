@@ -293,15 +293,11 @@ public static class WebClientLogs {
         col.Children.Add(Section("Properties", Table(n.Props)));
         if (n.CFrame is { Length: 16 } m) {
             var pos = new[] { m[3], m[7], m[11] };
-            var right = new[] { m[0], m[4], m[8] };
-            var up = new[] { m[1], m[5], m[9] };
-            var look = new[] { -m[2], -m[6], -m[10] };
-            col.Children.Add(Section("CFrame", Table(new() {
-                ("Position", Fmt3(pos)), ("LookVector", Fmt3(look)), ("RightVector", Fmt3(right)), ("UpVector", Fmt3(up)),
-                ("Matrix", string.Join(", ", m.Take(12).Select(x => x.ToString("0.###", CultureInfo.InvariantCulture)))),
+            col.Children.Add(Section("Position", Table(new() {
+                ("Position", Fmt3(pos)),
             })));
         } else if (n.Class == "Player") {
-            col.Children.Add(Section("CFrame", U.T("nil", 12, .45).Margin(10, 4, 0, 4)));
+            col.Children.Add(Section("Position", U.T("nil", 12, .45).Margin(10, 4, 0, 4)));
         }
         col.Margin = new Thickness(14);
         var sv = U.Scroll(col);

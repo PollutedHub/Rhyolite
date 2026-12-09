@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel  # arm64 macOS runners kept queueing (2026-12-09)
     steps:
       - uses: actions/checkout@v4
 

@@ -3,8 +3,8 @@
   "notes": "WebClients show Rhyolite's loading screen (the one in Settings) from the moment they start until the game is playable instead of a black window. It follows the WebClient's own progress: starting / joining the server / loading the game and lifts once the world is drawing smoothly",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5c6398c63e3b-RhyoliteLoader.exe", "sha256": "5c6398c63e3b62eab1dee4e96170cbfc0f3df81ce4f808806e7e12a292951c00", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7f7775073d83-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7f7775073d83da12050609485cce6ae2970fe09b29ea2178f9a5a52bba5be657", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2a5c219560a3-RhyoliteLoader-macOS-Intel.zip", "sha256": "2a5c219560a3928cba5246377cc78ff8f2b42d44a57206e07f43e203a08abd3b", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5af6852444e6de49f0c042d7b361b6b9abd55062/desktop/dist/u-5c6398c63e3b-RhyoliteLoader.exe", "sha256": "5c6398c63e3b62eab1dee4e96170cbfc0f3df81ce4f808806e7e12a292951c00", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5af6852444e6de49f0c042d7b361b6b9abd55062/desktop/dist/u-7f7775073d83-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7f7775073d83da12050609485cce6ae2970fe09b29ea2178f9a5a52bba5be657", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5af6852444e6de49f0c042d7b361b6b9abd55062/desktop/dist/u-2a5c219560a3-RhyoliteLoader-macOS-Intel.zip", "sha256": "2a5c219560a3928cba5246377cc78ff8f2b42d44a57206e07f43e203a08abd3b", "kind": "zip" }
   }
 }

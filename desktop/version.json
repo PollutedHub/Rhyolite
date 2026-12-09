@@ -1,10 +1,10 @@
 {
-  "version": "2.12.3",
-  "notes": "Input script editor: a full-page editor (WebClient tab > Open editor) with colours / line numbers / mistakes marked as you type / the running line lit / saved scripts / output and a reference you click to insert. F5 runs and Ctrl+S saves,Input scripts can use variables (var n = 0 / n += 1) and if / else / while / Repeat / Loop / Break / Stop() and values like GetRobloxSize() / GetScreenSize() / RobloxWidth / Time / Random(1 / 10) so a script can skip small windows,New script commands: Camera.Rotate(90) turns the camera by degrees / Camera.Zoom(3) / Click.Centre() / Click.Px(400 / 300) / Mouse.Down() / Mouse.Up(),Pick a spot and Record clicks: click (left / right / middle) or scroll in a WebClient's window and it goes into the script as Click(x / y) / RightClick / MiddleClick / Scroll with the waits between",
+  "version": "2.12.4",
+  "notes": "WebClients show Rhyolite's loading screen (the one in Settings) from the moment they start until the game is playable instead of a black window. It follows the WebClient's own progress: starting / joining the server / loading the game and lifts once the world is drawing smoothly",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/28d6f52cce9d7c3f51979b0df5b23109cd36b096/desktop/dist/u-5f467b7c5e8b-RhyoliteLoader.exe", "sha256": "5f467b7c5e8ba7b4c19256328931762122aa2e8c59dbff85e92d5dfac9593228", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/28d6f52cce9d7c3f51979b0df5b23109cd36b096/desktop/dist/u-d36560041292-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "d3656004129225f0d86d1b8bc922a832a0f71a61b1e895ed8f3af54d38442a6f", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/28d6f52cce9d7c3f51979b0df5b23109cd36b096/desktop/dist/u-2dd78c9b825a-RhyoliteLoader-macOS-Intel.zip", "sha256": "2dd78c9b825af573dbde4c429fd2348c3af46e118953646df98e9abdeeb94307", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5c6398c63e3b-RhyoliteLoader.exe", "sha256": "5c6398c63e3b62eab1dee4e96170cbfc0f3df81ce4f808806e7e12a292951c00", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-7f7775073d83-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7f7775073d83da12050609485cce6ae2970fe09b29ea2178f9a5a52bba5be657", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-2a5c219560a3-RhyoliteLoader-macOS-Intel.zip", "sha256": "2a5c219560a3928cba5246377cc78ff8f2b42d44a57206e07f43e203a08abd3b", "kind": "zip" }
   }
 }

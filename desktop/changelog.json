@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.12.4",
+    "date": "2026-12-09",
+    "items": [
+      "WebClients show Rhyolite's loading screen (the one in Settings) from the moment they start until the game is playable instead of a black window. It follows the WebClient's own progress: starting / joining the server / loading the game and lifts once the world is drawing smoothly"
+    ]
+  },
+  {
     "version": "2.12.3",
     "date": "2026-12-09",
     "items": [

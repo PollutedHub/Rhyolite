@@ -168,7 +168,7 @@ public static class Launched {
         col.Children.Add(head);
         if (p.Headless) { var b = U.Box(U.T("Headless · hidden, nothing drawn, low power", 12, fg: "Acc"), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b); }
         if (p.WebClient) {
-            var st = p.WebState switch { "loading" => "loading", "in-game" => "in game", "left" => "left the game", "join-failed" => "couldn't join", "gpu-lost" => "GPU lost", "starting" => "starting", "" => "", var x => x };
+            var st = p.WebState switch { "loading" => "loading", "joined" => "loading the game", "in-game" => "in game", "left" => "left the game", "join-failed" => "couldn't join", "gpu-lost" => "GPU lost", "starting" => "starting", "" => "", var x => x };
             var txt = "WebClient" + (st != "" ? " · " + st : "") + (webHeadless ? " · headless (no window)" : "");
             var b = U.Box(U.H(6, U.Logo(14), U.T(txt, 12, fg: "Acc")), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(8, 3, 10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b);
         }

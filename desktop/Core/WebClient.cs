@@ -191,6 +191,7 @@ public static class WebClient {
         };
         lock (mu) runs[run.Pid] = run;
         Accounts.SetUser(run.Pid, acc.UserId);
+        if (!s.Headless) Loading.WebClientStarted(run.Pid, place); // Rhyolite's loading screen over it until it's playable
         p.Exited += (_, _) => Exited(run);
         p.EnableRaisingEvents = true; // (raises Exited straight away if it already ended)
         _ = Task.Run(() => ApplyHelpers(run, s));

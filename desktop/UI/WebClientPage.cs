@@ -233,7 +233,7 @@ public static class WebClientPage {
 
     /* ---------- running / closed ---------- */
     static string State(string s) => s switch {
-        "starting" => "Starting", "loading" => "Loading", "in-game" => "In game", "left" => "Left the game",
+        "starting" => "Starting", "loading" => "Loading", "joined" => "Loading the game", "in-game" => "In game", "left" => "Left the game",
         "join-failed" => "Couldn't join", "gpu-lost" => "GPU lost", "exiting" => "Closing", _ => s,
     };
     static void DrawLive() {

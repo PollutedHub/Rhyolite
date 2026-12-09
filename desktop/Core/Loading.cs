@@ -41,6 +41,31 @@ public static class Loading {
         } catch { }
     }
 
+    /// A WebClient Rhyolite just started (not headless): the loading screen covers its window until the game is
+    /// playable. The WebClient says how far it's got (its status file), so no log reading or picture checks.
+    public static void WebClientStarted(uint pid, long place) {
+        if (!OperatingSystem.IsWindows() || !Launch.Cached().Cover) return;
+        lock (mu) { active = new State { Pid = pid, Place = place, Since = Now, StepAt = Now, Begun = DateTime.UtcNow, Stage = "Starting the WebClient" }; skipped = false; seen.Add(pid); webInGame = default; }
+        Note($"WebClient {pid} (place {place}): loading screen up");
+    }
+    static DateTime webInGame;
+    static void TickWebClient(State a) {
+        var run = WebClient.Of(a.Pid);
+        if (run == null) return; // closed: the alive check below finishes it
+        switch (run.State) {
+            case "loading": if (a.Step < 1) a.To(1, "Joining the server"); break;
+            case "joined": if (a.Step < 2) a.To(2, "Loading the game"); break;
+            case "in-game":
+                if (a.Step < 2) a.To(2, "Loading the game");
+                if (webInGame == default) webInGame = DateTime.UtcNow;
+                // the page's loading screen has gone; the world can still take a few seconds of very slow frames
+                if (run.Fps >= 8 || DateTime.UtcNow - webInGame > TimeSpan.FromSeconds(45)) { a.Finish("Ready"); webInGame = default; }
+                break;
+            case "join-failed": a.Finish("Couldn't join"); break;
+            case "left": a.Finish("Left the game"); break;
+        }
+    }
+
     public static (State? st, bool skipped) Current { get { lock (mu) return (active?.Copy(), skipped); } }
     public static void Skip() { lock (mu) skipped = true; }
 
@@ -92,6 +117,7 @@ public static class Loading {
         lock (mu) {
             var now = DateTime.UtcNow;
             foreach (var (pid, started) in starts) {
+                if (Procs.IsWebClient(pid)) { seen.Add(pid); continue; } // WebClients: WebClientStarted, not their process appearing
                 if (!seen.Add(pid)) continue;
                 if (!ticked || now - DateTimeOffset.FromUnixTimeMilliseconds(started).UtcDateTime > TimeSpan.FromSeconds(20)) continue;
                 Note($"new Roblox process {pid}");
@@ -101,6 +127,7 @@ public static class Loading {
             seen.RemoveWhere(p => !starts.ContainsKey(p));
             ticked = true;
             foreach (var (pid, started) in starts) {
+                if (Procs.IsWebClient(pid)) continue; // no Roblox log: its status file says how it's doing
                 if (!tails.ContainsKey(pid)) {
                     var path = Accounts.LogFor(pid, started);
                     if (path == "") { if (noLog.Add(pid)) Note($"no log found yet for Roblox {pid}"); continue; }
@@ -125,6 +152,7 @@ public static class Loading {
                 }
             }
             foreach (var pid in tails.Keys.Where(k => !starts.ContainsKey(k)).ToList()) tails.Remove(pid);
+            if (active is { Loaded: 0 } wa && wa.Pid != 0 && Procs.IsWebClient(wa.Pid)) TickWebClient(wa);
             if (active is { Loaded: 0 } a) {
                 bool alive = starts.ContainsKey(a.Pid);
                 if (a.Pid == 0 && now - a.Begun > TimeSpan.FromSeconds(45)) a.Finish("Roblox didn't start");
@@ -140,7 +168,7 @@ public static class Loading {
     static void CheckLoaded() {
         uint pid; long place, stepAt, since;
         lock (mu) {
-            if (active is not { Loaded: 0 } st || st.Step < 1) { inGame = 0; return; }
+            if (active is not { Loaded: 0 } st || st.Step < 1 || Procs.IsWebClient(st.Pid)) { inGame = 0; return; }
             (pid, place, stepAt, since) = (st.Pid, st.Place, st.StepAt, st.Since);
             if (bridgeLoaded.TryGetValue(place, out var said) && said > DateTimeOffset.FromUnixTimeMilliseconds(since).UtcDateTime) { Note("finished: the bridge says the game has loaded"); st.Finish("Ready"); inGame = 0; return; }
         }

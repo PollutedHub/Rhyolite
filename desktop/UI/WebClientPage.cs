@@ -288,7 +288,9 @@ public static class WebClientPage {
         var cpu = Choice(new[] { ("Off", 0), ("50%", 50), ("25%", 25), ("10%", 10) }, s.CpuCap, v => Save("cpuCap", v));
         var prio = Choice(new[] { ("Normal", ""), ("Below", "below"), ("Idle", "idle") }, s.Priority, v => Save("priority", v));
         var trim = Choice(new[] { ("Off", 0), ("30 s", 30), ("1 min", 60), ("5 min", 300) }, s.TrimEvery, v => Save("trimEvery", v));
+        var saver = Choice(new[] { ("Off", 0), ("Balanced", 1), ("Max", 2) }, s.MemorySaver, v => Save("memorySaver", v));
         return Card(
+            Row("Memory saver", "Balanced: lowest texture quality, no grass or post effects, simpler distant meshes, fewer engine threads. Max: also the smallest textures and no lighting (blurry, for AFK). Headless uses Max unless this is Off", saver),
             Row("CPU cap", "Keeps it to this much of the PC, by giving it fewer cores (stays smooth)", cpu),
             Row("Priority", "Lower lets other programs go first", prio),
             Switch("Eco mode", "Windows' power-saving mode for it: cooler and quieter, a little slower", s.EcoMode, v => Save("eco", v)),

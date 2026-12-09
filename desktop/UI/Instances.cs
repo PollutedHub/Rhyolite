@@ -19,6 +19,7 @@ public static class Instances {
     static uint focus;                              // one shown big (0 = all)
     static bool full;                               // that one covers the whole page (from the sidebar)
     static Control? bar;
+    static StackPanel? tabs; static string tabSig = ""; // the tab strip (like a browser's): one tab per open Roblox
     static readonly Dictionary<uint, string> tileSig = new(); // a tile is only rebuilt when this changes
     /// the open Roblox windows (for the sidebar's list under Instances)
     public static List<Proc> Listed => procs;
@@ -149,7 +150,13 @@ public static class Instances {
         scroll.SizeChanged += (_, _) => Layout();
         scroll.ScrollChanged += (_, _) => Report(); // the Roblox windows follow the scrolling straight away
         var dock = new DockPanel(); DockPanel.SetDock(bar!, Dock.Top); bar!.Margin = new Thickness(0, 0, 0, 10);
-        dock.Children.Add(bar); dock.Children.Add(scroll);
+        tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var tabScroll = new ScrollViewer { Content = tabs, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        tabScroll.Margin = new Thickness(0, 0, 0, 6);
+        DockPanel.SetDock(tabScroll, Dock.Top);
+        tabSig = "";
+        dock.Children.Add(tabScroll); dock.Children.Add(bar); dock.Children.Add(scroll);
+        DrawTabs();
         root = dock;
         Draw(); Refresh();
         return root;
@@ -160,7 +167,45 @@ public static class Instances {
         focus = pid; full = pid != 0;
         W.FullContent(full);
         if (bar != null) bar.IsVisible = !full;
+        DrawTabs();
         if (root != null) { Draw(); Report(); }
+    }
+
+    /// Tabs, like a browser: "All" (the grid) and one tab per open Roblox (WebClients marked). Click a tab to show that
+    /// one over the whole page; its × closes it. Shown once two or more are open, or while one is open full-page.
+    static void DrawTabs() {
+        if (tabs == null) return;
+        var sig = $"{full}|{focus}|{AccountsPage.HideIdentity}|" + string.Join(",", procs.Select(p => $"{p.Pid}:{p.UserId}:{p.Display}:{p.Name}:{p.WebClient}"));
+        if (sig == tabSig) return;
+        tabSig = sig;
+        tabs.Children.Clear();
+        if (tabs.Parent is Control holder) { holder.IsVisible = procs.Count >= 2 || full; holder.Margin = full ? new Thickness(6, 6, 6, 6) : new Thickness(0, 0, 0, 6); }
+        Border Tab(Control icon, string text, bool on, Action click, Action? close, string tip) {
+            var t = U.T(text, 12, on ? 1 : .75, bold: on); t.TextTrimming = TextTrimming.CharacterEllipsis; t.MaxWidth = 150; t.VerticalAlignment = VerticalAlignment.Center;
+            var row = U.H(7, icon, t);
+            if (close != null) {
+                var x = Icons.Make("x", 13, "Font"); x.Opacity = .55; x.VerticalAlignment = VerticalAlignment.Center;
+                var xb = new Border { Child = x, Padding = new Thickness(3), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+                xb.PointerPressed += (_, e) => { e.Handled = true; close(); };
+                xb.PointerEntered += (_, _) => x.Opacity = 1; xb.PointerExited += (_, _) => x.Opacity = .55;
+                ToolTip.SetTip(xb, "Close it");
+                row.Children.Add(xb);
+            }
+            var b = U.Box(row, on ? "Main" : "Bg", on ? "Acc" : "Out", 9); b.Padding = new Thickness(10, 5, close != null ? 5 : 10, 5); b.Height = 32;
+            b.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            b.PointerPressed += (_, e) => { if (e.GetCurrentPoint(b).Properties.IsMiddleButtonPressed && close != null) close(); else click(); };
+            ToolTip.SetTip(b, tip);
+            return b;
+        }
+        tabs.Children.Add(Tab(Icons.Make("layout-grid", 14, full ? "Font" : "Acc"), "All", !full, () => { W.S.View = "robloxes"; Show(0); W.RenderSide(); }, null, "Every Roblox, side by side"));
+        foreach (var p in procs) {
+            var pid = p.Pid; var name = U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox");
+            if (AccountsPage.HideIdentity && (p.Display != "" || p.Name != "")) name = AccountsPage.Stars;
+            Control icon = p.WebClient ? U.Logo(16) : Icons.Make("gamepad-2", 14, "Font");
+            var tip = (p.WebClient ? "WebClient · " : "Roblox · ") + (p.Game != "" ? U.Clean(p.Game) : "PID " + pid) + " · middle-click or × to close";
+            tabs.Children.Add(Tab(icon, name, full && focus == pid, () => { W.S.View = "robloxes"; Show(pid); W.RenderSide(); },
+                () => Launched.Bg(() => { Manager.Kill(pid); return 0; }, _ => { W.Toast("Closed " + name); Refresh(); }), tip));
+        }
     }
 
     /// another tab: with Keep Docked they stay in the app out of sight, otherwise back to the desktop
@@ -190,6 +235,7 @@ public static class Instances {
                 else Draw();
             } else foreach (var p in list) if (tiles.TryGetValue(p.Pid, out var t)) t.update(p);
             if (count != null) count.Text = list.Count == 1 ? "1 open" : list.Count + " open";
+            DrawTabs();
             if (full && focus == 0) Show(0);
             var ss = string.Join(",", list.Select(p => $"{p.Pid}:{p.Display}:{p.Name}:{p.UserId}"));
             if (ss != sideSig) { sideSig = ss; ListChanged?.Invoke(); }

@@ -50,6 +50,7 @@ public static class WebClient {
         public int TrimEvery;         // s, 0 = off: moves unused memory out of RAM on a timer
         public bool AutoRejoin;       // start it again if it closes on its own (not when you close it)
         public bool InPicker = true;  // Accounts' Launch offers the WebClient next to Roblox
+        public int MemorySaver = 1;   // 0 off, 1 balanced (lowest textures, fewer engine threads), 2 max (also smallest mips, no lighting)
     }
     static JsonObject Node => Data.Options["webclient"] is JsonObject o ? o : (JsonObject)(Data.Options["webclient"] = new JsonObject())!;
     public static Settings Get() {
@@ -61,6 +62,7 @@ public static class WebClient {
             Priority = o.Str("priority") is "below" or "idle" ? o.Str("priority") : "",
             CpuCap = (int)Math.Clamp(o.Long("cpuCap", 0), 0, 100), EcoMode = o.Bool("eco"), TrimEvery = (int)Math.Clamp(o.Long("trimEvery", 0), 0, 3600),
             AutoRejoin = o.Bool("autoRejoin"), InPicker = o.Bool("inPicker", true),
+            MemorySaver = (int)Math.Clamp(o.Long("memorySaver", 1), 0, 2),
         };
     }
     public static void Set(Action<JsonObject> change) { change(Node); Data.Save(); Fire(); }
@@ -179,6 +181,8 @@ public static class WebClient {
         psi.Environment["ROBLOX_ROBLOSECURITY"] = cookie;
         psi.Environment["WEBLOX_LOG_FILE"] = log;
         psi.Environment["WC_OPFS"] = profile;
+        // memory saver (rhyoblox: engine texture / quality settings, fewer job threads); headless defaults to max
+        psi.Environment["WEBLOX_LOW_MEMORY"] = (s.Headless && s.MemorySaver == 1 ? 2 : s.MemorySaver).ToString();
         var p = Process.Start(psi) ?? throw new AccountException("E500", "Windows didn't start the WebClient");
         var run = new Run {
             Pid = (uint)p.Id, UserId = acc.UserId, Name = who, Place = place, Job = job, StatusPath = status, LogPath = log,

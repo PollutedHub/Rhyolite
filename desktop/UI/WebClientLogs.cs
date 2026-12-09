@@ -145,19 +145,6 @@ public static class WebClientLogs {
         if (s.SelfStale) me.Note = "stale";
         players.Kids.Add(me);
 
-        var seen = new HashSet<string>();
-        foreach (var pl in s.Players) {
-            if (pl.UserId > 0 && pl.UserId == myId) continue; // that's you, already shown
-            var key = "p:" + (pl.UserId > 0 ? pl.UserId.ToString(CultureInfo.InvariantCulture) : pl.Name);
-            if (!seen.Add(key)) continue;
-            var n = new Node { Key = key, Name = pl.Name != "" ? pl.Name : "(unnamed)", Class = "Player", CFrame = pl.CFrame };
-            n.Props.Add(("Name", n.Name));
-            if (pl.UserId > 0) n.Props.Add(("UserId", pl.UserId.ToString(CultureInfo.InvariantCulture)));
-            if (pl.Team != "") n.Props.Add(("TeamColor", pl.Team));
-            if (pl.Health >= 0) n.Props.Add(("Health", pl.Health.ToString("0.##", CultureInfo.InvariantCulture)));
-            if (pl.Distance >= 0) { n.Props.Add(("Distance", pl.Distance.ToString("0.0", CultureInfo.InvariantCulture))); n.Note = pl.Distance.ToString("0", CultureInfo.InvariantCulture) + " studs"; }
-            players.Kids.Add(n);
-        }
         players.Note = players.Kids.Count.ToString(CultureInfo.InvariantCulture);
 
         for (int i = 0; i < s.Uis.Count; i++) {
@@ -254,7 +241,6 @@ public static class WebClientLogs {
         list.Children.Add(Row(p, n, depth));
         if (n.Kids.Count == 0 || !p.Open.Contains(n.Key)) return;
         foreach (var k in n.Kids) Add(p, list, k, depth + 1);
-        if (n.Key == "players" && n.Kids.Count == 1) list.Children.Add(Note("No other players reported by the tap", depth + 1));
         if (n.Key == "gui" && n.Kids.Count == 0) list.Children.Add(Note("No UIs reported by the tap", depth + 1));
     }
     static Control Note(string t, int depth) => U.T(t, 11, .45).Margin(34 + depth * 16, 3, 8, 3);

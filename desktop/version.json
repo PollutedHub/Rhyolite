@@ -3,8 +3,8 @@
   "notes": "WebClient inspector: CFrame display simplified to just Position (LookVector/RightVector/UpVector/Matrix dropped). Pairs with rhyoblox 99da2d4 which derives character position from the camera+lookVector offset so moving the mouse no longer changes self position, tightens the player-name filter dramatically to reject engine strings and game-ism nouns, and drops the noisy entity_N entries.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-19d3305e0b33-RhyoliteLoader.exe", "sha256": "19d3305e0b33a6c81cace280d9ac3a175dc896b46c7fecd58007701256997b60", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0c6ec02218c696195ae40107a0043a4bc1f4a866/desktop/dist/u-19d3305e0b33-RhyoliteLoader.exe", "sha256": "19d3305e0b33a6c81cace280d9ac3a175dc896b46c7fecd58007701256997b60", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0c6ec02218c696195ae40107a0043a4bc1f4a866/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0c6ec02218c696195ae40107a0043a4bc1f4a866/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
   }
 }

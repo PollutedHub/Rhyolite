@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.12.3",
+    "date": "2026-12-09",
+    "items": [
+      "Input script editor: a full-page editor (WebClient tab > Open editor) with colours / line numbers / mistakes marked as you type / the running line lit / saved scripts / output and a reference you click to insert. F5 runs and Ctrl+S saves",
+      "Input scripts can use variables (var n = 0 / n += 1) and if / else / while / Repeat / Loop / Break / Stop() and values like GetRobloxSize() / GetScreenSize() / RobloxWidth / Time / Random(1 / 10) so a script can skip small windows",
+      "New script commands: Camera.Rotate(90) turns the camera by degrees / Camera.Zoom(3) / Click.Centre() / Click.Px(400 / 300) / Mouse.Down() / Mouse.Up()",
+      "Pick a spot and Record clicks: click (left / right / middle) or scroll in a WebClient's window and it goes into the script as Click(x / y) / RightClick / MiddleClick / Scroll with the waits between"
+    ]
+  },
+  {
     "version": "2.12.2",
     "date": "2026-12-09",
     "items": [

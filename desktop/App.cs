@@ -11,7 +11,7 @@ using Rhyolite.UI;
 namespace Rhyolite;
 
 public class App : Application {
-    public const string Version = "2.12.2";
+    public const string Version = "2.12.3";
 
     /// what this system can do (the window hides what isn't supported)
     public static object Features() {

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.12.1",
+    "date": "2026-12-09",
+    "items": [
+      "Instances has tabs like a browser when two or more Robloxes are open: All (side by side) and one tab per Roblox or WebClient. Click a tab to show that one over the whole page and middle-click or the x to close it",
+      "WebClient Memory saver (WebClient tab > CPU and RAM helpers): Balanced (default) uses the lowest texture quality / no grass or post effects / simpler distant meshes and fewer engine threads. Max also uses the smallest textures and no lighting. Headless WebClients use Max and render small",
+      "WebClients take input in the background: linked input in Instances reaches them whether or not they're in front and the WebClient tab's Test input makes one jump without focusing it",
+      "Open in Chrome (WebClient tab and Accounts' launch picker): each account in its own Chrome profile signed in on the game's page for Roblox's own Web Play"
+    ]
+  },
+  {
     "version": "2.12.0",
     "date": "2026-12-09",
     "items": [

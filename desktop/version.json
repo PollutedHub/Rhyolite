@@ -1,10 +1,10 @@
 {
-  "version": "2.11.1",
-  "notes": "Space theme is much darker (pitch black with dimmer nebulae / galaxies / Milky Way and stars) and flies through space faster,Exploding planets redone: the planet shudders as its cracks glow and then bursts. The middle vaporises in a fireball that breaks out through the crust. Over a hundred rock pieces of every size tumble away (some towards you) with molten inner faces cooling to black. A dark dust cloud spreads and blots out the stars. A thin flat shock ring races out",
+  "version": "2.12.0",
+  "notes": "New WebClient tab: install Roblox's own web player (rhyoblox) in one click and keep it updated. Launch any saved accounts in it (several at once) from the WebClient tab or from Accounts' Launch. Each account gets its own storage so they never clash,WebClient options: window size / FPS cap with steady pacing / FPS when not focused / headless (no window / no sound / 10 FPS / low priority) / mute / close when leaving the game / rejoin if it closes,WebClient CPU and RAM helpers: CPU cap / priority / Eco mode / free RAM on a timer. They go on each WebClient as it starts and don't change an account's saved Roblox limits,WebClients show in Launched and Instances marked WebClient (with their state and FPS) and the CPU / RAM limiters work on them. The tab lists the running ones and why the last ones closed (exit codes and crashes explained / disconnect reasons from the log) with their logs one click away,Rhyolite finds its WebClients again after it restarts",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/32ac9b2b6b696cfe408e0f4bbcef5bcd0e124074/desktop/dist/u-5d8b4e4c909e-RhyoliteLoader.exe", "sha256": "5d8b4e4c909e304320eac5fccbf4b12e5680001460c5ba361db4ccdaa76c3865", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/32ac9b2b6b696cfe408e0f4bbcef5bcd0e124074/desktop/dist/u-c6e21511398c-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c6e21511398c603e53bc974081fb619716b6700ca51defce745b826adfa88761", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/32ac9b2b6b696cfe408e0f4bbcef5bcd0e124074/desktop/dist/u-6230a72646f1-RhyoliteLoader-macOS-Intel.zip", "sha256": "6230a72646f1ff2cf301c9bd96afc2df33851c77f2e884ead4abdfe5cd40801f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-637685ac2ccd-RhyoliteLoader.exe", "sha256": "637685ac2ccd75f2de3499fb5ea8d0c217e9a2560406245d6bc7ee45516da272", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-eadb835b9337-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "eadb835b9337c0ea55d95f6dc04813c792233b96105f032631ee7d19eb98a84e", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-34a486984988-RhyoliteLoader-macOS-Intel.zip", "sha256": "34a486984988cefcb3c330e5772cdd3aa6e379edc2e12bf01f031a5327badaea", "kind": "zip" }
   }
 }

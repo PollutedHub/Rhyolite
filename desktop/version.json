@@ -3,8 +3,8 @@
   "notes": "WebClient input scripts (WebClient tab > Input scripts): write input as a little script and run it on the WebClients you pick in the background. Walk.Straight(15) holds W for 15 seconds / Walk.Backwards / Left / Right / Walk.Straight(3)+Left(3) at the same time / Jump(3) / ShiftLock(true / 10) / Stall(2) / Key(E / 2) / Click / Scroll / gamepad Pad.RT(2) Pad.A() Pad.LeftStick(0 / -1 / 2) / Repeat(5) { } and Loop { }. Mistakes are shown with their line before it runs and nothing stays held when it stops. Save as many scripts as you like,WebClient gamepad buttons fixed (needs the latest WebClient): shoulders / triggers / Start / Back / stick clicks and the d-pad were in the wrong places",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c58c160307e2-RhyoliteLoader.exe", "sha256": "c58c160307e28f1cb054ec73ae9ce3326f10ec4d84660ffbc83cfa27ea649852", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-253a32618bd1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "253a32618bd1e13ab347a1e31e0756dab3f06643c7a799476482c313715a1149", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8dfe3c669985-RhyoliteLoader-macOS-Intel.zip", "sha256": "8dfe3c669985519d38b410a0584e4221c3106782d8efbcfdd72c7af6fb40dd66", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1c01740ef9b4d621b1d2019a7ec4b3343510af0f/desktop/dist/u-c58c160307e2-RhyoliteLoader.exe", "sha256": "c58c160307e28f1cb054ec73ae9ce3326f10ec4d84660ffbc83cfa27ea649852", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1c01740ef9b4d621b1d2019a7ec4b3343510af0f/desktop/dist/u-253a32618bd1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "253a32618bd1e13ab347a1e31e0756dab3f06643c7a799476482c313715a1149", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1c01740ef9b4d621b1d2019a7ec4b3343510af0f/desktop/dist/u-8dfe3c669985-RhyoliteLoader-macOS-Intel.zip", "sha256": "8dfe3c669985519d38b410a0584e4221c3106782d8efbcfdd72c7af6fb40dd66", "kind": "zip" }
   }
 }

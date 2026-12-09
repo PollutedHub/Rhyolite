@@ -3,8 +3,8 @@
   "notes": "WebClient inspector: Explorer-style tree with a properties pane, real account name from the launched account, and live camera CFrame + moving world entities + on-screen UI rects streamed from the rhyoblox tap. Names on players and UIs are still unknown until the per-version engine-state decoder lands; positions, sizes and visibility are real.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c13811c2d54b-RhyoliteLoader.exe", "sha256": "c13811c2d54b51e1f6de4c7a062edc48acc76255fd443d45fc9b5155109968bc", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/314ace22b5aecf497b1b31cea380cc2ead04d8f5/desktop/dist/u-c13811c2d54b-RhyoliteLoader.exe", "sha256": "c13811c2d54b51e1f6de4c7a062edc48acc76255fd443d45fc9b5155109968bc", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/314ace22b5aecf497b1b31cea380cc2ead04d8f5/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/314ace22b5aecf497b1b31cea380cc2ead04d8f5/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
   }
 }

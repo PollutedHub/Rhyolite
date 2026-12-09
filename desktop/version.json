@@ -1,10 +1,10 @@
 {
-  "version": "2.12.5",
-  "notes": "The loading screen now shows inside the WebClient's own window (no separate window and no black screen): from the moment it opens until you're in the game and it's running smoothly. Rhyolite draws it at the window's size and the WebClient shows it in place of its own joining card",
+  "version": "2.12.6",
+  "notes": "WebClient tab: each running account now has a new activity-icon button that opens a live game-state logs window — your CFrame, players and their positions, visible UIs on screen. Logs read a game-tap sidecar rhyoblox publishes at 10 Hz; the feed fills in once rhyoblox_tap.dll ships with the next WebClient build. No other visual changes.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5d93eea43949620ba0c07b32a11b666f5e1d6e39/desktop/dist/u-1b562f6dea42-RhyoliteLoader.exe", "sha256": "1b562f6dea42c80ec45a929657e349bb8a65dbc00646299c0c55367e6abfc928", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5d93eea43949620ba0c07b32a11b666f5e1d6e39/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5d93eea43949620ba0c07b32a11b666f5e1d6e39/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-94e9f4166994-RhyoliteLoader.exe", "sha256": "94e9f41669949a7cab3ccc59fd85314e26cb17f83796d63fd9ee6300f45c0728", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
   }
 }

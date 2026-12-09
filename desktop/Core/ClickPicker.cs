@@ -5,9 +5,12 @@ namespace Rhyolite.Core;
 /// script editor's "Pick a spot" and "Record clicks". Watches the mouse with a low-level hook while it's on; clicks
 /// still go through to the game as normal. Windows only.
 public static class ClickPicker {
-    public readonly record struct Spot(uint Pid, double X, double Y, int Px, int Py, int Button);
+    /// Button: 1 left, 2 middle (wheel click), 3 right, 0 a move; Wheel: notches turned (+ up), 0 when not a scroll
+    public readonly record struct Spot(uint Pid, double X, double Y, int Px, int Py, int Button, double Wheel = 0);
     /// a click in a WebClient (button 1 left, 2 middle, 3 right)
     public static event Action<Spot>? Clicked;
+    /// the mouse wheel turned over a WebClient
+    public static event Action<Spot>? Scrolled;
     /// the pointer moving over a WebClient (at most ~20 a second)
     public static event Action<Spot>? Moved;
     public static bool Supported => OperatingSystem.IsWindows();
@@ -52,10 +55,11 @@ public static class ClickPicker {
                 var m = Marshal.PtrToStructure<MouseLL>(l);
                 uint msg = (uint)w;
                 int button = msg switch { 0x0201 => 1, 0x0207 => 2, 0x0204 => 3, _ => 0 };
-                if (button != 0 || (msg == 0x0200 && Environment.TickCount64 - lastMove > 50)) {
+                double wheel = msg == 0x020A ? (short)(m.Data >> 16) / 120.0 : 0;
+                if (button != 0 || wheel != 0 || (msg == 0x0200 && Environment.TickCount64 - lastMove > 50)) {
                     if (msg == 0x0200) lastMove = Environment.TickCount64;
                     var p = m.P; // work it out off the hook (Windows drops a hook that takes long)
-                    ThreadPool.QueueUserWorkItem(_ => Report(p, button));
+                    ThreadPool.QueueUserWorkItem(_ => Report(p, button, wheel));
                 }
             }
             return CallNextHookEx(IntPtr.Zero, code, w, l);
@@ -65,7 +69,7 @@ public static class ClickPicker {
         finally { if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook); }
     }
 
-    static void Report(Pt screen, int button) {
+    static void Report(Pt screen, int button, double wheel) {
         try {
             var h = WindowFromPoint(screen); if (h == IntPtr.Zero) return;
             var top = GetAncestor(h, 2 /* GA_ROOT */);
@@ -75,8 +79,8 @@ public static class ClickPicker {
             if (!ScreenToClient(top, ref c) || !GetClientRect(top, out var rc)) return;
             int w = rc.R - rc.L, ht = rc.B - rc.T; if (w <= 0 || ht <= 0) return;
             if (c.X < 0 || c.Y < 0 || c.X >= w || c.Y >= ht) return; // the title bar or border
-            var spot = new Spot(pid, Math.Round(c.X / (double)w, 3), Math.Round(c.Y / (double)ht, 3), c.X, c.Y, button);
-            if (button != 0) Clicked?.Invoke(spot); else Moved?.Invoke(spot);
+            var spot = new Spot(pid, Math.Round(c.X / (double)w, 3), Math.Round(c.Y / (double)ht, 3), c.X, c.Y, button, wheel);
+            if (wheel != 0) Scrolled?.Invoke(spot); else if (button != 0) Clicked?.Invoke(spot); else Moved?.Invoke(spot);
         } catch { }
     }
 }

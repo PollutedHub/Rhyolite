@@ -64,6 +64,7 @@ public static class ScriptEditor {
             });
             WebClient.Changed += () => Dispatcher.UIThread.Post(() => { if (targetBox?.GetVisualRoot() != null) DrawTargets(); });
             ClickPicker.Clicked += s => Dispatcher.UIThread.Post(() => Picked(s));
+            ClickPicker.Scrolled += s => Dispatcher.UIThread.Post(() => Wheel(s));
             ClickPicker.Moved += s => Dispatcher.UIThread.Post(() => { if (live != null) live.Text = $"Pointer: {F(s.X)}, {F(s.Y)}  ({s.Px}, {s.Py} px)"; });
         }
         checkTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, (_, _) => { checkTimer!.Stop(); Recheck(); });
@@ -246,6 +247,31 @@ public static class ScriptEditor {
         Insert(string.Join("\n", lines));
         if (pickText != null) pickText.Text = $"{cmd}\n{s.Px}, {s.Py} px in a {InputScript.WindowSize(s.Pid).Width} x {InputScript.WindowSize(s.Pid).Height} window";
         if (picking) { picking = false; Picker(); }
+    }
+
+    // wheel turns while recording: one Scroll(n) for notches close together (the line is rewritten as they come)
+    static double wheelSum; static DateTime wheelAt; static int wheelLine;
+    static void Wheel(ClickPicker.Spot s) {
+        if (!recording || ed == null) return;
+        var now = DateTime.Now;
+        int caretLine = ed.Document.GetLineByOffset(ed.CaretOffset).LineNumber;
+        if ((now - wheelAt).TotalMilliseconds < 500 && wheelLine == caretLine) {
+            wheelSum += s.Wheel; wheelAt = now; lastRecorded = now;
+            var line = ed.Document.GetLineByNumber(caretLine);
+            var cur = ed.Document.GetText(line.Offset, line.Length);
+            var indent = Regex.Match(cur, @"^\s*").Value;
+            var text = indent + $"Scroll({F(wheelSum)})";
+            ed.Document.Replace(line.Offset, line.Length, text); ed.CaretOffset = line.Offset + text.Length;
+            return;
+        }
+        var lines = new List<string>();
+        var wait = (now - lastRecorded).TotalSeconds; lastRecorded = now;
+        if (wait >= 0.1) lines.Add($"Stall({F(Math.Round(wait, 1))})");
+        lines.Add($"Mouse.Move({F(s.X)}, {F(s.Y)})");
+        wheelSum = s.Wheel; wheelAt = now;
+        lines.Add($"Scroll({F(wheelSum)})");
+        Insert(string.Join("\n", lines));
+        wheelLine = ed.Document.GetLineByOffset(ed.CaretOffset).LineNumber;
     }
 
     /// on a new line under the caret's line, with its indent

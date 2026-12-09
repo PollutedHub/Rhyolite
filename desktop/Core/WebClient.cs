@@ -33,6 +33,8 @@ public static class WebClient {
     public static string Short(string build) => build.Length > 7 ? build[..7] : build;
 
     public static event Action? Changed;
+    /// a WebClient started with the loading screen in its window: (pid, place)
+    public static event Action<uint, long>? Covered;
     static void Fire() { try { Changed?.Invoke(); } catch { } }
 
     /* ---------- settings (data.json "webclient") ---------- */
@@ -181,7 +183,9 @@ public static class WebClient {
         psi.Environment["ROBLOX_ROBLOSECURITY"] = cookie;
         psi.Environment["WEBLOX_LOG_FILE"] = log;
         psi.Environment["WC_OPFS"] = profile;
-        psi.Environment["WEBLOX_INPUT_PIPE"] = "1"; // background input (Input / InputLink): keys and clicks without focusing it
+        psi.Environment["WEBLOX_INPUT_PIPE"] = "1";
+        bool cover = !s.Headless && OperatingSystem.IsWindows() && Launch.Cached().Cover;
+        if (cover) psi.Environment["WEBLOX_COVER"] = "1"; // Rhyolite's loading screen inside its window (WebClientCover) // background input (Input / InputLink): keys and clicks without focusing it
         // memory saver (rhyoblox: engine texture / quality settings, fewer job threads); headless defaults to max
         psi.Environment["WEBLOX_LOW_MEMORY"] = (s.Headless && s.MemorySaver == 1 ? 2 : s.MemorySaver).ToString();
         var p = Process.Start(psi) ?? throw new AccountException("E500", "Windows didn't start the WebClient");
@@ -191,7 +195,7 @@ public static class WebClient {
         };
         lock (mu) runs[run.Pid] = run;
         Accounts.SetUser(run.Pid, acc.UserId);
-        if (!s.Headless) Loading.WebClientStarted(run.Pid, place); // Rhyolite's loading screen over it until it's playable
+        if (cover) Covered?.Invoke(run.Pid, place); // the UI draws the loading screen into its window
         p.Exited += (_, _) => Exited(run);
         p.EnableRaisingEvents = true; // (raises Exited straight away if it already ended)
         _ = Task.Run(() => ApplyHelpers(run, s));

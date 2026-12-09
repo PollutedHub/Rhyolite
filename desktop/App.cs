@@ -77,6 +77,7 @@ public class App : Application {
             {
                 Core.Manager.Start();
                 Core.WebClient.Init();
+                Core.WebClient.Covered += (pid, place) => Avalonia.Threading.Dispatcher.UIThread.Post(() => UI.WebClientCover.Start(pid, place));
                 Core.Lan.StartFromSaved();
                 Core.Telegram.StartFromSaved();
                 Core.Alerts.Start();

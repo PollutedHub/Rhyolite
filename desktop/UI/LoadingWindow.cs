@@ -9,19 +9,9 @@ using Avalonia.Threading;
 using Rhyolite.Core;
 namespace Rhyolite.UI;
 
-/// The loading screen: a window of its own laid exactly over Roblox's while a game loads.
-public sealed class LoadingWindow : Window {
-    [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
-    [DllImport("user32")] static extern IntPtr SetWindowLongPtrW(IntPtr h, int i, IntPtr v);
-    [DllImport("user32")] static extern bool GetClientRect(IntPtr h, out Win32.Rect r);
-    [DllImport("user32")] static extern bool ClientToScreen(IntPtr h, ref Pt p);
-    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32")] static extern bool SystemParametersInfoW(uint a, uint b, out Win32.Rect r, uint c);
-    [DllImport("user32")] static extern int GetWindowLongW(IntPtr h, int i);
-    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out Win32.Rect r, int size);
-    [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
-
-    public static LoadingWindow? I;
+/// The loading screen's picture and animation: shown in its own window over Roblox (LoadingWindow), or drawn into
+/// a WebClient's own window (WebClientCover).
+public sealed class LoadingView : Panel {
     readonly Image bg = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
     readonly Canvas dots = new();
     readonly Ellipse ring = new() { Width = 150, Height = 150, StrokeThickness = 4 };
@@ -38,18 +28,19 @@ public sealed class LoadingWindow : Window {
     readonly List<(Ellipse e, double x, double speed, double sway, double phase)> particles = new();
     readonly Color acc, acc2;
     double shown, t; string key = ""; DateTime outAt; string bgUrl = "", iconUrl = ""; bool customBg;
-    readonly DispatcherTimer frame;
-    IntPtr owner; bool placed; DateTime unjoinedAt;
 
-    public LoadingWindow() {
-        Title = "Rhyolite Loading"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; CanResize = false;
-        Background = Brushes.Black; Width = 960; Height = 540; FontFamily = FontFamily.Default;
-        Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+
+    readonly bool cover;
+    /// cover: drawn off screen into a WebClient's window (no Skip button, no fades that need a window's clock, and
+    /// the background blurred once instead of every frame)
+    public LoadingView(bool withSkip = true, bool cover = false) {
+        this.cover = cover;
+        Background = Brushes.Black; ClipToBounds = true;
         var o = Data.Options; acc = Color.Parse(o.Str("theme") == "custom" && o["colors"] is System.Text.Json.Nodes.JsonObject c && c.Str("acc") != "" ? c.Str("acc") : o.Str("theme", "christmas") == "christmas" ? "#ff3b52" : "#7d55ff");
         acc2 = Color.FromRgb((byte)Math.Min(255, acc.R + 44), (byte)Math.Min(255, acc.G + 54), acc.B);
         // background: the game's picture, blurred, slowly drifting (or your own picture, as it is)
         if (o.Str("loadingBg") is { Length: > 0 } custom) try { var b64 = custom[(custom.IndexOf(',') + 1)..]; bg.Source = new Bitmap(new MemoryStream(Convert.FromBase64String(b64))); bg.Opacity = 1; customBg = true; } catch { }
-        if (!customBg) bg.Effect = new BlurEffect { Radius = 26 };
+        if (!customBg && !cover) bg.Effect = new BlurEffect { Radius = 26 };
         var dim = new Border { Background = new SolidColorBrush(Color.FromArgb(customBg ? (byte)0 : (byte)148, 0, 0, 0)) };
         var shade = new Border { Background = new RadialGradientBrush { GradientStops = { new(Colors.Transparent, 0), new(Color.FromArgb(90, 0, 0, 0), .55), new(Color.FromArgb(205, 0, 0, 0), 1) } } };
         glow = new Grid { Width = 900, Height = 900, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -60, 0, 0),
@@ -71,7 +62,7 @@ public sealed class LoadingWindow : Window {
         var mark = new Grid { Width = 150, Height = 150, Children = { ring, disc } }; disc.HorizontalAlignment = HorizontalAlignment.Center; disc.VerticalAlignment = VerticalAlignment.Center;
         icon.Clip = new RectangleGeometry(new Rect(0, 0, 56, 56), 14, 14);
         game = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 26, 0, 0), Opacity = 0, HorizontalAlignment = HorizontalAlignment.Center, Children = { icon, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, creator } } } };
-        game.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(500) } };
+        if (!cover) game.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(500) } };
         status.Margin = new Thickness(0, 22, 0, 0);
         fill.Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new(acc2, 0), new(acc, 1) } };
         fill.BoxShadow = new BoxShadows(new BoxShadow { Blur = 16, Color = acc });
@@ -87,19 +78,25 @@ public sealed class LoadingWindow : Window {
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 20, 18), Child = new TextBlock { Text = "Skip", FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#cfc8e8")), VerticalAlignment = VerticalAlignment.Center } };
         skip.PointerEntered += (_, _) => skip.BorderBrush = new SolidColorBrush(acc); skip.PointerExited += (_, _) => skip.BorderBrush = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
         skip.Click(Loading.Skip);
-        var root = new Panel { ClipToBounds = true, Children = { bg, dim, shade, glow, dots, mid, brand, skip } };
-        Content = root;
-        frame = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => Frame());
-        frame.Start();
-        Closed += (_, _) => frame.Stop();
-        Opened += (_, _) => { if (TryGetPlatformHandle() is { } h) Handle = h.Handle; };
-    }
-    public IntPtr Handle { get; private set; }
+        foreach (var part in new Control[] { bg, dim, shade, glow, dots, mid, brand }) Children.Add(part);
+        if (withSkip) Children.Add(skip);
+        }
 
-    DateTime last = DateTime.UtcNow;
-    void Frame() {
-        var now = DateTime.UtcNow; double dt = Math.Min((now - last).TotalSeconds, .2); last = now; t += dt;
-        var (st, _) = Loading.Current;
+    /// the picture blurred once (a blur on every frame drawn off screen costs too much)
+    static IImage Blurred(Bitmap src) {
+        try {
+            int w = Math.Min(src.PixelSize.Width, 640), h = Math.Max(1, src.PixelSize.Height * w / Math.Max(1, src.PixelSize.Width));
+            var img = new Image { Source = src, Width = w, Height = h, Stretch = Stretch.Fill, Effect = new BlurEffect { Radius = 18 } };
+            img.Measure(new Size(w, h)); img.Arrange(new Rect(0, 0, w, h));
+            var rtb = new RenderTargetBitmap(new PixelSize(w, h), new Vector(96, 96));
+            rtb.Render(img);
+            return rtb;
+        } catch { return src; }
+    }
+
+    /// one frame of animation for this loading state (dt: seconds since the last one)
+    public void Step(Loading.State? st, double dt) {
+        var now = DateTime.UtcNow; t += dt;
         if (st != null) {
             var k = st.Since.ToString();
             if (k != key) { key = k; shown = 0; outAt = default; Opacity = 1; game.Opacity = 0; }
@@ -108,7 +105,7 @@ public sealed class LoadingWindow : Window {
                 if (g.Icon != "" && g.Icon != iconUrl) { iconUrl = g.Icon; RobloxWeb.Image(g.Icon).ContinueWith(x => { if (x.Result is { } b) Dispatcher.UIThread.Post(() => icon.Source = new Bitmap(new MemoryStream(b))); }); }
             }
             var thumb = Loading.Thumb(st.Place);
-            if (!customBg && thumb != "" && thumb != bgUrl) { bgUrl = thumb; RobloxWeb.Image(thumb).ContinueWith(x => { if (x.Result is { } b) Dispatcher.UIThread.Post(() => { bg.Source = new Bitmap(new MemoryStream(b)); bg.Opacity = 1; }); }); }
+            if (!customBg && thumb != "" && thumb != bgUrl) { bgUrl = thumb; RobloxWeb.Image(thumb).ContinueWith(x => { if (x.Result is { } b) Dispatcher.UIThread.Post(() => { var bmp = new Bitmap(new MemoryStream(b)); bg.Source = cover ? Blurred(bmp) : bmp; bg.Opacity = 1; }); }); }
         }
         // progress: eases towards where each step is expected to be (it never goes back)
         double target = .06; string label = "Starting Roblox...";
@@ -144,6 +141,42 @@ public sealed class LoadingWindow : Window {
             e.Opacity = p < .1 ? p / .1 * .55 : p > .9 ? (1 - p) / .1 * .45 : .55 - .1 * (p - .1) / .8;
         }
     }
+
+}
+
+/// The loading screen: a window of its own laid exactly over Roblox's while a game loads.
+public sealed class LoadingWindow : Window {
+    [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+    [DllImport("user32")] static extern IntPtr SetWindowLongPtrW(IntPtr h, int i, IntPtr v);
+    [DllImport("user32")] static extern bool GetClientRect(IntPtr h, out Win32.Rect r);
+    [DllImport("user32")] static extern bool ClientToScreen(IntPtr h, ref Pt p);
+    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32")] static extern bool SystemParametersInfoW(uint a, uint b, out Win32.Rect r, uint c);
+    [DllImport("user32")] static extern int GetWindowLongW(IntPtr h, int i);
+    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out Win32.Rect r, int size);
+    [StructLayout(LayoutKind.Sequential)] struct Pt { public int X, Y; }
+
+    public static LoadingWindow? I;
+    readonly LoadingView view = new();
+    readonly DispatcherTimer frame;
+    IntPtr owner; bool placed; DateTime unjoinedAt;
+    DateTime last = DateTime.UtcNow;
+
+    public LoadingWindow() {
+        Title = "Rhyolite Loading"; SystemDecorations = SystemDecorations.None; ShowInTaskbar = false; CanResize = false;
+        Background = Brushes.Black; Width = 960; Height = 540; FontFamily = FontFamily.Default;
+        Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://RhyoliteLoader/Assets/logo.png")));
+        Content = view;
+        frame = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => {
+            var now = DateTime.UtcNow; double dt = Math.Min((now - last).TotalSeconds, .2); last = now;
+            view.Step(Loading.Current.st, dt);
+            Opacity = view.Opacity; view.Opacity = 1; // (the window fades, not the picture inside it as well)
+        });
+        frame.Start();
+        Closed += (_, _) => frame.Stop();
+        Opened += (_, _) => { if (TryGetPlatformHandle() is { } h) Handle = h.Handle; };
+    }
+    public IntPtr Handle { get; private set; }
 
     /* ---------- placing it over Roblox's window (Windows) ---------- */
     public void Place(uint pid) {

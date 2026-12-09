@@ -30,6 +30,18 @@ static class TestHooks {
                                 var stj = q["layout"] is { Length: > 0 } lp ? (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(lp))! : Core.UiBuild.Fresh();
                                 return Core.UiBuild.Export(stj, q["target"] ?? "rhyolite");
                             }
+                            case "/covershot": { // the WebClient loading screen, drawn off screen as WebClientCover does
+                                var v = new LoadingView(withSkip: false, cover: true);
+                                var st = new Core.Loading.State { Place = 72858262610964, Since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 4000, StepAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 2000, Begun = DateTime.UtcNow };
+                                st.To(1, "Joining the server");
+                                for (int i = 0; i < 30; i++) v.Step(st, 0.04);
+                                var size = new Avalonia.Size(1280, 720);
+                                v.Measure(size); v.Arrange(new Rect(size));
+                                var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(1280, 720), new Vector(96, 96));
+                                var t0 = DateTime.UtcNow; rtb.Render(v); var ms = (DateTime.UtcNow - t0).TotalMilliseconds;
+                                rtb.Save(q["path"] ?? "/tmp/covershot.png");
+                                return $"saved in {ms:0} ms";
+                            }
                             case "/shotcover": {
                                 Dispatcher.UIThread.RunJobs();
                                 var f = LoadingWindow.I?.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/cover.png"); return f == null ? "no cover" : "saved";

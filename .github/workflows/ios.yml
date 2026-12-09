@@ -38,8 +38,22 @@ jobs:
             tail -20 build.log
             exit 1
           fi
+          # the WebClient (Play on this phone): rhyoblox.framework from rhyoblox's ios-latest
+          # release, embedded so the sideloader signs it with the app (iOS won't run code
+          # downloaded later). Without a published build the app just says it isn't included.
+          app=build/Release-iphoneos/RhyoliteRemote.app
+          if curl -fsSL --retry 3 -o rhyoblox-ios.zip https://github.com/PollutedHub/rhyoblox/releases/download/ios-latest/rhyoblox-ios-arm64.zip; then
+            unzip -q rhyoblox-ios.zip
+            mkdir -p "$app/Frameworks" "$app/rhyoblox"
+            cp -R rhyoblox-ios-arm64/rhyoblox.framework "$app/Frameworks/"
+            cp -R rhyoblox-ios-arm64/data "$app/rhyoblox/"
+            cp rhyoblox-ios-arm64/build-id.txt "$app/rhyoblox/"
+            echo "embedded WebClient $(cat rhyoblox-ios-arm64/build-id.txt)"
+          else
+            echo "::notice::rhyoblox has no iOS build published yet; the IPA has no WebClient"
+          fi
           mkdir -p Payload
-          cp -R build/Release-iphoneos/RhyoliteRemote.app Payload/
+          cp -R "$app" Payload/
           zip -qr RhyoliteRemote.ipa Payload
           ls -la RhyoliteRemote.ipa
 

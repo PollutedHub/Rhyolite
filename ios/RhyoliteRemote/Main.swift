@@ -453,6 +453,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         }
         tabs.addSubview(sideTab("users", "Accounts", page == "accounts" || page == "accountSettings") { [weak self] in self?.go("accounts") })
         tabs.addSubview(sideTab("download", "Installation", page == "install") { [weak self] in self?.go("install") })
+        tabs.addSubview(sideTab("smartphone", "Play on this phone", false) { [weak self] in self?.drawer(false); self?.openPhone() })
         let L = Loaded.shared
         for l in L.libs where l.s("kind") == "mirror" {
             let id = Loaded.idString(l["id"])
@@ -612,10 +613,20 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
         let hero = Kit.col(4, [{ let f = Fixed(logo, 64, 64); f.centered = true; return f }(), { let t = Kit.text("Rhyolite", 22, bold: true); t.natural = true; t.centered = true; return t }(),
                                { let t = Kit.text("Rhyolite on your phone", 13, op: 0.6); t.natural = true; t.centered = true; return t }()])
         hero.margin = UIEdgeInsets(top: 30, left: 0, bottom: 14, right: 0)
-        let col = Kit.col(10, [hero] + saved + [card] + tips + [verTap])
+        // Roblox on the phone itself (the WebClient), no PC needed
+        let playTexts = Kit.col(2, [Kit.text("Play on this phone", 15), Kit.text("Roblox's WebClient on this iPhone itself: no PC needed", 12, op: 0.6, wrap: true)]); playTexts.flex = true
+        let play = TapBox(); play.style(bg: Th.main, edge: Th.out, radius: 12); play.pad = UIEdgeInsets(top: 12, left: 14, bottom: 12, right: 10)
+        play.addSubview(Kit.row(10, [Kit.icon("smartphone", 18, Th.acc), playTexts, Kit.icon("chevron-right", 16, Th.font)]))
+        play.onTap = { [weak self] in self?.openPhone() }
+        let col = Kit.col(10, [hero] + saved + [card, play] + tips + [verTap])
         let s = PageScroll(); s.keyboardDismissMode = .interactive; s.content = col; s.inset = UIEdgeInsets(top: 10, left: 16, bottom: 30, right: 16)
         content.addSubview(s); s.frame = content.bounds; pageScroll = s
         view.setNeedsLayout()
+    }
+
+    func openPhone() {
+        let vc = PhoneVC(); vc.modalPresentationStyle = .fullScreen
+        present(vc, animated: true)
     }
 
     /* ======================= live Roblox view ======================= */

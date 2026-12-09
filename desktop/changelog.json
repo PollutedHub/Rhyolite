@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.12.5",
+    "date": "2026-12-09",
+    "items": [
+      "The loading screen now shows inside the WebClient's own window (no separate window and no black screen): from the moment it opens until you're in the game and it's running smoothly. Rhyolite draws it at the window's size and the WebClient shows it in place of its own joining card"
+    ]
+  },
+  {
     "version": "2.12.4",
     "date": "2026-12-09",
     "items": [

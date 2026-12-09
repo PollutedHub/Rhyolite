@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.2",
+    "date": "2026-12-09",
+    "items": [
+      "WebClient input scripts (WebClient tab > Input scripts): write input as a little script and run it on the WebClients you pick in the background. Walk.Straight(15) holds W for 15 seconds / Walk.Backwards / Left / Right / Walk.Straight(3)+Left(3) at the same time / Jump(3) / ShiftLock(true / 10) / Stall(2) / Key(E / 2) / Click / Scroll / gamepad Pad.RT(2) Pad.A() Pad.LeftStick(0 / -1 / 2) / Repeat(5) { } and Loop { }. Mistakes are shown with their line before it runs and nothing stays held when it stops. Save as many scripts as you like",
+      "WebClient gamepad buttons fixed (needs the latest WebClient): shoulders / triggers / Start / Back / stick clicks and the d-pad were in the wrong places"
+    ]
+  },
+  {
     "version": "2.12.1",
     "date": "2026-12-09",
     "items": [

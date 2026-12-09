@@ -10,6 +10,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- "Keep running when switching apps" for a game played on this phone (WebClient) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the WebClient draws with Vulkan (Dawn); the remote works without, so not required -->
+    <uses-feature android:name="android.hardware.vulkan.version" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -28,6 +36,102 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Play on this phone: the launcher, Roblox sign-in, and one game per slot, each in its own
+             process and task (SDL keeps static state; see WebClientActivity.kt) -->
+        <activity
+            android:name=".PhoneActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+        <activity
+            android:name=".SignInActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+        <activity
+            android:name=".WebClient1"
+            android:process=":wc1"
+            android:taskAffinity="${applicationId}.wc1"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:label="Roblox"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:hardwareAccelerated="true"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density" />
+        <service
+            android:name=".Keep1"
+            android:process=":wc1"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps a Roblox game the user started running while another app is on screen" />
+        </service>
+
+        <activity
+            android:name=".WebClient2"
+            android:process=":wc2"
+            android:taskAffinity="${applicationId}.wc2"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:label="Roblox"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:hardwareAccelerated="true"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density" />
+        <service
+            android:name=".Keep2"
+            android:process=":wc2"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps a Roblox game the user started running while another app is on screen" />
+        </service>
+
+        <activity
+            android:name=".WebClient3"
+            android:process=":wc3"
+            android:taskAffinity="${applicationId}.wc3"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:label="Roblox"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:hardwareAccelerated="true"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density" />
+        <service
+            android:name=".Keep3"
+            android:process=":wc3"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps a Roblox game the user started running while another app is on screen" />
+        </service>
+
+        <activity
+            android:name=".WebClient4"
+            android:process=":wc4"
+            android:taskAffinity="${applicationId}.wc4"
+            android:launchMode="singleTask"
+            android:exported="false"
+            android:label="Roblox"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:hardwareAccelerated="true"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density" />
+        <service
+            android:name=".Keep4"
+            android:process=":wc4"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps a Roblox game the user started running while another app is on screen" />
+        </service>
 
         <service
             android:name=".LinkService"

@@ -435,6 +435,7 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
         }
         add(sideTab("users", "Accounts", page == "accounts" || page == "accountSettings") { go("accounts") })
         add(sideTab("download", "Installation", page == "install") { go("install") })
+        add(sideTab("smartphone", "Play on this phone", false) { drawer(false); startActivity(android.content.Intent(this, PhoneActivity::class.java)) })
         // each OffLoad (a UI loaded from the app) gets its own tab
         val libs = libList()
         for (l in libs.filter { it.optString("kind") == "mirror" }) {
@@ -609,6 +610,17 @@ class MainActivity : AppCompatActivity(), PageHost, LoadedHost {
             col.addView(box, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(18) })
         }
         col.addView(card, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(18) })
+        // Roblox on the phone itself (the WebClient), no PC needed
+        val play = LinearLayout(this); play.orientation = LinearLayout.HORIZONTAL; play.gravity = Gravity.CENTER_VERTICAL
+        play.background = Kit.bgOf(Th.main, Th.out, 12.0); play.setPadding(Th.dp(14), Th.dp(12), Th.dp(10), Th.dp(12))
+        play.addView(Icons.view(this, "smartphone", 18.0, Th.acc))
+        val playTexts = LinearLayout(this); playTexts.orientation = LinearLayout.VERTICAL; playTexts.setPadding(Th.dp(10), 0, Th.dp(6), 0)
+        playTexts.addView(Kit.text(this, "Play on this phone", 15.0))
+        playTexts.addView(Kit.text(this, "Roblox's WebClient on the phone itself: no PC needed, several accounts at once", 12.0, .6, wrap = true))
+        play.addView(playTexts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        play.addView(Icons.view(this, "chevron-right", 16.0, Th.font))
+        Kit.pressable(play) { startActivity(android.content.Intent(this, PhoneActivity::class.java)) }
+        col.addView(play, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Th.dp(12) })
         val tips = LinearLayout(this); tips.orientation = LinearLayout.VERTICAL; tips.setPadding(Th.dp(4), Th.dp(14), Th.dp(4), 0)
         for (tip in listOf("On the PC: Rhyolite > Settings > Options > Device linking > Rhyolite Remote (Android).", "Its Copy button copies both: paste it into the address box.", "Both need to be on the same Wi-Fi."))
             tips.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; addView(Kit.text(this@MainActivity, "•  ", 13.0, .6)); addView(Kit.text(this@MainActivity, tip, 13.0, .8, wrap = true)) },

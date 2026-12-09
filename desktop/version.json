@@ -3,8 +3,8 @@
   "notes": "WebClient tab: each running account now has a new activity-icon button that opens a live game-state logs window — your CFrame, players and their positions, visible UIs on screen. Logs read a game-tap sidecar rhyoblox publishes at 10 Hz; the feed fills in once rhyoblox_tap.dll ships with the next WebClient build. No other visual changes.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-94e9f4166994-RhyoliteLoader.exe", "sha256": "94e9f41669949a7cab3ccc59fd85314e26cb17f83796d63fd9ee6300f45c0728", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/eaecf2f578121157c8d12feac13d5f5fa247e8b0/desktop/dist/u-94e9f4166994-RhyoliteLoader.exe", "sha256": "94e9f41669949a7cab3ccc59fd85314e26cb17f83796d63fd9ee6300f45c0728", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/eaecf2f578121157c8d12feac13d5f5fa247e8b0/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/eaecf2f578121157c8d12feac13d5f5fa247e8b0/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
   }
 }

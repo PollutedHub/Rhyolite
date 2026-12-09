@@ -30,7 +30,7 @@ public static class WebClientPage {
             hooked = true;
             WebClient.Changed += () => Dispatcher.UIThread.Post(() => { if (host?.GetVisualRoot() != null) { DrawLive(); DrawInstall(); DrawScriptTargets(); } });
             InputScript.Changed += () => Dispatcher.UIThread.Post(ShowScriptStatus);
-            InputScript.Ended += r => Dispatcher.UIThread.Post(() => W.Toast($"{r.Name}: " + (r.Error != "" ? r.Error : r.Note == "stopped" ? "script stopped" : "script finished")));
+            InputScript.Ended += r => Dispatcher.UIThread.Post(() => { if (W.S.View != "inputscript") W.Toast($"{r.Name}: " + (r.Error != "" ? r.Error : r.Note)); });
         }
         Draw();
         CheckLatest(false);
@@ -284,100 +284,55 @@ public static class WebClientPage {
         });
     }
 
-    /* ---------- input scripts ---------- */
-    static string scriptName = Prefs.Get("webclientScriptName") is { Length: > 0 } sn ? sn : "My script";
-    static string scriptText = Saved().TryGetPropertyValue(scriptName, out var st) && st is not null ? st.ToString() : InputScript.Example;
-    static readonly HashSet<uint> scriptTargets = new();
-    static StackPanel? scriptTargetBox; static TextBlock? scriptStatus; static WrapPanel? scriptList; static Border? stopBtn;
-    static System.Text.Json.Nodes.JsonObject Saved() {
-        var o = WebClient.Get(); _ = o;
-        return Data.Options.Obj("webclient").Obj("scripts");
-    }
-    static void SaveScript(string name, string? text) {
-        WebClient.Set(o => {
-            if (o["scripts"] is not System.Text.Json.Nodes.JsonObject sc) o["scripts"] = sc = new System.Text.Json.Nodes.JsonObject();
-            if (text == null) sc.Remove(name); else sc[name] = text;
-        });
-    }
+    /* ---------- input scripts (the editor is its own page: ScriptEditor) ---------- */
+    static StackPanel? scriptTargetBox; static TextBlock? scriptStatus; static Border? stopBtn;
 
     static Control ScriptCard() {
-        var editor = new TextBox {
-            Text = scriptText, AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.NoWrap, Height = 230,
-            FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono"), FontSize = 12.5,
-        };
-        editor.TextChanged += (_, _) => scriptText = editor.Text ?? "";
-        var name = Box(scriptName, "Script name", 200);
-        name.TextChanged += (_, _) => { scriptName = (name.Text ?? "").Trim(); Prefs.Set("webclientScriptName", scriptName); };
-        scriptList = new WrapPanel();
-        void DrawList() {
-            scriptList!.Children.Clear();
-            foreach (var (k, v) in Saved()) {
-                var key = k; var text = v?.ToString() ?? "";
-                var b = U.Btn(key, () => { scriptName = key; name.Text = key; editor.Text = text; }, primary: key == scriptName, height: 26);
-                b.Margin = new Thickness(0, 0, 6, 6); scriptList.Children.Add(b);
-            }
+        var list = new WrapPanel();
+        foreach (var (k, _) in ScriptEditor.Saved()) {
+            var key = k;
+            var b = U.Btn(key, () => { ScriptEditor.Load(key); Draw(); }, primary: key == ScriptEditor.Name, height: 26);
+            b.Margin = new Thickness(0, 0, 6, 6); list.Children.Add(b);
         }
-        DrawList();
-        var save = U.Btn("Save", () => {
-            if (scriptName == "") { W.Toast("Give the script a name"); return; }
-            SaveScript(scriptName, scriptText); DrawList(); W.Toast("Saved " + scriptName);
-        }, icon: "save", height: 30);
-        var del = U.Btn("", () => { SaveScript(scriptName, null); DrawList(); W.Toast("Deleted " + scriptName); }, risky: true, icon: "trash-2", height: 30, tip: "Delete this saved script");
-        var check = U.Btn("Check", () => {
-            try { InputScript.Parse(scriptText); W.Toast("No mistakes found"); } catch (InputScript.ScriptError e) { W.Toast(e.Message); }
-        }, icon: "circle-check", height: 30);
-        var run = U.Btn("Run", RunScript, primary: true, icon: "play", height: 30, tip: "Runs it on the WebClients picked above, in the background");
-        stopBtn = U.Btn("Stop", () => InputScript.StopAll(), risky: true, icon: "square", height: 30);
+        var open = U.Btn("Open editor", OpenEditor, primary: true, icon: "code", height: 30, tip: "The full script editor: colours, mistakes as you type, saved scripts, pick spots on screen, output");
+        var run = U.Btn("Run", () => W.Toast(ScriptEditor.RunNow()), icon: "play", height: 30, tip: "Runs \"" + ScriptEditor.Name + "\" on the WebClients ticked below, in the background");
+        stopBtn = U.Btn("Stop", InputScript.StopAll, risky: true, icon: "square", height: 30);
         scriptStatus = U.T("", 12, .6, wrap: true);
         scriptTargetBox = new StackPanel();
         DrawScriptTargets(); ShowScriptStatus();
-        var help = U.T(
-            "Walk.Straight(15)  hold W 15 s  ·  Walk.Backwards / Left / Right  ·  Walk.Straight(3)+Left(3) together\n" +
-            "Jump(3)  Jump(3, 0.8)  ·  ShiftLock(true)  ShiftLock(true, 10)  ·  Stall(2)\n" +
-            "Key(E)  Key(E, 2)  ·  Click()  Click(0.5, 0.8)  RightClick()  ·  Mouse.Move(0.5, 0.5)  ·  Scroll(3)\n" +
-            "Pad.RT(2)  Pad.R2(2)  Pad.A()  Pad.LB(1)  Pad.Start()  ·  Pad.LeftStick(0, -1, 2)  Pad.RightStick(1, 0, 1)\n" +
-            "Repeat(5) { ... }  Loop { ... }  ·  Print(text)  ·  -- comment", 11, .55, wrap: true);
-        help.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
+        var lines = ScriptEditor.Text.Replace("\r", "").Split('\n');
+        var preview = U.T(string.Join("\n", lines.Take(6)) + (lines.Length > 6 ? "\n…" : ""), 12, .7);
+        preview.FontFamily = new FontFamily(OperatingSystem.IsWindows() ? "Consolas" : "avares://RhyoliteLoader/Assets#Roboto Mono");
         return Card(
-            U.V(4, U.T("Your own input, as a script: played into the WebClients you pick, in the background (they don't need to be in front). Times are in seconds.", 12, .6, wrap: true), scriptList),
-            U.Row(8, name, new Panel().Star(), check, save, del),
-            editor,
-            help,
-            U.V(6, U.T("Run on", 13), scriptTargetBox),
+            U.Row(10, U.V(2, U.T("Your own input as a script: walking, jumping, clicks, the camera, a controller, with variables and ifs. It plays into the WebClients you pick in the background.", 12, .6, wrap: true)).Star(), open),
+            U.V(6, list.Children.Count > 0 ? list : U.T("No saved scripts yet: open the editor to write one.", 12, .5), U.Box(preview, "Bg", "Out", 8, 10)),
+            U.V(6, U.T("Run \"" + ScriptEditor.Name + "\" on", 13), scriptTargetBox),
             U.Row(10, scriptStatus.Star(), stopBtn, run));
     }
+    static void OpenEditor() { W.S.View = "inputscript"; W.RenderAll(); }
 
     static void DrawScriptTargets() {
         if (scriptTargetBox == null) return;
         scriptTargetBox.Children.Clear();
         var runs = WebClient.Running();
-        scriptTargets.RemoveWhere(p => !runs.Any(r => r.Pid == p));
+        ScriptEditor.Targets.RemoveWhere(p => !runs.Any(r => r.Pid == p));
         if (runs.Count == 0) { scriptTargetBox.Children.Add(U.T("No WebClient running: launch one above.", 12, .5)); return; }
         var wrap = new WrapPanel();
         foreach (var r in runs) {
-            var pid = r.Pid; bool on = scriptTargets.Contains(pid);
-            var b = U.Btn(r.Name != "" ? r.Name : "PID " + pid, () => { if (!scriptTargets.Remove(pid)) scriptTargets.Add(pid); DrawScriptTargets(); }, primary: on, height: 28);
+            var pid = r.Pid; bool on = ScriptEditor.Targets.Contains(pid);
+            var b = U.Btn(r.Name != "" ? r.Name : "PID " + pid, () => { if (!ScriptEditor.Targets.Remove(pid)) ScriptEditor.Targets.Add(pid); DrawScriptTargets(); }, primary: on, height: 28);
             b.Margin = new Thickness(0, 0, 6, 6); wrap.Children.Add(b);
         }
-        var all = U.Btn(scriptTargets.Count == runs.Count ? "None" : "All", () => { if (scriptTargets.Count == runs.Count) scriptTargets.Clear(); else foreach (var r in runs) scriptTargets.Add(r.Pid); DrawScriptTargets(); }, height: 28);
+        var all = U.Btn(ScriptEditor.Targets.Count == runs.Count ? "None" : "All", () => { if (ScriptEditor.Targets.Count == runs.Count) ScriptEditor.Targets.Clear(); else foreach (var r in runs) ScriptEditor.Targets.Add(r.Pid); DrawScriptTargets(); }, height: 28);
         all.Margin = new Thickness(0, 0, 6, 6); wrap.Children.Add(all);
         scriptTargetBox.Children.Add(wrap);
-    }
-
-    static void RunScript() {
-        var runs = WebClient.Running().Where(r => scriptTargets.Contains(r.Pid)).ToList();
-        if (runs.Count == 0) { W.Toast("Pick a running WebClient to run it on"); return; }
-        try { InputScript.Start(scriptText, runs.Select(r => (r.Pid, r.Name != "" ? r.Name : "PID " + r.Pid))); }
-        catch (InputScript.ScriptError e) { W.Toast(e.Message); return; }
-        W.Toast(runs.Count == 1 ? "Running" : $"Running on {runs.Count} WebClients");
     }
 
     static void ShowScriptStatus() {
         if (scriptStatus == null) return;
         var running = InputScript.Running();
         if (stopBtn != null) stopBtn.IsVisible = running.Count > 0;
-        if (running.Count > 0) { scriptStatus.Text = string.Join(" · ", running.Select(r => $"{r.Name}: line {r.Line}" + (r.Note != "" ? " (" + r.Note + ")" : ""))); return; }
-        scriptStatus.Text = "";
+        scriptStatus.Text = running.Count > 0 ? string.Join(" · ", running.Select(r => $"{r.Name}: line {r.Line}" + (r.Note != "" ? " (" + r.Note + ")" : ""))) : "";
     }
 
     /* ---------- options ---------- */

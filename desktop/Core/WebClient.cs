@@ -181,6 +181,7 @@ public static class WebClient {
         psi.Environment["ROBLOX_ROBLOSECURITY"] = cookie;
         psi.Environment["WEBLOX_LOG_FILE"] = log;
         psi.Environment["WC_OPFS"] = profile;
+        psi.Environment["WEBLOX_INPUT_PIPE"] = "1"; // background input (Input / InputLink): keys and clicks without focusing it
         // memory saver (rhyoblox: engine texture / quality settings, fewer job threads); headless defaults to max
         psi.Environment["WEBLOX_LOW_MEMORY"] = (s.Headless && s.MemorySaver == 1 ? 2 : s.MemorySaver).ToString();
         var p = Process.Start(psi) ?? throw new AccountException("E500", "Windows didn't start the WebClient");
@@ -364,6 +365,53 @@ public static class WebClient {
             var files = new DirectoryInfo(RunsDir).GetFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc).Skip(30).ToList();
             foreach (var f in files) { try { f.Delete(); File.Delete(Path.ChangeExtension(f.FullName, ".json")); } catch { } }
         } catch { }
+    }
+
+    /* ---------- background input: lines to the client's input pipe (rhyoblox 2026-12-09+) ---------- */
+    static readonly Dictionary<uint, System.IO.Pipes.NamedPipeClientStream> pipes = new();
+    static readonly object pipeMu = new();
+    /// Sends input lines ("key down 44", "mouse move 0.5 0.5", "mouse down 1 0.5 0.5", "wheel 1") to a WebClient,
+    /// whether or not it's in front. False if it has no input pipe (an older WebClient build).
+    public static bool Input(uint pid, params string[] lines) {
+        lock (pipeMu) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    if (!pipes.TryGetValue(pid, out var p) || !p.IsConnected) {
+                        p?.Dispose();
+                        p = new System.IO.Pipes.NamedPipeClientStream(".", "rhyoblox-input-" + pid, System.IO.Pipes.PipeDirection.Out);
+                        p.Connect(300);
+                        pipes[pid] = p;
+                    }
+                    var bytes = System.Text.Encoding.ASCII.GetBytes(string.Join("\n", lines) + "\n");
+                    p.Write(bytes, 0, bytes.Length); p.Flush();
+                    return true;
+                } catch {
+                    if (pipes.Remove(pid, out var bad)) try { bad.Dispose(); } catch { }
+                }
+            }
+            return false;
+        }
+    }
+    /// A press of one key (SDL scancode), down then up
+    public static bool Press(uint pid, int scancode, int holdMs = 80) {
+        if (!Input(pid, $"key down {scancode}")) return false;
+        Thread.Sleep(holdMs);
+        return Input(pid, $"key up {scancode}");
+    }
+    /// Windows virtual key -> SDL scancode (USB HID usage), 0 when not mapped
+    public static int Scancode(uint vk) {
+        if (vk >= 0x41 && vk <= 0x5A) return 4 + (int)(vk - 0x41);
+        if (vk >= 0x31 && vk <= 0x39) return 30 + (int)(vk - 0x31);
+        if (vk == 0x30) return 39;
+        if (vk >= 0x70 && vk <= 0x7B) return 58 + (int)(vk - 0x70);
+        if (vk >= 0x61 && vk <= 0x69) return 89 + (int)(vk - 0x61);
+        return vk switch {
+            0x60 => 98, 0x0D => 40, 0x1B => 41, 0x08 => 42, 0x09 => 43, 0x20 => 44, 0xBD => 45, 0xBB => 46, 0xDB => 47, 0xDD => 48,
+            0xDC => 49, 0xBA => 51, 0xDE => 52, 0xC0 => 53, 0xBC => 54, 0xBE => 55, 0xBF => 56, 0x14 => 57,
+            0x2D => 73, 0x24 => 74, 0x21 => 75, 0x2E => 76, 0x23 => 77, 0x22 => 78, 0x27 => 79, 0x25 => 80, 0x28 => 81, 0x26 => 82,
+            0x11 or 0xA2 => 224, 0x10 or 0xA0 => 225, 0x12 or 0xA4 => 226, 0xA3 => 228, 0xA1 => 229, 0xA5 => 230,
+            _ => 0,
+        };
     }
 
     /// a server ID in a link or text (gameInstanceId=..., or a bare GUID)

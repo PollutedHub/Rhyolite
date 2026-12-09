@@ -180,6 +180,32 @@ public static class InputLink {
         foreach (var id in devices) Hub.Instance.SendTo(id, msg);
     }
 
+    static void ToWebClients((int kind, uint a, uint b, uint flags, int x, int y) e, IntPtr src, List<uint> pids) {
+        string? line = null;
+        if (e.kind == 0) {
+            int sc = WebClient.Scancode(e.b); if (sc == 0) return;
+            bool down = e.a is 0x0100 or 0x0104;
+            line = $"key {(down ? "down" : "up")} {sc}";
+        } else {
+            var p = new Pt { X = e.x, Y = e.y };
+            if (!ScreenToClient(src, ref p) || !GetClientRect(src, out var sr)) return;
+            double fx = p.X / Math.Max(1.0, sr.R - sr.L), fy = p.Y / Math.Max(1.0, sr.B - sr.T);
+            if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string xy = fx.ToString("0.0000", inv) + " " + fy.ToString("0.0000", inv);
+            line = e.a switch {
+                0x0200 => "mouse move " + xy,
+                0x0201 => "mouse down 1 " + xy, 0x0202 => "mouse up 1 " + xy,
+                0x0204 => "mouse down 3 " + xy, 0x0205 => "mouse up 3 " + xy,
+                0x0207 => "mouse down 2 " + xy, 0x0208 => "mouse up 2 " + xy,
+                0x020A => "wheel " + ((short)(e.b >> 16) / 120.0).ToString("0.##", inv),
+                _ => null,
+            };
+        }
+        if (line == null) return;
+        foreach (var pid in pids) WebClient.Input(pid, line);
+    }
+
     static IntPtr Lp(int x, int y) => (IntPtr)((y << 16) | (x & 0xFFFF));
     static uint buttons; // which buttons are held (the moves in between carry them)
     static DateTime activatedAt;
@@ -198,8 +224,11 @@ public static class InputLink {
         var src = Win32.RobloxWindow(fg); if (src == IntPtr.Zero) return;
         var viaBridge = others.Select(BridgeOf).Where(x => x != null).Select(x => x!.Value).ToList();
         bool leadBridged = BridgeOf(fg) != null;
-        var targets = others.Where(p => BridgeOf(p) == null).Select(Win32.RobloxWindow).Where(h => h != IntPtr.Zero).ToList();
+        // WebClients take input through their pipe: delivered whether or not they're in front, exactly as typed
+        var web = others.Where(p => Procs.IsWebClient(p)).ToList();
+        var targets = others.Where(p => BridgeOf(p) == null && !web.Contains(p)).Select(Win32.RobloxWindow).Where(h => h != IntPtr.Zero).ToList();
         if (viaBridge.Count > 0) Bridge(e, src, viaBridge, leadBridged);
+        if (web.Count > 0) ToWebClients(e, src, web);
         if (targets.Count == 0) return;
         // they take input as if each were the active window (games ignore input while they think they're behind)
         if ((DateTime.UtcNow - activatedAt).TotalSeconds > 2) {

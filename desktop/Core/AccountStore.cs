@@ -709,6 +709,10 @@ public static class AccountLauncher {
             throw new AccountException(st == 429 ? "E429" : "E503", st == 429 ? "Roblox says too many tries, wait a minute" : "Couldn't reach Roblox" + (st != 0 ? " (" + st + ")" : ""));
         }
         AccountStore.SetExpired(acc.UserId, false); AccountStore.SetLocked(acc.UserId, false);
+        if (exe == ChromePlay.Marker) { // Google Chrome, signed in as this account, on the game's page (Roblox's Web Play)
+            await ChromePlay.Open(acc, cookie, place);
+            return;
+        }
         if (exe == WebClient.Marker) { // the WebClient signs in with the login itself: no ticket, no roblox-player link
             if (followUser != 0 || linkCode != "") throw new AccountException("E400", "The WebClient can't follow a player or open a private server link yet: pick a game");
             WebClient.Start(acc, cookie, place, job);

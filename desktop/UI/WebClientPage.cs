@@ -195,11 +195,17 @@ public static class WebClientPage {
         var srv = Box(server, "Server ID or link (optional)", 300);
         srv.TextChanged += (_, _) => server = srv.Text ?? "";
         int n = picked.Count(id => accs.Any(a => a.UserId == id));
-        var go = U.Btn(launching ? "Starting..." : n > 1 ? $"Launch {n}" : "Launch", Launch, primary: true, icon: "play", height: 32);
+        var go = U.Btn(launching ? "Starting..." : n > 1 ? $"Launch {n}" : "Launch", () => Launch(WebClient.Marker), primary: true, icon: "play", height: 32);
         go.IsEnabled = !launching;
-        return Card(U.V(6, U.T("Accounts", 13), who), Row("Game", "", game), Row("Server", "Leave empty for any server", srv), U.Row(10, U.T(n == 0 ? "Pick one or more accounts" : $"{n} account{(n == 1 ? "" : "s")} picked", 12, .55).Star(), go));
+        Border? chrome = null;
+        if (ChromePlay.Available) {
+            chrome = U.Btn("Open in Chrome", () => Launch(ChromePlay.Marker), icon: "globe", height: 32,
+                tip: "Roblox's own Web Play in Google Chrome: each account in its own Chrome profile, signed in, on the game's page. Press Play in browser there (only accounts in Roblox's beta have it)");
+            chrome.IsEnabled = !launching;
+        }
+        return Card(U.V(6, U.T("Accounts", 13), who), Row("Game", "", game), Row("Server", "Leave empty for any server (the WebClient only)", srv), U.Row(10, U.T(n == 0 ? "Pick one or more accounts" : $"{n} account{(n == 1 ? "" : "s")} picked", 12, .55).Star(), chrome, go));
     }
-    static void Launch() {
+    static void Launch(string how) {
         var todo = AccountStore.All().Where(a => picked.Contains(a.UserId)).ToList();
         if (todo.Count == 0) { W.Toast("Pick an account first"); return; }
         long pl = Launch_ParsePlace(place);
@@ -210,12 +216,13 @@ public static class WebClientPage {
         Task.Run(async () => {
             int ok = 0;
             foreach (var a in todo) {
-                try { await AccountLauncher.Start(a, pl, job, WebClient.Marker); ok++; }
+                try { await AccountLauncher.Start(a, pl, how == ChromePlay.Marker ? "" : job, how); ok++; }
                 catch (AccountException e) { Dispatcher.UIThread.Post(() => W.Toast($"{AccName(a)}: {e.Message} ({e.Code})")); }
                 catch (Exception e) { Dispatcher.UIThread.Post(() => W.Toast($"{AccName(a)}: {e.Message}")); }
                 if (a != todo[^1]) await Task.Delay((int)(Math.Max(1, AccountSettings.Get().LaunchDelay) * 1000));
             }
-            Dispatcher.UIThread.Post(() => { launching = false; if (ok > 0) W.Toast(ok == 1 ? "WebClient started" : $"{ok} WebClients started"); Draw(); });
+            var what = how == ChromePlay.Marker ? "Chrome" : "WebClient";
+            Dispatcher.UIThread.Post(() => { launching = false; if (ok > 0) W.Toast(ok == 1 ? $"{what} started" : $"{ok} {what}s started"); Draw(); });
         });
     }
     static long Launch_ParsePlace(string s) => long.TryParse(s.Trim(), out var id) && id > 0 ? id : Core.Launch.ParsePlace(s);
@@ -244,7 +251,8 @@ public static class WebClientPage {
                 var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(r.State == "in-game" ? Color.Parse("#3ad07a") : r.State is "join-failed" or "gpu-lost" ? Color.Parse("#ff5a5a") : Color.Parse("#f0b43c")) };
                 rows.Add(U.Row(10, dot, U.V(1, U.T($"{(r.Name != "" ? r.Name : "Account " + r.UserId)} · {game}", 13), U.T(string.Join(" · ", bits), 11, .55)).Star(),
-                    U.H(6, U.Btn("", () => OpenLog(log), icon: "file-text", height: 28, tip: "Show its log"),
+                    U.H(6, U.Btn("Test input", () => TestInput(pid, r.Name), height: 28, tip: "Makes its character jump (Space) without bringing it to the front: background input"),
+                           U.Btn("", () => OpenLog(log), icon: "file-text", height: 28, tip: "Show its log"),
                            U.Btn("", () => WebClient.Stop(pid), risky: true, icon: "power", height: 28, tip: "Close it"))));
             }
             live.Children.Add(Card(rows.ToArray()));
@@ -262,6 +270,14 @@ public static class WebClientPage {
             }
             live.Children.Add(Card(rows.ToArray()));
         }
+    }
+
+    static void TestInput(uint pid, string name) {
+        Task.Run(() => {
+            bool ok = WebClient.Press(pid, 44, 120); // Space: jump
+            Dispatcher.UIThread.Post(() => W.Toast(ok ? $"Sent a jump to {(name != "" ? name : "it")} in the background: it should have jumped without coming to the front"
+                                                     : "That WebClient has no background input yet: update the WebClient, then start it again"));
+        });
     }
 
     /* ---------- options ---------- */

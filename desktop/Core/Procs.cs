@@ -36,6 +36,8 @@ public sealed class Proc {
     public bool AutoLean { get; set; }
     public int RamSaver { get; set; }
     public bool Bridge { get; set; }
+    public bool WebClient { get; set; }       // rhyoblox.exe (the WebClient), not RobloxPlayerBeta
+    public string WebState { get; set; } = ""; // the WebClient's own status: loading / in-game / left / join-failed
     public Proc Copy() => (Proc)MemberwiseClone();
 }
 
@@ -73,5 +75,8 @@ public static class Procs {
     public static readonly IProcs Os = Fake ? new FakeProcs() : OperatingSystem.IsWindows() ? new WinProcs() : new UnixProcs();
     public static Dictionary<uint, long> Starts() => Os.List().ToDictionary(r => r.Pid, r => r.Started);
     public static bool IsRoblox(uint pid) => Os.Get(pid) != null;
+    /// rhyoblox.exe pids in the latest process snapshot (Windows)
+    public static volatile HashSet<uint> WebClientPids = new();
+    public static bool IsWebClient(uint pid) => WebClientPids.Contains(pid) || Core.WebClient.Is(pid);
     public static string Mb(ulong b) => b >= 1UL << 30 ? $"{b / (double)(1UL << 30):0.0} GB" : $"{b >> 20} MB";
 }

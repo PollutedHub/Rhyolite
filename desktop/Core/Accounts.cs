@@ -80,6 +80,7 @@ public static class Accounts {
     /// log started since the oldest running Roblox, again and again: with Robloxes left running for hours, hundreds of
     /// logs, which used a lot of CPU, worst right after Rhyolite restarted with them still open.)
     public static string LogFor(uint pid, long startedMs) {
+        if (Procs.IsWebClient(pid)) return ""; // the WebClient writes no Roblox log
         using var _perf = Perf.Of("match logs");
         lock (assignMu) {
             if (assigned.TryGetValue(pid, out var p) && DateTime.UtcNow - assignedAt < TimeSpan.FromSeconds(4)) return p;
@@ -119,6 +120,7 @@ public static class Accounts {
 
     public static long UserFor(uint pid, long startedMs) {
         if (Procs.Fake) return FakeProcs.UserOf(pid);
+        if (Procs.IsWebClient(pid)) return WebClient.UserOf(pid); // known from its launch
         var path = LogFor(pid, startedMs);
         lock (mu) {
             if (pidUsers.TryGetValue(pid, out var id) && pidLogs.GetValueOrDefault(pid) == path) return id;
@@ -158,6 +160,7 @@ public static class Accounts {
     public static long PlaceFor(uint pid) {
         using var _perf = Perf.Of("read log place");
         if (Procs.Fake) return FakeProcs.PlaceOf(pid);
+        if (Procs.IsWebClient(pid)) return WebClient.PlaceOf(pid);
         string path; long place = 0, read = 0, joined = 0; bool left = false;
         lock (mu) {
             left = pidLeft.GetValueOrDefault(pid);
@@ -233,6 +236,7 @@ public static class Accounts {
     /// the server (job ID) this Roblox joined last, from its log ("" until it has joined one)
     static readonly Regex JobRe = new(@"Joining game '([0-9a-fA-F-]{36})'", RegexOptions.Compiled);
     public static string JobFor(uint pid) {
+        if (Procs.IsWebClient(pid)) return WebClient.Of(pid)?.Job ?? "";
         var path = LogOf(pid); if (path == "") return "";
         try {
             using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

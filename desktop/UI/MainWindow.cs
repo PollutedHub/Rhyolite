@@ -153,6 +153,7 @@ public sealed class MainWindow : Window {
             case "install": return (Installation.Activity(), "");
             case "accounts": return (AccountsPage.Activity(), "");
             case "farm": return (FarmPage.Activity(), "");
+            case "webclient": return (WebClientPage.Activity(), "");
             case "stats": return (StatsPage.Activity(), "");
         }
         if (S.View == "loader" || !HasUI) return ("Using Rhyolite", "");
@@ -279,7 +280,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "farm" or "stats" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "farm" or "webclient" or "stats" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -544,6 +545,7 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Add(SideTab("chart-line", "Stats", S.View == "stats", () => { S.View = "stats"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("gamepad-2", "Games", S.View == "games", () => { S.View = "games"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("globe", "WebClient", S.View == "webclient", () => { S.View = "webclient"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("scroll-text", "Script Hub", S.View == "hub", () => { S.View = "hub"; RenderAll(); }));
         // the bridge's tools: only while Roblox is connected
         if (S.Game) {
@@ -588,6 +590,7 @@ public sealed class MainWindow : Window {
             "install" => Installation.Render(),
             "accounts" => AccountsPage.Render(),
             "farm" => FarmPage.Render(),
+            "webclient" => WebClientPage.Render(),
             "stats" => StatsPage.Render(),
             "launched" => U.Scroll(Launched.Render()),
             "games" => Games.Render(),

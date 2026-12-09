@@ -409,6 +409,7 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
         ["pid"] = p.Pid, ["account"] = p.Name, ["display"] = p.Display, ["userId"] = p.UserId, ["game"] = p.Game, ["placeId"] = p.PlaceId,
         ["focused"] = p.Focused, ["headless"] = p.Headless, ["muted"] = Mute.IsMuted(p.Pid), ["fps"] = p.Fps, ["cpuPercent"] = Math.Round(p.Cpu, 1), ["gpuPercent"] = Math.Round(p.Gpu, 1),
         ["ramMB"] = p.Ram >> 20, ["upMinutes"] = (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - p.Started) / 60000, ["bridge"] = Manager.HasBridge(p.Pid),
+        ["webclient"] = p.WebClient, ["webclientState"] = p.WebState,
         ["limits"] = new JsonObject { ["ramMB"] = p.RamLimit, ["cpuPercent"] = p.CpuLimit, ["mode"] = p.CpuMode, ["priority"] = p.Priority, ["cores"] = new JsonArray(p.Cores.Select(c => (JsonNode)c).ToArray()),
             ["autoClearEverySeconds"] = p.AutoEvery, ["autoClearToMB"] = p.AutoTarget, ["cpuCleaner"] = p.CpuClean, ["no3D"] = p.No3D },
     };
@@ -440,14 +441,14 @@ console.error('RhyoliteMcp: talking to Rhyolite at ' + URL);
         new("launch_accounts", "Starts Roblox signed in as each account given (one after another, with the launch delay from the settings). Goes to place_id (and job_id, a server) if given, else to the game set for the account's group, or the game picked in Rhyolite's Accounts page.",
             P(("accounts", "string[]", "Accounts by @name, display name or user id; [\"all\"] for every account whose login hasn't expired"),
               ("place_id", "string", "Game place id, or a roblox.com game link (optional)"), ("job_id", "string", "A particular server's job id (optional)"),
-              ("roblox_exe", "string", "A particular installed Roblox to use (the exe path from list_roblox_installs; optional)")), ["accounts"], async a => {
+              ("roblox_exe", "string", "A particular installed Roblox to use (the exe path from list_roblox_installs), or \"webclient\" to start them in the WebClient (needs a place; optional)")), ["accounts"], async a => {
             var names = (a["accounts"] as JsonArray)?.Select(x => x?.ToString() ?? "").Where(x => x != "").ToList() ?? new();
             var list = names.Count == 1 && names[0].Equals("all", StringComparison.OrdinalIgnoreCase) ? AccountStore.All().Where(x => !x.Expired).ToList() : names.Select(FindAccount).ToList();
             if (list.Count == 0) throw new Exception("No accounts to launch");
             long place = a.Str("place_id") is { Length: > 0 } ps ? Launch.ParsePlace(ps) is > 0 and var pl ? pl : long.TryParse(ps, out var pp) ? pp : 0 : 0;
             string job = a.Str("job_id");
             bool perGroup = place == 0;
-            string? exe = a.Str("roblox_exe") is { Length: > 0 } e ? e : null;
+            string? exe = a.Str("roblox_exe") is { Length: > 0 } e ? (e.Equals("webclient", StringComparison.OrdinalIgnoreCase) ? WebClient.Marker : e) : null;
             var lines = new List<string>();
             for (int i = 0; i < list.Count; i++) {
                 var acc = list[i];

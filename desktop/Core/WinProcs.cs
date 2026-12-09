@@ -5,7 +5,7 @@ namespace Rhyolite.Core;
 /// Windows: RobloxPlayerBeta.exe processes. RAM: a hard cap on the working set. CPU:
 ///   smooth: only as many cores as the % allows (the last ones, so core 0 stays free for Windows)
 ///   strict: an exact hard cap (a job object; Windows pauses it when it goes over)
-/// Only RobloxPlayerBeta.exe processes are ever touched.
+/// Only RobloxPlayerBeta.exe processes (and rhyoblox.exe, the WebClient) are ever touched.
 public sealed class WinProcs : IProcs {
     const uint QueryLimited = 0x1000, SetQuota = 0x0100, SetInfo = 0x0200, Terminate = 0x0001;
     [DllImport("kernel32", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
@@ -60,13 +60,17 @@ public sealed class WinProcs : IProcs {
     static List<(uint pid, uint threads)> PidsNow() {
         using var _perf = Perf.Of("process snapshot");
         var outp = new List<(uint, uint)>();
+        var web = new HashSet<uint>();
         var snap = CreateToolhelp32Snapshot(0x2, 0);
         if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return outp;
         try {
             var e = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
-            for (bool ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e))
+            for (bool ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e)) {
                 if (string.Equals(e.ExeFile, "RobloxPlayerBeta.exe", StringComparison.OrdinalIgnoreCase)) outp.Add((e.Pid, e.Threads));
+                else if (string.Equals(e.ExeFile, "rhyoblox.exe", StringComparison.OrdinalIgnoreCase)) { outp.Add((e.Pid, e.Threads)); web.Add(e.Pid); }
+            }
         } finally { CloseHandle(snap); }
+        Procs.WebClientPids = web;
         return outp;
     }
 
@@ -231,7 +235,7 @@ public sealed class WinProcs : IProcs {
     }
     public void Forget(uint pid) { lock (mu) if (jobs.Remove(pid, out var j)) CloseHandle(j); }
     public void CloseAll() {
-        foreach (var name in new[] { "RobloxPlayerBeta", "RobloxPlayer" })
+        foreach (var name in new[] { "RobloxPlayerBeta", "RobloxPlayer", "rhyoblox" })
             foreach (var p in Process.GetProcessesByName(name)) { try { p.Kill(true); } catch { } p.Dispose(); }
     }
 }

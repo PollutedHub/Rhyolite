@@ -385,12 +385,12 @@ public static class Instances {
         if (full) { head.IsVisible = false; slot.Margin = default; slot.CornerRadius = default; tile.Margin = default; tile.CornerRadius = default; tile.BorderThickness = default; tile.Padding = default; }
         void Update(Proc q) {
             var realName = U.Clean(q.Display != "" ? q.Display : q.Name != "" ? q.Name : "Finding account…");
-            var realSub = string.Join(" · ", new[] { q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
+            var realSub = string.Join(" · ", new[] { q.WebClient ? "WebClient" : "", q.Name != "" ? "@" + U.Clean(q.Name) : "", U.Clean(q.Game) }.Where(x => x != "")) is { Length: > 0 } s ? s : "Roblox";
             // Hide identity (the eye in Accounts and here): stars, hold the mouse button on them to see
             bool hide = AccountsPage.HideIdentity && (q.Display != "" || q.Name != "");
             nm.Tag = hide ? realName : null; sub.Tag = hide ? realSub : null;
             nm.Text = hide ? AccountsPage.Stars : realName;
-            sub.Text = hide ? string.Join(" · ", new[] { q.Name != "" ? "@" + AccountsPage.Stars : "", U.Clean(q.Game) }.Where(x => x != "")) : realSub;
+            sub.Text = hide ? string.Join(" · ", new[] { q.WebClient ? "WebClient" : "", q.Name != "" ? "@" + AccountsPage.Stars : "", U.Clean(q.Game) }.Where(x => x != "")) : realSub;
             st.Text = q.Headless ? "Headless" : isLinked ? "Linked" : q.Focused ? "Active" : "Idle"; st.Fg(q.Focused || isLinked ? "Acc" : "Font"); stBox.Edge(q.Focused || isLinked ? "Acc" : "Out");
             l1.Text = string.Join(" · ", new[] { q.Fps > 0 ? q.Fps + " FPS" : "", $"{q.Cpu:0.0}% CPU", OperatingSystem.IsWindows() ? Launched.FmtGpu(q.Gpu) + " GPU" : "" }.Where(x => x != ""));
             l2.Text = Launched.FmtRam(q.Ram) + " · up " + Launched.FmtUp(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - q.Started);

@@ -76,6 +76,7 @@ public class App : Application {
         {
             {
                 Core.Manager.Start();
+                Core.WebClient.Init();
                 Core.Lan.StartFromSaved();
                 Core.Telegram.StartFromSaved();
                 Core.Alerts.Start();

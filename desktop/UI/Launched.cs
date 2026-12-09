@@ -151,11 +151,12 @@ public static class Launched {
         var user = p.Name != "" ? p.Name : mine ? S.Player ?? "" : "";
         var title = p.Display != "" ? p.Display : user != "" ? user : uid != 0 ? "Loading name..." : "Roblox";
         var av = RemoteImage(uid != 0 ? RobloxWeb.Avatar(uid) : Task.FromResult<byte[]?>(null), 46, 23);
-        var who = U.V(2, U.T(U.Clean(title), 15, bold: true), U.T((user != "" ? "@" + U.Clean(user) + " · " : "") + "PID " + p.Pid, 12, .5)).Star();
+        var who = U.V(2, U.T(U.Clean(title), 15, bold: true), U.T((user != "" ? "@" + U.Clean(user) + " · " : "") + (p.WebClient ? "WebClient · " : "") + "PID " + p.Pid, 12, .5)).Star();
         var head = U.Row(12, av, who);
         var hd = (Grid)head;
         void AddHd(Control c) { c.Margin = new Thickness(8, 0, 0, 0); hd.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(c, hd.ColumnDefinitions.Count - 1); hd.Children.Add(c); }
-        if (OperatingSystem.IsWindows()) AddHd(IconBtn(p.Headless ? "eye-off" : "eye", p.Headless ? "Headless (hidden, nothing drawn). Click to view its window" : Silent.On ? "Being viewed: click to hide it again (headless)" : "Make headless: hide its window and stop it drawing",
+        bool webHeadless = p.WebClient && WebClient.Of(p.Pid)?.Headless == true; // started with no window: there's nothing to show or hide
+        if (OperatingSystem.IsWindows() && !webHeadless) AddHd(IconBtn(p.Headless ? "eye-off" : "eye", p.Headless ? "Headless (hidden, nothing drawn). Click to view its window" : Silent.On ? "Being viewed: click to hide it again (headless)" : "Make headless: hide its window and stop it drawing",
             () => Bg(() => { if (p.Headless) { if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); } else if (Silent.On) Silent.Hide(p.Pid); else Manager.SetHeadless(p.Pid, true); return 0; },
                      _ => W.Toast(p.Headless ? "Showing its window" : "Headless: hidden and not drawing")), on: p.Headless));
         var panelHolder = new ContentControl();
@@ -166,6 +167,11 @@ public static class Launched {
         var col = new StackPanel { Spacing = 10 };
         col.Children.Add(head);
         if (p.Headless) { var b = U.Box(U.T("Headless · hidden, nothing drawn, low power", 12, fg: "Acc"), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b); }
+        if (p.WebClient) {
+            var st = p.WebState switch { "loading" => "loading", "in-game" => "in game", "left" => "left the game", "join-failed" => "couldn't join", "gpu-lost" => "GPU lost", "starting" => "starting", "" => "", var x => x };
+            var txt = "WebClient" + (st != "" ? " · " + st : "") + (webHeadless ? " · headless (no window)" : "");
+            var b = U.Box(U.H(6, U.Logo(14), U.T(txt, 12, fg: "Acc")), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(8, 3, 10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b);
+        }
         // stats
         TextBlock upV = U.T(FmtUp(Now - p.Started), 15, bold: true), ramV = U.T(FmtRam(p.Ram), 15, bold: true), cpuV = U.T($"{p.Cpu:0.0}%", 15, bold: true), gpuV = U.T(FmtGpu(p.Gpu), 15, bold: true);
         Control Stat(string icon, string label, TextBlock v, Control? extra = null) {

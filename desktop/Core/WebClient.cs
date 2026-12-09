@@ -1,0 +1,367 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+namespace Rhyolite.Core;
+
+/// The WebClient: rhyoblox (github.com/PollutedHub/rhyoblox), a native build of Roblox's own web player.
+/// Installed into the app's folder from rhyoblox's "latest" release, and started as a saved account in a game.
+/// It is Roblox's own client code, unchanged: nothing here injects into it or runs scripts in it.
+///
+/// Folder (AppData/webclient):
+///   app/            the unpacked release (rhyoblox.exe, its DLLs, data/)
+///   build-id.txt    the installed build (the release's commit)
+///   profiles/<id>/  each account's own browser storage, so several accounts can run at once
+///   runs/           a log and a live status file per launch (the newest 30 are kept)
+public static class WebClient {
+    const string Repo = "PollutedHub/rhyoblox";
+    /// passed as AccountLauncher.Start's exe: start the account in the WebClient
+    public const string Marker = "webclient:";
+    const string ZipName = "rhyoblox-windows-x64.zip";
+    static string ZipUrl => $"https://github.com/{Repo}/releases/download/latest/{ZipName}";
+    static string IdUrl => $"https://github.com/{Repo}/releases/download/latest/build-id.txt";
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "RhyoliteLoader" } } };
+
+    public static string Dir => Paths.File("webclient");
+    public static string AppDir => Path.Combine(Dir, "app");
+    public static string Exe => Path.Combine(AppDir, "rhyoblox.exe");
+    static string IdFile => Path.Combine(Dir, "build-id.txt");
+    public static string RunsDir => Path.Combine(Dir, "runs");
+    public static bool Supported => OperatingSystem.IsWindows();
+    public static bool Installed => File.Exists(Exe);
+    public static string InstalledBuild { get { try { return File.ReadAllText(IdFile).Trim(); } catch { return ""; } } }
+    public static string Short(string build) => build.Length > 7 ? build[..7] : build;
+
+    public static event Action? Changed;
+    static void Fire() { try { Changed?.Invoke(); } catch { } }
+
+    /* ---------- settings (data.json "webclient") ---------- */
+    public sealed class Settings {
+        public int Width = 1280, Height = 720;
+        public int FpsCap;            // 0 = the client's own pacing
+        public int BgFps = 15;        // while its window isn't focused (0 = same as focused)
+        public bool Headless;         // no window, no sound, 10 FPS, below-normal priority
+        public bool Mute;
+        public bool ExitOnLeave;      // close it when the player leaves the game
+        public bool AutoUpdate = true;
+        public string Priority = "";  // "" | below | idle
+        public int CpuCap;            // % of the PC, 0 = none (picks cores, so it stays smooth)
+        public bool EcoMode;          // Windows' power-saving mode for the process
+        public int TrimEvery;         // s, 0 = off: moves unused memory out of RAM on a timer
+        public bool AutoRejoin;       // start it again if it closes on its own (not when you close it)
+        public bool InPicker = true;  // Accounts' Launch offers the WebClient next to Roblox
+    }
+    static JsonObject Node => Data.Options["webclient"] is JsonObject o ? o : (JsonObject)(Data.Options["webclient"] = new JsonObject())!;
+    public static Settings Get() {
+        var o = Data.Options.Obj("webclient");
+        return new Settings {
+            Width = (int)Math.Clamp(o.Long("width", 1280), 320, 7680), Height = (int)Math.Clamp(o.Long("height", 720), 240, 4320),
+            FpsCap = (int)Math.Clamp(o.Long("fpsCap", 0), 0, 1000), BgFps = (int)Math.Clamp(o.Long("bgFps", 15), 0, 1000),
+            Headless = o.Bool("headless"), Mute = o.Bool("mute"), ExitOnLeave = o.Bool("exitOnLeave"), AutoUpdate = o.Bool("autoUpdate", true),
+            Priority = o.Str("priority") is "below" or "idle" ? o.Str("priority") : "",
+            CpuCap = (int)Math.Clamp(o.Long("cpuCap", 0), 0, 100), EcoMode = o.Bool("eco"), TrimEvery = (int)Math.Clamp(o.Long("trimEvery", 0), 0, 3600),
+            AutoRejoin = o.Bool("autoRejoin"), InPicker = o.Bool("inPicker", true),
+        };
+    }
+    public static void Set(Action<JsonObject> change) { change(Node); Data.Save(); Fire(); }
+
+    /* ---------- install / update / uninstall ---------- */
+    public static async Task<string> LatestBuild(CancellationToken ct = default) {
+        var s = (await http.GetStringAsync(IdUrl, ct)).Trim();
+        return Regex.IsMatch(s, "^[0-9a-f]{7,40}$") ? s : throw new Exception("The WebClient release didn't say which build it is");
+    }
+    static int installing;
+    public static bool Busy => Volatile.Read(ref installing) != 0;
+
+    /// Downloads and unpacks the latest build. The old one stays until the new one is in place.
+    public static async Task Install(Action<double, string> progress, CancellationToken ct) {
+        if (!Supported) throw new Exception("The WebClient runs on Windows");
+        if (Interlocked.Exchange(ref installing, 1) != 0) throw new Exception("Already installing");
+        Fire(); // (the tab shows it's busy, also when the automatic update started it)
+        try {
+            if (Running().Count > 0) throw new Exception("Close the WebClient instances first (they run from this install)");
+            Directory.CreateDirectory(Dir);
+            progress(0, "Checking the latest build...");
+            string build = "";
+            try { build = await LatestBuild(ct); } catch (Exception e) when (e is not OperationCanceledException) { }
+            var zip = Path.Combine(Dir, "download.zip"); var part = zip + ".part";
+            using (var res = await http.GetAsync(ZipUrl, HttpCompletionOption.ResponseHeadersRead, ct)) {
+                res.EnsureSuccessStatusCode();
+                long total = res.Content.Headers.ContentLength ?? 0, got = 0;
+                await using var src = await res.Content.ReadAsStreamAsync(ct);
+                await using (var dst = File.Create(part)) {
+                    var buf = new byte[1 << 16]; int n; long shown = 0;
+                    while ((n = await src.ReadAsync(buf, ct)) > 0) {
+                        await dst.WriteAsync(buf.AsMemory(0, n), ct); got += n;
+                        if (got - shown > 1 << 20 || got == total) { shown = got; progress(total > 0 ? got * .85 / total : .4, $"Downloading... {got >> 20} / {(total > 0 ? (total >> 20) + " MB" : "? MB")}"); }
+                    }
+                }
+                if (total > 0 && got != total) throw new Exception("The download was cut short, try again");
+            }
+            File.Move(part, zip, true);
+            progress(.88, "Unpacking...");
+            var fresh = Path.Combine(Dir, "app-new"); var prev = Path.Combine(Dir, "app-prev");
+            TryDelete(fresh);
+            await Task.Run(() => ZipFile.ExtractToDirectory(zip, fresh, true), ct);
+            // the zip holds one folder (rhyoblox-windows-x64/); its contents are the app
+            var inner = Directory.GetFiles(fresh, "rhyoblox.exe", SearchOption.AllDirectories).FirstOrDefault()
+                        ?? throw new Exception("The download has no rhyoblox.exe in it");
+            var root = Path.GetDirectoryName(inner)!;
+            progress(.95, "Putting it in place...");
+            TryDelete(prev);
+            if (Directory.Exists(AppDir)) Directory.Move(AppDir, prev);
+            try { Directory.Move(root, AppDir); }
+            catch { if (Directory.Exists(prev) && !Directory.Exists(AppDir)) Directory.Move(prev, AppDir); throw; }
+            TryDelete(prev); TryDelete(fresh); try { File.Delete(zip); } catch { }
+            if (build != "") File.WriteAllText(IdFile, build);
+            progress(1, "Installed");
+        } finally {
+            Volatile.Write(ref installing, 0);
+            Fire();
+        }
+    }
+    public static void Uninstall() {
+        if (Running().Count > 0) throw new Exception("Close the WebClient instances first");
+        TryDelete(AppDir); TryDelete(Path.Combine(Dir, "app-prev")); TryDelete(Path.Combine(Dir, "app-new"));
+        try { File.Delete(IdFile); } catch { }
+        Fire();
+    }
+    static void TryDelete(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { } }
+
+    /* ---------- running instances ---------- */
+    public sealed class Run {
+        public uint Pid; public long UserId; public string Name = ""; public long Place; public string Job = "";
+        public string StatusPath = "", LogPath = ""; public long Started; public bool Headless; public bool Stopping;
+        public string State = "starting"; public double Fps; public int FpsCap; public double FrameWorst; public double MemGb;
+        public int ExitCode = int.MinValue; public string ExitReason = ""; public DateTime Ended;
+        internal Process? Proc; internal SavedAccount? Account; internal int Rejoins;
+    }
+    static readonly object mu = new();
+    static readonly Dictionary<uint, Run> runs = new();
+    static readonly List<Run> ended = new(); // the latest ones that closed, newest first (the tab shows why)
+
+    public static bool Is(uint pid) { lock (mu) return runs.ContainsKey(pid); }
+    public static Run? Of(uint pid) { lock (mu) return runs.GetValueOrDefault(pid); }
+    public static long UserOf(uint pid) { lock (mu) return runs.TryGetValue(pid, out var r) ? r.UserId : 0; }
+    public static long PlaceOf(uint pid) { lock (mu) return runs.TryGetValue(pid, out var r) && r.State != "left" ? r.Place : 0; }
+    public static List<Run> Running() { lock (mu) return runs.Values.OrderBy(r => r.Started).ToList(); }
+    public static List<Run> Ended() { lock (mu) return ended.ToList(); }
+    public static void ClearEnded() { lock (mu) ended.Clear(); Fire(); }
+
+    /// Starts the WebClient signed in as this account, in this game (and server, when job is set).
+    /// The login goes to the client through its environment, never on its command line.
+    public static uint Start(SavedAccount acc, string cookie, long place, string job) {
+        if (!Supported) throw new AccountException("E501", "The WebClient runs on Windows");
+        if (!Installed) throw new AccountException("E404", "Install the WebClient first (WebClient tab)");
+        if (Busy) throw new AccountException("E409", "The WebClient is updating: try again in a minute");
+        if (place <= 0) throw new AccountException("E400", "Pick a game: the WebClient joins a game directly");
+        if (job != "" && !Regex.IsMatch(job, "^[0-9a-fA-F-]{36}$")) throw new AccountException("E400", "That server ID isn't valid");
+        var s = Get();
+        Directory.CreateDirectory(RunsDir);
+        Prune();
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + acc.UserId;
+        var log = Path.Combine(RunsDir, stamp + ".log"); var status = Path.Combine(RunsDir, stamp + ".json");
+        var profile = Path.Combine(Dir, "profiles", acc.UserId.ToString(), "opfs");
+        Directory.CreateDirectory(profile);
+        string who = acc.Display != "" ? acc.Display : acc.Name;
+        var psi = new ProcessStartInfo(Exe) { UseShellExecute = false, WorkingDirectory = AppDir, CreateNoWindow = true };
+        void A(params string[] a) { foreach (var x in a) psi.ArgumentList.Add(x); }
+        A("--place-id", place.ToString());
+        if (job != "") A("--job-id", job);
+        A("--title", "WebClient · " + (who != "" ? who : acc.UserId.ToString()));
+        A("--status-file", status);
+        if (!s.Headless) A("--window-size", $"{s.Width}x{s.Height}");
+        if (s.FpsCap > 0) A("--fps-cap", s.FpsCap.ToString());
+        if (s.BgFps > 0 && !s.Headless) A("--background-fps", s.BgFps.ToString());
+        if (s.Headless) A("--headless");
+        if (s.Mute) A("--mute");
+        if (s.ExitOnLeave) A("--exit-on-leave");
+        psi.Environment["ROBLOX_ROBLOSECURITY"] = cookie;
+        psi.Environment["WEBLOX_LOG_FILE"] = log;
+        psi.Environment["WC_OPFS"] = profile;
+        var p = Process.Start(psi) ?? throw new AccountException("E500", "Windows didn't start the WebClient");
+        var run = new Run {
+            Pid = (uint)p.Id, UserId = acc.UserId, Name = who, Place = place, Job = job, StatusPath = status, LogPath = log,
+            Started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Headless = s.Headless, FpsCap = s.FpsCap, Proc = p, Account = acc,
+        };
+        lock (mu) runs[run.Pid] = run;
+        Accounts.SetUser(run.Pid, acc.UserId);
+        p.Exited += (_, _) => Exited(run);
+        p.EnableRaisingEvents = true; // (raises Exited straight away if it already ended)
+        _ = Task.Run(() => ApplyHelpers(run, s));
+        EnsureWatch();
+        Fire();
+        return run.Pid;
+    }
+
+    /// The CPU / RAM helpers, once Windows lists the process (they are this launch's own: an account's saved
+    /// Roblox limits aren't changed by them)
+    static async Task ApplyHelpers(Run run, Settings s) {
+        for (int i = 0; i < 20 && !Procs.IsRoblox(run.Pid); i++) await Task.Delay(250);
+        if (!Procs.IsRoblox(run.Pid)) return;
+        try {
+            if (s.CpuCap > 0 || s.Priority != "")
+                Manager.Limit(new LimitRequest { Pid = run.Pid, Cpu = s.CpuCap, Mode = "smooth", Priority = s.Priority }, remember: false);
+            if (s.TrimEvery > 0 || s.EcoMode) Manager.SetAutoClear(run.Pid, s.TrimEvery, 0, s.EcoMode, remember: false);
+        } catch { }
+    }
+
+    public static void MarkStopping(uint pid) { lock (mu) if (runs.TryGetValue(pid, out var r)) r.Stopping = true; }
+    public static void Stop(uint pid) {
+        Run? r; lock (mu) r = runs.GetValueOrDefault(pid);
+        if (r == null) return;
+        r.Stopping = true;
+        try { r.Proc?.Kill(true); } catch { }
+    }
+    public static void StopAll() { foreach (var r in Running()) Stop(r.Pid); }
+
+    static void Exited(Run run) {
+        int code = int.MinValue;
+        try { code = run.Proc!.ExitCode; } catch { }
+        ReadStatus(run);
+        run.ExitCode = code; run.Ended = DateTime.Now;
+        var said = run.ExitReason;
+        var disc = run.Stopping ? null : LastDisconnect(run.LogPath);
+        var why = Explain(code, said, run.Stopping);
+        if (disc != null) why += " · " + disc;
+        run.ExitReason = why;
+        lock (mu) { runs.Remove(run.Pid); ended.Insert(0, run); if (ended.Count > 20) ended.RemoveAt(ended.Count - 1); }
+        try { run.Proc?.Dispose(); } catch { }
+        Fire();
+        // Auto rejoin: only when it ended on its own while in a game (not closed by you, not a failed join)
+        // (leaving on purpose or closing its window isn't a reason; being disconnected or crashing is)
+        bool meant = disc == null && (said == "left the game" || said == "window closed");
+        if (!run.Stopping && !meant && Get().AutoRejoin && run.Account is { } acc && run.Rejoins < 5 && code != 2 && code != 3 && run.State != "join-failed") {
+            _ = Task.Run(async () => {
+                await Task.Delay(5000);
+                try {
+                    var cookie = AccountStore.Cookie(acc); if (cookie == null) return;
+                    var pid = Start(acc, cookie, run.Place, "");
+                    lock (mu) if (runs.TryGetValue(pid, out var nr)) nr.Rejoins = run.Rejoins + 1;
+                } catch { }
+            });
+        }
+    }
+
+    /// what an exit code means (rhyoblox's own codes, then Windows' crash codes)
+    public static string Explain(int code, string reason = "", bool stopped = false) {
+        if (stopped) return "Closed from Rhyolite";
+        uint u = unchecked((uint)code);
+        string? known = u switch {
+            0 => reason != "" ? reason : "Closed",
+            2 => "Bad launch option (update the WebClient)",
+            3 => "Couldn't start: see its log",
+            7 => "The GPU stopped responding (driver reset or out of video memory)",
+            0xC0000005 => "Crashed: access violation",
+            0xC00000FD => "Crashed: stack overflow",
+            0xC0000374 => "Crashed: heap corruption",
+            0xC0000409 => "Crashed: fail-fast (often a fatal engine error)",
+            0xC0000017 or 0xC000012D => "Windows ran out of memory (RAM + page file)",
+            0xC0000135 => "A DLL is missing: reinstall the WebClient",
+            0xC000001D => "Crashed: illegal instruction (CPU too old?)",
+            0x40010004 => "Ended (closed or killed)",
+            0xC000013A => "Ended (Ctrl+C)",
+            _ => null,
+        };
+        if (known != null) return reason != "" && code != 0 ? known + " · " + reason : known;
+        return code == int.MinValue ? (reason != "" ? reason : "Ended") : $"Ended with code 0x{u:X8}" + (reason != "" ? " · " + reason : "");
+    }
+
+    /// "Client has been disconnected with reason: ..." from the end of its log
+    static string? LastDisconnect(string path) {
+        try {
+            using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long from = Math.Max(0, f.Length - 64 * 1024); f.Seek(from, SeekOrigin.Begin);
+            var text = new StreamReader(f).ReadToEnd();
+            var m = Regex.Matches(text, @"disconnected with reason:\s*([^\r\n""]{1,160})");
+            return m.Count > 0 ? "Disconnected: " + m[^1].Groups[1].Value.Trim() : null;
+        } catch { return null; }
+    }
+
+    static void ReadStatus(Run r) {
+        try {
+            using var f = new FileStream(r.StatusPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var o = J.Parse(new StreamReader(f).ReadToEnd()); if (o == null) return;
+            r.State = o.Str("state", r.State); r.Fps = o.Num("fps"); r.FrameWorst = o.Num("frame_worst_ms"); r.MemGb = o.Num("mem_ws_gb");
+            r.FpsCap = (int)o.Long("fps_cap", r.FpsCap);
+            var why = o.Str("exit_reason"); if (why != "") r.ExitReason = why;
+        } catch { }
+    }
+
+    /// keeps each run's status fresh (every 2 s, as the client writes it)
+    static int watching;
+    static void EnsureWatch() {
+        if (Interlocked.Exchange(ref watching, 1) != 0) return;
+        new Thread(() => {
+            while (true) {
+                Thread.Sleep(2000);
+                List<Run> l; lock (mu) l = runs.Values.ToList();
+                bool any = false;
+                foreach (var r in l) {
+                    // one found again after Rhyolite restarted has no Process to say it ended
+                    if (r.Proc == null && !Alive(r.Pid, r.Started)) { Exited(r); continue; }
+                    var before = (r.State, (int)r.Fps); ReadStatus(r); any |= before != (r.State, (int)r.Fps);
+                }
+                if (any) Fire();
+            }
+        }) { IsBackground = true, Name = "webclient status" }.Start();
+    }
+    static bool Alive(uint pid, long started) {
+        try { using var p = Process.GetProcessById((int)pid); return !p.HasExited && p.ProcessName.Equals("rhyoblox", StringComparison.OrdinalIgnoreCase); } catch { return false; }
+    }
+
+    /// After Rhyolite restarts: the WebClients still running are found again from their status files
+    /// (the file name ends with the account's id; the file holds the pid), so they keep their account and game.
+    public static void Init() {
+        if (!Supported) return;
+        // Update automatically: a new build goes in when one is out and none is running (checked now, then every 6 h)
+        new Thread(() => {
+            Thread.Sleep(20_000);
+            while (true) {
+                try {
+                    if (Installed && Get().AutoUpdate && !Busy && Running().Count == 0) {
+                        var b = LatestBuild().GetAwaiter().GetResult();
+                        if (b != InstalledBuild && Running().Count == 0) Install((_, _) => { }, CancellationToken.None).GetAwaiter().GetResult();
+                    }
+                } catch { }
+                Thread.Sleep(TimeSpan.FromHours(6));
+            }
+        }) { IsBackground = true, Name = "webclient update" }.Start();
+        if (!Directory.Exists(RunsDir)) return;
+        try {
+            var procs = Process.GetProcessesByName("rhyoblox");
+            var pids = procs.Select(p => (uint)p.Id).ToHashSet();
+            foreach (var p in procs) p.Dispose();
+            if (pids.Count == 0) return;
+            foreach (var f in new DirectoryInfo(RunsDir).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Take(60)) {
+                try {
+                    var o = J.Parse(File.ReadAllText(f.FullName)); if (o == null) continue;
+                    uint pid = (uint)o.Long("pid"); if (!pids.Remove(pid)) continue;
+                    var stem = Path.GetFileNameWithoutExtension(f.Name);
+                    long user = long.TryParse(stem[(stem.LastIndexOf('-') + 1)..], out var u) ? u : 0;
+                    var acc = AccountStore.All().FirstOrDefault(a => a.UserId == user);
+                    var run = new Run {
+                        Pid = pid, UserId = user, Name = acc == null ? "" : acc.Display != "" ? acc.Display : acc.Name, Place = o.Long("place"), Job = o.Str("job"),
+                        StatusPath = f.FullName, LogPath = Path.ChangeExtension(f.FullName, ".log"), Headless = o.Bool("headless"),
+                        Started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - o.Long("uptime_s") * 1000, Account = acc,
+                    };
+                    ReadStatus(run);
+                    lock (mu) runs[pid] = run;
+                    if (user != 0) Accounts.SetUser(pid, user);
+                } catch { }
+            }
+            if (Running().Count > 0) { EnsureWatch(); Fire(); }
+        } catch { }
+    }
+
+    /// the newest 30 runs' logs and status files are kept
+    static void Prune() {
+        try {
+            var files = new DirectoryInfo(RunsDir).GetFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc).Skip(30).ToList();
+            foreach (var f in files) { try { f.Delete(); File.Delete(Path.ChangeExtension(f.FullName, ".json")); } catch { } }
+        } catch { }
+    }
+
+    /// a server ID in a link or text (gameInstanceId=..., or a bare GUID)
+    public static string ParseJob(string s) { var m = Regex.Match(s ?? "", "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"); return m.Success ? m.Value.ToLowerInvariant() : ""; }
+}

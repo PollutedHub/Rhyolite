@@ -738,7 +738,7 @@ public static class AccountsPage {
     }
     static void LaunchOne(SavedAccount a) {
         if (starting.Contains(a.UserId)) return;
-        PickVersion("Launch " + Name(a), exe => { W.Toast("Starting Roblox as " + Name(a) + "…"); Task.Run(() => Run(a, exe)); });
+        PickVersion("Launch " + Name(a), exe => { W.Toast((exe == WebClient.Marker ? "Starting the WebClient as " : "Starting Roblox as ") + Name(a) + "…"); Task.Run(() => Run(a, exe)); });
     }
 
     /// two or more different Roblox versions installed: asks which one (newest marked Latest, the others Old);
@@ -748,7 +748,8 @@ public static class AccountsPage {
         try { players = Installer.Find().Where(i => i.Kind == "Player").ToList(); } catch { players = new(); }
         string Key(Installer.Installed i) => i.Version != "" ? i.Version : i.Number;
         var distinct = players.GroupBy(Key).Select(g => g.First()).ToList();
-        if (distinct.Count < 2) { go(null); return; }
+        bool web = WebClient.Installed && WebClient.Get().InPicker;
+        if (distinct.Count < 2 && !web) { go(null); return; }
         System.Version Num(Installer.Installed i) => System.Version.TryParse(i.Number, out var v) ? v : new System.Version(0, 0);
         var newest = distinct.OrderByDescending(Num).First();
         Border? o = null;
@@ -763,6 +764,18 @@ public static class AccountsPage {
             var exe = i.Exe;
             var row = U.Box(U.Row(10, Installation.ProgIcon(i.Exe, "gamepad-2", 30, "Player"), U.V(3, head, ver).Star(),
                 U.Btn("Launch", () => { Close(); go(exe); }, primary: latest, height: 30, icon: "play")), "Main", latest ? "Acc" : "Out", 12, 10);
+            list.Children.Add(row);
+        }
+        if (distinct.Count == 0 && web) // no Roblox installed: the usual launch still offers to install it
+            list.Children.Add(U.Box(U.Row(10, Icons.Make("gamepad-2", 26, "Font"), U.V(3, U.T("Roblox", 14, bold: true), U.T("Not installed here", 11, .55)).Star(),
+                U.Btn("Launch", () => { Close(); go(null); }, height: 30, icon: "play")), "Main", "Out", 12, 10));
+        if (web) {
+            var chip = U.Box(U.T("WEBCLIENT", 10, bold: true, fg: "Acc"), "Bg", "Acc", 999); chip.Padding = new Thickness(7, 1);
+            var s = WebClient.Get();
+            var how = s.Headless ? "Headless" : $"{s.Width}×{s.Height}";
+            if (s.FpsCap > 0) how += $" · {s.FpsCap} FPS cap";
+            var row = U.Box(U.Row(10, U.Logo(30), U.V(3, U.H(8, U.T("WebClient", 14, bold: true), chip), U.T($"Roblox's web player · {how} · joins a game directly", 11, .55)).Star(),
+                U.Btn("Launch", () => { Close(); go(WebClient.Marker); }, height: 30, icon: "play")), "Main", "Out", 12, 10);
             list.Children.Add(row);
         }
         var box = U.Box(U.V(12, U.Row(10, U.V(2, U.T(title, 16, bold: true), U.T("Pick which Roblox to start", 12, .6)).Star(), U.Btn("Cancel", Close, height: 30)), list), "BgSolid", "Out", 16, 18);

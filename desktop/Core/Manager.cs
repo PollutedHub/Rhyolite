@@ -79,13 +79,17 @@ public static class Manager {
             p.PlaceId = Accounts.PlaceFor(p.Pid);
             p.HasWindow = Procs.Fake || (OperatingSystem.IsWindows() ? Win32.RobloxWindow(p.Pid) != IntPtr.Zero : OperatingSystem.IsMacOS() ? MacWindows.Has(p.Pid) : true);
             p.Headless = IsHeadless(p.Pid);
+            if (Procs.IsWebClient(p.Pid)) {
+                p.WebClient = true;
+                if (WebClient.Of(p.Pid) is { } wr) { p.WebState = wr.State; p.Fps = (int)Math.Round(wr.Fps); if (wr.Headless) p.HasWindow = false; }
+            }
         }
         if (OperatingSystem.IsMacOS()) CloseGhosts(outp);
         Accounts.MatchByBridge(outp);
         var devs = Hub.Instance.Devices;
         foreach (var p in outp) {
             p.Focused = p.Pid == fg;
-            if (p.UserId != 0) {
+            if (p.UserId != 0 && !p.WebClient) {
                 var d = devs.FirstOrDefault(x => !x.Remote && x.UserId == p.UserId);
                 if (d != null) {
                     p.Fps = DateTime.UtcNow - d.FpsAt < TimeSpan.FromSeconds(5) ? d.Fps : 0;
@@ -188,7 +192,7 @@ public static class Manager {
 
     /// a Roblox was closed by the app (Accounts shows that account again straight away)
     public static event Action<uint>? Killed;
-    public static void Kill(uint pid) { Procs.Os.Kill(pid); lock (mu) limits.Remove(pid); ForgetList(); try { Killed?.Invoke(pid); } catch { } }
+    public static void Kill(uint pid) { WebClient.MarkStopping(pid); Procs.Os.Kill(pid); lock (mu) limits.Remove(pid); ForgetList(); try { Killed?.Invoke(pid); } catch { } }
     public static void CloseAll() => Procs.Os.CloseAll();
 
     /* ---------- Auto CPU: steered every second (FPS through the bridge, then cores, then 3D off) ---------- */
@@ -278,7 +282,7 @@ public static class Manager {
     static readonly Dictionary<uint, AutoClearSet> autoClear = new();
     public static event Action<uint, ulong, ulong>? Cleared; // pid, before, after (a real drop: the alert)
 
-    public static void SetAutoClear(uint pid, int every, int target, bool cpu) {
+    public static void SetAutoClear(uint pid, int every, int target, bool cpu, bool remember = true) {
         if (!Procs.IsRoblox(pid)) throw new Exception("that isn't a Roblox process");
         if (every < 0 || every > 3600 || target < 0 || target > 64000) throw new Exception("out of range");
         if (every > 0 && every < 5) every = 5;
@@ -290,7 +294,7 @@ public static class Manager {
             if (every == 0) a.Note = ""; else a.Last = default; // clear now, then on the interval
         }
         if (cpuChanged && !IsHeadless(pid)) Procs.Os.SetCpuClean(pid, cpu);
-        Remember(pid, s => { s.Every = every; s.Target = target; s.CpuClean = cpu; });
+        if (remember) Remember(pid, s => { s.Every = every; s.Target = target; s.CpuClean = cpu; });
     }
 
     static void StepAutoClear() {
@@ -363,6 +367,7 @@ public static class Manager {
         return saved ??= new();
     }
     static void Remember(uint pid, Action<InstanceSettings> change) {
+        if (Procs.IsWebClient(pid)) return; // the WebClient has its own settings (WebClient tab): an account's Roblox ones stay as they are
         var user = AccountOf(pid);
         if (user == 0) return;
         lock (mu) {
@@ -385,6 +390,7 @@ public static class Manager {
             on3d = no3d.ToList();
         }
         foreach (var pid in todo) {
+            if (Procs.IsWebClient(pid)) { lock (mu) applied.Add(pid); continue; } // gets the WebClient tab's helpers instead
             var user = Accounts.UserFor(pid, starts[pid]);
             if (user == 0) continue; // not known yet (Roblox writes it to its log shortly)
             InstanceSettings? s;

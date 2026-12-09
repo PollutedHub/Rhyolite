@@ -139,7 +139,40 @@ public static class WebClient {
         public string State = "starting"; public double Fps; public int FpsCap; public double FrameWorst; public double MemGb;
         public int ExitCode = int.MinValue; public string ExitReason = ""; public DateTime Ended;
         internal Process? Proc; internal SavedAccount? Account; internal int Rejoins;
+        /// Game-tap sidecar: rhyoblox writes `<StatusPath>.game.json` at 10 Hz
+        /// when a tap library is loaded. The inspector / logs panel reads it.
+        public string GameTapPath => StatusPath == "" ? "" : StatusPath + ".game.json";
+        /// Latest parsed tap snapshot, null when the sidecar does not exist yet.
+        public TapSnapshot? Tap;
+        /// Monotonic write time of the sidecar last read, for change detection.
+        internal DateTime TapReadAt;
     }
+
+    /// Parsed game-tap sidecar. See rhyoblox/docs/GAME-TAP.md for the schema.
+    public sealed class TapSnapshot {
+        public double Ts;
+        public bool   Loaded;     // tap.loaded
+        public string Source = ""; // tap.source
+        public string Error = "";  // tap.error
+        public string SelfName = "";
+        public long   SelfUserId = -1;
+        public double SelfHealth = -1;
+        public double[]? SelfCFrame;   // 16 doubles, row-major, or null
+        public bool   SelfStale;
+        public List<TapPlayer> Players = new();
+        public List<TapUi>     Uis = new();
+    }
+    public sealed class TapPlayer {
+        public string Name = ""; public long UserId; public string Team = "";
+        public double[]? CFrame; public double Health = -1; public double Distance = -1;
+    }
+    public sealed class TapUi {
+        public string Name = ""; public string Class = ""; public bool Visible;
+        public int AbsX, AbsY, AbsW, AbsH; public string Text = "";
+    }
+
+    /// Fires when any run's Tap property changes. UI subscribes and redraws.
+    public static event Action? TapChanged;
     static readonly object mu = new();
     static readonly Dictionary<uint, Run> runs = new();
     static readonly List<Run> ended = new(); // the latest ones that closed, newest first (the tab shows why)
@@ -296,6 +329,78 @@ public static class WebClient {
             r.FpsCap = (int)o.Long("fps_cap", r.FpsCap);
             var why = o.Str("exit_reason"); if (why != "") r.ExitReason = why;
         } catch { }
+    }
+
+    /// Reads the game-tap sidecar if it has been updated since last read.
+    /// Returns true when Tap changed (caller fires TapChanged).
+    static bool ReadGameTap(Run r) {
+        if (r.GameTapPath == "") return false;
+        try {
+            var fi = new FileInfo(r.GameTapPath);
+            if (!fi.Exists) return false;
+            if (fi.LastWriteTimeUtc <= r.TapReadAt) return false;
+            r.TapReadAt = fi.LastWriteTimeUtc;
+            using var f = new FileStream(r.GameTapPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var o = J.Parse(new StreamReader(f).ReadToEnd()); if (o == null) return false;
+            var snap = new TapSnapshot { Ts = o.Num("ts") };
+            var tap = o.Obj("tap");
+            snap.Loaded = tap.Bool("loaded");
+            snap.Source = tap.Str("source");
+            snap.Error  = tap.Str("error");
+            var self = o.Obj("self");
+            snap.SelfName   = self.Str("name");
+            snap.SelfUserId = self.Long("user_id", -1);
+            snap.SelfHealth = self.Num("health", -1);
+            snap.SelfStale  = self.Bool("stale");
+            var scf = self["cframe"] as System.Text.Json.Nodes.JsonArray;
+            if (scf != null && scf.Count == 16) {
+                snap.SelfCFrame = new double[16];
+                for (int i = 0; i < 16; i++) snap.SelfCFrame[i] = ReadDouble(scf[i]);
+            }
+            foreach (var pn in o.Arr("players")) {
+                if (pn is not System.Text.Json.Nodes.JsonObject po) continue;
+                var tp = new TapPlayer {
+                    Name = po.Str("name"), UserId = po.Long("user_id"), Team = po.Str("team"),
+                    Health = po.Num("health", -1), Distance = po.Num("distance", -1),
+                };
+                if (po["cframe"] is System.Text.Json.Nodes.JsonArray pcf && pcf.Count == 16) {
+                    tp.CFrame = new double[16];
+                    for (int j = 0; j < 16; j++) tp.CFrame[j] = ReadDouble(pcf[j]);
+                }
+                snap.Players.Add(tp);
+            }
+            foreach (var un in o.Arr("uis")) {
+                if (un is not System.Text.Json.Nodes.JsonObject uo) continue;
+                snap.Uis.Add(new TapUi {
+                    Name = uo.Str("name"), Class = uo.Str("class"), Visible = uo.Bool("visible"),
+                    AbsX = (int)uo.Long("abs_x"), AbsY = (int)uo.Long("abs_y"),
+                    AbsW = (int)uo.Long("abs_w"), AbsH = (int)uo.Long("abs_h"),
+                    Text = uo.Str("text"),
+                });
+            }
+            r.Tap = snap;
+            return true;
+        } catch { return false; }
+    }
+    static double ReadDouble(System.Text.Json.Nodes.JsonNode? n) {
+        if (n is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<double>(out var d)) return d;
+        return 0;
+    }
+
+    /// Dedicated 500 ms poller for the game-tap sidecar, started lazily when a
+    /// subscriber first asks. Runs only while at least one Run exists.
+    static int tapWatching;
+    public static void EnsureTapWatch() {
+        if (Interlocked.Exchange(ref tapWatching, 1) != 0) return;
+        new Thread(() => {
+            while (true) {
+                Thread.Sleep(500);
+                List<Run> l; lock (mu) l = runs.Values.ToList();
+                bool any = false;
+                foreach (var r in l) any |= ReadGameTap(r);
+                if (any) TapChanged?.Invoke();
+            }
+        }) { IsBackground = true, Name = "webclient game-tap" }.Start();
     }
 
     /// keeps each run's status fresh (every 2 s, as the client writes it)

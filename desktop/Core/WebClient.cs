@@ -217,6 +217,9 @@ public static class WebClient {
         psi.Environment["WEBLOX_LOG_FILE"] = log;
         psi.Environment["WC_OPFS"] = profile;
         psi.Environment["WEBLOX_INPUT_PIPE"] = "1";
+        // who this is, for the game-tap sidecar's self (the inspector shows it)
+        if (acc.Name != "") psi.Environment["WEBLOX_TAP_SELF_NAME"] = acc.Name;
+        if (acc.UserId > 0) psi.Environment["WEBLOX_TAP_SELF_USERID"] = acc.UserId.ToString();
         bool cover = !s.Headless && OperatingSystem.IsWindows() && Launch.Cached().Cover;
         if (cover) psi.Environment["WEBLOX_COVER"] = "1"; // Rhyolite's loading screen inside its window (WebClientCover) // background input (Input / InputLink): keys and clicks without focusing it
         // memory saver (rhyoblox: engine texture / quality settings, fewer job threads); headless defaults to max

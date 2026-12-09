@@ -121,9 +121,17 @@ enum PhoneClient {
         if fpsCap > 0 { env["WEBLOX_FPS_CAP"] = String(fpsCap) }
         for (k, v) in env { setenv(k, v, 1) }
         UIApplication.shared.isIdleTimerDisabled = true
-        // on the next turn of the main loop, so the tap that started it has finished: SDL makes its own
-        // window and runs the game here until it ends
-        DispatchQueue.main.async {
+        // landscape first, like the Roblox app: SDL's window takes the orientation the scene has when the
+        // game starts (the first iPhone run came up portrait, 1320x2868)
+        var delay = 0.0
+        if #available(iOS 16.0, *), let ws = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+           !ws.interfaceOrientation.isLandscape {
+            ws.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+            delay = 0.6
+        }
+        // after that, on a later turn of the main loop (the tap that started it has finished): SDL makes its
+        // own window and runs the game here until it ends
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             var args: [UnsafeMutablePointer<CChar>?] = [strdup("rhyoblox"), nil]
             let code = args.withUnsafeMutableBufferPointer { run(1, $0.baseAddress) }
             exit(code)

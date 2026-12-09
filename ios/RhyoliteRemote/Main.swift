@@ -78,6 +78,7 @@ final class MainVC: UIViewController, PageHost, LoadedHost, URLSessionWebSocketD
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     /// a phone stays upright, except the big view of a Roblox, which turns sideways to fill the screen
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        if PhoneClient.gameRunning { return .landscape }
         guard UIDevice.current.userInterfaceIdiom == .phone else { return .all }
         return liveLayer.isHidden ? .portrait : .landscape
     }

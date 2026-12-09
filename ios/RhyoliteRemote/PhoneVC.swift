@@ -179,13 +179,24 @@ final class PhoneVC: UIViewController {
     private func showLog() {
         let vc = UIViewController(); vc.view.backgroundColor = Th.bg.opaque
         let tv = UITextView(); tv.isEditable = false; tv.backgroundColor = .clear; tv.textColor = Th.font
-        tv.font = UIFont.monospacedSystemFont(ofSize: 10, weight: .regular); tv.text = PhoneClient.lastLog(300)
+        tv.font = UIFont.monospacedSystemFont(ofSize: 10, weight: .regular); tv.text = PhoneClient.lastLog(3000)
         tv.translatesAutoresizingMaskIntoConstraints = false
         let close = UIButton(type: .system); close.setTitle("Close", for: .normal); close.tintColor = Th.acc
         close.addAction(UIAction { [weak vc] _ in vc?.dismiss(animated: true) }, for: .touchUpInside)
         close.translatesAutoresizingMaskIntoConstraints = false
-        vc.view.addSubview(tv); vc.view.addSubview(close)
+        // the whole log as a file, for sending on (the view shows the last 3000 lines)
+        let share = UIButton(type: .system); share.setTitle("Share full log", for: .normal); share.tintColor = Th.acc
+        share.addAction(UIAction { [weak vc] _ in
+            guard let vc else { return }
+            let s = UIActivityViewController(activityItems: [PhoneClient.logURL], applicationActivities: nil)
+            s.popoverPresentationController?.sourceView = share
+            vc.present(s, animated: true)
+        }, for: .touchUpInside)
+        share.translatesAutoresizingMaskIntoConstraints = false
+        vc.view.addSubview(tv); vc.view.addSubview(close); vc.view.addSubview(share)
         NSLayoutConstraint.activate([
+            share.centerYAnchor.constraint(equalTo: close.centerYAnchor),
+            share.leadingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
             close.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 6),
             close.trailingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
             tv.topAnchor.constraint(equalTo: close.bottomAnchor, constant: 4),

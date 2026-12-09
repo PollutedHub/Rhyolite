@@ -132,11 +132,22 @@ enum PhoneClient {
         // after that, on a later turn of the main loop (the tap that started it has finished): SDL makes its
         // own window and runs the game here until it ends
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            // the game's window has to be the only one showing: this app's own window stayed on top of it (or
+            // turned the screen back upright), so the game ran unseen behind it
+            gameRunning = true
+            for case let ws as UIWindowScene in UIApplication.shared.connectedScenes {
+                for w in ws.windows { w.isHidden = true }
+            }
             var args: [UnsafeMutablePointer<CChar>?] = [strdup("rhyoblox"), nil]
             let code = args.withUnsafeMutableBufferPointer { run(1, $0.baseAddress) }
             exit(code)
         }
     }
+
+    /// set while the game runs: the app's own screens give way to it, sideways
+    static var gameRunning = false
+
+    static var logURL: URL { logFile }
 
     static func lastLog(_ lines: Int) -> String {
         guard let s = try? String(contentsOf: logFile, encoding: .utf8) else { return "(no game has run yet)" }

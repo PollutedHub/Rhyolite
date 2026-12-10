@@ -3,8 +3,8 @@
   "notes": "WebClient options get a Full headless toggle: strips the render pipeline entirely (no GPU work, no texture/mesh/sound/font downloads) while physics, scripts and the replication network keep running at full FPS. For mass-farming setups (50-150 MB RAM, 1-3% CPU per instance). Implies Headless. Pairs with rhyoblox 8f4a00d.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e8a397c62599-RhyoliteLoader.exe", "sha256": "e8a397c625991bcd7b1f43affd3e1717b0659b9512d0de7297dc3aa2f318cbe0", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/9d3d421e08997eab5ea888ab17dc56aa7c132d5a/desktop/dist/u-e8a397c62599-RhyoliteLoader.exe", "sha256": "e8a397c625991bcd7b1f43affd3e1717b0659b9512d0de7297dc3aa2f318cbe0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/9d3d421e08997eab5ea888ab17dc56aa7c132d5a/desktop/dist/u-fdd77c860a01-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "fdd77c860a010c121d9229e8d32d12a27119c6e7ddb4596cb607718e027c008d", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/9d3d421e08997eab5ea888ab17dc56aa7c132d5a/desktop/dist/u-f2b2f20f2178-RhyoliteLoader-macOS-Intel.zip", "sha256": "f2b2f20f217890a0bd79bee17353f1477feb10058421644995a9ef324a72dacc", "kind": "zip" }
   }
 }

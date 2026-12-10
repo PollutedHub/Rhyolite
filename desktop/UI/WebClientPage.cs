@@ -256,7 +256,6 @@ public static class WebClientPage {
                     Background = new SolidColorBrush(r.State == "in-game" ? Color.Parse("#3ad07a") : r.State is "join-failed" or "gpu-lost" ? Color.Parse("#ff5a5a") : Color.Parse("#f0b43c")) };
                 rows.Add(U.Row(10, dot, U.V(1, U.T($"{(r.Name != "" ? r.Name : "Account " + r.UserId)} · {game}", 13), U.T(string.Join(" · ", bits), 11, .55)).Star(),
                     U.H(6, U.Btn("Test input", () => TestInput(pid, r.Name), height: 28, tip: "Makes its character jump (Space) without bringing it to the front: background input"),
-                           U.Btn("", () => WebClientLogs.Open(pid), icon: "activity", height: 28, tip: "Live game state: your CFrame, players, UIs on screen"),
                            U.Btn("", () => OpenLog(log), icon: "file-text", height: 28, tip: "Show its log"),
                            U.Btn("", () => WebClient.Stop(pid), risky: true, icon: "power", height: 28, tip: "Close it"))));
             }
@@ -353,6 +352,7 @@ public static class WebClientPage {
             Row("FPS cap", "Steady frame pacing at this rate: lower uses less CPU and GPU, and stops spikes from a GPU running flat out", fps),
             Row("FPS when not focused", "While you're using another window", bg),
             Switch("Headless", "No window, no sound, 10 FPS and low priority: for AFK and farming. It stays in game and shows in Launched", s.Headless, v => Save("headless", v)),
+            Switch("Full headless", "Mass-farming mode: strips the render pipeline entirely (no GPU work, no texture/mesh/sound/font downloads) while physics, scripts and the replication network keep running at full FPS. Aims at 50–150 MB RAM and 1–3% CPU per instance. Implies Headless.", s.FullHeadless, v => Save("fullHeadless", v)),
             Switch("Mute", "No sound", s.Mute, v => Save("mute", v)));
     }
     static Control HelpersCard() {

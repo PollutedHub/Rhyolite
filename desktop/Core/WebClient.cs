@@ -43,6 +43,9 @@ public static class WebClient {
         public int FpsCap;            // 0 = the client's own pacing
         public int BgFps = 15;        // while its window isn't focused (0 = same as focused)
         public bool Headless;         // no window, no sound, 10 FPS, below-normal priority
+        public bool FullHeadless;     // on top of Headless: no GPU work, no render-only asset fetches,
+                                      // no audio, full engine FPS. For mass-farming (50-150 MB RAM,
+                                      // 1-3% CPU per instance).
         public bool Mute;
         public bool ExitOnLeave;      // close it when the player leaves the game
         public bool AutoUpdate = true;
@@ -60,7 +63,8 @@ public static class WebClient {
         return new Settings {
             Width = (int)Math.Clamp(o.Long("width", 1280), 320, 7680), Height = (int)Math.Clamp(o.Long("height", 720), 240, 4320),
             FpsCap = (int)Math.Clamp(o.Long("fpsCap", 0), 0, 1000), BgFps = (int)Math.Clamp(o.Long("bgFps", 15), 0, 1000),
-            Headless = o.Bool("headless"), Mute = o.Bool("mute"), ExitOnLeave = o.Bool("exitOnLeave"), AutoUpdate = o.Bool("autoUpdate", true),
+            Headless = o.Bool("headless"), FullHeadless = o.Bool("fullHeadless"),
+            Mute = o.Bool("mute"), ExitOnLeave = o.Bool("exitOnLeave"), AutoUpdate = o.Bool("autoUpdate", true),
             Priority = o.Str("priority") is "below" or "idle" ? o.Str("priority") : "",
             CpuCap = (int)Math.Clamp(o.Long("cpuCap", 0), 0, 100), EcoMode = o.Bool("eco"), TrimEvery = (int)Math.Clamp(o.Long("trimEvery", 0), 0, 3600),
             AutoRejoin = o.Bool("autoRejoin"), InPicker = o.Bool("inPicker", true),
@@ -211,6 +215,7 @@ public static class WebClient {
         if (s.FpsCap > 0) A("--fps-cap", s.FpsCap.ToString());
         if (s.BgFps > 0 && !s.Headless) A("--background-fps", s.BgFps.ToString());
         if (s.Headless) A("--headless");
+        if (s.FullHeadless) A("--full-headless");
         if (s.Mute) A("--mute");
         if (s.ExitOnLeave) A("--exit-on-leave");
         psi.Environment["ROBLOX_ROBLOSECURITY"] = cookie;

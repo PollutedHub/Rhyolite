@@ -85,20 +85,49 @@ public static class AccountServices {
         if (OperatingSystem.IsWindows()) _ = Task.Run(() => WatchLoginBox(a));
     }
 
-    /// Roblox's own "Authentication Failed" box (Error Code 403) means the login ended: mark the account so it can be signed in again
+    /// Roblox's own "Authentication Failed" box (Error Code 403). It means the Roblox app couldn't use the sign-in
+    /// ticket, which is not always the account's login ending: the login is checked again before calling it expired.
+    /// When the login is still fine, the Roblox app on this PC is what refused (usually its own saved login, often an
+    /// old or moderated account): that saved login is moved aside so the next launch signs in cleanly.
     static async Task WatchLoginBox(SavedAccount a) {
         for (int i = 0; i < 30; i++) {
             await Task.Delay(1000);
             var box = Win32.All(h => Win32.IsWindowVisible(h) && Win32.TextOf(h) == "Authentication Failed").FirstOrDefault();
             if (box == IntPtr.Zero) continue;
             PostMessageW(box, 0x0010, IntPtr.Zero, IntPtr.Zero); // close the box
-            AccountStore.SetExpired(a.UserId, true);
             lock (mu) tracked.Remove(a.UserId);
             var name = a.Display != "" ? a.Display : a.Name;
-            Notify("Login expired (E403)", $"Roblox refused {name}'s login. Open Accounts and press Sign in again.");
-            Dispatcher.UIThread.Post(() => UI.MainWindow.I?.Toast($"{name}: login expired (E403). Sign in again"));
+            int st = 0;
+            try { var cookie = AccountStore.Cookie(a); if (cookie != null) (st, _) = await AccountLauncher.Check(cookie); } catch { }
+            if (st == 401) {
+                AccountStore.SetExpired(a.UserId, true);
+                Notify("Login expired (E401)", $"{name}'s Roblox login ended. Open Accounts and press Sign in again.");
+                Dispatcher.UIThread.Post(() => UI.MainWindow.I?.Toast($"{name}: login expired (E401). Sign in again"));
+                return;
+            }
+            await Task.Delay(2500); // the refused Roblox closes once its box is gone
+            var moved = ClearRobloxSavedLogin();
+            Notify("Roblox couldn't sign in (E403)", moved
+                ? $"{name}'s login is fine: the Roblox app on this PC refused the sign-in. Rhyolite cleared Roblox's own saved login, so launch {name} again."
+                : $"{name}'s login is fine: the Roblox app on this PC refused the sign-in. Close every Roblox, then launch {name} again. If it keeps happening, turn off any VPN and check the PC's clock.");
+            Dispatcher.UIThread.Post(() => UI.MainWindow.I?.Toast($"{name}: Roblox couldn't sign in (E403). Launch again"));
             return;
         }
+    }
+
+    /// Moves the Roblox app's own saved login (%LOCALAPPDATA%\Roblox\LocalStorage\RobloxCookies.dat) aside, keeping
+    /// it as RobloxCookies.dat.bak. A stale one there (another or a moderated account) makes Roblox refuse launch
+    /// tickets with 403. Only while no Roblox is running. Returns whether it moved it.
+    static bool ClearRobloxSavedLogin() {
+        if (!OperatingSystem.IsWindows()) return false;
+        try {
+            if (Process.GetProcessesByName("RobloxPlayerBeta").Length > 0) return false;
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "LocalStorage");
+            var f = Path.Combine(dir, "RobloxCookies.dat");
+            if (!File.Exists(f)) return false;
+            File.Move(f, f + ".bak", overwrite: true);
+            return true;
+        } catch { return false; }
     }
 
     static async Task Watch() {

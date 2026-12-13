@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.12",
+    "date": "2026-12-13",
+    "items": [
+      "Space theme rebuilt: the whole sky is now drawn live on your graphics card. A slow turn round space with TON 618 (a quasar's black hole: its glowing accretion disk bent over and under it by gravity / a photon ring / jets / the stars and a nebula behind it lensed into an Einstein ring) / far-off planets lit from the side (a ringed gas giant and its moon / an ice giant / a small red world) / a big spiral galaxy / nebulae / the Milky Way with dust lanes / thousands of stars and tiny far galaxies. It leans towards your mouse",
+      "Space theme no longer washes the window out grey at the edges (on PCs drawing without a graphics card the older picture is used / now darker and clearer)"
+    ]
+  },
+  {
     "version": "2.12.11",
     "date": "2026-12-13",
     "items": [

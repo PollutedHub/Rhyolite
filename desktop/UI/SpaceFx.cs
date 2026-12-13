@@ -8,7 +8,9 @@ using Avalonia.Threading;
 using SkiaSharp;
 namespace Rhyolite.UI;
 
-/// Space: flying through deep space. A 3D starfield streams past (stars of every colour, the near ones streaking, the
+/// Space. On the graphics card: SpaceSky, a slow turn round the whole sky (TON 618, far planets, galaxies, nebulae), with
+/// shooting stars over it. Without one (software drawing), the older picture below:
+/// flying through deep space. A 3D starfield streams past (stars of every colour, the near ones streaking, the
 /// brightest with telescope spikes), over the Milky Way. Nebulae and galaxies drift closer and slide by, a planet
 /// (gas giants with storms or rings, an Earth with clouds and city lights, lava worlds, ice giants, deserts, some with a
 /// moon) comes out of the distance and passes, and now and then a shooting star. The camera sways and rolls gently and
@@ -38,7 +40,7 @@ sealed class SpaceView : Control {
 
     public SpaceView(Window w) {
         win = w; IsHitTestVisible = false; ClipToBounds = true;
-        SpaceArt.Start();
+        // (the older pictures are only painted if the sky can't be drawn on the graphics card)
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => Tick());
         AttachedToVisualTree += (_, _) => { timer.Start(); win.PointerMoved += Moved; };
         DetachedFromVisualTree += (_, _) => { timer.Stop(); win.PointerMoved -= Moved; };
@@ -96,6 +98,13 @@ sealed class SpaceView : Control {
         if (win.WindowState == WindowState.Minimized || !win.IsVisible) return;
         var now = DateTime.UtcNow; float dt = (float)Math.Min(.06, (now - last).TotalSeconds); last = now; t += dt;
         double W = Bounds.Width, H = Bounds.Height; if (W < 10 || H < 10) return;
+        // the sky's camera: turning slowly round (all the way in about 9 minutes), bobbing a little, leaning towards the mouse
+        skyYaw += dt * .0115f;
+        if (skyYaw > MathF.PI * 2) { skyYaw -= MathF.PI * 2; lookYaw -= MathF.PI * 2; } // (all the way round: same view, numbers kept small)
+        float wantYaw = skyYaw + mouseX * .07f, wantPitch = .035f * (float)Math.Sin(t * .021) - mouseY * .045f;
+        lookYaw += (wantYaw - lookYaw) * Math.Min(1, dt * 1.4f); lookPitch += (wantPitch - lookPitch) * Math.Min(1, dt * 1.4f);
+        if (SpaceSky.Failed) SpaceArt.Start();
+        if (SpaceSky.Works) { Comets(W, H, dt); InvalidateVisual(); return; } // (the stars and planets below are the older picture's)
         // stars: more on a bigger window
         int want = (int)Math.Clamp(W * H / 420, 1000, 2800);
         if (stars.Length != want) { var old = stars; stars = new Star[want]; for (int i = 0; i < want; i++) stars[i] = i < old.Length ? old[i] : NewStar(true); }
@@ -131,6 +140,12 @@ sealed class SpaceView : Control {
                 }
             }
         }
+        Comets(W, H, dt);
+        InvalidateVisual();
+    }
+    // the sky's camera (radians); it starts just short of TON 618, so it turns into view
+    float skyYaw = -.32f, lookYaw = -.32f, lookPitch;
+    void Comets(double W, double H, float dt) {
         // shooting stars
         if (t >= nextComet) {
             nextComet = t + 6 + rnd.NextDouble() * 12;
@@ -139,7 +154,6 @@ sealed class SpaceView : Control {
             comets.Add(new Comet { X = (float)(rnd.NextDouble() * W), Y = (float)(rnd.NextDouble() * H * .6), Dx = (float)Math.Cos(ang) * sp, Dy = (float)Math.Abs(Math.Sin(ang)) * sp, Len = (float)(90 + rnd.NextDouble() * 180), Life = (float)(.7 + rnd.NextDouble() * .6) });
         }
         for (int i = comets.Count - 1; i >= 0; i--) { var c = comets[i]; c.Age += dt; c.X += c.Dx * dt; c.Y += c.Dy * dt; if (c.Age > c.Life) comets.RemoveAt(i); else comets[i] = c; }
-        InvalidateVisual();
     }
     /// the planet's picture broken into pieces the way rock breaks (Voronoi cells: irregular, all sizes), each flying out from
     /// the middle, some towards you and some away, tumbling. Plus a cloud of dust and grit, and a few sparks
@@ -214,6 +228,7 @@ sealed class SpaceView : Control {
     internal sealed class Boom { public float X, Y, Scale, R, Te; public short Img; public Shard[] Shards = Array.Empty<Shard>(); public SKPoint[][] Dust = Array.Empty<SKPoint[]>(); public float DustA; }
     internal sealed class Frame {
         public float W, H, Roll, BandX, BandY, BandScale, BandRot;
+        public bool Sky; public float Time, Yaw, Pitch, SkyRoll; // the sky on the graphics card (when it can be)
         public Boom? Boom;
         public ImgCmd[] Back = Array.Empty<ImgCmd>(), Front = Array.Empty<ImgCmd>();
         public SKPoint[][] Pts = Array.Empty<SKPoint[]>();
@@ -234,6 +249,10 @@ sealed class SpaceView : Control {
         var f = new Frame { W = (float)W, H = (float)H };
         float cx = f.W / 2, cy = f.H / 2, foc = F;
         f.Roll = (float)(.03 * Math.Sin(t * .019) + .012 * Math.Sin(t * .051 + 2));
+        f.Sky = !SpaceSky.Failed; f.Time = (float)t; f.Yaw = lookYaw; f.Pitch = lookPitch; f.SkyRoll = f.Roll * .6f;
+        f.Comets = comets.ToArray();
+        // the sky works: nothing else to work out
+        if (SpaceSky.Works) { dc.Custom(new SpaceOp(new Rect(0, 0, W, H), f, null)); return; }
         // the Milky Way: huge, so it can turn and drift without showing an edge
         float diag = MathF.Sqrt(f.W * f.W + f.H * f.H);
         f.BandScale = diag * 1.35f / 1024f; f.BandRot = -.38f;
@@ -242,7 +261,7 @@ sealed class SpaceView : Control {
         var back = new List<ImgCmd>(); var front = new List<ImgCmd>(); lineExtra.Clear();
         if (art != null) {
             foreach (var o in nebs.OrderByDescending(o => o.Z)) {
-                float a = Ss(20, 14.5f, o.Z) * Ss(2.4f, 6.5f, o.Z) * .38f; if (a <= .01f) continue;
+                float a = Ss(20, 14.5f, o.Z) * Ss(2.4f, 6.5f, o.Z) * .24f; if (a <= .01f) continue;
                 var img = art.Nebulae[o.Img];
                 back.Add(new ImgCmd { Kind = 1, Idx = (short)o.Img, X = cx + (o.X - camX) / o.Z * foc, Y = cy + (o.Y - camY) / o.Z * foc, Scale = o.K / o.Z * f.W / img.Width, Rot = o.Rot, Alpha = a });
             }
@@ -342,11 +361,16 @@ sealed class SpaceOp : ICustomDrawOperation {
         c.Save();
         c.ClipRect(new SKRect(0, 0, W, H));
         using (var black = new SKPaint { Color = SKColors.Black }) c.DrawRect(0, 0, W, H, black);
+        if (f.Sky && SpaceSky.Draw(c, lease.GrContext, W, H, f.Time, f.Yaw, f.Pitch, f.SkyRoll)) {
+            Comets(c, f, art);
+            c.Restore();
+            return;
+        }
         c.RotateRadians(f.Roll, cx, cy);
         using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.Medium, IsAntialias = true };
         using var over = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
         if (art != null) {
-            add.Color = new SKColor(255, 255, 255, 120);
+            add.Color = new SKColor(255, 255, 255, 58); // (brighter washed the whole window out grey)
             Place(c, art.Band, f.BandX, f.BandY, f.BandScale, f.BandRot, add);
             foreach (var o in f.Back) {
                 var img = o.Kind == 1 ? art.Nebulae[o.Idx] : art.Galaxies[o.Idx];
@@ -388,7 +412,17 @@ sealed class SpaceOp : ICustomDrawOperation {
             using var p = new SKPaint { BlendMode = SKBlendMode.Plus, IsAntialias = true };
             foreach (var g in f.Glows) { p.Color = Cols[g.C].WithAlpha((byte)(g.Alpha * 255)); c.DrawCircle(g.X, g.Y, g.Size * .09f, p); }
         }
-        // shooting stars: a bright head and a tail that fades
+        Comets(c, f, art);
+        c.Restore();
+        // the edges fall away into darkness, like a lens
+        c.Save(); c.ClipRect(new SKRect(0, 0, W, H));
+        using (var vg = SKShader.CreateRadialGradient(new SKPoint(cx, cy), MathF.Sqrt(cx * cx + cy * cy), new[] { SKColors.Transparent, SKColors.Transparent, new SKColor(0, 0, 0, 215) }, new[] { 0f, .5f, 1f }, SKShaderTileMode.Clamp))
+        using (var vp = new SKPaint { Shader = vg }) c.DrawRect(0, 0, W, H, vp);
+        c.Restore();
+    }
+    /// shooting stars: a bright head and a tail that fades
+    static void Comets(SKCanvas c, SpaceView.Frame f, SpaceArt.Set? art) {
+        using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.Medium, IsAntialias = true };
         foreach (var m in f.Comets) {
             float life = m.Age / m.Life, a = MathF.Sin(MathF.PI * Math.Clamp(life, 0, 1));
             float len = MathF.Sqrt(m.Dx * m.Dx + m.Dy * m.Dy); float ux = m.Dx / len, uy = m.Dy / len;
@@ -397,13 +431,8 @@ sealed class SpaceOp : ICustomDrawOperation {
             using var p = new SKPaint { Shader = sh, StrokeWidth = 1.8f, StrokeCap = SKStrokeCap.Round, IsAntialias = true, BlendMode = SKBlendMode.Plus, Style = SKPaintStyle.Stroke };
             c.DrawLine(m.X, m.Y, tail.X, tail.Y, p);
             if (art != null) { add.Color = new SKColor(255, 255, 255, (byte)(a * 255)); c.DrawImage(art.StarGlow[1], SKRect.Create(m.X - 9, m.Y - 9, 18, 18), add); }
+            else { add.Color = new SKColor(220, 235, 255, (byte)(a * 255)); c.DrawCircle(m.X, m.Y, 1.6f, add); }
         }
-        c.Restore();
-        // the edges fall away into darkness, like a lens
-        c.Save(); c.ClipRect(new SKRect(0, 0, W, H));
-        using (var vg = SKShader.CreateRadialGradient(new SKPoint(cx, cy), MathF.Sqrt(cx * cx + cy * cy), new[] { SKColors.Transparent, SKColors.Transparent, new SKColor(0, 0, 0, 215) }, new[] { 0f, .5f, 1f }, SKShaderTileMode.Clamp))
-        using (var vp = new SKPaint { Shader = vg }) c.DrawRect(0, 0, W, H, vp);
-        c.Restore();
     }
     /// a planet blowing up. Breaking up: it shudders and its cracks glow. Then a short flash; a thin flat shock ring races
     /// out; the crust breaks into rock pieces of every size, molten on their inner faces, cooling and darkening as they

@@ -1,10 +1,10 @@
 {
-  "version": "2.12.11",
-  "notes": "Input scripts get globals: write global Dodge { ... } once and call Dodge() from this script or any saved script (with values: global Strafe(secs) / Strafe(2) / Return leaves early), Input scripts can tell when you walk into a wall: Walk.Straight() until Stuck lets go as soon as you stop getting anywhere / if Stuck { } / Moved(1) / Wait(30) until not Moved(1) / Stuck.Sensitivity(1). It only watches the WebClient's picture (nothing is read from the game) so a minimised or headless window can't be seen",
+  "version": "2.12.12",
+  "notes": "Space theme rebuilt: the whole sky is now drawn live on your graphics card. A slow turn round space with TON 618 (a quasar's black hole: its glowing accretion disk bent over and under it by gravity / a photon ring / jets / the stars and a nebula behind it lensed into an Einstein ring) / far-off planets lit from the side (a ringed gas giant and its moon / an ice giant / a small red world) / a big spiral galaxy / nebulae / the Milky Way with dust lanes / thousands of stars and tiny far galaxies. It leans towards your mouse, Space theme no longer washes the window out grey at the edges (on PCs drawing without a graphics card the older picture is used / now darker and clearer)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4aea937cef73971a195c16952ceb92daee992c8d/desktop/dist/u-ec30f52f4c89-RhyoliteLoader.exe", "sha256": "ec30f52f4c89d03025d66387fe8588653331bbe2b7ba7b1f4a465763af53c3e5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4aea937cef73971a195c16952ceb92daee992c8d/desktop/dist/u-087f9789859b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "087f9789859b5fead20c2c8f5356c1f91c15f9324d2831e4730ff050e21a058a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4aea937cef73971a195c16952ceb92daee992c8d/desktop/dist/u-872956888283-RhyoliteLoader-macOS-Intel.zip", "sha256": "8729568882834257dfb1a8adf6d18beead5e1dc2fbbc2af70eb58708dc61e41c", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-be023ca5daeb-RhyoliteLoader.exe", "sha256": "be023ca5daeb0b27d1415474bfeb21abf6947b971e655290dd25fffad52aa8d9", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8571d65ccdb5-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8571d65ccdb537a68aac351990fd76f483c7e3a9e5e8bbe67e2e84656bc0f1ef", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c3d68e84bc14-RhyoliteLoader-macOS-Intel.zip", "sha256": "c3d68e84bc14496ed4fb6a9f5233d6b85324d7b0ac419faa9ec83bf8f6193c01", "kind": "zip" }
   }
 }

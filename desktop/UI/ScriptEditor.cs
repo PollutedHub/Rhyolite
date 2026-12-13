@@ -35,11 +35,14 @@ public static class ScriptEditor {
         });
     }
     public static void Load(string name) { Name = name; Prefs.Set("webclientScriptName", name); Text = SavedText(name) ?? ""; }
+    /// the other saved scripts: their globals can be called from this one
+    public static List<(string name, string text)> Library() =>
+        Saved().Where(kv => kv.Key != Name && kv.Value != null).Select(kv => (kv.Key, kv.Value!.ToString())).ToList();
     /// runs the current script on the picked WebClients; a message for the user
     public static string RunNow() {
         var runs = WebClient.Running().Where(r => Targets.Contains(r.Pid)).ToList();
         if (runs.Count == 0) return "Pick a running WebClient to run it on";
-        try { InputScript.Start(Text, runs.Select(r => (r.Pid, r.Name != "" ? r.Name : "PID " + r.Pid))); }
+        try { InputScript.Start(Text, runs.Select(r => (r.Pid, r.Name != "" ? r.Name : "PID " + r.Pid)), Library()); }
         catch (InputScript.ScriptError e) { return e.Message; }
         return runs.Count == 1 ? "Running" : $"Running on {runs.Count} WebClients";
     }
@@ -165,7 +168,7 @@ public static class ScriptEditor {
     static string UniqueName(string b) { var s = Saved(); if (!s.ContainsKey(b)) return b; for (int i = 2; ; i++) if (!s.ContainsKey($"{b} {i}")) return $"{b} {i}"; }
     static void SaveNow() {
         if (Name == "") { W.Toast("Give the script a name"); return; }
-        Save(Name, Text); DrawSaved(); W.Toast("Saved " + Name);
+        Save(Name, Text); DrawSaved(); Recheck(); W.Toast("Saved " + Name);
     }
 
     static void DrawSaved() {
@@ -177,7 +180,7 @@ public static class ScriptEditor {
             var key = k; bool on = key == Name;
             var t = U.T(key, 13, on ? 1 : .75, bold: on); t.TextTrimming = TextTrimming.CharacterEllipsis;
             var b = U.Box(t, on ? "Main" : "Bg", on ? "Acc" : "Out", 8); b.Padding = new Thickness(10, 6);
-            b.Click(() => { Load(key); if (nameBox != null) nameBox.Text = key; if (ed != null) ed.Text = Text; DrawSaved(); });
+            b.Click(() => { Load(key); if (nameBox != null) nameBox.Text = key; if (ed != null) ed.Text = Text; DrawSaved(); Recheck(); });
             savedBox.Children.Add(b);
         }
     }
@@ -217,7 +220,11 @@ public static class ScriptEditor {
 
     static void Recheck() {
         if (problem == null || marks == null || ed == null) return;
-        var e = InputScript.Check(Text);
+        var lib = Library();
+        var e = InputScript.Check(Text, lib);
+        // globals get their own colour: redrawn only when the names change
+        var names = InputScript.GlobalNames(Text, lib);
+        if (!names.SetEquals(Colours.Globals)) { Colours.Globals = names; ed.TextArea.TextView.Redraw(); }
         marks.Error = e?.LineNo ?? 0;
         problem.Text = e == null ? "No mistakes" : e.Message;
         problem.Foreground = B(e == null ? "#6a9955" : "#f14c4c");
@@ -304,6 +311,14 @@ public static class ScriptEditor {
             ("var n = 0", "a variable"), ("n += 1", "change it"), ("if RobloxWidth < 640 {\n  Stop()\n}", "if (else / else if)"),
             ("while Time < 60 {\n  Stall(1)\n}", "while"), ("Repeat(5) {\n  Jump()\n}", "repeat"), ("Loop {\n  Stall(1)\n}", "until stopped"),
             ("Break", "leave the loop"), ("Print(\"size: \", GetRobloxSize())", "show in Output"), ("Stop()", "end the script") }),
+        ("Globals", new[] {
+            ("global Dodge {\n  Jump()\n  Walk.Left(0.5)\n}", "make one (at the top level)"), ("Dodge()", "run it: from any script"),
+            ("global Strafe(secs) {\n  Walk.Left(secs)\n}", "one that takes values"), ("Strafe(2)", "run it with a value"),
+            ("Return", "leave the global early") }),
+        ("Walls", new[] {
+            ("Walk.Straight() until Stuck", "walk until you hit something"), ("Walk.Straight(10) until Stuck", "10 s at most"),
+            ("if Stuck {\n  Jump()\n}", "blocked right now?"), ("Moved(1)", "anything moved in the last second"),
+            ("Wait(30) until not Moved(1)", "wait for things to stop"), ("Stuck.Sensitivity(1)", "higher: says stuck sooner") }),
         ("Values", new[] {
             ("GetRobloxSize()", "the WebClient window (.X .Y)"), ("GetScreenSize()", "your screen (.X .Y)"), ("RobloxWidth", "also RobloxHeight"),
             ("ScreenWidth", "also ScreenHeight"), ("Time", "seconds since it started"), ("Random(1, 10)", "a random number") }),
@@ -328,7 +343,9 @@ public static class ScriptEditor {
 
     /* ---------- colours ---------- */
     sealed class Colours : DocumentColorizingTransformer {
-        static readonly IBrush Com = B("#6a9955"), Str = B("#ce9178"), Num = B("#b5cea8"), Kw = B("#c586c0"), Cmd = B("#dcdcaa"), Fn = B("#4ec9b0"), Val = B("#569cd6"), Var = B("#9cdcfe");
+        static readonly IBrush Com = B("#6a9955"), Str = B("#ce9178"), Num = B("#b5cea8"), Kw = B("#c586c0"), Cmd = B("#dcdcaa"), Fn = B("#4ec9b0"), Val = B("#569cd6"), Var = B("#9cdcfe"), Glob = B("#d7ba7d");
+        /// the globals this script and the saved ones make (set by Recheck)
+        public static HashSet<string> Globals = new(StringComparer.OrdinalIgnoreCase);
         static readonly HashSet<string> Cmds = new(InputScript.CommandNames, StringComparer.OrdinalIgnoreCase);
         static readonly HashSet<string> Fns = new(InputScript.FunctionNames, StringComparer.OrdinalIgnoreCase);
         static readonly HashSet<string> Vals = new(InputScript.ValueNames, StringComparer.OrdinalIgnoreCase);
@@ -344,6 +361,7 @@ public static class ScriptEditor {
                 else {
                     var w = m.Value;
                     if (Kws.Contains(w)) fg = Kw;
+                    else if (Globals.Contains(w)) fg = Glob;
                     else if (Cmds.Contains(w) || (w.Contains('.') && Cmds.Any(c => c.EndsWith("." + w.Split('.')[^1], StringComparison.OrdinalIgnoreCase)) && w.StartsWith("Walk", StringComparison.OrdinalIgnoreCase))) fg = Cmd;
                     else if (Fns.Contains(w)) fg = Fn;
                     else if (Vals.Contains(w) || Regex.IsMatch(w, @"\.(X|Y|Width|Height)$", RegexOptions.IgnoreCase)) fg = Val;

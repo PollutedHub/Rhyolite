@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.11",
+    "date": "2026-12-13",
+    "items": [
+      "Input scripts get globals: write global Dodge { ... } once and call Dodge() from this script or any saved script (with values: global Strafe(secs) / Strafe(2) / Return leaves early)",
+      "Input scripts can tell when you walk into a wall: Walk.Straight() until Stuck lets go as soon as you stop getting anywhere / if Stuck { } / Moved(1) / Wait(30) until not Moved(1) / Stuck.Sensitivity(1). It only watches the WebClient's picture (nothing is read from the game) so a minimised or headless window can't be seen"
+    ]
+  },
+  {
     "version": "2.12.5",
     "date": "2026-12-09",
     "items": [

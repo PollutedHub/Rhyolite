@@ -19,6 +19,12 @@ namespace Rhyolite.Core;
 ///              while Time < 60 { ... }   Repeat(5) { ... }   Loop { ... }   Break   Continue   Stop()   Print("text", x)
 /// Values       GetScreenSize()  GetRobloxSize()  (.X / .Y, or .Width / .Height)   ScreenWidth  ScreenHeight
 ///              RobloxWidth  RobloxHeight  Time (seconds since it started)  Random(1, 10)  Abs Min Max Round Floor Ceil Sqrt
+/// Globals      global Dodge { Jump()  Walk.Left(0.5) }     then Dodge() on its own line, in this script or any
+///              saved script.   global Strafe(secs) { Walk.Left(secs) }   Strafe(2)     Return leaves one early
+/// Walls        Walk.Straight() until Stuck   Walk.Straight(10) until Stuck   if Stuck { ... }   Moved(1)
+///              Wait(30) until not Moved(1)   Stuck.Sensitivity(1)  (higher: says stuck sooner)
+///              Stuck / Moved watch the WebClient's picture, the way you'd see it (nothing is read from the game),
+///              so a minimised or headless window can't be seen: then Stuck stays false and Moved true
 /// Comments     -- or //
 public static class InputScript {
     public sealed class ScriptError(int line, string msg) : Exception($"Line {line}: {msg}") { public int LineNo = line; public string Text = msg; }
@@ -71,8 +77,12 @@ public static class InputScript {
     sealed record UnE(int Line, string Op, Expr A) : Expr(Line);
     sealed record BinE(int Line, string Op, Expr A, Expr B) : Expr(Line);
 
-    abstract record Stmt(int Line);
-    sealed record CmdS(int Line, List<(string Name, List<Expr> Args, List<string> Raw)> Calls) : Stmt(Line);
+    internal abstract record Stmt(int Line);
+    sealed record CmdS(int Line, List<(string Name, List<Expr> Args, List<string> Raw)> Calls, Expr? Until = null) : Stmt(Line);
+    sealed record GlobalS(int Line, string Name, List<string> Params, List<Stmt> Body) : Stmt(Line);   // global Name(a, b) { }
+    sealed record CallS(int Line, string Name, List<Expr> Args) : Stmt(Line);                        // Name(1, 2)
+    /// a global ready to call; Source is the saved script it came from ("" = the script being run)
+    internal sealed record Global(string Name, List<string> Params, List<Stmt> Body, string Source);
     sealed record SetS(int Line, string Name, string Op, Expr Value, bool Declare) : Stmt(Line);
     sealed record IfS(int Line, List<(Expr? Cond, List<Stmt> Body)> Branches) : Stmt(Line);
     sealed record WhileS(int Line, Expr? Cond, List<Stmt> Body) : Stmt(Line);       // Cond null: Loop
@@ -111,9 +121,10 @@ public static class InputScript {
     static readonly Dictionary<string, (int min, int max, bool hold)> Commands = BuildCommands();
     static Dictionary<string, (int, int, bool)> BuildCommands() {
         var d = new Dictionary<string, (int, int, bool)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var w in WalkKeys.Keys) d["Walk." + w] = (1, 1, true);
+        foreach (var w in WalkKeys.Keys) d["Walk." + w] = (0, 1, true); // no time: only with until
         d["Key"] = d["Hold"] = (1, 2, true); d["Press"] = (1, 1, false);
-        d["Jump"] = (0, 2, false); d["ShiftLock"] = (1, 2, false); d["Stall"] = d["Wait"] = d["Sleep"] = (1, 1, false);
+        d["Jump"] = (0, 2, false); d["ShiftLock"] = (1, 2, false); d["Stall"] = d["Wait"] = d["Sleep"] = (0, 1, false);
+        d["Stuck.Sensitivity"] = (1, 1, false);
         d["Click"] = d["RightClick"] = d["MiddleClick"] = (0, 2, false); d["Click.Centre"] = d["Click.Center"] = (0, 0, false);
         d["Click.Px"] = d["RightClick.Px"] = (2, 2, false);
         d["Mouse.Move"] = (2, 2, false); d["Mouse.Down"] = d["Mouse.Up"] = (0, 1, false); d["Scroll"] = (1, 1, false);
@@ -125,9 +136,71 @@ public static class InputScript {
     }
     public static IEnumerable<string> CommandNames => Commands.Keys;
     public static IEnumerable<string> KeyNames => Keys.Keys;
-    public static readonly string[] FunctionNames = { "GetScreenSize", "GetRobloxSize", "Random", "Abs", "Min", "Max", "Round", "Floor", "Ceil", "Sqrt" };
-    public static readonly string[] ValueNames = { "ScreenWidth", "ScreenHeight", "RobloxWidth", "RobloxHeight", "Time", "true", "false" };
-    public static readonly string[] Keywords = { "if", "else", "while", "repeat", "loop", "var", "local", "break", "continue", "and", "or", "not" };
+    public static readonly string[] FunctionNames = { "GetScreenSize", "GetRobloxSize", "Random", "Abs", "Min", "Max", "Round", "Floor", "Ceil", "Sqrt", "Stuck", "Moved" };
+    public static readonly string[] ValueNames = { "ScreenWidth", "ScreenHeight", "RobloxWidth", "RobloxHeight", "Time", "Stuck", "true", "false" };
+    public static readonly string[] Keywords = { "if", "else", "while", "repeat", "loop", "var", "local", "break", "continue", "and", "or", "not", "global", "return", "until" };
+    // a global can't be called one of these: they start commands (Walk.Straight, Pad.A, ...)
+    static readonly string[] CommandHeads = { "Walk", "Pad", "Camera", "Mouse", "Click", "RightClick", "Stuck" };
+
+    /* =================== globals =================== */
+    // the globals the script being read can call (name -> how many values it takes), and ones it can't because the
+    // saved script they're in has a mistake (name -> where). Set while Compile reads, on its own thread.
+    [ThreadStatic] static Dictionary<string, int>? gNames;
+    [ThreadStatic] static Dictionary<string, string>? gBroken;
+    static readonly System.Text.RegularExpressions.Regex GlobalDef = new(@"^[ \t\u0001]*global[ \t]+([A-Za-z_]\w*)[ \t]*(?:\(([^)\r\n]*)\))?",
+        System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    static Dictionary<string, int> ScanGlobals(string text) {
+        var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (System.Text.RegularExpressions.Match m in GlobalDef.Matches(text ?? ""))
+            d.TryAdd(m.Groups[1].Value, m.Groups[2].Value.Split(',').Count(x => x.Trim() != ""));
+        return d;
+    }
+    /// the names of the globals this script and the saved scripts make (for the editor's colours)
+    public static HashSet<string> GlobalNames(string text, IEnumerable<(string name, string text)>? library = null) {
+        var s = new HashSet<string>(ScanGlobals(text).Keys, StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, t) in library ?? []) s.UnionWith(ScanGlobals(t).Keys);
+        return s;
+    }
+
+    /// reads the script and the globals of the saved scripts (library: name, text; the script itself left out).
+    /// Globals in the script win over saved ones with the same name. A saved script with a mistake gives no globals.
+    static (List<Stmt> main, Dictionary<string, Global> globals) Compile(string text, IEnumerable<(string name, string text)>? library) {
+        var lib = (library ?? []).Where(x => x.text != null).ToList();
+        var mine = ScanGlobals(text);
+        var all = new Dictionary<string, int>(mine, StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, t) in lib) foreach (var (k, v) in ScanGlobals(t)) all.TryAdd(k, v);
+        var globals = new Dictionary<string, Global>(StringComparer.OrdinalIgnoreCase);
+        var broken = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try {
+            gNames = all; gBroken = null;
+            foreach (var (name, t) in lib) {
+                var have = ScanGlobals(t);
+                if (have.Count == 0) continue;
+                List<Stmt> stmts;
+                try { stmts = Parse(t); }
+                catch (ScriptError e) {
+                    foreach (var k in have.Keys) if (!mine.ContainsKey(k)) broken.TryAdd(k, $"saved script \"{name}\", which has a mistake ({e.Message}): fix it there first");
+                    continue;
+                }
+                foreach (var g in stmts.OfType<GlobalS>()) globals.TryAdd(g.Name, new Global(g.Name, g.Params, g.Body, name));
+            }
+            // a name only a broken saved script makes can't be called
+            foreach (var k in broken.Keys) if (!globals.ContainsKey(k)) all.Remove(k);
+            gBroken = broken;
+            var main = Parse(text);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in main.OfType<GlobalS>()) {
+                if (!seen.Add(g.Name)) throw new ScriptError(g.Line, $"there's already a global called {g.Name} in this script");
+                globals[g.Name] = new Global(g.Name, g.Params, g.Body, "");
+            }
+            return (main, globals);
+        } finally { gNames = null; gBroken = null; }
+    }
+    static void CheckGlobalName(string name, int n) {
+        if (Commands.ContainsKey(name) || CommandHeads.Contains(name, StringComparer.OrdinalIgnoreCase) || FunctionNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+            throw new ScriptError(n, $"\"{name}\" is already a command: pick another name for the global");
+        CheckName(name, n);
+    }
 
     /* =================== parsing =================== */
     sealed class P(List<Tok> t, int line) {
@@ -145,8 +218,10 @@ public static class InputScript {
         int i = 0;
         return Block(lines, ref i, false, 0);
     }
-    /// the first mistake, or null
-    public static ScriptError? Check(string text) { try { Parse(text); return null; } catch (ScriptError e) { return e; } }
+    /// the first mistake, or null. library: the saved scripts (name, text) whose globals it can call
+    public static ScriptError? Check(string text, IEnumerable<(string name, string text)>? library = null) {
+        try { Compile(text, library); return null; } catch (ScriptError e) { return e; }
+    }
 
     // a line's tokens; a trailing { opens a block
     static (P p, bool opens) LineOf(string s, int n) {
@@ -169,7 +244,7 @@ public static class InputScript {
                 if (p.Peek(1).K != T.End) { i--; lines[i] = "\u0001" + src[(src.IndexOf('}') + 1)..]; }
                 return list;
             }
-            list.Add(Statement(p, opens, lines, ref i, n));
+            list.Add(Statement(p, opens, lines, ref i, n, !inner));
         }
         if (inner) throw new ScriptError(openLine, "this { is never closed with }");
         return list;
@@ -184,7 +259,29 @@ public static class InputScript {
         return Block(lines, ref i, true, n);
     }
 
-    static Stmt Statement(P p, bool opens, string[] lines, ref int i, int n) {
+    static Stmt Statement(P p, bool opens, string[] lines, ref int i, int n, bool top) {
+        if (p.IsWord("global")) {
+            if (!top) throw new ScriptError(n, "a global goes at the top of the script, not inside { }");
+            p.Next(); var nt = p.Next();
+            if (nt.K != T.Id) throw new ScriptError(n, "global needs a name, e.g. global Dodge {");
+            CheckGlobalName(nt.V, n);
+            var ps = new List<string>();
+            if (p.Is("(")) {
+                p.Next();
+                if (!p.Is(")")) while (true) {
+                    var a = p.Next();
+                    if (a.K != T.Id) throw new ScriptError(n, "a global's values are names, e.g. global Strafe(secs) {");
+                    CheckName(a.V, n);
+                    if (ps.Contains(a.V, StringComparer.OrdinalIgnoreCase)) throw new ScriptError(n, $"\"{a.V}\" is in there twice");
+                    ps.Add(a.V);
+                    if (p.Is(",")) { p.Next(); continue; }
+                    p.Eat(")"); break;
+                }
+                else p.Next();
+            }
+            End(p);
+            return new GlobalS(n, nt.V, ps, Body(lines, ref i, opens, n, "global " + nt.V));
+        }
         if (p.IsWord("if")) {
             p.Next();
             var branches = new List<(Expr?, List<Stmt>)>();
@@ -209,8 +306,8 @@ public static class InputScript {
         if (p.IsWord("while")) { p.Next(); var c = Expression(p); End(p); return new WhileS(n, c, Body(lines, ref i, opens, n, "while")); }
         if (p.IsWord("loop")) { p.Next(); End(p); return new WhileS(n, null, Body(lines, ref i, opens, n, "Loop")); }
         if (p.IsWord("repeat")) { p.Next(); var times = Expression(p); End(p); return new RepeatS(n, times, Body(lines, ref i, opens, n, "Repeat")); }
-        if (opens) throw new ScriptError(n, "{ only follows if, else, while, Repeat or Loop");
-        if (p.IsWord("break") || p.IsWord("continue")) { var w = p.Next().V.ToLowerInvariant(); if (p.Is("(")) { p.Next(); p.Eat(")"); } End(p); return new FlowS(n, w); }
+        if (opens) throw new ScriptError(n, "{ only follows if, else, while, Repeat, Loop or global");
+        if (p.IsWord("break") || p.IsWord("continue") || p.IsWord("return")) { var w = p.Next().V.ToLowerInvariant(); if (p.Is("(")) { p.Next(); p.Eat(")"); } End(p); return new FlowS(n, w); }
         if (p.IsWord("var") || p.IsWord("local")) {
             p.Next(); var name = p.Next(); if (name.K != T.Id) throw new ScriptError(n, "var needs a name");
             CheckName(name.V, n);
@@ -220,6 +317,19 @@ public static class InputScript {
         if (p.Peek().K == T.Id && p.Peek(1).K == T.Op && p.Peek(1).V is "=" or "+=" or "-=" or "*=" or "/=") {
             var name = p.Next().V; CheckName(name, n); var op = p.Next().V; var v = Expression(p); End(p);
             return new SetS(n, name, op, v, false);
+        }
+        // a global: Dodge / Dodge() / Strafe(2)
+        if (p.Peek().K == T.Id && gNames != null && gNames.TryGetValue(p.Peek().V, out var want) && !(p.Peek(1).K == T.Op && p.Peek(1).V == ".")) {
+            var name = p.Next().V; var args = new List<Expr>();
+            if (p.Is("(")) {
+                p.Next();
+                if (!p.Is(")")) while (true) { args.Add(Expression(p)); if (p.Is(",")) { p.Next(); continue; } p.Eat(")"); break; }
+                else p.Next();
+            }
+            if (p.Is("+")) throw new ScriptError(n, $"{name} is a global: it can't be joined with +");
+            End(p);
+            if (args.Count != want) throw new ScriptError(n, $"{name} takes {want} value{(want == 1 ? "" : "s")}, not {args.Count}");
+            return new CallS(n, name, args);
         }
         // commands, joined with +
         var calls = new List<(string, List<Expr>, List<string>)>(); string prefix = "";
@@ -232,8 +342,21 @@ public static class InputScript {
             if (!Commands[name].hold) throw new ScriptError(n, $"{name} can't be joined with + (only holds: Walk, Key, Pad)");
         }
         if (calls.Count > 1 && !Commands[calls[^1].Item1].hold) throw new ScriptError(n, $"{calls[^1].Item1} can't be joined with + (only holds: Walk, Key, Pad)");
+        // ... until Stuck: lets go as soon as it's true
+        Expr? until = null;
+        if (p.IsWord("until")) {
+            p.Next();
+            if (p.AtEnd) throw new ScriptError(n, "until needs something to wait for, e.g. until Stuck");
+            until = Expression(p);
+            bool ok = calls.All(c => Commands[c.Item1].hold) || calls[0].Item1 is "Stall" or "Wait" or "Sleep";
+            if (!ok) throw new ScriptError(n, "until only follows a hold (Walk, Key, Pad) or Wait");
+        }
         End(p);
-        return new CmdS(n, calls);
+        if (until == null)
+            foreach (var (name, args, _) in calls)
+                if (args.Count == 0 && (name.StartsWith("Walk.") || name is "Stall" or "Wait" or "Sleep"))
+                    throw new ScriptError(n, $"{name} needs a time in seconds, or until: {name}() until Stuck");
+        return new CmdS(n, calls, until);
     }
     static void CheckName(string name, int n) {
         if (ValueNames.Contains(name, StringComparer.OrdinalIgnoreCase) || Keywords.Contains(name, StringComparer.OrdinalIgnoreCase))
@@ -251,6 +374,7 @@ public static class InputScript {
             if (name.StartsWith("Walk.", StringComparison.OrdinalIgnoreCase)) throw new ScriptError(p.Line, $"{name}? Use Walk.Straight, Walk.Backwards, Walk.Left or Walk.Right");
             if (name.StartsWith("Pad.", StringComparison.OrdinalIgnoreCase)) throw new ScriptError(p.Line, $"unknown gamepad button \"{name[4..]}\"");
             if (FunctionNames.Contains(name, StringComparer.OrdinalIgnoreCase)) throw new ScriptError(p.Line, $"{name}() gives a value: use it in something, e.g. var size = {name}()");
+            if (gBroken != null && gBroken.TryGetValue(name, out var where)) throw new ScriptError(p.Line, $"{name} is a global in {where}");
             throw new ScriptError(p.Line, $"unknown command \"{name}\"");
         }
         name = Commands.Keys.First(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)); // its own spelling
@@ -306,7 +430,10 @@ public static class InputScript {
                     p.Next(); var args = new List<Expr>();
                     if (!p.Is(")")) while (true) { args.Add(Expression(p)); if (p.Is(",")) { p.Next(); continue; } p.Eat(")"); break; }
                     else p.Next();
-                    if (!FunctionNames.Contains(t.V, StringComparer.OrdinalIgnoreCase)) throw new ScriptError(p.Line, Commands.ContainsKey(t.V) ? $"{t.V} is a command: put it on its own line" : $"unknown function \"{t.V}\"");
+                    if (!FunctionNames.Contains(t.V, StringComparer.OrdinalIgnoreCase)) throw new ScriptError(p.Line,
+                        Commands.ContainsKey(t.V) ? $"{t.V} is a command: put it on its own line"
+                        : gNames != null && gNames.ContainsKey(t.V) ? $"{t.V} is a global: put it on its own line"
+                        : $"unknown function \"{t.V}\"");
                     e = new CallE(p.Line, t.V, args);
                 } else e = new VarE(p.Line, t.V);
                 break;
@@ -332,10 +459,17 @@ public static class InputScript {
         internal readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
         internal readonly Random Rng = new();
         internal long Spins;
+        internal Dictionary<string, Global> Globals = new(StringComparer.OrdinalIgnoreCase);
+        internal int Depth, LibDepth;            // globals being run; ones from other saved scripts
+        internal double WalkSince = double.NaN;  // Clock seconds a walk key / the left stick went down (NaN: not walking)
+        internal bool StickHeld;
+        internal double StuckSens = 1;
+        internal Vision? Eyes;
         public void Stop() => Cts.Cancel();
     }
     sealed class StopSignal : Exception { }
     sealed class LoopSignal(bool brk) : Exception { public bool Break = brk; }
+    sealed class ReturnSignal : Exception { }
 
     static readonly object mu = new();
     static readonly List<Run> runs = new();
@@ -347,15 +481,20 @@ public static class InputScript {
     public static void StopAll() { foreach (var r in Running()) r.Stop(); }
 
     /// Starts the script on each WebClient (each one runs it on its own). Throws ScriptError for a mistake.
-    public static void Start(string text, IEnumerable<(uint pid, string name)> targets) {
-        var prog = Parse(text); // mistakes are found before anything is sent
+    /// library: the saved scripts (name, text) whose globals it can call.
+    public static void Start(string text, IEnumerable<(uint pid, string name)> targets, IEnumerable<(string name, string text)>? library = null) {
+        var lib = (library ?? []).ToList();
+        var (prog, globals) = Compile(text, lib); // mistakes are found before anything is sent
+        // watch the picture from the start when anything uses Stuck / Moved (they need a moment of frames)
+        bool eyes = Uses(text) || globals.Values.Any(g => g.Source != "" && Uses(lib.First(l => l.name == g.Source).text));
         foreach (var (pid, name) in targets) {
-            var r = new Run { Pid = pid, Name = name };
+            var r = new Run { Pid = pid, Name = name, Globals = globals };
             lock (mu) { runs.RemoveAll(x => x.Done); runs.Add(r); }
             _ = Task.Run(async () => {
-                try { await Exec(r, prog); r.Note = "finished"; }
+                try { if (eyes) EyesOf(r); await Exec(r, prog); r.Note = "finished"; }
                 catch (OperationCanceledException) { r.Note = "stopped"; }
                 catch (StopSignal) { r.Note = "stopped by Stop()"; }
+                catch (ReturnSignal) { r.Note = "finished"; }
                 catch (LoopSignal) { r.Error = $"Line {r.Line}: Break / Continue outside a loop"; r.ErrorLine = r.Line; }
                 catch (ScriptError e) { r.Error = e.Message; r.ErrorLine = e.LineNo; }
                 catch (Exception e) { r.Error = $"Line {r.Line}: {e.Message}"; r.ErrorLine = r.Line; }
@@ -378,10 +517,12 @@ public static class InputScript {
         foreach (var st in prog) {
             r.Cts.Token.ThrowIfCancellationRequested();
             if (!WebClient.Is(r.Pid) && !Procs.IsWebClient(r.Pid)) throw new Exception("the WebClient closed");
-            if (r.Line != st.Line) { r.Line = st.Line; Fire(); }
+            if (r.LibDepth == 0 && r.Line != st.Line) { r.Line = st.Line; Fire(); } // inside another saved script: its call stays lit
             if (++r.Spins % 2000 == 0) await Task.Delay(1, r.Cts.Token); // a loop that never waits must not lock up the PC
             switch (st) {
                 case CmdS c: await Command(r, c); break;
+                case GlobalS: break; // made before it runs
+                case CallS cs: await CallGlobal(r, cs); break;
                 case SetS s: {
                     var v = Eval(r, s.Value);
                     if (s.Op != "=" && !r.Vars.ContainsKey(s.Name)) throw new ScriptError(s.Line, $"\"{s.Name}\" has no value yet");
@@ -405,8 +546,32 @@ public static class InputScript {
                     }
                     break;
                 }
-                case FlowS f: throw new LoopSignal(f.What == "break");
+                case FlowS f: if (f.What == "return") throw new ReturnSignal(); throw new LoopSignal(f.What == "break");
             }
+        }
+    }
+
+    /// runs a global: its values are set as variables while it runs (what they were before comes back after)
+    static async Task CallGlobal(Run r, CallS c) {
+        if (!r.Globals.TryGetValue(c.Name, out var g)) throw new ScriptError(c.Line, $"unknown global \"{c.Name}\"");
+        if (c.Args.Count != g.Params.Count) throw new ScriptError(c.Line, $"{g.Name} takes {g.Params.Count} value{(g.Params.Count == 1 ? "" : "s")}, not {c.Args.Count}");
+        if (r.Depth >= 100) throw new ScriptError(c.Line, $"{g.Name} went 100 globals deep (a global calling itself forever?)");
+        var vals = c.Args.Select(a => Eval(r, a)).ToList();
+        var before = new List<(string name, bool had, object? val)>();
+        for (int k = 0; k < g.Params.Count; k++) {
+            before.Add((g.Params[k], r.Vars.TryGetValue(g.Params[k], out var old), old));
+            r.Vars[g.Params[k]] = vals[k];
+        }
+        bool lib = g.Source != "";
+        r.Depth++; if (lib) r.LibDepth++;
+        try { await Exec(r, g.Body); }
+        catch (ReturnSignal) { }
+        catch (LoopSignal) { throw new ScriptError(c.Line, $"Break / Continue in {g.Name}, outside a loop"); }
+        // a mistake inside another saved script: say where, and mark the line that called it
+        catch (ScriptError e) when (lib && r.LibDepth == 1) { throw new ScriptError(c.Line, $"in {g.Name} (saved script \"{g.Source}\", line {e.LineNo}): {e.Text}"); }
+        finally {
+            r.Depth--; if (lib) r.LibDepth--;
+            foreach (var (name, had, val) in before) { if (had) r.Vars[name] = val!; else r.Vars.Remove(name); }
         }
     }
 
@@ -424,6 +589,7 @@ public static class InputScript {
                     case "screenheight": return Screen().Height;
                     case "robloxwidth": return WindowSize(r.Pid).Width;
                     case "robloxheight": return WindowSize(r.Pid).Height;
+                    case "stuck": return EyesOf(r).Stuck();
                 }
                 if (r.Vars.TryGetValue(v.Name, out var val)) return val;
                 throw new ScriptError(v.Line, $"\"{v.Name}\" has no value (set it first: var {v.Name} = ...)");
@@ -466,6 +632,12 @@ public static class InputScript {
                     case "floor": return Math.Floor(N(0));
                     case "ceil": return Math.Ceiling(N(0));
                     case "sqrt": return Math.Sqrt(N(0));
+                    case "stuck": return EyesOf(r).Stuck();
+                    case "moved": {
+                        double secs = a.Count > 0 ? N(0) : 1;
+                        if (secs <= 0 || secs > 30) throw new ScriptError(c.Line, "Moved looks back 0 to 30 seconds, e.g. Moved(1)");
+                        return EyesOf(r).Moved(secs);
+                    }
                 }
                 throw new ScriptError(c.Line, $"unknown function \"{c.Name}\"");
             }
@@ -521,8 +693,8 @@ public static class InputScript {
     static async Task Command(Run r, CmdS c) {
         if (c.Calls.Count > 1 || Commands[c.Calls[0].Name].hold) {
             var holds = new List<(string kind, int code, double x, double y, double secs)>();
-            foreach (var (name, args, raw) in c.Calls) holds.Add(HoldOf(r, name, args, raw, c.Line));
-            await HoldAll(r, holds);
+            foreach (var (name, args, raw) in c.Calls) holds.Add(HoldOf(r, name, args, raw, c.Line, c.Until != null));
+            await HoldAll(r, holds, c.Until);
             return;
         }
         var (n, a, rw) = c.Calls[0];
@@ -541,7 +713,21 @@ public static class InputScript {
                 if (secs > 0) { await Delay(r, secs); await SetShiftLock(r, !on); }
                 break;
             }
-            case "Stall": case "Wait": case "Sleep": await Delay(r, Secs(0, 0)); break;
+            case "Stall": case "Wait": case "Sleep": {
+                if (c.Until == null) { await Delay(r, Secs(0, 0)); break; }
+                // Wait(30) until X: up to 30 s (no time: as long as it takes), looking 10 times a second
+                double most = Secs(0, 86400), t0 = r.Clock.Elapsed.TotalSeconds;
+                while (!Truth(Eval(r, c.Until))) {
+                    double left = most - (r.Clock.Elapsed.TotalSeconds - t0);
+                    if (left <= 0) break;
+                    await Delay(r, Math.Min(0.1, left));
+                }
+                break;
+            }
+            case "Stuck.Sensitivity": {
+                var s = N(0); if (s < 0.1 || s > 10) throw new ScriptError(c.Line, "Stuck.Sensitivity is 0.1 to 10 (1 is normal; higher says stuck sooner)");
+                r.StuckSens = s; break;
+            }
             case "Press": await HoldAll(r, [HoldOf(r, "Key", a, rw, c.Line)]); break;
             case "Click": case "RightClick": case "MiddleClick": case "Click.Centre": case "Click.Center": {
                 int button = n == "RightClick" ? 3 : n == "MiddleClick" ? 2 : 1;
@@ -572,20 +758,15 @@ public static class InputScript {
             case "Camera.Sensitivity": { var s = N(0); if (s <= 0 || s > 20) throw new ScriptError(c.Line, "sensitivity should be above 0 (Roblox's default is 1)"); r.Sensitivity = s; break; }
             case "Camera.Rotate": case "Camera.Turn": await Rotate(r, N(0), N(1, 0)); break;
             case "Pad.Off": Send(r, "pad off"); r.PadUsed = false; r.HeldPad.Clear(); break;
-            case "Print": case "Log": {
-                var text = string.Concat(a.Select(x => Show(Eval(r, x))));
-                r.Note = text; lock (r.Output) { r.Output.Add(text); if (r.Output.Count > 200) r.Output.RemoveAt(0); }
-                try { Printed?.Invoke(r, text); } catch { }
-                Fire();
-                break;
-            }
+            case "Print": case "Log": Say(r, string.Concat(a.Select(x => Show(Eval(r, x))))); break;
             case "Stop": throw new StopSignal();
         }
     }
 
-    static (string, int, double, double, double) HoldOf(Run r, string name, List<Expr> a, List<string> raw, int line) {
+    /// untilMode: "... until X", where a hold given no time is held until X
+    static (string, int, double, double, double) HoldOf(Run r, string name, List<Expr> a, List<string> raw, int line, bool untilMode = false) {
         double N(int k, double def = double.NaN) => k < a.Count ? Number(Eval(r, a[k]), line) : !double.IsNaN(def) ? def : throw new ScriptError(line, $"{name} needs a value");
-        double Secs(int k, double def) { var v = N(k, def); if (v < 0 || v > 86400) throw new ScriptError(line, "the time should be 0 to 86400 seconds"); return v; }
+        double Secs(int k, double def) { var v = N(k, untilMode ? 86400 : def); if (v < 0 || v > 86400) throw new ScriptError(line, "the time should be 0 to 86400 seconds"); return v; }
         if (name.StartsWith("Walk.")) return ("key", WalkKeys[name[5..]], 0, 0, Secs(0, 0));
         if (name is "Key" or "Hold" or "Press") {
             // Key(E): the key E, unless E is one of your variables
@@ -636,27 +817,54 @@ public static class InputScript {
         r.ShiftLock = on;
     }
 
-    /// presses every hold together, lets each go when its own time is up
-    static async Task HoldAll(Run r, List<(string kind, int code, double x, double y, double secs)> holds) {
+    /// presses every hold together, lets each go when its own time is up; with until, lets them all go as soon as
+    /// it's true (looked at 10 times a second)
+    static async Task HoldAll(Run r, List<(string kind, int code, double x, double y, double secs)> holds, Expr? until = null) {
         foreach (var h in holds) Down(r, h);
         try {
-            double t0 = 0;
-            foreach (var h in holds.OrderBy(h => h.secs)) { await Delay(r, h.secs - t0); t0 = h.secs; Up(r, h); }
+            if (until == null) {
+                double t0 = 0;
+                foreach (var h in holds.OrderBy(h => h.secs)) { await Delay(r, h.secs - t0); t0 = h.secs; Up(r, h); }
+                return;
+            }
+            var left = holds.OrderBy(h => h.secs).ToList();
+            double start = r.Clock.Elapsed.TotalSeconds;
+            while (left.Count > 0) {
+                double el = r.Clock.Elapsed.TotalSeconds - start;
+                while (left.Count > 0 && left[0].secs <= el) { Up(r, left[0]); left.RemoveAt(0); }
+                if (left.Count == 0) break;
+                if (Truth(Eval(r, until))) { foreach (var h in left) Up(r, h); break; }
+                await Delay(r, Math.Min(0.1, left[0].secs - el));
+            }
         } catch { foreach (var h in holds) try { Up(r, h); } catch { } throw; }
+    }
+    // W A S D and the arrow keys: what Stuck counts as walking
+    static readonly HashSet<int> WalkCodes = [26, 22, 4, 7, 79, 80, 81, 82];
+    static void Walking(Run r) {
+        bool on = r.StickHeld || r.HeldKeys.Overlaps(WalkCodes);
+        if (!on) r.WalkSince = double.NaN;
+        else if (double.IsNaN(r.WalkSince)) r.WalkSince = r.Clock.Elapsed.TotalSeconds;
     }
     static void Down(Run r, (string kind, int code, double x, double y, double secs) h) {
         switch (h.kind) {
             case "key": Send(r, $"key down {h.code}"); r.HeldKeys.Add(h.code); break;
             case "pad": Send(r, $"pad button {h.code} 1"); r.HeldPad.Add(h.code); r.PadUsed = true; break;
-            case "stick": Send(r, $"pad axis {h.code} {F(h.x)}", $"pad axis {h.code + 1} {F(h.y)}"); r.PadUsed = true; break;
+            case "stick": Send(r, $"pad axis {h.code} {F(h.x)}", $"pad axis {h.code + 1} {F(h.y)}"); r.PadUsed = true; if (h.code == 0) r.StickHeld = h.x != 0 || h.y != 0; break;
         }
+        Walking(r);
     }
     static void Up(Run r, (string kind, int code, double x, double y, double secs) h) {
         switch (h.kind) {
             case "key": Send(r, $"key up {h.code}"); r.HeldKeys.Remove(h.code); break;
             case "pad": Send(r, $"pad button {h.code} 0"); r.HeldPad.Remove(h.code); break;
-            case "stick": Send(r, $"pad axis {h.code} 0", $"pad axis {h.code + 1} 0"); break;
+            case "stick": Send(r, $"pad axis {h.code} 0", $"pad axis {h.code + 1} 0"); if (h.code == 0) r.StickHeld = false; break;
         }
+        Walking(r);
+    }
+    static void Say(Run r, string text) {
+        r.Note = text; lock (r.Output) { r.Output.Add(text); if (r.Output.Count > 200) r.Output.RemoveAt(0); }
+        try { Printed?.Invoke(r, text); } catch { }
+        Fire();
     }
     // nothing stays held after a script ends or is stopped
     static void Release(Run r) {
@@ -665,6 +873,95 @@ public static class InputScript {
         foreach (var b in r.HeldMouse.ToList()) WebClient.Input(r.Pid, $"mouse up {b} {F(r.MX)} {F(r.MY)}");
         if (r.ShiftLock) { WebClient.Input(r.Pid, "key down 225"); Thread.Sleep(80); WebClient.Input(r.Pid, "key up 225"); r.ShiftLock = false; }
         if (r.PadUsed) WebClient.Input(r.Pid, "pad axis 0 0", "pad axis 1 0", "pad axis 2 0", "pad axis 3 0");
+    }
+
+    /* ---------- seeing walls (Stuck / Moved) ---------- */
+    static bool Uses(string text) => System.Text.RegularExpressions.Regex.IsMatch(text ?? "", @"\b(Stuck|Moved)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    static Vision EyesOf(Run r) { lock (r) return r.Eyes ??= new Vision(r); }
+
+    /// Watches a WebClient's picture the way you'd see it (the same copy the phone mirror uses: nothing is read from
+    /// the game). 5 times a second it takes a tiny grey copy and measures how much changed since the last one,
+    /// leaving out the middle where your character is (it keeps doing its walk animation against a wall).
+    /// Walking, the world slides past and a lot changes; walking into a wall, almost nothing does.
+    internal sealed class Vision {
+        /// a grey picture of the window (one byte a pixel, w x h), or null when it can't be seen. Tests swap it.
+        internal static Func<uint, (byte[] px, int w, int h)?> Grab = GrabWindow;
+        internal const double Every = 0.2, Window = 0.8, Settle = 0.3, Level = 3.0;
+
+        readonly Run r; readonly object mu = new();
+        readonly List<(double t, double diff, double walkedFor)> seen = new();
+        double lastFrame = double.NaN; readonly double born;
+        bool warned;
+        internal Vision(Run run, bool start = true) { r = run; born = Now; if (start) _ = Task.Run(Loop); }
+        double Now => r.Clock.Elapsed.TotalSeconds;
+        double Limit => Level * r.StuckSens; // higher sensitivity: more change still counts as stuck
+        /// no picture for 2 seconds (minimised, headless, hidden): nothing can be said
+        bool Blind => double.IsNaN(lastFrame) ? Now - born > 2 : Now - lastFrame > 2;
+
+        async Task Loop() {
+            byte[]? prev = null; int pw = 0, ph = 0;
+            while (!r.Done && !r.Cts.IsCancellationRequested) {
+                try {
+                    var f = Grab(r.Pid);
+                    if (f is { } g) {
+                        if (prev != null && g.w == pw && g.h == ph) Add(Diff(prev, g.px, g.w, g.h));
+                        prev = g.px; pw = g.w; ph = g.h;
+                        lock (mu) lastFrame = Now;
+                    } else prev = null;
+                    if (Blind && !warned) { warned = true; Say(r, "Stuck / Moved can't see this WebClient's picture (minimised, headless or hidden): Stuck stays false"); }
+                } catch { }
+                try { await Task.Delay(TimeSpan.FromSeconds(Every), r.Cts.Token); } catch { break; }
+            }
+        }
+        internal void Add(double diff) {
+            lock (mu) {
+                var now = Now;
+                seen.Add((now, diff, double.IsNaN(r.WalkSince) ? -1 : now - r.WalkSince));
+                seen.RemoveAll(s => s.t < now - 30);
+                lastFrame = now;
+            }
+        }
+        /// holding a walk key (or the left stick) and the picture has hardly changed for the last 0.8 s
+        public bool Stuck() {
+            lock (mu) {
+                if (double.IsNaN(r.WalkSince) || Blind) return false;
+                var now = Now; var rec = seen.Where(s => s.t >= now - Window).ToList();
+                // enough looks, all while walking (and past the first moment of setting off)
+                if (rec.Count < 3 || rec.Any(s => s.walkedFor < Settle)) return false;
+                return rec.All(s => s.diff < Limit);
+            }
+        }
+        /// the picture changed in the last secs seconds (true when it can't be seen, so a wait for it never hangs)
+        public bool Moved(double secs) {
+            lock (mu) {
+                if (Blind) return true;
+                var now = Now; var rec = seen.Where(s => s.t >= now - secs).ToList();
+                return rec.Count == 0 || rec.Any(s => s.diff >= Limit);
+            }
+        }
+
+        /// average change per pixel (0-255), without the middle: x 30-70 %, y 28-92 % (where the character stands)
+        internal static double Diff(byte[] a, byte[] b, int w, int h) {
+            long sum = 0; int n = 0;
+            for (int y = 0; y < h; y++) {
+                double fy = (y + .5) / h;
+                for (int x = 0; x < w; x++) {
+                    double fx = (x + .5) / w;
+                    if (fx > .3 && fx < .7 && fy > .28 && fy < .92) continue;
+                    int i = y * w + x; sum += Math.Abs(a[i] - b[i]); n++;
+                }
+            }
+            return n == 0 ? 0 : (double)sum / n;
+        }
+        static (byte[], int, int)? GrabWindow(uint pid) {
+            var f = ScreenMirror.Capture(pid, 96, 70);
+            if (f == null) return null;
+            using var bmp = SkiaSharp.SKBitmap.Decode(f.Jpeg);
+            if (bmp == null) return null;
+            var px = bmp.Pixels; var g = new byte[px.Length];
+            for (int i = 0; i < px.Length; i++) g[i] = (byte)((px[i].Red * 299 + px[i].Green * 587 + px[i].Blue * 114) / 1000);
+            return (g, bmp.Width, bmp.Height);
+        }
     }
 
     public const string Example =

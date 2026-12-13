@@ -3,8 +3,8 @@
   "notes": "Input scripts get globals: write global Dodge { ... } once and call Dodge() from this script or any saved script (with values: global Strafe(secs) / Strafe(2) / Return leaves early), Input scripts can tell when you walk into a wall: Walk.Straight() until Stuck lets go as soon as you stop getting anywhere / if Stuck { } / Moved(1) / Wait(30) until not Moved(1) / Stuck.Sensitivity(1). It only watches the WebClient's picture (nothing is read from the game) so a minimised or headless window can't be seen",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ec30f52f4c89-RhyoliteLoader.exe", "sha256": "ec30f52f4c89d03025d66387fe8588653331bbe2b7ba7b1f4a465763af53c3e5", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-087f9789859b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "087f9789859b5fead20c2c8f5356c1f91c15f9324d2831e4730ff050e21a058a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-872956888283-RhyoliteLoader-macOS-Intel.zip", "sha256": "8729568882834257dfb1a8adf6d18beead5e1dc2fbbc2af70eb58708dc61e41c", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4aea937cef73971a195c16952ceb92daee992c8d/desktop/dist/u-ec30f52f4c89-RhyoliteLoader.exe", "sha256": "ec30f52f4c89d03025d66387fe8588653331bbe2b7ba7b1f4a465763af53c3e5", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4aea937cef73971a195c16952ceb92daee992c8d/desktop/dist/u-087f9789859b-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "087f9789859b5fead20c2c8f5356c1f91c15f9324d2831e4730ff050e21a058a", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4aea937cef73971a195c16952ceb92daee992c8d/desktop/dist/u-872956888283-RhyoliteLoader-macOS-Intel.zip", "sha256": "8729568882834257dfb1a8adf6d18beead5e1dc2fbbc2af70eb58708dc61e41c", "kind": "zip" }
   }
 }

@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.14",
+    "date": "2026-12-14",
+    "items": [
+      "Space theme: you now fly through space. Stars slide past and planets come out of the distance / grow as you get closer / and pass right by your side: a ringed giant / a blue world with clouds and city lights on its night side / an ice giant / a lava world with glowing cracks / a desert world / a violet ringed giant / some with a moon. Behind them big bright-coloured nebulae / TON 618 / a spiral galaxy and the Milky Way turn slowly",
+      "Fixed Rhyolite closing by itself after a while on the Space theme (the sky's drawing could send Skia points millions of pixels off screen / and two draws could share the same buffers)"
+    ]
+  },
+  {
     "version": "2.12.13",
     "date": "2026-12-14",
     "items": [

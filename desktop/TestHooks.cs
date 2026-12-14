@@ -63,7 +63,7 @@ static class TestHooks {
                                 var mods = q["ctrl"] == "1" ? RawInputModifiers.Control : RawInputModifiers.None;
                                 w.KeyPress(k, mods, PhysicalKey.None, null); w.KeyRelease(k, mods, PhysicalKey.None, null); Dispatcher.UIThread.RunJobs(); return "pressed";
                             }
-                            case "/eval": return q["what"] switch { "view" => w.S.View, "tab" => w.S.Tab ?? "", "values" => System.Text.Json.JsonSerializer.Serialize(w.S.Values.ToDictionary(kv => kv.Key, kv => kv.Value?.ToJsonString())), _ => "?" };
+                            case "/eval": return q["what"] switch { "view" => w.S.View, "tab" => w.S.Tab ?? "", "values" => System.Text.Json.JsonSerializer.Serialize(w.S.Values.ToDictionary(kv => kv.Key, kv => kv.Value?.ToJsonString())), "space" => Rhyolite.UI.SpaceView.Current?.Where() ?? "", _ => "?" };
                             case "/pagetimes": {
                                 // build + measure + arrange each settings page, timed (test only)
                                 var sb = new System.Text.StringBuilder();

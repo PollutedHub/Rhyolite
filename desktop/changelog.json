@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.18",
+    "date": "2026-12-14",
+    "items": [
+      "Space theme: click a planet to fly to it. The stars streak past as you rush there and you settle over its horizon looking down on it (ringed ones keep their rocks going round beside you). Hover a planet to see its name / click it again to fly on",
+      "Space theme much smoother close to ringed planets: each frame is drawn in strips across all your CPU cores at once / only the parts of the planet pictures with something in them are drawn / and the rings' specks are drawn a few calls at a time instead of thousands"
+    ]
+  },
+  {
     "version": "2.12.17",
     "date": "2026-12-14",
     "items": [

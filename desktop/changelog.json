@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.13",
+    "date": "2026-12-14",
+    "items": [
+      "Space theme: the white circle round the window is gone. It came from the edge darkening fading from Skia's transparent which is transparent white so it painted a grey ring. Now it's black right to the edges",
+      "Space theme rebuilt to work on every PC (the last version only showed on some graphics cards and fell back to the old hazy picture). The sky is painted once in a few seconds and kept: TON 618 with its disk bent round a pure black shadow and the stars behind it lensed / far-off planets lit from the side / a big spiral galaxy / nebulae / a subtle Milky Way with dust lanes. Every star is drawn sharp each frame (no grey fog of blurred stars). No jets / lens flare / shooting stars or glow: realistic"
+    ]
+  },
+  {
     "version": "2.12.12",
     "date": "2026-12-13",
     "items": [

@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.12.15",
+    "date": "2026-12-14",
+    "items": [
+      "Fixed Rhyolite crashing on the Space theme (inside Skia's graphics-card drawing: an access violation with no error to catch). Space is now drawn by the CPU on a thread of its own into a plain picture that the window just shows / so the graphics card path that crashed isn't used at all"
+    ]
+  },
+  {
     "version": "2.12.14",
     "date": "2026-12-14",
     "items": [

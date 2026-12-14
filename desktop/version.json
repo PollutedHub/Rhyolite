@@ -1,10 +1,10 @@
 {
-  "version": "2.12.14",
-  "notes": "Space theme: you now fly through space. Stars slide past and planets come out of the distance / grow as you get closer / and pass right by your side: a ringed giant / a blue world with clouds and city lights on its night side / an ice giant / a lava world with glowing cracks / a desert world / a violet ringed giant / some with a moon. Behind them big bright-coloured nebulae / TON 618 / a spiral galaxy and the Milky Way turn slowly, Fixed Rhyolite closing by itself after a while on the Space theme (the sky's drawing could send Skia points millions of pixels off screen / and two draws could share the same buffers)",
+  "version": "2.12.15",
+  "notes": "Fixed Rhyolite crashing on the Space theme (inside Skia's graphics-card drawing: an access violation with no error to catch). Space is now drawn by the CPU on a thread of its own into a plain picture that the window just shows / so the graphics card path that crashed isn't used at all",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/86b17a94dea7b9629a3d8637dd821a51f1fd18a4/desktop/dist/u-9512f195267e-RhyoliteLoader.exe", "sha256": "9512f195267ee51a9cc2ee0a9e86588cb8bda6b6ca2dba9ab8f7eb8ff19fd6d4", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/86b17a94dea7b9629a3d8637dd821a51f1fd18a4/desktop/dist/u-3fb5752a77aa-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "3fb5752a77aab54be9fe605b30140f4e4c35b8dbe7dfeffe1ed38db0ae13bece", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/86b17a94dea7b9629a3d8637dd821a51f1fd18a4/desktop/dist/u-4b8541686252-RhyoliteLoader-macOS-Intel.zip", "sha256": "4b854168625208a444df5cfc9e8ad68087ca8963eee8e07e89b4983da07da060", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0df94b9708a5-RhyoliteLoader.exe", "sha256": "0df94b9708a528d6e935b234c3e18c14905ca72fa830bfa48040131d5b30e793", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a335fc850492-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "a335fc8504924c9aecf3835b1f059b7cbf04a5c49b67722b3faacbda37c199e2", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-632709282a84-RhyoliteLoader-macOS-Intel.zip", "sha256": "632709282a84eb7d79dd656ec0cb7cd91497aa30112e3969b7f2ee6903dece36", "kind": "zip" }
   }
 }

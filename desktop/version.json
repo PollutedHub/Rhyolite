@@ -3,8 +3,8 @@
   "notes": "Space theme is smooth again: the far sky (nebulae / TON 618 / galaxies / its stars) is painted every few seconds on another thread / a little bigger than the window / and each frame only re-aims it (an exact perspective change) and draws what moves: the near stars and planets. Stars are drawn from ready-made dots instead of being scaled each frame. About 3 times less work a frame",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-72a3e552f757-RhyoliteLoader.exe", "sha256": "72a3e552f757e0f0ebed6b3fa0f4b2555b62ffa66ae3107b62af9daad7ada8a2", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8593613d62f0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8593613d62f0d958efc84fab02b1f6f5f86c0f0f46332abadc31faf70f15e50a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d62f3aa7fbdb-RhyoliteLoader-macOS-Intel.zip", "sha256": "d62f3aa7fbdb113a9131ad32ebb6c3075f7ecb302db83dcc83b8abfa7c163f20", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/df252450f9115e52a054efeb1b2a28553ac2cf47/desktop/dist/u-72a3e552f757-RhyoliteLoader.exe", "sha256": "72a3e552f757e0f0ebed6b3fa0f4b2555b62ffa66ae3107b62af9daad7ada8a2", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/df252450f9115e52a054efeb1b2a28553ac2cf47/desktop/dist/u-8593613d62f0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8593613d62f0d958efc84fab02b1f6f5f86c0f0f46332abadc31faf70f15e50a", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/df252450f9115e52a054efeb1b2a28553ac2cf47/desktop/dist/u-d62f3aa7fbdb-RhyoliteLoader-macOS-Intel.zip", "sha256": "d62f3aa7fbdb113a9131ad32ebb6c3075f7ecb302db83dcc83b8abfa7c163f20", "kind": "zip" }
   }
 }

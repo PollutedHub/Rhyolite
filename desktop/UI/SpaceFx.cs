@@ -96,45 +96,89 @@ sealed class SpaceView : Control {
         double k = (win.RenderScaling > 0 ? win.RenderScaling : 1);
         // the picture: the window's real pixels, but no more than about 1920 x 1080 worth (bigger is softened a little)
         double px = W * k * H * k, cap = 1920.0 * 1080 * 1.1; if (px > cap) k *= Math.Sqrt(cap / px);
-        float roll = (float)(.012 * Math.Sin(t * .019));
-        float kk = (float)H / (2 * SpacePano.Fov);
-        var shift = new SKPoint(-(lookYaw - skyYaw) * kk, (lookPitch - bob) * kk);   // the near things turn with the camera's lean too
         lock (mu) {
-            next = new Moment((float)W, (float)H, Math.Max(1, (int)(W * k)), Math.Max(1, (int)(H * k)), lookYaw, lookPitch, roll, fade, (SpacePano.NearStar[])near.Clone(), worlds.ToArray(), shift);
+            next = new Moment(Math.Max(1, (int)(W * k)), Math.Max(1, (int)(H * k)), lookYaw, lookPitch, lookYaw - skyYaw, lookPitch - bob, fade, (SpacePano.NearStar[])near.Clone(), worlds.ToArray());
         }
         wake.Set();
     }
 
     /* ---------- drawing, on its own thread ---------- */
-    sealed record Moment(float W, float H, int Pw, int Ph, float Yaw, float Pitch, float Roll, float Fade, SpacePano.NearStar[] Near, SpacePano.NearWorld[] Worlds, SKPoint Shift);
+    // Each frame: the far sky (a picture painted every several seconds on another thread, a little bigger than the
+    // view, re-aimed exactly for where the camera looks now), then the near stars and planets, then the corners
+    // darkened. Lean: how far the camera leans from its path (the near things turn with it)
+    sealed record Moment(int Pw, int Ph, float Yaw, float Pitch, float LeanYaw, float LeanPitch, float Fade, SpacePano.NearStar[] Near, SpacePano.NearWorld[] Worlds);
     readonly object mu = new(); Moment? next;
     readonly AutoResetEvent wake = new(false);
     CancellationTokenSource? drawing;
     // three pictures in turn: one being shown, one waiting, one being drawn (never drawn into while it's shown)
     readonly WriteableBitmap?[] pics = new WriteableBitmap?[3]; int picNext;
     WriteableBitmap? shown;
-    double drawMs = 16;
+    double drawMs = 8;
+    sealed record Far(SKImage Img, SKBitmap Pixels, float Yaw, float Pitch, int Pw, int Ph, int Mx, int My, bool Sky);
+    volatile Far? far, farBefore; volatile bool farBusy; float farIn = 1;
+    const float FarMargin = .14f;   // how much bigger than the view the far picture is, each side
+
     void StartDrawing() {
         if (drawing != null) return;
         var cts = drawing = new CancellationTokenSource(); var ct = cts.Token;
         var th = new Thread(() => {
+            var last = DateTime.UtcNow;
             while (!ct.IsCancellationRequested) {
                 wake.WaitOne(500);
                 Moment? m; lock (mu) { m = next; next = null; }
                 if (m == null || ct.IsCancellationRequested) continue;
                 try {
                     var sw = System.Diagnostics.Stopwatch.StartNew();
+                    float dt = (float)Math.Min(.1, (DateTime.UtcNow - last).TotalSeconds); last = DateTime.UtcNow;
                     var pic = pics[picNext];
-                    if (pic == null || pic.PixelSize.Width != m.Pw || pic.PixelSize.Height != m.Ph) {
+                    if (pic == null || pic.PixelSize.Width != m.Pw || pic.PixelSize.Height != m.Ph)
                         pic = pics[picNext] = new WriteableBitmap(new PixelSize(m.Pw, m.Ph), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+                    float k = SpacePano.KFor(m.Ph);
+                    var f = far;
+                    // a new far picture when there's none for this size, when the sky has just been painted, or when the
+                    // view is getting near its edge (painted a little ahead, the way the sky turns)
+                    bool sky = SpacePano.Ready != null;
+                    if (!farBusy && (f == null || f.Pw != m.Pw || f.Ph != m.Ph || f.Sky != sky ||
+                                     MathF.Abs(m.Yaw - f.Yaw) * k > f.Mx * .6f || MathF.Abs(m.Pitch - f.Pitch) * k > f.My * .6f)) {
+                        farBusy = true;
+                        float yaw = m.Yaw + (f != null && f.Pw == m.Pw ? f.Mx * .4f / k : 0), pitch = m.Pitch;
+                        int pw = m.Pw, ph = m.Ph;
+                        var first = f == null || f.Pw != m.Pw || f.Ph != m.Ph;
+                        Task.Run(() => {
+                            try {
+                                int mx = (int)(pw * FarMargin), my = (int)(ph * FarMargin), w = pw + 2 * mx, h = ph + 2 * my;
+                                var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
+                                using (var c = new SKCanvas(bmp)) SpacePano.DrawFar(c, w, h, k, yaw, pitch);
+                                bmp.SetImmutable();
+                                var nf = new Far(SKImage.FromBitmap(bmp), bmp, yaw, pitch, pw, ph, mx, my, sky);
+                                var old = far;
+                                // the painted sky arriving: fade it in over the stars-only picture
+                                if (old != null && sky && !old.Sky && !first) { farBefore = old; farIn = 0; }
+                                far = nf;
+                            } catch (Exception e) { try { Rhyolite.Program.LogCrash(3, "space far sky", e); } catch { } }
+                            finally { farBusy = false; }
+                        });
                     }
+                    f = far;
                     using (var fb = pic.Lock()) {
                         var info = new SKImageInfo(fb.Size.Width, fb.Size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
                         using var surf = SKSurface.Create(info, fb.Address, fb.RowBytes);
                         if (surf != null) {
                             var c = surf.Canvas;
-                            c.Scale(fb.Size.Width / m.W, fb.Size.Height / m.H);
-                            SpacePano.Draw(c, m.W, m.H, m.Yaw, m.Pitch, m.Roll, m.Fade, m.Near, m.Worlds, m.Shift);
+                            c.Clear(SKColors.Black);
+                            if (f != null && f.Pw == m.Pw && f.Ph == m.Ph) {
+                                using var fp = new SKPaint { FilterQuality = SKFilterQuality.Low };
+                                var fbB = farBefore;
+                                if (fbB != null && farIn < 1 && fbB.Pw == m.Pw) { DrawFarPic(c, fbB, m, k, fp); fp.Color = new SKColor(255, 255, 255, (byte)(farIn * 255)); }
+                                DrawFarPic(c, f, m, k, fp);
+                                if (farIn < 1) { farIn = Math.Min(1, farIn + dt / 2.5f); if (farIn >= 1) farBefore = null; }
+                            }
+                            // the near things turn with the camera's lean (they're on the camera's path)
+                            c.Save();
+                            c.Translate(-m.LeanYaw * k, m.LeanPitch * k);
+                            SpacePano.DrawNear(c, m.Pw, m.Ph, k, m.Near, m.Worlds, m.Fade);
+                            c.Restore();
+                            SpacePano.DrawVignette(c, m.Pw, m.Ph);
                             c.Flush();
                         }
                     }
@@ -146,8 +190,30 @@ sealed class SpaceView : Control {
                     Thread.Sleep(1000);
                 }
             }
-        }) { IsBackground = true, Name = "space theme", Priority = ThreadPriority.BelowNormal };
+        }) { IsBackground = true, Name = "space theme", Priority = ThreadPriority.AboveNormal };
         th.Start();
+    }
+
+    /// the far picture, re-aimed exactly: it was painted looking at (f.Yaw, f.Pitch); turning a camera is a perspective
+    /// change of the picture (a homography), so every star lands where it would if painted now
+    static void DrawFarPic(SKCanvas c, Far f, Moment m, float k, SKPaint p) {
+        var fwR = SpaceBake.DirOf(f.Yaw, f.Pitch); var rtR = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(new(0, 1, 0), fwR)); var upR = System.Numerics.Vector3.Cross(fwR, rtR);
+        var fw = SpaceBake.DirOf(m.Yaw, m.Pitch); var rt = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(new(0, 1, 0), fw)); var up = System.Numerics.Vector3.Cross(fw, rt);
+        float cxR = f.Pw / 2f + f.Mx, cyR = f.Ph / 2f + f.My, cx = m.Pw / 2f, cy = m.Ph / 2f;
+        // picture pixel (x, y, 1) -> direction: d = A (x, y, 1)
+        var a0 = rtR / k; var a1 = -upR / k; var a2 = fwR - rtR * (cxR / k) + upR * (cyR / k);
+        // direction -> screen (homogeneous): rows of B
+        var b0 = rt * k + fw * cx; var b1 = -up * k + fw * cy; var b2 = fw;
+        static float D(System.Numerics.Vector3 x, System.Numerics.Vector3 y) => System.Numerics.Vector3.Dot(x, y);
+        var mat = new SKMatrix {
+            ScaleX = D(b0, a0), SkewX = D(b0, a1), TransX = D(b0, a2),
+            SkewY = D(b1, a0), ScaleY = D(b1, a1), TransY = D(b1, a2),
+            Persp0 = D(b2, a0), Persp1 = D(b2, a1), Persp2 = D(b2, a2),
+        };
+        c.Save();
+        c.Concat(ref mat);
+        c.DrawImage(f.Img, 0, 0, p);
+        c.Restore();
     }
 
     public override void Render(DrawingContext dc) {

@@ -69,14 +69,14 @@ static class SpacePano {
     static readonly SKColor[] StarTints = { new(160, 190, 255), new(210, 225, 255), new(255, 250, 242), new(255, 225, 180), new(255, 180, 130) };
 
     /* =================== drawing =================== */
-    /// the camera: where it looks (yaw, pitch) and its tilt (roll), all in radians
+    /// the camera: where it looks (yaw, pitch, radians); K: pixels per unit at distance 1 (so FOV), (Cx, Cy) the middle
+    /// of the view on the canvas; W x H the canvas (for skipping what's off it)
     readonly struct Cam {
-        public readonly Vector3 Fw, Rt, Up; public readonly float W, H, Cr, Sr, K;
-        public Cam(float w, float h, float yaw, float pitch, float roll) {
-            W = w; H = h;
+        public readonly Vector3 Fw, Rt, Up; public readonly float W, H, K, Cx, Cy;
+        public Cam(float w, float h, float k, float yaw, float pitch) {
+            W = w; H = h; K = k; Cx = w / 2; Cy = h / 2;
             Fw = SpaceBake.DirOf(yaw, pitch);
             Rt = Vector3.Normalize(Vector3.Cross(new Vector3(0, 1, 0), Fw)); Up = Vector3.Cross(Fw, Rt);
-            Cr = MathF.Cos(roll); Sr = MathF.Sin(roll); K = H / (2 * Fov);
         }
         /// a point (or direction) to the screen; false when it's behind or too far round to the side (projected, points
         /// nearly beside the camera land millions of pixels away: never drawn)
@@ -88,12 +88,12 @@ static class SpacePano {
         /// camera space (x right, y up, z ahead) to the screen
         public bool Screen(float x, float y, float z, out SKPoint s) {
             if (z <= 1e-3f) { s = default; return false; }
-            float u1 = x / z / (2 * Fov), v1 = y / z / (2 * Fov);
-            float u = u1 * Cr + v1 * Sr, v = -u1 * Sr + v1 * Cr;     // the view is turned by the roll: undo it
-            s = new SKPoint(W / 2 + u * H, H / 2 - v * H);
+            s = new SKPoint(Cx + x / z * K, Cy - y / z * K);
             return MathF.Abs(s.X) < 30000 && MathF.Abs(s.Y) < 30000;
         }
     }
+    /// pixels per unit for a view h tall
+    public static float KFor(float h) => h / (2 * Fov);
 
     const int Grid = 24;
     /// one picture laid over the sky: corner(a, b) gives the 3D point for a, b in -1..1 (on a flat square, so straight
@@ -127,7 +127,9 @@ static class SpacePano {
         paint.Shader = null;
     }
 
-    sealed record Spr(SKImage Dot, SKImage Halo, SKImage SpikeH, SKImage SpikeV, List<SKBitmap> Keep);
+    sealed record Spr(SKImage Dot, SKImage Halo, SKImage SpikeH, SKImage SpikeV, SKImage[] Dots, List<SKBitmap> Keep);
+    // dots ready at their own sizes (drawn 1:1, nothing to scale): sigma .5, .6, ... 1.6 pixels
+    const float DotStep = .1f, DotMin = .5f; const int DotCount = 12;
     static readonly Lazy<Spr> Sprites = new(() => {
         var keep = new List<SKBitmap>();
         SKImage Alpha(int w, int h, Func<float, float, float> f) {
@@ -136,89 +138,113 @@ static class SpacePano {
             bmp.SetImmutable(); keep.Add(bmp);
             return SKImage.FromBitmap(bmp);
         }
+        var dots = Enumerable.Range(0, DotCount).Select(i => { float sg = DotMin + i * DotStep; int n = 2 * (int)MathF.Ceiling(sg * 3) + 2; return Alpha(n, n, (x, y) => MathF.Exp(-(x * x + y * y) / (2 * sg * sg))); }).ToArray();
         return new Spr(Alpha(32, 32, (x, y) => MathF.Exp(-(x * x + y * y) / (2 * 16))),                       // sigma 4
                        Alpha(64, 64, (x, y) => MathF.Exp(-MathF.Sqrt(x * x + y * y) / 4) * Math.Clamp((32 - MathF.Sqrt(x * x + y * y)) / 8, 0, 1)),
                        Alpha(128, 8, (x, y) => MathF.Exp(-MathF.Abs(x) / 16) * MathF.Exp(-y * y * .6f) * Math.Clamp((64 - MathF.Abs(x)) / 16, 0, 1)),
                        Alpha(8, 128, (x, y) => MathF.Exp(-MathF.Abs(y) / 16) * MathF.Exp(-x * x * .6f) * Math.Clamp((64 - MathF.Abs(y)) / 16, 0, 1)),
-                       keep);
+                       dots, keep);
     }, LazyThreadSafetyMode.ExecutionAndPublication);
+    /// a dot of about this sigma (pixels), centred on q: the nearest ready-made size, drawn 1:1 (fast and sharp)
+    static void Dot(SKCanvas c, Spr sp, SKPoint q, float sigma, SKPaint p) {
+        int i = Math.Clamp((int)MathF.Round((sigma - DotMin) / DotStep), 0, DotCount - 1);
+        var img = sp.Dots[i];
+        c.DrawImage(img, q.X - img.Width / 2f, q.Y - img.Height / 2f, p);
+    }
 
-    /// draws it all over (0, 0, w, h). fade: 0-1 (the painted sky coming in once it's ready). shift: the near things
-    /// moved with the camera's lean (pixels)
-    public static void Draw(SKCanvas c, float w, float h, float yaw, float pitch, float roll, float fade, NearStar[] near, NearWorld[] worlds, SKPoint shift) {
+    /// the far sky over (0, 0, w, h), looking at yaw, pitch: black, the cube faces and close-ups, its stars. Slow-ish
+    /// (SpaceView paints it every few seconds, bigger than the window, and slides it into place each frame)
+    public static void DrawFar(SKCanvas c, float w, float h, float k, float yaw, float pitch) {
         using (var black = new SKPaint { Color = SKColors.Black }) c.DrawRect(0, 0, w, h, black);
-        var cam = new Cam(w, h, yaw, pitch, roll);
+        var cam = new Cam(w, h, k, yaw, pitch);
         var sky = Ready;
-        if (sky != null && fade > 0) {
-            using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = false, Color = new SKColor(255, 255, 255, (byte)(fade * 255)) };
+        if (sky != null) {
+            using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = false };
             for (int f = 0; f < 6; f++) {
                 int face = f;
                 Mesh(c, cam, sky.Faces[f], (a, b) => FaceCorner(face, a, b), paint);
             }
-            for (int k = 0; k < sky.Patches.Length && k < SpaceBake.Patches.Length; k++) {
-                var p = SpaceBake.Patches[k];
+            for (int i = 0; i < sky.Patches.Length && i < SpaceBake.Patches.Length; i++) {
+                var p = SpaceBake.Patches[i];
                 if (Vector3.Dot(p.Centre, cam.Fw) < .2f) continue;
-                Mesh(c, cam, sky.Patches[k], (a, b) => p.Centre + p.T1 * (a * p.Extent) + p.T2 * (b * p.Extent), paint);
+                Mesh(c, cam, sky.Patches[i], (a, b) => p.Centre + p.T1 * (a * p.Extent) + p.T2 * (b * p.Extent), paint);
             }
         }
-        var sp = Sprites.Value;
         using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.Medium, IsAntialias = true };
-        FarStars(c, cam, Stars, fade, sp, add);
-        // near: stars behind the nearest planet, the planets (furthest first), then the stars in front of them
+        FarStars(c, cam, Stars, sky != null ? 1 : .65f, Sprites.Value, add);
+    }
+
+    /// what's near, over (0, 0, w, h): the stars sliding past and the planets (in front of the stars behind them)
+    public static void DrawNear(SKCanvas c, float w, float h, float k, NearStar[] near, NearWorld[] worlds, float fade) {
+        var cam = new Cam(w, h, k, 0, 0);
+        var sp = Sprites.Value;
+        using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.None, IsAntialias = false };
         float front = worlds.Length > 0 ? worlds.Min(x => x.Z) : 0;
-        NearStars(c, cam, near, shift, sp.Dot, add, z => z > front);
+        NearStars(c, cam, near, sp, add, z => z > front);
+        var sky = Ready;
         if (sky != null && fade > 0) {
-            using var over = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(fade * 255)) };
+            using var over = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(fade * 255)) };
             foreach (var wd in worlds.OrderByDescending(x => x.Z)) {
                 if (wd.World < 0 || wd.World >= sky.Worlds.Length || !cam.Screen(wd.X, wd.Y, wd.Z, out var q)) continue;
                 float half = wd.R * SpaceBake.SpriteExtent(wd.World) / wd.Z * cam.K;
-                q.Offset(shift);
                 if (half < .6f || half > 20000 || q.X + half < 0 || q.Y + half < 0 || q.X - half > w || q.Y - half > h) continue;
                 c.DrawImage(sky.Worlds[wd.World], SKRect.Create(q.X - half, q.Y - half, half * 2, half * 2), over);
             }
         }
-        if (worlds.Length > 0) NearStars(c, cam, near, shift, sp.Dot, add, z => z <= front);
-        // the corners a touch darker, like a lens (darker only, never lighter: from transparent BLACK; Skia's
-        // Transparent is transparent white, and fading from it to black paints a grey ring round the window)
-        float cx = w / 2, cy = h / 2;
-        using var vg = SKShader.CreateRadialGradient(new SKPoint(cx, cy), MathF.Sqrt(cx * cx + cy * cy), new[] { new SKColor(0, 0, 0, 0), new SKColor(0, 0, 0, 0), new SKColor(0, 0, 0, 110) }, new[] { 0f, .6f, 1f }, SKShaderTileMode.Clamp);
-        using var vp = new SKPaint { Shader = vg };
-        c.DrawRect(0, 0, w, h, vp);
+        if (worlds.Length > 0) NearStars(c, cam, near, sp, add, z => z <= front);
+    }
+
+    /// the corners a touch darker, like a lens: a ready-made picture for this size (darker only, never lighter)
+    static SKImage? vignette; static int vigW, vigH; static readonly object vigLock = new();
+    public static void DrawVignette(SKCanvas c, int w, int h) {
+        SKImage img;
+        lock (vigLock) {
+            if (vignette == null || vigW != w || vigH != h) {
+                var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Alpha8, SKAlphaType.Premul));
+                using (var bc = new SKCanvas(bmp)) {
+                    float cx = w / 2f, cy = h / 2f;
+                    // from transparent BLACK: Skia's Transparent is transparent white, and fading from it to black
+                    // paints a grey ring round the window
+                    using var vg = SKShader.CreateRadialGradient(new SKPoint(cx, cy), MathF.Sqrt(cx * cx + cy * cy), new[] { new SKColor(0, 0, 0, 0), new SKColor(0, 0, 0, 0), new SKColor(0, 0, 0, 110) }, new[] { 0f, .6f, 1f }, SKShaderTileMode.Clamp);
+                    using var vp = new SKPaint { Shader = vg };
+                    bc.DrawRect(0, 0, w, h, vp);
+                }
+                bmp.SetImmutable();
+                vignette = SKImage.FromBitmap(bmp); vigW = w; vigH = h;
+            }
+            img = vignette;
+        }
+        using var p = new SKPaint { Color = SKColors.Black };
+        c.DrawImage(img, 0, 0, p);
     }
     static Vector3 FaceCorner(int f, float a, float b) {
         float s = f % 2 == 0 ? 1 : -1;
         return f < 2 ? new(s, a, b) : f < 4 ? new(a, s, b) : new(a, b, s);
     }
 
-    static void NearStars(SKCanvas c, in Cam cam, NearStar[] near, SKPoint shift, SKImage dot, SKPaint p, Func<float, bool> which) {
+    static void NearStars(SKCanvas c, in Cam cam, NearStar[] near, Spr sp, SKPaint p, Func<float, bool> which) {
         foreach (var s in near) {
             if (!which(s.Z) || !cam.Screen(s.X, s.Y, s.Z, out var q)) continue;
-            q.Offset(shift);
             if (q.X < -10 || q.Y < -10 || q.X > cam.W + 10 || q.Y > cam.H + 10) continue;
             // nearer: brighter and a little bigger; far: coming in out of nothing
             float z = s.Z;
             float k = s.Mag * Math.Clamp(30 / z, 0, 1) * Math.Clamp((150 - z) / 40, 0, 1);
             if (k < .015f) continue;
-            float sigma = Math.Min(1.5f, .55f + 6 / (z + 6));
             p.Color = Scale(StarTints[s.C % StarTints.Length], k);
-            float r = 16 * sigma / 4;
-            c.DrawImage(dot, SKRect.Create(q.X - r, q.Y - r, r * 2, r * 2), p);
+            Dot(c, sp, q, Math.Min(1.5f, .55f + 6 / (z + 6)), p);
         }
     }
 
-    static void FarStars(SKCanvas c, in Cam cam, SpaceBake.Star[]? stars, float fade, Spr sp, SKPaint p) {
+    static void FarStars(SKCanvas c, in Cam cam, SpaceBake.Star[]? stars, float bright, Spr sp, SKPaint p) {
         if (stars == null) return;
-        // the stars come in before the painting does, a little dimmer, so there's always something there
-        float bright = .65f + .35f * fade;
         // anything further out than this from where it looks can't be on screen
-        float reach = MathF.Cos(MathF.Min(1.5f, MathF.Atan(Fov * 2 * MathF.Sqrt(1 + cam.W * cam.W / (cam.H * cam.H) * .25f) * 1.05f) + .05f));
+        float reach = MathF.Cos(MathF.Min(1.5f, MathF.Atan(MathF.Sqrt(cam.W * cam.W + cam.H * cam.H) / 2 / cam.K) + .05f));
         foreach (var s in stars) {
             if (Vector3.Dot(s.Dir, cam.Fw) < reach) continue;
             if (!cam.Project(s.Dir, out var q)) continue;
             if (q.X < -40 || q.Y < -40 || q.X > cam.W + 40 || q.Y > cam.H + 40) continue;
             p.Color = Scale(s.Colour, s.Peak * bright);
-            float r = 16 * s.Sigma / 4;
-            c.DrawImage(sp.Dot, SKRect.Create(q.X - r, q.Y - r, r * 2, r * 2), p);
+            Dot(c, sp, q, s.Sigma, p);
             if (s.Glow > 0 && s.GlowPeak > .003f) {
                 p.Color = Scale(s.Colour, s.GlowPeak * bright);
                 float g = 32 * s.Glow / 4;

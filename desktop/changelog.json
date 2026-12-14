@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.12.16",
+    "date": "2026-12-14",
+    "items": [
+      "Space theme is smooth again: the far sky (nebulae / TON 618 / galaxies / its stars) is painted every few seconds on another thread / a little bigger than the window / and each frame only re-aims it (an exact perspective change) and draws what moves: the near stars and planets. Stars are drawn from ready-made dots instead of being scaled each frame. About 3 times less work a frame"
+    ]
+  },
+  {
     "version": "2.12.15",
     "date": "2026-12-14",
     "items": [

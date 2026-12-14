@@ -1,10 +1,10 @@
 {
-  "version": "2.12.16",
-  "notes": "Space theme is smooth again: the far sky (nebulae / TON 618 / galaxies / its stars) is painted every few seconds on another thread / a little bigger than the window / and each frame only re-aims it (an exact perspective change) and draws what moves: the near stars and planets. Stars are drawn from ready-made dots instead of being scaled each frame. About 3 times less work a frame",
+  "version": "2.12.17",
+  "notes": "Space theme: planets now start as a speck far ahead and grow as you close in / instead of appearing, Ringed planets have real rings: thousands of rocks and bits of ice going round (the inner ones faster) that pass behind and in front of the planet / dark lumpy rocks catching the sun on their edges / specks that glint gold / the planet's shadow falling across them, Planets painted at twice the detail: storm streaks and small vortices on the giants / sharper coasts / cloud shadows and the sun glinting off the sea on the blue world / craters on the rocky ones, More black holes bending the light behind them: a blue-white one with its whole disk showing and two red-hot ones circling each other (each bending the other's light)",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/df252450f9115e52a054efeb1b2a28553ac2cf47/desktop/dist/u-72a3e552f757-RhyoliteLoader.exe", "sha256": "72a3e552f757e0f0ebed6b3fa0f4b2555b62ffa66ae3107b62af9daad7ada8a2", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/df252450f9115e52a054efeb1b2a28553ac2cf47/desktop/dist/u-8593613d62f0-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "8593613d62f0d958efc84fab02b1f6f5f86c0f0f46332abadc31faf70f15e50a", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/df252450f9115e52a054efeb1b2a28553ac2cf47/desktop/dist/u-d62f3aa7fbdb-RhyoliteLoader-macOS-Intel.zip", "sha256": "d62f3aa7fbdb113a9131ad32ebb6c3075f7ecb302db83dcc83b8abfa7c163f20", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3c89db8a809e-RhyoliteLoader.exe", "sha256": "3c89db8a809e1e632b3e5499949d06ce8d9fb681acd4b168d05c2711214de22f", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1a48cacce2b2-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "1a48cacce2b276a0f368e5739983910b608f8393521ea85dadb040b62e22d4ac", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8679b7cec34d-RhyoliteLoader-macOS-Intel.zip", "sha256": "8679b7cec34dce03c4792055cb965e982f9f3986a3992010c26e4d3a6ff12735", "kind": "zip" }
   }
 }

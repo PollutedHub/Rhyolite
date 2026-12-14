@@ -9,13 +9,16 @@ namespace Rhyolite.UI;
 /// out of the distance. Black until it's ready: never a grey wash.
 static class SpacePano {
     public sealed class Sky {
-        public SKImage[] Faces = [], Patches = [], Worlds = [];
+        public SKImage[] Faces = [], Patches = [];
+        /// each world's pictures (planet, rings behind, rings in front), painted one world at a time: null until then
+        public SKImage?[]?[] Worlds = new SKImage?[]?[SpaceBake.Worlds.Length];
         public List<SKBitmap> Keep = new();   // the pixels the pictures above are made from (kept alive with them)
     }
     public static volatile Sky? Ready;
     public static volatile SpaceBake.Star[]? Stars;
     public static string CacheDir = "";
-    public const int FaceSize = 1536, WorldSize = 1280;
+    public const int FaceSize = 1536, WorldSize = 2048;
+    public static bool WorldReady(int w) => Ready is { } s && w >= 0 && w < s.Worlds.Length && s.Worlds[w] != null;
     public const float Fov = .42f;   // half the view's height, as a tangent
     static Task? work;
 
@@ -29,8 +32,18 @@ static class SpacePano {
                 var sky = new Sky();
                 sky.Faces = Enumerable.Range(0, 6).Select(f => Load(sky, $"face{f}-{FaceSize}", () => SpaceBake.Face(f, FaceSize, default))).ToArray();
                 sky.Patches = SpaceBake.Patches.Select((p, k) => Load(sky, $"patch{k}-{p.Size}", () => SpaceBake.Patch(p, default))).ToArray();
-                sky.Worlds = Enumerable.Range(0, SpaceBake.Worlds.Length).Select(w => Load(sky, $"world{w}-{WorldSize}", () => SpaceBake.PlanetSprite(w, WorldSize, default))).ToArray();
                 Ready = sky;
+                // the planets after the sky (each one can fly by as soon as it's painted)
+                for (int w = 0; w < SpaceBake.Worlds.Length; w++) {
+                    int world = w;
+                    var layers = new SKImage?[3];
+                    layers[0] = Load(sky, $"world{w}-body-{WorldSize}", () => SpaceBake.PlanetSprite(world, WorldSize, 1, default));
+                    if (SpaceBake.Worlds[w].RingOut > 0) {
+                        layers[1] = Load(sky, $"world{w}-ringsback-{WorldSize}", () => SpaceBake.PlanetSprite(world, WorldSize, 2, default));
+                        layers[2] = Load(sky, $"world{w}-ringsfront-{WorldSize}", () => SpaceBake.PlanetSprite(world, WorldSize, 3, default));
+                    }
+                    sky.Worlds[w] = layers;
+                }
                 // older paintings: not needed any more
                 foreach (var f in Directory.GetFiles(CacheDir)) if (!Path.GetFileName(f).Contains($".look{SpaceBake.Look}.")) try { File.Delete(f); } catch { }
             } catch (Exception e) { try { Rhyolite.Program.LogCrash(3, "space sky", e); } catch { } }
@@ -175,23 +188,140 @@ static class SpacePano {
     }
 
     /// what's near, over (0, 0, w, h): the stars sliding past and the planets (in front of the stars behind them)
-    public static void DrawNear(SKCanvas c, float w, float h, float k, NearStar[] near, NearWorld[] worlds, float fade) {
+    public static void DrawNear(SKCanvas c, float w, float h, float k, NearStar[] near, NearWorld[] worlds, float fade, float time) {
         var cam = new Cam(w, h, k, 0, 0);
         var sp = Sprites.Value;
         using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.None, IsAntialias = false };
         float front = worlds.Length > 0 ? worlds.Min(x => x.Z) : 0;
         NearStars(c, cam, near, sp, add, z => z > front);
         var sky = Ready;
-        if (sky != null && fade > 0) {
-            using var over = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(fade * 255)) };
-            foreach (var wd in worlds.OrderByDescending(x => x.Z)) {
-                if (wd.World < 0 || wd.World >= sky.Worlds.Length || !cam.Screen(wd.X, wd.Y, wd.Z, out var q)) continue;
-                float half = wd.R * SpaceBake.SpriteExtent(wd.World) / wd.Z * cam.K;
-                if (half < .6f || half > 20000 || q.X + half < 0 || q.Y + half < 0 || q.X - half > w || q.Y - half > h) continue;
-                c.DrawImage(sky.Worlds[wd.World], SKRect.Create(q.X - half, q.Y - half, half * 2, half * 2), over);
-            }
-        }
+        if (sky != null && fade > 0)
+            foreach (var wd in worlds.OrderByDescending(x => x.Z)) DrawWorld(c, cam, sky, wd, fade, time, sp);
         if (worlds.Length > 0) NearStars(c, cam, near, sp, add, z => z <= front);
+    }
+
+    /// a planet: its rings behind it, the rocks in them behind it, the planet, then the rocks and rings in front. It
+    /// starts as a speck far off and fades in, so it never just appears
+    static void DrawWorld(SKCanvas c, in Cam cam, Sky sky, NearWorld wd, float fade, float time, Spr sp) {
+        if (wd.World < 0 || wd.World >= sky.Worlds.Length || sky.Worlds[wd.World] is not { } layers || layers[0] == null) return;
+        if (!cam.Screen(wd.X, wd.Y, wd.Z, out var q)) return;
+        float S = wd.R / wd.Z * cam.K;                         // pixels per planet radius
+        var info = SpaceBake.Worlds[wd.World];
+        float reach = S * MathF.Max(SpaceBake.SpriteExtent(wd.World, 1), info.RingOut * 1.05f);
+        if (S < .25f || reach > 40000 || q.X + reach < 0 || q.Y + reach < 0 || q.X - reach > cam.W || q.Y - reach > cam.H) return;
+        float a = fade * Math.Clamp((S - .3f) / 1.6f, 0, 1);   // a speck coming in out of nothing
+        using var p = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(a * 255)) };
+        void Layer(int i, int part) {
+            var img = layers[i]; if (img == null) return;
+            float half = S * SpaceBake.SpriteExtent(wd.World, part);
+            c.DrawImage(img, SKRect.Create(q.X - half, q.Y - half, half * 2, half * 2), p);
+        }
+        bool ringed = info.RingOut > 0;
+        // the rocks: only once the rings are big enough to see them
+        float rockA = ringed ? a * Math.Clamp((S * info.RingOut - 320) / 380, 0, 1) : 0;
+        Layer(1, 2);
+        if (rockA > 0) Rocks(c, wd.World, q, S, time, rockA, back: true, sp);
+        Layer(0, 1);
+        Layer(2, 3);
+        if (rockA > 0) Rocks(c, wd.World, q, S, time, rockA, back: false, sp);
+    }
+
+    /* ---------- ring rocks: thousands of bits of ice and rock going round, the inner ones faster ---------- */
+    struct Rock { public float R, A0, H, Size, Spin; public byte Look; public bool Glint; }
+    sealed record RockSet(Rock[] Rocks, SKImage[] Lit, SKImage[] Dark, List<SKBitmap> Keep);
+    static readonly Dictionary<int, RockSet> rockSets = new();
+    static RockSet RocksOf(int world) {
+        lock (rockSets) {
+            if (rockSets.TryGetValue(world, out var rs)) return rs;
+            var info = SpaceBake.Worlds[world];
+            var rnd = new Random(world * 7919 + 13);
+            var rocks = new List<Rock>();
+            while (rocks.Count < 6000) {
+                float r = info.RingIn + (float)rnd.NextDouble() * (info.RingOut - info.RingIn);
+                float u = (r - info.RingIn) / (info.RingOut - info.RingIn);
+                if (rnd.NextDouble() > SpaceBake.RingDensity(u, r) * 1.1f) continue;      // more where the rings are thick
+                // mostly specks of ice; now and then a chunk of rock
+                float sz = (float)(.0025 + .045 * Math.Pow(rnd.NextDouble(), 11));
+                rocks.Add(new Rock {
+                    R = r, A0 = (float)(rnd.NextDouble() * Math.PI * 2), H = (float)(rnd.NextDouble() - .5) * .012f, Size = sz,
+                    Spin = .05f * MathF.Pow(r / info.RingIn, -1.5f), Look = (byte)rnd.Next(8), Glint = sz < .008f && rnd.NextDouble() < .22,
+                });
+            }
+            // the rocks' pictures: lumpy, lit from the world's sun (and darker ones, for in the planet's shadow)
+            var (_, _, _, light) = SpaceBake.RingFrame(world);
+            var keep = new List<SKBitmap>();
+            SKImage Paint(int look, float dim) {
+                const int n = 48;
+                var bmp = new SKBitmap(new SKImageInfo(n, n, SKColorType.Rgba8888, SKAlphaType.Premul));
+                var rr = new Random(look * 31 + 7);
+                var bumps = Enumerable.Range(0, 6).Select(i => (f: i < 3 ? rr.Next(2, 4) : rr.Next(5, 9), ph: (float)(rr.NextDouble() * 6.28), amp: (float)(rr.NextDouble() * (i < 3 ? .11 : .03)))).ToArray();
+                float g0 = .26f + .1f * (float)rr.NextDouble();
+                var tint = new Vector3(g0, g0 * .93f, g0 * .84f);   // dark grey-brown rock
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++) {
+                        float px = (x + .5f) / n * 2 - 1, py = -((y + .5f) / n * 2 - 1);
+                        float ang = MathF.Atan2(py, px), rad = .72f; foreach (var bp in bumps) rad += bp.amp * MathF.Sin(ang * bp.f + bp.ph);
+                        float d = MathF.Sqrt(px * px + py * py) / rad;
+                        if (d >= 1) { bmp.SetPixel(x, y, SKColors.Transparent); continue; }
+                        // a lumpy ball: its surface tilted by a little noise so the light catches facets
+                        float fx = MathF.Sin(px * 9 + look) * MathF.Cos(py * 7 - look) * .25f, fy = MathF.Cos(px * 8 - look * 2) * MathF.Sin(py * 10 + look) * .25f;
+                        var nrm = Vector3.Normalize(new Vector3(px / rad + fx, py / rad + fy, -MathF.Sqrt(MathF.Max(0, 1 - d * d)) - .1f));
+                        uint hsh = (uint)(x * 73856093 ^ y * 19349663 ^ look * 83492791); hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
+                        float grain = .78f + .44f * (hsh & 1023) / 1023f;
+                        float ln = Vector3.Dot(nrm, light);
+                        float rim = MathF.Pow(1 - MathF.Max(0, -nrm.Z), 3) * MathF.Max(0, ln);                         // light catching the edge
+                        float lit = (MathF.Pow(MathF.Max(0, ln), 1.3f) * 1.7f + rim * 1.6f + MathF.Pow(MathF.Max(0, ln), 12) * 1.2f) * dim + .025f;
+                        float edge = Math.Clamp((1 - d) * 6, 0, 1);
+                        var col = tint * lit * grain;
+                        bmp.SetPixel(x, y, new SKColor((byte)Math.Clamp(col.X * 255 * edge, 0, 255), (byte)Math.Clamp(col.Y * 255 * edge, 0, 255), (byte)Math.Clamp(col.Z * 255 * edge, 0, 255), (byte)(edge * 255)));
+                    }
+                bmp.SetImmutable(); keep.Add(bmp);
+                return SKImage.FromBitmap(bmp);
+            }
+            rs = new RockSet(rocks.ToArray(), Enumerable.Range(0, 8).Select(l => Paint(l, 1)).ToArray(), Enumerable.Range(0, 8).Select(l => Paint(l, .06f)).ToArray(), keep);
+            rockSets[world] = rs;
+            return rs;
+        }
+    }
+    static void Rocks(SKCanvas c, int world, SKPoint q, float S, float time, float alpha, bool back, Spr sp) {
+        var rs = RocksOf(world);
+        var (ax, e1, e2, light) = SpaceBake.RingFrame(world);
+        float d0 = SpaceBake.SpriteDist;
+        using var p = new SKPaint { FilterQuality = SKFilterQuality.Low, IsAntialias = true, Color = new SKColor(255, 255, 255, (byte)(alpha * 255)) };
+        using var add = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.None };
+        using var glint = new SKPaint { BlendMode = SKBlendMode.Plus, FilterQuality = SKFilterQuality.Low, IsAntialias = true };
+        var tint = new SKColor(255, 240, 210); var gold = new SKColor(255, 214, 140);
+        foreach (var r in rs.Rocks) {
+            float ang = r.A0 + r.Spin * time;
+            var o = (MathF.Cos(ang) * e1 + MathF.Sin(ang) * e2) * r.R + ax * r.H;     // in planet radii, the picture's camera space
+            if ((o.Z > 0) != back) continue;
+            float persp = d0 / (d0 + o.Z);
+            float sx = q.X + o.X * persp * S, sy = q.Y - o.Y * persp * S;
+            if (sx < -60 || sy < -60 || sx > 30000 || sy > 30000) continue;
+            float size = r.Size * S * persp * 2;                    // across, in pixels
+            // in the planet's shadow?
+            float bs = Vector3.Dot(o, light);
+            bool shade = bs < 0 && (o - light * bs).Length() < 1;
+            if (size < 1.6f) {
+                // too small to see its shape: a speck of light (some catch the sun and glint)
+                float k = alpha * (shade ? .03f : .5f) * Math.Clamp(size * .9f, .35f, 1.4f);
+                if (k >= .02f) { add.Color = Scale(tint, k); Dot(c, sp, new SKPoint(sx, sy), .55f + size * .2f, add); }
+                if (r.Glint && !shade) {
+                    // catching the sun: a little golden star that comes and goes
+                    float g = alpha * MathF.Pow(MathF.Max(0, MathF.Sin(time * 1.7f + r.A0 * 13 + r.R * 40)), 10);
+                    if (g > .03f) {
+                        glint.Color = Scale(gold, g);
+                        Dot(c, sp, new SKPoint(sx, sy), 1f, glint);
+                        float l = 3 + 7 * g, w = 1.2f;
+                        c.DrawImage(sp.SpikeH, SKRect.Create(sx - l, sy - w, l * 2, w * 2), glint);
+                        c.DrawImage(sp.SpikeV, SKRect.Create(sx - w, sy - l, w * 2, l * 2), glint);
+                    }
+                }
+                continue;
+            }
+            var img = (shade ? rs.Dark : rs.Lit)[r.Look];
+            c.DrawImage(img, SKRect.Create(sx - size / 2, sy - size / 2, size, size), p);
+        }
     }
 
     /// the corners a touch darker, like a lens: a ready-made picture for this size (darker only, never lighter)

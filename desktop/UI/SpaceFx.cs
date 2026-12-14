@@ -7,10 +7,10 @@ using Avalonia.Threading;
 using SkiaSharp;
 namespace Rhyolite.UI;
 
-/// Space: flying through deep space, slowly. Stars slide past; far ahead a planet appears, grows as you get closer and
-/// passes by your side (a ringed giant, a blue world with clouds and city lights on its night side, an ice giant, a
+/// Space: flying through deep space, slowly. Stars slide past; far ahead a speck appears, grows into a planet as you get
+/// closer (ringed ones with their rings full of rocks going round) and passes by your side (a ringed giant, a blue world with clouds and city lights on its night side, an ice giant, a
 /// lava world, a desert world, a violet giant, some with a moon), then the next. Behind it all the far sky turns
-/// slowly: TON 618, a spiral galaxy, bright nebulae, the Milky Way. The camera leans a little towards the mouse.
+/// slowly: TON 618 and other black holes bending the light behind them, a spiral galaxy, bright nebulae, the Milky Way. The camera leans a little towards the mouse.
 /// The pictures are painted once by SpaceBake (kept on disk) and drawn by SpacePano; until they're ready (a few seconds
 /// the first time) it's black with the stars.
 /// Each frame is drawn by the CPU on a thread of its own into a plain picture, which the window then just shows: drawn
@@ -47,15 +47,18 @@ sealed class SpaceView : Control {
             Mag = (float)(.25 + .75 * Math.Pow(m, 3)), C = (byte)rnd.Next(5),
         };
     }
-    /// the next planet, far ahead and off to one side (so it passes you), sometimes with a moon
-    void NewWorld(float z) {
+    /// the next planet (one that's painted), far ahead and off to one side (so it passes you), sometimes with a moon.
+    /// near: how far off, in its own radii (a speck at about 1900)
+    void NewWorld(float near) {
         int count = SpaceBake.Worlds.Length - 1; // (the last is the moon)
         if (nextInOrder >= order.Count) { order.Clear(); order.AddRange(Enumerable.Range(0, count).OrderBy(_ => rnd.Next())); nextInOrder = 0; }
-        int w = order[nextInOrder++];
-        float R = SpaceBake.Worlds[w].Radius, side = rnd.Next(2) == 0 ? -1 : 1;
+        int w = order[nextInOrder];
+        if (!SpacePano.WorldReady(w)) { w = Enumerable.Range(0, count).FirstOrDefault(SpacePano.WorldReady, -1); if (w < 0) return; }
+        else nextInOrder++;
+        float R = SpaceBake.Worlds[w].Radius, side = rnd.Next(2) == 0 ? -1 : 1, z = R * near;
         float x = side * R * (2.2f + (float)rnd.NextDouble() * 1.6f), y = (float)(rnd.NextDouble() - .5) * R * 1.6f;
         worlds.Add(new SpacePano.NearWorld { World = w, X = x, Y = y, Z = z, R = R });
-        if (SpaceBake.Worlds[w].RingOut == 0 && rnd.NextDouble() < .5) {
+        if (SpaceBake.Worlds[w].RingOut == 0 && rnd.NextDouble() < .5 && SpacePano.WorldReady(SpaceBake.Worlds.Length - 1)) {
             var moon = SpaceBake.Worlds.Length - 1;
             worlds.Add(new SpacePano.NearWorld { World = moon, X = x - side * R * 2.6f, Y = y + R * (float)(rnd.NextDouble() - .3), Z = z + R * 3, R = SpaceBake.Worlds[moon].Radius });
         }
@@ -83,13 +86,14 @@ sealed class SpaceView : Control {
             if (s.Z < 1 || MathF.Abs(s.X / s.Z) > SpacePano.Fov * aspect * 1.1f || MathF.Abs(s.Y / s.Z) > SpacePano.Fov * 1.1f) s = NewStar(150 + (float)rnd.NextDouble() * 20);
         }
         for (int i = worlds.Count - 1; i >= 0; i--) {
-            var w = worlds[i]; w.Z -= Speed * dt; worlds[i] = w;
+            // far off they close in fast (a speck grows slowly however fast it comes), slowing as they near
+            var w = worlds[i]; w.Z -= (Speed + w.Z * .055f) * dt; worlds[i] = w;
             float reach = w.R * SpaceBake.SpriteExtent(w.World);
             bool off = w.Z < 2 || (MathF.Abs(w.X) - reach) / w.Z > SpacePano.Fov * 2 * aspect * .55f || (MathF.Abs(w.Y) - reach) / w.Z > SpacePano.Fov * 2 * .55f;
             if (off) { worlds.RemoveAt(i); if (worlds.Count == 0) nextWorld = t + 5 + rnd.NextDouble() * 9; }
         }
         // the first planet is already on its way; after that, a new one a few seconds after the last has passed
-        if (worlds.Count == 0 && t >= nextWorld) NewWorld(t < 1 ? 260 : 420);
+        if (worlds.Count == 0 && t >= nextWorld) { NewWorld(t < 1 ? 160 : 1900); if (worlds.Count == 0) nextWorld = t + 1; }
         if (SpacePano.Ready != null && fade < 1) fade = Math.Min(1, fade + dt / 2.5f);
         // hand this moment to the drawing thread
         double W = Bounds.Width, H = Bounds.Height; if (W < 2 || H < 2) return;
@@ -97,7 +101,7 @@ sealed class SpaceView : Control {
         // the picture: the window's real pixels, but no more than about 1920 x 1080 worth (bigger is softened a little)
         double px = W * k * H * k, cap = 1920.0 * 1080 * 1.1; if (px > cap) k *= Math.Sqrt(cap / px);
         lock (mu) {
-            next = new Moment(Math.Max(1, (int)(W * k)), Math.Max(1, (int)(H * k)), lookYaw, lookPitch, lookYaw - skyYaw, lookPitch - bob, fade, (SpacePano.NearStar[])near.Clone(), worlds.ToArray());
+            next = new Moment(Math.Max(1, (int)(W * k)), Math.Max(1, (int)(H * k)), lookYaw, lookPitch, lookYaw - skyYaw, lookPitch - bob, fade, (SpacePano.NearStar[])near.Clone(), worlds.ToArray(), (float)t);
         }
         wake.Set();
     }
@@ -106,7 +110,7 @@ sealed class SpaceView : Control {
     // Each frame: the far sky (a picture painted every several seconds on another thread, a little bigger than the
     // view, re-aimed exactly for where the camera looks now), then the near stars and planets, then the corners
     // darkened. Lean: how far the camera leans from its path (the near things turn with it)
-    sealed record Moment(int Pw, int Ph, float Yaw, float Pitch, float LeanYaw, float LeanPitch, float Fade, SpacePano.NearStar[] Near, SpacePano.NearWorld[] Worlds);
+    sealed record Moment(int Pw, int Ph, float Yaw, float Pitch, float LeanYaw, float LeanPitch, float Fade, SpacePano.NearStar[] Near, SpacePano.NearWorld[] Worlds, float Time);
     readonly object mu = new(); Moment? next;
     readonly AutoResetEvent wake = new(false);
     CancellationTokenSource? drawing;
@@ -176,7 +180,7 @@ sealed class SpaceView : Control {
                             // the near things turn with the camera's lean (they're on the camera's path)
                             c.Save();
                             c.Translate(-m.LeanYaw * k, m.LeanPitch * k);
-                            SpacePano.DrawNear(c, m.Pw, m.Ph, k, m.Near, m.Worlds, m.Fade);
+                            SpacePano.DrawNear(c, m.Pw, m.Ph, k, m.Near, m.Worlds, m.Fade, m.Time);
                             c.Restore();
                             SpacePano.DrawVignette(c, m.Pw, m.Ph);
                             c.Flush();

@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.12.17",
+    "date": "2026-12-14",
+    "items": [
+      "Space theme: planets now start as a speck far ahead and grow as you close in / instead of appearing",
+      "Ringed planets have real rings: thousands of rocks and bits of ice going round (the inner ones faster) that pass behind and in front of the planet / dark lumpy rocks catching the sun on their edges / specks that glint gold / the planet's shadow falling across them",
+      "Planets painted at twice the detail: storm streaks and small vortices on the giants / sharper coasts / cloud shadows and the sun glinting off the sea on the blue world / craters on the rocky ones",
+      "More black holes bending the light behind them: a blue-white one with its whole disk showing and two red-hot ones circling each other (each bending the other's light)"
+    ]
+  },
+  {
     "version": "2.12.16",
     "date": "2026-12-14",
     "items": [

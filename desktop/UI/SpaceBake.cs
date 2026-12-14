@@ -12,7 +12,7 @@ namespace Rhyolite.UI;
 /// Realistic on purpose: empty space is black, nothing glows over the window, the hole's shadow is black.
 static class SpaceBake {
     /// bump when the picture changes (the cache on disk is kept by this)
-    public const int Look = 4;
+    public const int Look = 5;
     const float PI = MathF.PI;
 
     /* =================== noise (small hashes, no tables) =================== */
@@ -234,117 +234,179 @@ static class SpaceBake {
         return col;
     }
 
-    /* =================== planets, far off, lit from the side =================== */
+    /* =================== planets =================== */
     sealed record Body(Vector3 P, float R, Vector3 Ax, Vector3 L, int Kind, Vector3 A, Vector3 B, float RingIn, float RingOut);
     // kinds: 0 banded gas giant, 1 ice giant, 2 rock, 3 Earth-like (seas, land, clouds, city lights), 4 lava, 5 desert
     /// the planets you fly past, each a picture of its own: (kind, colours, rings, how it's lit, its size in the world)
     public static readonly (string Name, int Kind, Vector3 A, Vector3 B, float RingIn, float RingOut, Vector3 Light, float Radius)[] Worlds = {
-        ("ringed giant", 0, V(.72f, .55f, .38f), V(.96f, .88f, .72f), 1.35f, 2.4f, V(-.8f, .3f, -.2f), 13),
-        ("blue world", 3, V(.04f, .14f, .32f), V(.3f, .45f, .2f), 0, 0, V(-.8f, .25f, .25f), 7),
+        ("ringed giant", 0, V(.72f, .55f, .38f), V(.96f, .88f, .72f), 1.3f, 2.45f, V(-.8f, .3f, -.2f), 13),
+        ("blue world", 3, V(.02f, .09f, .25f), V(.3f, .45f, .2f), 0, 0, V(-.8f, .25f, .25f), 7),
         ("ice giant", 1, V(.18f, .5f, .8f), V(.5f, .82f, .95f), 0, 0, V(.85f, .2f, .3f), 10),
         ("lava world", 4, V(.07f, .055f, .05f), V(.16f, .1f, .08f), 0, 0, V(-.6f, -.2f, .55f), 6),
         ("desert world", 5, V(.55f, .24f, .12f), V(.85f, .55f, .32f), 0, 0, V(.7f, .35f, .2f), 6.5f),
-        ("violet giant", 0, V(.32f, .16f, .55f), V(.45f, .85f, .85f), 1.4f, 2.2f, V(.8f, .1f, -.15f), 12),
+        ("violet giant", 0, V(.32f, .16f, .55f), V(.45f, .85f, .85f), 1.35f, 2.3f, V(.8f, .1f, -.15f), 12),
         ("moon", 2, V(.42f, .4f, .39f), V(.78f, .75f, .7f), 0, 0, V(-.75f, .3f, .35f), 2),
     };
     static SpaceBake() {
-        var C = N(BhCentre);
+        Holes = new[] {
+            // TON 618: huge, its golden disk seen nearly edge on (bent over and under the shadow)
+            MakeHole(DirOf(0, .06f), 46, V(.2f, 1, -.13f), 17, 0),
+            // a blue-white one, tipped towards you: its whole disk shows, wrapped round the shadow
+            MakeHole(DirOf(4.4f, .24f), 64, -DirOf(4.4f, .24f) * .64f + V(.12f, .77f, 0), 14, 1),
+            // two circling each other, red-hot
+            MakeHole(DirOf(2f, -.12f), 95, V(.4f, 1, .1f), 9, 2),
+            MakeHole(DirOf(2.085f, -.07f), 110, V(-.3f, 1, -.25f), 8, 2),
+        };
+        var twin = N(DirOf(2f, -.12f) + DirOf(2.085f, -.07f));
         Patches = new[] {
-            new PatchDef("hole", C, TangentOf(C), Vector3.Cross(C, TangentOf(C)), MathF.Tan(.62f), 2048, true),
-            Around(GalBig, MathF.Tan(.42f), 1024),
+            Around("hole", N(Holes[0].C), MathF.Tan(.62f), 2048, true),
+            Around("blue hole", N(Holes[1].C), MathF.Tan(.46f), 1536, true),
+            Around("twin holes", twin, MathF.Tan(.3f), 1536, true),
+            Around("galaxy", GalBig, MathF.Tan(.42f), 1024, false),
         };
     }
-    static PatchDef Around(Vector3 c, float ext, int size) => new("gal", c, TangentOf(c), Vector3.Cross(c, TangentOf(c)), ext, size, false);
+    static PatchDef Around(string name, Vector3 c, float ext, int size, bool live) => new(name, c, TangentOf(c), Vector3.Cross(c, TangentOf(c)), ext, size, live);
 
     static Vector3 Atmos(Body p) => p.Kind switch { 3 => V(.35f, .6f, 1f), 4 => V(1f, .35f, .1f), 5 => V(1f, .65f, .45f), _ => Vector3.Lerp(p.B, V(.55f, .75f, 1f), .4f) };
-    /// colour and cover (alpha) of a planet along this ray
-    static Vector4 Planet(Vector3 rd, Body p, float spin) {
+    /// craters: how much a spot is darkened (in a bowl) or lit (on a rim)
+    static float Craters(Vector3 n, float scale, float seed) {
+        var p = n * scale; var c = new Vector3(MathF.Floor(p.X), MathF.Floor(p.Y), MathF.Floor(p.Z));
+        float s = 0;
+        for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            var cell = c + V(x, y, z); var h = H33(cell + V(seed, seed, seed));
+            if (h.X > .45f) continue;
+            float r = .15f + .3f * h.Y * h.Y;
+            float dd = (p - (cell + h)).Length() / r;
+            if (dd < 1) s -= .5f * (1 - dd * dd);
+            else if (dd < 1.25f) s += .35f * (1 - MathF.Abs(dd - 1.1f) / .15f);
+        }
+        return s;
+    }
+    static float Clouds(Vector3 n, float lat, float lon) =>
+        Fbm3(V(MathF.Cos(lon) * 2.5f, lat * 5, MathF.Sin(lon) * 2.5f) + V(Fbm3(n * 3) * 1.5f, 0, 0), 6) + .15f * Fbm3(n * 14, 4);
+
+    /// a planet along this ray. part: 0 all, 1 the planet only (no rings; their shadow on it is), 2 the rings behind
+    /// the planet's middle, 3 the rings in front of it
+    static Vector4 Planet(Vector3 rd, Body p, float spin, int part = 0) {
         var P = p.P; float R = p.R; var ax = p.Ax; var L = p.L;
         float bq = Vector3.Dot(rd, P), cq = Vector3.Dot(P, P) - R * R, hq = bq * bq - cq;
         float tS = hq > 0 ? bq - MathF.Sqrt(hq) : -1;
         Vector3 rgb = Vector3.Zero; float a = 0;
+        bool body = part == 0 || part == 1, rings = part != 1;
         float closest = (P - rd * bq).Length() / R;
-        if (p.Kind != 2 && closest > 1 && closest < 1.3f) {  // the atmosphere's thin lit edge
+        if (body && p.Kind != 2 && closest > 1 && closest < 1.3f) {  // the atmosphere's thin lit edge
             var nE = N(rd * bq - P);
-            rgb += Atmos(p) * MathF.Exp(-(closest - 1) * (p.Kind == 3 ? 30 : 45)) * Ss(-.25f, .5f, Vector3.Dot(nE, L)) * (p.Kind == 3 ? .7f : .45f);
+            float ln = Vector3.Dot(nE, L);
+            rgb += Atmos(p) * MathF.Exp(-(closest - 1) * (p.Kind == 3 ? 30 : 45)) * Ss(-.25f, .5f, ln) * (p.Kind == 3 ? .7f : .45f);
+            if (p.Kind == 3) rgb += V(1f, .45f, .18f) * MathF.Exp(-(closest - 1) * 40) * MathF.Exp(-ln * ln * 30) * .35f;   // sunset at the edge of night
         }
-        if (tS > 0) {
+        if (body && tS > 0) {
             var X = rd * tS; var n = (X - P) / R;
             float lat = Vector3.Dot(n, ax);
             var e1 = N(Vector3.Cross(ax, V(.31f, .2f, .93f))); var e2 = Vector3.Cross(ax, e1);
             float lon = At2(Vector3.Dot(n, e2), Vector3.Dot(n, e1)) + spin;
-            Vector3 surf;
-            if (p.Kind == 0) {          // gas giant: bands with storms swirling in them
+            float nl = Vector3.Dot(n, L);
+            Vector3 surf; float cloud = 0, sea = 0;
+            if (p.Kind == 0) {          // gas giant: bands, fine streaks, storms and small oval vortices
                 var q = V(MathF.Cos(lon) * 2, lat * 12, MathF.Sin(lon) * 2);
-                float turb = Fbm3(q * V(1, .35f, 1) + V(0, Fbm3(q * 1.7f) * 2, 0));
-                float bands = .5f + .5f * MathF.Sin(lat * 26 + turb * 4);
-                surf = Vector3.Lerp(p.A, p.B, bands) * (.75f + .5f * turb);
+                float warp = Fbm3(q * 1.7f, 6);
+                float turb = Fbm3(q * V(1, .35f, 1) + V(0, warp * 2, 0), 6);
+                float fine = Fbm3(q * V(4, 1.3f, 4) + V(0, turb * 3, 0), 5);
+                float bands = .5f + .5f * MathF.Sin(lat * 26 + turb * 4 + fine * 1.4f);
+                float thin = .5f + .5f * MathF.Sin(lat * 63 + turb * 7);
+                surf = Vector3.Lerp(p.A, p.B, bands) * (.7f + .45f * turb) * (.86f + .28f * thin * fine);
+                for (int k = 0; k < 7; k++) {
+                    var h = H33(V(k, 3, 7));
+                    float vl = (h.X * 2 - 1) * .7f, vo = h.Y * 6.283f;
+                    float dlon = MathF.Sin((lon - vo) * .5f) * 2;
+                    float ov = MathF.Exp(-MathF.Pow((lat - vl) * 30, 2) - MathF.Pow(dlon * 11, 2));
+                    surf = Vector3.Lerp(surf, h.Z > .5f ? V(.97f, .95f, .92f) : p.A * .7f, ov * .75f);
+                }
                 float sx = (lat + .32f) * 9, sy = MathF.Sin((lon - 1.2f) * .5f) * 7;   // a great storm
                 surf = Vector3.Lerp(surf, p.A.X > .6f ? V(.85f, .42f, .25f) : V(.95f, .9f, 1f), MathF.Exp(-sx * sx - sy * sy) * .8f);
+                surf *= .72f + .28f * (1 - MathF.Pow(MathF.Abs(lat), 6));               // darker poles
             } else if (p.Kind == 3) {   // Earth-like: deep blue seas, green and brown land, ice at the poles, clouds
-                float h = Fbm3(n * 2.3f + V(5, 1, 2)) + .25f * Fbm3(n * 9);
-                float land = Ss(.5f, .53f, h);
+                float h = Fbm3(n * 2.3f + V(5, 1, 2), 7) + .25f * Fbm3(n * 9, 5);
+                float land = Ss(.5f, .515f, h);
                 float dry = Ss(.3f, .7f, Fbm3(n * 4 + V(9, 9, 9))) * (1 - MathF.Abs(lat));
-                var ground = Vector3.Lerp(V(.13f, .26f, .1f), V(.55f, .42f, .25f), dry);
-                var sea = Vector3.Lerp(p.A, V(.03f, .22f, .38f), Ss(.4f, .5f, h));          // shallower near the coasts
-                surf = Vector3.Lerp(sea, ground, land);
+                float hills = Fbm3(n * 18, 5);
+                var ground = Vector3.Lerp(V(.12f, .24f, .09f), V(.55f, .42f, .25f), dry) * (.8f + .4f * hills);
+                var water = Vector3.Lerp(p.A, V(.03f, .25f, .42f), Ss(.42f, .5f, h));         // shallower near the coasts
+                surf = Vector3.Lerp(water, ground, land);
                 surf = Vector3.Lerp(surf, V(.92f, .95f, 1f), Ss(.78f, .86f, MathF.Abs(lat) + .08f * Fbm3(n * 6)));
-                float cl = Fbm3(V(MathF.Cos(lon) * 2.5f, lat * 5, MathF.Sin(lon) * 2.5f) + V(Fbm3(n * 3) * 1.5f, 0, 0));
-                surf = Vector3.Lerp(surf, V(.95f, .96f, 1f), Ss(.5f, .72f, cl) * .9f);
+                sea = 1 - land;
+                cloud = Ss(.5f, .74f, Clouds(n, lat, lon));
+                // the clouds' shadows on the ground, a little away from the sun
+                var ns = N(n - L * .02f);
+                float cs = Ss(.5f, .74f, Clouds(ns, Vector3.Dot(ns, ax), lon));
+                surf *= 1 - .5f * cs * (1 - cloud);
+                surf = Vector3.Lerp(surf, V(.96f, .97f, 1f), cloud * .92f);
             } else if (p.Kind == 4) {   // lava: dark crust split by glowing cracks
-                float t = Fbm3(n * 3);
-                surf = Vector3.Lerp(p.A, p.B, t);
-            } else if (p.Kind == 5) {   // desert: rust and sand, dark plains, canyons
-                float t = Fbm3(n * 2.5f), dk = Ss(.5f, .62f, Fbm3(n * 4.5f + V(2, 7, 1)));
-                float canyon = Ss(.03f, 0, MathF.Abs(Fbm3(n * 6 + V(4, 4, 4)) - .5f)) * .5f;
-                surf = Vector3.Lerp(p.A, p.B, t) * (1 - .4f * dk) * (1 - canyon);
+                float t = Fbm3(n * 3, 6);
+                surf = Vector3.Lerp(p.A, p.B, t) * (1 + .3f * Craters(n, 5, 2));
+            } else if (p.Kind == 5) {   // desert: rust and sand, dark plains, canyons, craters
+                float t = Fbm3(n * 2.5f, 6), dk = Ss(.5f, .62f, Fbm3(n * 4.5f + V(2, 7, 1)));
+                float canyon = Ss(.03f, 0, MathF.Abs(Fbm3(n * 6 + V(4, 4, 4), 6) - .5f)) * .5f;
+                surf = Vector3.Lerp(p.A, p.B, t) * (1 - .4f * dk) * (1 - canyon) * (1 + .35f * Craters(n, 7, 5));
                 surf = Vector3.Lerp(surf, V(.95f, .9f, .88f), Ss(.92f, .96f, MathF.Abs(lat)));
-            } else if (p.Kind == 1) {   // ice giant: smooth, faint bands
-                float t = Fbm3(V(MathF.Cos(lon), lat * 7, MathF.Sin(lon)) * 1.5f);
-                surf = Vector3.Lerp(p.A, p.B, .5f + .5f * MathF.Sin(lat * 14 + t * 2)) * (.9f + .2f * t);
+            } else if (p.Kind == 1) {   // ice giant: smooth, faint bands, a dark storm
+                float t = Fbm3(V(MathF.Cos(lon), lat * 7, MathF.Sin(lon)) * 1.5f, 6);
+                float fine = Fbm3(V(MathF.Cos(lon) * 3, lat * 20, MathF.Sin(lon) * 3), 4);
+                surf = Vector3.Lerp(p.A, p.B, .5f + .5f * MathF.Sin(lat * 14 + t * 2 + fine)) * (.9f + .2f * t);
+                float sx = (lat - .25f) * 10, sy = MathF.Sin((lon - 2.4f) * .5f) * 9;
+                surf *= 1 - .45f * MathF.Exp(-sx * sx - sy * sy);
             } else {                    // rock: grey, cratered
-                float t = Fbm3(n * 5); float cr = Ss(.55f, .65f, Fbm3(n * 11 + V(3, 3, 3)));
-                surf = Vector3.Lerp(p.A, p.B, t) * (1 - .35f * cr);
+                float t = Fbm3(n * 5, 6);
+                surf = Vector3.Lerp(p.A, p.B, t) * (1 + .5f * Craters(n, 6, 1) + .3f * Craters(n, 14, 9));
             }
-            float nl = Vector3.Dot(n, L);
             float diff = MathF.Max(nl, 0), term = Ss(-.06f, .35f, nl);
             float fres = MathF.Pow(1 - MathF.Max(Vector3.Dot(n, -rd), 0), 3);
             var col = surf * (diff * 2.1f * term + .004f);
+            if (sea > 0) {              // the sun's glint off the sea
+                var hv = N(L - rd);
+                col += V(1f, .9f, .75f) * MathF.Pow(MathF.Max(Vector3.Dot(n, hv), 0), 140) * sea * (1 - cloud) * 2.2f * term;
+            }
             if (p.Kind != 2) col += Atmos(p) * fres * Ss(-.2f, .4f, nl) * (p.Kind == 3 ? 1.1f : .7f);
             float night = 1 - Ss(-.15f, .05f, nl);
-            if (p.Kind == 3) {          // city lights on the night side's land
-                float h = Fbm3(n * 2.3f + V(5, 1, 2)) + .25f * Fbm3(n * 9);
-                // cities: in clusters, mostly near the coasts, not in the ice
+            if (p.Kind == 3) {          // cities: in clusters, mostly near the coasts, not in the ice
+                float h = Fbm3(n * 2.3f + V(5, 1, 2), 7) + .25f * Fbm3(n * 9, 5);
                 float towns = Ss(.52f, .55f, h) * (1 - Ss(.62f, .72f, h)) * Ss(.5f, .65f, Fbm3(n * 7 + V(3, 8, 1)));
-                float lights = towns * Ss(.6f, .8f, Fbm3(n * 40)) * (1 - Ss(.55f, .7f, MathF.Abs(lat)));
+                float lights = towns * Ss(.6f, .8f, Fbm3(n * 40, 4)) * (1 - Ss(.55f, .7f, MathF.Abs(lat))) * (1 - cloud * .8f);
                 col += V(1f, .72f, .38f) * lights * night * .7f;
             }
             if (p.Kind == 4) {          // the cracks glow, brightest on the night side
-                float r = 1 - MathF.Abs(Fbm3(n * 4 + V(1, 2, 3)) * 2 - 1);
+                float r = 1 - MathF.Abs(Fbm3(n * 4 + V(1, 2, 3), 6) * 2 - 1);
                 float glow = Ss(.93f, .99f, r) + .15f * Ss(.82f, .93f, r);
                 col += V(1f, .3f, .04f) * glow * (.25f + 1.1f * night);
             }
             if (p.RingOut > 0) {        // the rings' shadow across it
                 float tr = Vector3.Dot(P - X, ax) / Vector3.Dot(L, ax);
                 float rr = (X + L * tr - P).Length() / R;
-                if (tr > 0 && rr > p.RingIn && rr < p.RingOut) col *= 1 - .75f * (.55f + .45f * Noise2(rr * 55, .5f));
+                if (tr > 0 && rr > p.RingIn && rr < p.RingOut) col *= 1 - .75f * RingDensity((rr - p.RingIn) / (p.RingOut - p.RingIn), rr);
             }
             rgb = col; a = 1;
         }
-        if (p.RingOut > 0) {            // rings: flat, banded, see-through, in front of or behind the planet
+        if (rings && p.RingOut > 0) {   // rings: countless bits of ice and rock, in bands with gaps
             float tR = Vector3.Dot(P, ax) / Vector3.Dot(rd, ax);
             if (tR > 0) {
-                var X = rd * tR; float rr = (X - P).Length() / R;
-                if (rr > p.RingIn && rr < p.RingOut) {
+                var X = rd * tR; var o = X - P; float rr = o.Length() / R;
+                bool behind = Vector3.Dot(o, rd) > 0;   // further than the planet's middle
+                if (rr > p.RingIn && rr < p.RingOut && (part == 0 || (part == 2) == behind)) {
                     float u = (rr - p.RingIn) / (p.RingOut - p.RingIn);
-                    float dens = (.55f + .45f * Noise2(rr * 55, .5f)) * Ss(0, .05f, u) * Ss(1, .92f, u);
-                    dens *= 1 - .9f * Ss(.58f, .6f, u) * Ss(.66f, .64f, u);
-                    var rc = Vector3.Lerp(V(.78f, .68f, .55f), V(.95f, .9f, .8f), Noise2(rr * 13, 2));
-                    float bs = Vector3.Dot(X - P, L); var cl = X - P - L * bs;
-                    float shadow = bs < 0 && cl.Length() < R ? .05f : 1;
+                    float dens = RingDensity(u, rr);
+                    // grain: each speck of the ring a little brighter or darker
+                    var e1 = N(Vector3.Cross(ax, V(0, 0, 1))); var e2 = Vector3.Cross(ax, e1);
+                    float gx = Vector3.Dot(o, e1) / R * 420, gy = Vector3.Dot(o, e2) / R * 420;
+                    float speck = H12(MathF.Floor(gx), MathF.Floor(gy));
+                    dens *= .82f + .25f * speck;
+                    var rc = Vector3.Lerp(V(.86f, .78f, .64f), V(1f, .96f, .88f), Noise2(rr * 13, 2)) * (.88f + .24f * Noise2(rr * 170, 4));
+                    if (speck > .985f) rc *= 2.6f;   // now and then a speck of ice catching the sun
+                    float bs = Vector3.Dot(o, L); var cl = o - L * bs;
+                    float shadow = bs < 0 && cl.Length() < R ? .04f : 1;
                     float lit = .25f + .75f * MathF.Abs(Vector3.Dot(ax, L));
-                    float ra = Math.Clamp(dens * .9f, 0, .92f);
-                    var col = rc * lit * shadow * 1.5f;
+                    float ra = Math.Clamp(dens * .92f, 0, .94f);
+                    var col = rc * lit * shadow * 2.4f;
+                    if (part != 0) { rgb = col * ra; a = ra; return new Vector4(rgb / MathF.Max(a, 1e-4f), a); }
                     if (tS < 0 || tR < tS) { rgb = Vector3.Lerp(rgb, col, ra); a = MathF.Max(a, ra); }
                     else if (a < 1) { rgb = Vector3.Lerp(col, rgb, a); a = MathF.Max(a, ra); }
                 }
@@ -352,79 +414,130 @@ static class SpaceBake {
         }
         return new Vector4(rgb, a);
     }
+    /// how thick the rings are at u (0 inner edge, 1 outer edge), with the main gap and a thin one near the outside
+    public static float RingDensity(float u, float rr) {
+        float d = (.5f + .35f * Noise2(rr * 55, .5f) + .15f * Noise2(rr * 190, 1.5f)) * Ss(0, .05f, u) * Ss(1, .94f, u);
+        d *= .45f + .55f * Ss(0, .25f, u);                                   // the faint inner ring
+        d *= 1 - .92f * Ss(.6f, .62f, u) * Ss(.69f, .67f, u);                // the main gap
+        d *= 1 - .8f * Ss(.885f, .895f, u) * Ss(.915f, .905f, u);            // a thin one
+        return d;
+    }
+    /// the rings' plane for a world's picture (seen the way the picture sees it): its axis and two directions in it
+    public static (Vector3 Ax, Vector3 E1, Vector3 E2, Vector3 Light) RingFrame(int world) {
+        var ax = Worlds[world].RingOut > 0 ? N(V(.22f, 1, -.32f)) : N(V(.18f, 1, -.1f));   // rings tipped towards you a little
+        var e1 = N(Vector3.Cross(ax, V(0, 0, 1)));
+        return (ax, e1, Vector3.Cross(ax, e1), N(Worlds[world].Light));
+    }
 
-    /* =================== TON 618 =================== */
-    const float BhDist = 46;                                 // in Schwarzschild radii
-    static readonly Vector3 BhCentre = DirOf(0, .06f) * BhDist;
-    static readonly Vector3 BhN = N(V(.2f, 1, -.13f));
-    static readonly Vector3 BhB1 = N(Vector3.Cross(BhN, V(0, 0, 1))), BhB2 = Vector3.Cross(BhN, BhB1);
+    /* =================== black holes =================== */
+    sealed record Hole(Vector3 C, Vector3 N, Vector3 B1, Vector3 B2, float RIn, float ROut, int Palette, float Dist);
+    static readonly Hole[] Holes;
+    static Hole MakeHole(Vector3 dir, float dist, Vector3 n, float rOut, int palette) {
+        var nn = N(n); var b1 = N(Vector3.Cross(nn, MathF.Abs(nn.Z) > .9f ? V(1, 0, 0) : V(0, 0, 1)));
+        return new Hole(N(dir) * dist, nn, b1, Vector3.Cross(nn, b1), 2.6f, rOut, palette, dist);
+    }
     const float Time = 20;
+    // how far round from a hole its light is followed ray by ray (further out it's only bent a little: worked out)
+    static float Cone(Hole h) => MathF.Max(.75f, 34.5f / h.Dist);
+    static Vector3 HoleGlow(int palette) => palette switch { 1 => V(.4f, .65f, 1f), 2 => V(1f, .35f, .3f), _ => V(1f, .6f, .3f) };
 
     /// the accretion disk's light where a ray crosses it (rgb, cover)
-    static Vector4 Disk(Vector3 hp, Vector3 v) {
+    static Vector4 Disk(Vector3 hp, Vector3 v, Hole h) {
         float rr = hp.Length();
-        if (rr < 2.6f || rr > 17) return Vector4.Zero;
-        float phi = At2(Vector3.Dot(hp, BhB2), Vector3.Dot(hp, BhB1));
-        float ph = phi + Time * 2.2f * MathF.Pow(rr, -1.5f);      // the inside goes round faster: streaks curl
+        if (rr < h.RIn || rr > h.ROut) return Vector4.Zero;
+        float phi = At2(Vector3.Dot(hp, h.B2), Vector3.Dot(hp, h.B1));
+        float ph = phi + Time * 2.2f * MathF.Pow(rr, -1.5f) + h.Palette * 1.7f;   // the inside goes round faster: streaks curl
         var nq = V(rr * 1.6f, MathF.Cos(ph) * 4, MathF.Sin(ph) * 4 + rr * .3f);
         float st = Fbm3(nq);
         st = .35f + 1.1f * st * st + .4f * Fbm3(nq * V(3, 1, 1) + V(7, 7, 7));
         float tn = MathF.Pow(3 / rr, .75f) * MathF.Pow(MathF.Max(1 - MathF.Sqrt(2.9f / rr), 0), .25f) * 1.9f;   // how hot
-        var vel = N(Vector3.Cross(BhN, hp)) * Math.Clamp(MathF.Sqrt(.5f / MathF.Max(rr - 1, .5f)), 0, .62f);
+        var vel = N(Vector3.Cross(h.N, hp)) * Math.Clamp(MathF.Sqrt(.5f / MathF.Max(rr - 1, .5f)), 0, .62f);
         float beta = vel.Length();
         float g = MathF.Sqrt(1 - beta * beta) / (1 - Vector3.Dot(vel, -N(v)));     // Doppler: brighter and bluer coming at you
         g *= MathF.Sqrt(MathF.Max(1 - 1 / rr, .04f));                               // redder climbing out of the hole
         float x = tn * g;
-        Vector3 hot = x < .45f ? Vector3.Lerp(V(.45f, .06f, .01f), V(1f, .32f, .04f), x / .45f)
-                    : x < .8f ? Vector3.Lerp(V(1f, .32f, .04f), V(1f, .62f, .16f), (x - .45f) / .35f)
-                    : x < 1.15f ? Vector3.Lerp(V(1f, .62f, .16f), V(1f, .86f, .55f), (x - .8f) / .35f)
-                    : Vector3.Lerp(V(1f, .86f, .55f), V(.88f, .93f, 1f), Math.Clamp((x - 1.15f) / .5f, 0, 1));
+        Vector3 c0, c1, c2, c3, c4;
+        if (h.Palette == 1) { c0 = V(.04f, .05f, .3f); c1 = V(.12f, .3f, 1f); c2 = V(.4f, .72f, 1f); c3 = V(.8f, .93f, 1f); c4 = V(1f, 1f, 1f); }
+        else if (h.Palette == 2) { c0 = V(.35f, .02f, .05f); c1 = V(.95f, .12f, .15f); c2 = V(1f, .42f, .3f); c3 = V(1f, .75f, .6f); c4 = V(1f, .95f, .9f); }
+        else { c0 = V(.45f, .06f, .01f); c1 = V(1f, .32f, .04f); c2 = V(1f, .62f, .16f); c3 = V(1f, .86f, .55f); c4 = V(.88f, .93f, 1f); }
+        Vector3 hot = x < .45f ? Vector3.Lerp(c0, c1, x / .45f) : x < .8f ? Vector3.Lerp(c1, c2, (x - .45f) / .35f)
+                    : x < 1.15f ? Vector3.Lerp(c2, c3, (x - .8f) / .35f) : Vector3.Lerp(c3, c4, Math.Clamp((x - 1.15f) / .5f, 0, 1));
         float inten = tn * tn * g * g * g * st;
-        float edge = Ss(2.6f, 3.3f, rr) * Ss(17, 9, rr);
-        float a = Math.Clamp(edge * (.55f + .4f * st) * Ss(17, 6, rr) + edge * .3f, 0, .97f);
+        float edge = Ss(h.RIn, h.RIn + .7f, rr) * Ss(h.ROut, h.ROut * .53f, rr);
+        float a = Math.Clamp(edge * (.55f + .4f * st) * Ss(h.ROut, h.ROut * .35f, rr) + edge * .3f, 0, .97f);
         return new Vector4(hot * inten * edge * 2.4f, a);
     }
 
-    /// follows a ray past the hole (bent by its gravity), then looks at the sky where it ends up. fell: it went in
-    static Vector3 BlackHole(Vector3 rd, float pa, Vector3 rt, Vector3 up, bool liveStars, out bool fell, out float glow) {
-        var C = BhCentre; var cd = N(C);
-        float cosA = Vector3.Dot(rd, cd);
-        float ang = MathF.Acos(Math.Clamp(cosA, -1, 1));
-        fell = false; glow = 0;
-        if (ang > .75f) {               // far from it: only bent a little (worked out, not followed)
-            float bimp = BhDist * MathF.Sin(ang);
-            float alpha = (1 + cosA) / MathF.Max(bimp, 1);
+    /// a direction only bent a little by the holes it passes far from (worked out, not followed)
+    static Vector3 Bend(Vector3 rd, Hole? except) {
+        foreach (var h in Holes) {
+            if (h == except) continue;
+            var cd = N(h.C); float cosA = Vector3.Dot(rd, cd);
+            float ang = MathF.Acos(Math.Clamp(cosA, -1, 1));
+            if (ang < 1e-4f || ang > 2.5f) continue;
+            float alpha = (1 + cosA) / MathF.Max(h.Dist * MathF.Sin(ang), 1);
             var perp = N(cd - rd * cosA);
-            return Sky(N(rd * MathF.Cos(alpha) + perp * MathF.Sin(alpha)), pa, rt, up, liveStars);
+            rd = N(rd * MathF.Cos(alpha) + perp * MathF.Sin(alpha));
         }
-        var pos = -C; var v = rd;
-        float h2 = Vector3.Cross(pos, v).LengthSquared();
-        var col = Vector3.Zero; float trans = 1;
-        for (int i = 0; i < 400; i++) {
-            float r = pos.Length();
-            if (r < 1) { fell = true; break; }
-            float dt = Math.Clamp(.035f * r, .015f, 2.5f);
-            var prev = pos;
-            float r2 = r * r;
-            v += -1.5f * h2 * pos / (r2 * r2 * r) * dt; pos += v * dt;
-            float s0 = Vector3.Dot(prev, BhN), s1 = Vector3.Dot(pos, BhN);
-            if (s0 * s1 < 0) {
-                var dl = Disk(Vector3.Lerp(prev, pos, s0 / (s0 - s1)), v);
-                if (dl.W > 0) { col += trans * new Vector3(dl.X, dl.Y, dl.Z) * dl.W; trans *= 1 - dl.W; }
-                if (trans < .02f) break;
-            }
-            if (r > BhDist * 1.05f && Vector3.Dot(pos, v) > 0) break;
-        }
-        float b = MathF.Sqrt(h2);
-        glow = MathF.Exp(-b / 4) * .3f + MathF.Exp(-b / 12) * .04f;
-        if (fell) return col;
-        return col + trans * Sky(N(v), pa, rt, up, liveStars);
+        return rd;
     }
 
-    /// everything along a ray: the hole and the sky past it
+    /// follows a ray past the holes near it (bent by all their gravity at once, so two holes close together bend each
+    /// other's light), then looks at the sky where it ends up. fell: it went into one
+    static Vector3 BlackHole(Vector3 rd, float pa, Vector3 rt, Vector3 up, bool liveStars, out bool fell, out Vector3 glow) {
+        fell = false; glow = Vector3.Zero;
+        Span<int> near = stackalloc int[Holes.Length]; int count = 0; float best = 1;
+        for (int i = 0; i < Holes.Length; i++) {
+            float ang = MathF.Acos(Math.Clamp(Vector3.Dot(rd, N(Holes[i].C)), -1, 1)) / Cone(Holes[i]);
+            if (ang < 1) { near[count++] = i; best = MathF.Min(best, ang); }
+        }
+        if (count == 0) return Sky(Bend(rd, null), pa, rt, up, liveStars);
+        var pos = Vector3.Zero; var v = rd;
+        var col = Vector3.Zero; float trans = 1; float closest = 1e9f; int closestHole = near[0];
+        for (int step = 0; step < 700; step++) {
+            float rmin = 1e9f; var acc = Vector3.Zero; bool past = true;
+            for (int k = 0; k < count; k++) {
+                var h = Holes[near[k]]; var rel = pos - h.C; float r = rel.Length();
+                if (r < 1) { fell = true; break; }
+                float h2 = Vector3.Cross(rel, v).LengthSquared(); float r2 = r * r;
+                acc += -1.5f * h2 * rel / (r2 * r2 * r);
+                if (r < rmin) rmin = r;
+                if (r < closest) { closest = r; closestHole = near[k]; }
+                if (!(r > h.Dist * 1.05f && Vector3.Dot(rel, v) > 0)) past = false;
+            }
+            if (fell || past) break;
+            float dt = Math.Clamp(.035f * rmin, .015f, 2.5f);
+            var prev = pos;
+            v += acc * dt; pos += v * dt;
+            for (int k = 0; k < count; k++) {
+                var h = Holes[near[k]];
+                float s0 = Vector3.Dot(prev - h.C, h.N), s1 = Vector3.Dot(pos - h.C, h.N);
+                if (s0 * s1 < 0) {
+                    var dl = Disk(Vector3.Lerp(prev, pos, s0 / (s0 - s1)) - h.C, v, h);
+                    if (dl.W > 0) { col += trans * new Vector3(dl.X, dl.Y, dl.Z) * dl.W; trans *= 1 - dl.W; }
+                }
+            }
+            if (trans < .02f) break;
+        }
+        glow = HoleGlow(Holes[closestHole].Palette) * (MathF.Exp(-closest / 4) * .3f + MathF.Exp(-closest / 12) * .04f) * Ss(1, .8f, best);
+        if (fell) return col;
+        // the holes not followed bend it a little more
+        var outDir = N(v);
+        foreach (var h in Holes) if (near[..count].IndexOf(Array.IndexOf(Holes, h)) < 0) outDir = Bend1(outDir, h);
+        return col + trans * Sky(outDir, pa, rt, up, liveStars);
+    }
+    static Vector3 Bend1(Vector3 rd, Hole h) {
+        var cd = N(h.C); float cosA = Vector3.Dot(rd, cd);
+        float ang = MathF.Acos(Math.Clamp(cosA, -1, 1));
+        if (ang < 1e-4f || ang > 2.5f) return rd;
+        float alpha = (1 + cosA) / MathF.Max(h.Dist * MathF.Sin(ang), 1);
+        return N(rd * MathF.Cos(alpha) + N(cd - rd * cosA) * MathF.Sin(alpha));
+    }
+
+    /// everything along a ray: the holes and the sky past them
     static Vector3 Everything(Vector3 rd, float pa, Vector3 rt, Vector3 up, bool liveStars) {
-        var col = BlackHole(rd, pa, rt, up, liveStars, out bool fell, out float glow);
-        if (!fell) col += V(1f, .6f, .3f) * glow * .3f;     // a little warm light scattered round the disk, never inside the shadow
+        var col = BlackHole(rd, pa, rt, up, liveStars, out bool fell, out var glow);
+        if (!fell) col += glow * .3f;     // a little light scattered round each disk, never inside the shadow
         return col;
     }
 
@@ -493,15 +606,15 @@ static class SpaceBake {
         return bmp;
     }
 
-    /// one of the Worlds as a picture, seen straight on: the planet (and rings) fills the middle; its edge glow is in
-    /// there too (see-through). Extent: how far the picture reaches, in planet radii
-    public static float SpriteExtent(int world) => Worlds[world].RingOut > 0 ? Worlds[world].RingOut * 1.04f : 1.32f;
-    public static SKBitmap PlanetSprite(int world, int size, CancellationToken ct) {
+    /// a world's picture, seen straight on. part: 1 the planet (and its edge glow, see-through), 2 its rings behind it,
+    /// 3 its rings in front. Extent: how far the picture reaches, in planet radii
+    public static float SpriteExtent(int world, int part = 1) => part == 1 ? 1.32f : Worlds[world].RingOut * 1.03f;
+    public const float SpriteDist = 100;   // how far away the picture's camera is, in planet radii
+    public static SKBitmap PlanetSprite(int world, int size, int part, CancellationToken ct) {
         var w = Worlds[world];
-        const float dist = 100;
-        var ax = w.RingOut > 0 ? N(V(.22f, 1, -.32f)) : N(V(.18f, 1, -.1f));       // rings tipped towards you a little
-        var body = new Body(V(0, 0, dist), 1, ax, N(w.Light), w.Kind, w.A, w.B, w.RingIn, w.RingOut);
-        float ext = SpriteExtent(world) / dist;
+        var (ax, _, _, light) = RingFrame(world);
+        var body = new Body(V(0, 0, SpriteDist), 1, ax, light, w.Kind, w.A, w.B, w.RingIn, w.RingOut);
+        float ext = SpriteExtent(world, part) / SpriteDist;
         var bmp = new SKBitmap(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
         var px = bmp.GetPixels();
         Parallel.For(0, size, Busy(ct), j => {
@@ -510,12 +623,19 @@ static class SpaceBake {
                 float y = -((j + .5f) / size * 2 - 1) * ext;
                 for (int i = 0; i < size; i++) {
                     float x = ((i + .5f) / size * 2 - 1) * ext;
-                    var p = Planet(N(V(x, y, 1)), body, world * 1.7f);
+                    var p = Planet(N(V(x, y, 1)), body, world * 1.7f, part);
                     var c = ToneMap(new Vector3(p.X, p.Y, p.Z));
-                    // over black already: the colour is the light it adds; cover is the planet, or the glow's brightness
-                    float a = MathF.Max(p.W, MathF.Max(c.X, MathF.Max(c.Y, c.Z)));
-                    byte A = (byte)Math.Clamp(a * 255 + .5f, 0, 255);
-                    uint R = (uint)Math.Clamp(c.X * 255 + .5f, 0, A), G = (uint)Math.Clamp(c.Y * 255 + .5f, 0, A), B = (uint)Math.Clamp(c.Z * 255 + .5f, 0, A);
+                    uint R, G, B; byte A;
+                    if (part == 1) {
+                        // over black already: the colour is the light it adds; cover is the planet, or the glow's brightness
+                        float a = MathF.Max(p.W, MathF.Max(c.X, MathF.Max(c.Y, c.Z)));
+                        A = (byte)Math.Clamp(a * 255 + .5f, 0, 255);
+                        R = (uint)Math.Clamp(c.X * 255 + .5f, 0, A); G = (uint)Math.Clamp(c.Y * 255 + .5f, 0, A); B = (uint)Math.Clamp(c.Z * 255 + .5f, 0, A);
+                    } else {
+                        // the rings: see-through by how thick they are
+                        A = (byte)Math.Clamp(p.W * 255 + .5f, 0, 255);
+                        R = (uint)Math.Clamp(c.X * p.W * 255 + .5f, 0, A); G = (uint)Math.Clamp(c.Y * p.W * 255 + .5f, 0, A); B = (uint)Math.Clamp(c.Z * p.W * 255 + .5f, 0, A);
+                    }
                     row[i] = R | G << 8 | B << 16 | (uint)A << 24;
                 }
             }
@@ -526,17 +646,17 @@ static class SpaceBake {
     /// a live star: drawn sharp each frame. Peak: how bright its middle is (0-1, on screen); Sigma: its size (screen
     /// pixels); Glow/GlowPeak: a soft halo (0: none); Spike: the length of its four spikes (0: none)
     public readonly record struct Star(Vector3 Dir, float Peak, float Sigma, float Glow, float GlowPeak, float Spike, SKColor Colour);
-    /// every star of the live layers, except ones inside the hole's close-up (painted there, bent by its gravity)
+    /// every star of the live layers, except ones inside the holes' close-ups (painted there, bent by their gravity)
     public static Star[] Stars() {
         var list = new List<Star>();
-        var hole = Patches[0]; float holeAng = MathF.Atan(hole.Extent) * .88f;
+        var holes = Patches.Where(p => p.LiveStars).ToArray();
         for (int l = 0; l < LiveLayers; l++) {
             var L = Layers[l];
             for (int f = 0; f < 6; f++)
                 for (int cy = 0; cy < L.cells; cy++)
                     for (int cx = 0; cx < L.cells; cx++) {
                         if (!StarOf(l, f, cx, cy, out var d, out float m, out var sc, out bool spikes)) continue;
-                        if (MathF.Acos(Math.Clamp(Vector3.Dot(d, hole.Centre), -1, 1)) < holeAng) continue;
+                        if (holes.Any(h => MathF.Acos(Math.Clamp(Vector3.Dot(d, h.Centre), -1, 1)) < MathF.Atan(h.Extent) * .88f)) continue;
                         var peak = ToneMap(sc * m * L.bright);
                         float pk = MathF.Max(peak.X, MathF.Max(peak.Y, peak.Z));
                         if (pk < .02f) continue;

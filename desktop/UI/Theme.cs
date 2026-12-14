@@ -19,6 +19,7 @@ public static class AppTheme {
         ["crimson"] = new("Crimson", "#120708", "#22100f", "#ff4757", "#3a1a1c", "#ffffff"),
         ["sirmeme"] = new("SirMeme", "rgba(8,3,10,.80)", "rgba(34,10,38,.88)", "#ff2ad9", "#4a1a52", "#ffffff", "sirmeme"),
         ["space"] = new("Space", "rgba(0,0,0,.28)", "rgba(8,11,22,.78)", "#7cc4ff", "#24324e", "#f4f7ff", "space"),
+        ["stickman"] = new("Dancing Stickman", "rgba(0,0,0,.25)", "rgba(12,8,20,.45)", "#b45cff", "#2c1f40", "#ffffff", "stickman"),
         ["synth"] = new("Synthesiser", "rgba(6,4,16,.62)", "rgba(20,11,38,.84)", "#d462ff", "#3b2763", "#ffffff", "synth"),
     };
     public static Palette Current { get; private set; } = All["auto"];

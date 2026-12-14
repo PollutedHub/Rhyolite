@@ -783,6 +783,17 @@ public static class Options {
             var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
             foreach (var v in new[] { 30, 55, 80, 62, 92, 70, 45, 70, 92, 62, 80, 55, 30 }) { var b = new Border { Width = 5, Height = 50 * v / 100.0, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Bottom }; b.Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 1, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 0, RelativeUnit.Relative), GradientStops = { new(Color.Parse("#5b2bff"), 0), new(Color.Parse("#ff3fd8"), 1) } }; bars.Children.Add(b); }
             sw = new Grid { Height = 54, Background = new SolidColorBrush(Color.Parse("#0a0618")), Children = { bars } };
+        } else if (id == "stickman") {
+            // a little stickman mid-move on his white line
+            var fig = new Canvas { Width = 140, Height = 54 };
+            void Bone(double x1, double y1, double x2, double y2, string col) => fig.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = new Point(x1, y1), EndPoint = new Point(x2, y2), Stroke = new SolidColorBrush(Color.Parse(col)), StrokeThickness = 2, StrokeLineCap = PenLineCap.Round });
+            fig.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = new Point(14, 49), EndPoint = new Point(126, 49), Stroke = Brushes.White, StrokeThickness = 1 });
+            Bone(70, 31, 64, 40, "#3dff8f"); Bone(64, 40, 63, 49, "#b45cff"); Bone(70, 31, 76, 40, "#3dff8f"); Bone(76, 40, 79, 49, "#b45cff");
+            Bone(70, 31, 71, 16, "#3dff8f");
+            Bone(71, 18, 62, 13, "#3dff8f"); Bone(62, 13, 60, 4, "#b45cff"); Bone(71, 18, 79, 22, "#3dff8f"); Bone(79, 22, 86, 18, "#b45cff");
+            var head = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, Stroke = new SolidColorBrush(Color.Parse("#3dff8f")), StrokeThickness = 2 };
+            Canvas.SetLeft(head, 67.5); Canvas.SetTop(head, 5); fig.Children.Add(head);
+            sw = new Grid { Height = 54, Background = Brushes.Black, Children = { fig } };
         } else if (id == "christmas") {
             var snow = new Canvas { Height = 54 };
             var rnd = new Random(7);

@@ -27,11 +27,13 @@ public static class Fx {
     public static readonly Panel Layer = new() { IsHitTestVisible = false, ClipToBounds = true };
     static string? kind;
     static SynthView? synth;
+    static StickmanView? stickman;
 
     public static void Apply(string? fx, Window w) {
         if (fx == kind) return;
         kind = fx;
         synth?.Stop(); synth = null;
+        stickman?.Stop(); stickman = null;
         Layer.Children.Clear();
         if (fx == "synth") {
             w.Background = new RadialGradientBrush {
@@ -58,6 +60,9 @@ public static class Fx {
         } else if (fx == "space") {
             w.Background = Brushes.Black;
             Layer.Children.Add(new SpaceView(w));
+        } else if (fx == "stickman") {
+            w.Background = Brushes.Black;
+            stickman = new StickmanView(w); Layer.Children.Add(stickman);
         } else w.Bind(Window.BackgroundProperty, U.Res("Bg"));
     }
 }

@@ -3,8 +3,8 @@
   "notes": "Fixed Rhyolite crashing on the Space theme (inside Skia's graphics-card drawing: an access violation with no error to catch). Space is now drawn by the CPU on a thread of its own into a plain picture that the window just shows / so the graphics card path that crashed isn't used at all",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0df94b9708a5-RhyoliteLoader.exe", "sha256": "0df94b9708a528d6e935b234c3e18c14905ca72fa830bfa48040131d5b30e793", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a335fc850492-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "a335fc8504924c9aecf3835b1f059b7cbf04a5c49b67722b3faacbda37c199e2", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-632709282a84-RhyoliteLoader-macOS-Intel.zip", "sha256": "632709282a84eb7d79dd656ec0cb7cd91497aa30112e3969b7f2ee6903dece36", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4b2f9c97cbd2ae4f1f7395ee04fcedaf6a42cb53/desktop/dist/u-0df94b9708a5-RhyoliteLoader.exe", "sha256": "0df94b9708a528d6e935b234c3e18c14905ca72fa830bfa48040131d5b30e793", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4b2f9c97cbd2ae4f1f7395ee04fcedaf6a42cb53/desktop/dist/u-a335fc850492-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "a335fc8504924c9aecf3835b1f059b7cbf04a5c49b67722b3faacbda37c199e2", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4b2f9c97cbd2ae4f1f7395ee04fcedaf6a42cb53/desktop/dist/u-632709282a84-RhyoliteLoader-macOS-Intel.zip", "sha256": "632709282a84eb7d79dd656ec0cb7cd91497aa30112e3969b7f2ee6903dece36", "kind": "zip" }
   }
 }

@@ -3,8 +3,8 @@
   "notes": "Space theme: click a planet to fly to it. The stars streak past as you rush there and you settle over its horizon looking down on it (ringed ones keep their rocks going round beside you). Hover a planet to see its name / click it again to fly on, Space theme much smoother close to ringed planets: each frame is drawn in strips across all your CPU cores at once / only the parts of the planet pictures with something in them are drawn / and the rings' specks are drawn a few calls at a time instead of thousands",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-4533a7f022cf-RhyoliteLoader.exe", "sha256": "4533a7f022cf2ff29c535e0b9fba27ec8a1cfec84da2731c1609cfd6453492fc", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9f29290faafc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9f29290faafc0129519f9ba40218ff8f55547ef8309029c53e254ec218953461", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1f6609ab615f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f6609ab615f125d95f6950dd0ff0aa872146a8e070fddea4ffdd08a76c8d7aa", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7255e8adfa112179dfc935a0bbee0cea89c26aa5/desktop/dist/u-4533a7f022cf-RhyoliteLoader.exe", "sha256": "4533a7f022cf2ff29c535e0b9fba27ec8a1cfec84da2731c1609cfd6453492fc", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7255e8adfa112179dfc935a0bbee0cea89c26aa5/desktop/dist/u-9f29290faafc-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9f29290faafc0129519f9ba40218ff8f55547ef8309029c53e254ec218953461", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7255e8adfa112179dfc935a0bbee0cea89c26aa5/desktop/dist/u-1f6609ab615f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f6609ab615f125d95f6950dd0ff0aa872146a8e070fddea4ffdd08a76c8d7aa", "kind": "zip" }
   }
 }

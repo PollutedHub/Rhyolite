@@ -3,8 +3,8 @@
   "notes": "New Dancing Stickman theme: a green and purple stickman on a white line who dances to whatever your PC is playing (Spotify or any app), on the beat, 12 moves, Stops and stands still when the music stops",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-07e235426034-RhyoliteLoader.exe", "sha256": "07e2354260345198b832834f0f3a96d110b8715fa4bc22d791486d6fd8a3b5e1", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-faccaa09a2f3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "faccaa09a2f3708915a4eb68c2e27edca387f2a9d64b9f3851f37b59c645a72b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-3ee244501068-RhyoliteLoader-macOS-Intel.zip", "sha256": "3ee24450106802809abf2f23fb31f9ca56cc4714f6b358ba425eb8d23c1e86af", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/48444143ed0823944e5f018401f3be19ae389f64/desktop/dist/u-07e235426034-RhyoliteLoader.exe", "sha256": "07e2354260345198b832834f0f3a96d110b8715fa4bc22d791486d6fd8a3b5e1", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/48444143ed0823944e5f018401f3be19ae389f64/desktop/dist/u-faccaa09a2f3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "faccaa09a2f3708915a4eb68c2e27edca387f2a9d64b9f3851f37b59c645a72b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/48444143ed0823944e5f018401f3be19ae389f64/desktop/dist/u-3ee244501068-RhyoliteLoader-macOS-Intel.zip", "sha256": "3ee24450106802809abf2f23fb31f9ca56cc4714f6b358ba425eb8d23c1e86af", "kind": "zip" }
   }
 }

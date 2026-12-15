@@ -1,10 +1,10 @@
 {
-  "version": "2.12.20",
-  "notes": "New Add-ons tab: install extra programs from inside Rhyolite and pick which drive they go on; First add-on is MCR Client: join Minecraft Java servers with no game window; Sign in with Microsoft (the code shows in the app) or play offline; Chat and run commands in its own MCR tab",
+  "version": "2.12.21",
+  "notes": "Fixes the 2.12.20 update not starting on Windows (it closed Rhyolite and didn't reopen); New Add-ons tab with MCR Client: join Minecraft Java servers with no game window",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8a10c7ba084c37a5656ec9204fdedaaf30b863f5/desktop/dist/u-acc925508368-RhyoliteLoader.exe", "sha256": "acc925508368337adfd7ee00241d370aa53999c0730c37532a1ea770e0fa64a3", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8a10c7ba084c37a5656ec9204fdedaaf30b863f5/desktop/dist/u-c998021d7c22-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c998021d7c22f9937de405c40ce845ab9a235ebf1c5c574f8cc0eb9738fcfe41", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8a10c7ba084c37a5656ec9204fdedaaf30b863f5/desktop/dist/u-5dc0d69aa814-RhyoliteLoader-macOS-Intel.zip", "sha256": "5dc0d69aa8145668df2109a46e362e5a3f047763285909517d11b6c9b0268fbf", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-38e96885dd00-RhyoliteLoader.exe", "sha256": "38e96885dd00e586898677945ed248f684d66ef00aaf2226547ad2a467de06eb", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e152a75842f8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e152a75842f88c02ea39dc90d1408ed07120323582f2b6f8eb601407e330115c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9b366ca4f8b6-RhyoliteLoader-macOS-Intel.zip", "sha256": "9b366ca4f8b6805adee0b69ee69c2c630b5af2ac2f1260c9c268c276eb9e0a09", "kind": "zip" }
   }
 }

@@ -26,11 +26,18 @@ pub() { # rid [more options] -> $TMP/<rid>/
 
 # Windows: the program's icon and name (Task Manager, Explorer) go into the host first, since the SDK
 # only does that itself when building on Windows
-HOST=$(find "$HOME/.nuget/packages/microsoft.netcore.app.host.win-x64" -name singlefilehost.exe | sort -V | tail -1)
+# (the host must be the exact .NET version this build uses: a newer one from another project in the
+# NuGet cache gives a program that won't start, so the update closes the app and nothing reopens)
+dotnet restore -r win-x64 -p:SelfContained=true >/dev/null
+HOSTVER=$(python3 -c "import json;a=json.load(open('obj/project.assets.json'));print(next(d['version'].strip('[]').split(',')[0].strip() for f in a['project']['frameworks'].values() for d in f.get('downloadDependencies',[]) if d['name']=='Microsoft.NETCore.App.Host.win-x64'))")
+HOST="$HOME/.nuget/packages/microsoft.netcore.app.host.win-x64/$HOSTVER/runtimes/win-x64/native/singlefilehost.exe"
+[ -f "$HOST" ] || { echo "No Windows host $HOSTVER at $HOST"; exit 1; }
+echo "Windows host: .NET $HOSTVER"
 python3 windows/set_resources.py "$HOST" "$TMP/singlefilehost.exe" Assets/logo.ico "$VERSION" Rhyolite
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:PublishReadyToRun=true -p:SingleFileHostSourcePath="$TMP/singlefilehost.exe" -o "$TMP/win-x64" >/dev/null
 cp "$TMP/win-x64/RhyoliteLoader.exe" dist/RhyoliteLoader.exe
+strings -el dist/RhyoliteLoader.exe | grep -q "^$HOSTVER @Commit" || { echo "RhyoliteLoader.exe isn't on the .NET $HOSTVER host"; exit 1; }
 
 # Linux: the program (and any libraries next to it) in a .tar.gz
 linux() { # arch name

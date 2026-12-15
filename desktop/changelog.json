@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.21",
+    "date": "2026-12-15",
+    "items": [
+      "Fixes the 2.12.20 update not starting on Windows (it closed Rhyolite and didn't reopen)",
+      "New Add-ons tab with MCR Client: join Minecraft Java servers with no game window"
+    ]
+  },
+  {
     "version": "2.12.20",
     "date": "2026-12-15",
     "items": [
@@ -550,15 +558,6 @@
     "date": "2026-12-06",
     "items": [
       "No more stutter or flashing when clicking the page you're on"
-    ]
-  },
-  {
-    "version": "2.1.0",
-    "date": "2026-12-06",
-    "items": [
-      "Pick which monitor Roblox and Rhyolite open on",
-      "Add accounts with username and password",
-      "Staff badges on the Discord card"
     ]
   }
 ]

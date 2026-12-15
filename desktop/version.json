@@ -3,8 +3,8 @@
   "notes": "Fixes the 2.12.20 update not starting on Windows (it closed Rhyolite and didn't reopen); New Add-ons tab with MCR Client: join Minecraft Java servers with no game window",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-38e96885dd00-RhyoliteLoader.exe", "sha256": "38e96885dd00e586898677945ed248f684d66ef00aaf2226547ad2a467de06eb", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e152a75842f8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e152a75842f88c02ea39dc90d1408ed07120323582f2b6f8eb601407e330115c", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9b366ca4f8b6-RhyoliteLoader-macOS-Intel.zip", "sha256": "9b366ca4f8b6805adee0b69ee69c2c630b5af2ac2f1260c9c268c276eb9e0a09", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/851238f204f27a4519e3274082b5b80bd535662a/desktop/dist/u-38e96885dd00-RhyoliteLoader.exe", "sha256": "38e96885dd00e586898677945ed248f684d66ef00aaf2226547ad2a467de06eb", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/851238f204f27a4519e3274082b5b80bd535662a/desktop/dist/u-e152a75842f8-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "e152a75842f88c02ea39dc90d1408ed07120323582f2b6f8eb601407e330115c", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/851238f204f27a4519e3274082b5b80bd535662a/desktop/dist/u-9b366ca4f8b6-RhyoliteLoader-macOS-Intel.zip", "sha256": "9b366ca4f8b6805adee0b69ee69c2c630b5af2ac2f1260c9c268c276eb9e0a09", "kind": "zip" }
   }
 }

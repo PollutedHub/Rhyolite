@@ -3,8 +3,8 @@
   "notes": "MCR: a To server / To MCR switch by the chat box so server commands like /spawn always reach the server; MCR: Controls panel to walk (any number of blocks) and look around plus sneak and swing and use item and respawn; MCR: Go to X Y Z and saved spots for each server; MCR: make your own buttons from a list of commands with wait lines and an optional loop",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-379971d99c40-RhyoliteLoader.exe", "sha256": "379971d99c40292646a2bfbec4864f12ee2555f2df0a29d7125630ff0dcb17f1", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c6cdb5d5d2be-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c6cdb5d5d2be4e365c872b6c798d5a2b2db24441c9b4a0722cb1dd05e00aed05", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e40db0925588-RhyoliteLoader-macOS-Intel.zip", "sha256": "e40db0925588e1e7888545db788dc91e8c364a5671bfd78494add1921bc75b80", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1eadf61ec50b8574869b8507e8056afa58782bcf/desktop/dist/u-379971d99c40-RhyoliteLoader.exe", "sha256": "379971d99c40292646a2bfbec4864f12ee2555f2df0a29d7125630ff0dcb17f1", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1eadf61ec50b8574869b8507e8056afa58782bcf/desktop/dist/u-c6cdb5d5d2be-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c6cdb5d5d2be4e365c872b6c798d5a2b2db24441c9b4a0722cb1dd05e00aed05", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1eadf61ec50b8574869b8507e8056afa58782bcf/desktop/dist/u-e40db0925588-RhyoliteLoader-macOS-Intel.zip", "sha256": "e40db0925588e1e7888545db788dc91e8c364a5671bfd78494add1921bc75b80", "kind": "zip" }
   }
 }

@@ -1,10 +1,10 @@
 {
-  "version": "2.12.19",
-  "notes": "New Dancing Stickman theme: a green and purple stickman on a white line who dances to whatever your PC is playing (Spotify or any app), on the beat, 12 moves, Stops and stands still when the music stops",
+  "version": "2.12.20",
+  "notes": "New Add-ons tab: install extra programs from inside Rhyolite and pick which drive they go on; First add-on is MCR Client: join Minecraft Java servers with no game window; Sign in with Microsoft (the code shows in the app) or play offline; Chat and run commands in its own MCR tab",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/48444143ed0823944e5f018401f3be19ae389f64/desktop/dist/u-07e235426034-RhyoliteLoader.exe", "sha256": "07e2354260345198b832834f0f3a96d110b8715fa4bc22d791486d6fd8a3b5e1", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/48444143ed0823944e5f018401f3be19ae389f64/desktop/dist/u-faccaa09a2f3-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "faccaa09a2f3708915a4eb68c2e27edca387f2a9d64b9f3851f37b59c645a72b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/48444143ed0823944e5f018401f3be19ae389f64/desktop/dist/u-3ee244501068-RhyoliteLoader-macOS-Intel.zip", "sha256": "3ee24450106802809abf2f23fb31f9ca56cc4714f6b358ba425eb8d23c1e86af", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-acc925508368-RhyoliteLoader.exe", "sha256": "acc925508368337adfd7ee00241d370aa53999c0730c37532a1ea770e0fa64a3", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c998021d7c22-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "c998021d7c22f9937de405c40ce845ab9a235ebf1c5c574f8cc0eb9738fcfe41", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5dc0d69aa814-RhyoliteLoader-macOS-Intel.zip", "sha256": "5dc0d69aa8145668df2109a46e362e5a3f047763285909517d11b6c9b0268fbf", "kind": "zip" }
   }
 }

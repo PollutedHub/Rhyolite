@@ -154,6 +154,8 @@ public sealed class MainWindow : Window {
             case "accounts": return (AccountsPage.Activity(), "");
             case "farm": return (FarmPage.Activity(), "");
             case "webclient": return (WebClientPage.Activity(), "");
+            case "addons": return (AddonsPage.Activity(), "");
+            case "mcr": return (McrPage.Activity(), "");
             case "inputscript": return (ScriptEditor.Activity(), "");
             case "stats": return (StatsPage.Activity(), "");
         }
@@ -281,7 +283,7 @@ public sealed class MainWindow : Window {
 
     bool HasUI => S.Layout != null || (S.Mode == "mirror" && S.Mirror != null);
     string Back() => HasUI ? "ui" : "loader";
-    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "farm" or "webclient" or "inputscript" or "stats" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
+    public void AutoView(string v) { if (S.View is not ("robloxes" or "builder" or "install" or "accounts" or "farm" or "webclient" or "addons" or "mcr" or "inputscript" or "stats" or "launched" or "games" or "hub" or "explorer" or "spy" or "guide")) S.View = v; }
 
     /* ---------- talking to the hub ---------- */
     public void Send(JsonObject m) => Task.Run(() => Hub.Instance.FromUI(m));
@@ -547,6 +549,12 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Add(SideTab("gamepad-2", "Games", S.View == "games", () => { S.View = "games"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("download", "Installation", S.View == "install", () => { S.View = "install"; RenderAll(); }));
         sideTabs.Children.Add(SideTab("globe", "WebClient", S.View is "webclient" or "inputscript", () => { S.View = "webclient"; RenderAll(); }));
+        sideTabs.Children.Add(SideTab("puzzle", "Add-ons", S.View == "addons", () => { S.View = "addons"; RenderAll(); }));
+        // an add-on that's open gets its own tab (MCR Client: while it's open or connected)
+        if (McrPage.Visible) {
+            var live = Mcr.Running().Count;
+            sideTabs.Children.Add(SideTab("pickaxe", live > 1 ? $"MCR ({live})" : "MCR", S.View == "mcr", () => { S.View = "mcr"; RenderAll(); }));
+        }
         sideTabs.Children.Add(SideTab("scroll-text", "Script Hub", S.View == "hub", () => { S.View = "hub"; RenderAll(); }));
         // the bridge's tools: only while Roblox is connected
         if (S.Game) {
@@ -592,6 +600,8 @@ public sealed class MainWindow : Window {
             "accounts" => AccountsPage.Render(),
             "farm" => FarmPage.Render(),
             "webclient" => WebClientPage.Render(),
+            "addons" => AddonsPage.Render(),
+            "mcr" => McrPage.Render(),
             "inputscript" => ScriptEditor.Render(),
             "stats" => StatsPage.Render(),
             "launched" => U.Scroll(Launched.Render()),

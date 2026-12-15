@@ -85,6 +85,7 @@ static class TestHooks {
                                 typeof(MainWindow).GetMethod("Handle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, new object[] { m });
                                 Dispatcher.UIThread.RunJobs(); return "handled";
                             }
+                            case "/view": w.S.View = q["name"] ?? "loader"; w.RenderAll(); Dispatcher.UIThread.RunJobs(); return w.S.View;
                             case "/size": w.Width = double.Parse(q["w"]!); w.Height = double.Parse(q["h"]!); return "sized";
                         }
                         return "unknown";

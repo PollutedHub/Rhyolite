@@ -1,0 +1,57 @@
+# Builds MCR Client (mcr/, MineCraft Reborn, built on Minecraft Console Client) on every change to mcr/
+# and publishes it to the "mcr-latest" release, where the desktop app's Add-ons tab downloads it from:
+#   mcr-win-x64.zip  mcr-osx-arm64.zip  mcr-osx-x64.zip  mcr-linux-x64.zip  build-id.txt
+name: MCR Client
+
+on:
+  push:
+    branches: [main]
+    paths: ['mcr/**', '.github/workflows/mcr.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mcr-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: mcr/global.json
+
+      - name: Test
+        working-directory: mcr
+        run: dotnet test src/Mcc.Cli.Tests/Mcc.Cli.Tests.csproj -c Release
+
+      - name: Build for every system
+        working-directory: mcr
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          for rid in win-x64 osx-arm64 osx-x64 linux-x64; do
+            dotnet publish src/Mcc.Cli/Mcc.Cli.csproj -c Release -r "$rid" --self-contained true \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+              -p:IncludeAllContentForSelfExtract=true -p:DebugType=none -o "$RUNNER_TEMP/pub/$rid"
+            cp LICENSE.md "$RUNNER_TEMP/pub/$rid/"
+            (cd "$RUNNER_TEMP/pub/$rid" && zip -q9 "$RUNNER_TEMP/out/mcr-$rid.zip" *)
+          done
+          printf '%s\n' "${GITHUB_SHA:0:12}" > "$RUNNER_TEMP/out/build-id.txt"
+          ls -la "$RUNNER_TEMP/out"
+
+      - name: Publish to the "mcr-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view mcr-latest >/dev/null 2>&1; then
+            gh release create mcr-latest --title "MCR Client add-on" --latest=false \
+              --notes "MCR Client (MineCraft Reborn) for the Rhyolite desktop app's Add-ons tab. Rhyolite downloads it itself. Built on Minecraft Console Client by MCC Team (MIT)."
+          fi
+          # the builds first, so build-id.txt never names a build that isn't there yet
+          gh release upload mcr-latest "$RUNNER_TEMP"/out/mcr-*.zip --clobber
+          gh release upload mcr-latest "$RUNNER_TEMP/out/build-id.txt" --clobber

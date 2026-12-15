@@ -175,7 +175,47 @@ public static class Mcr {
             try { if (Proc is { HasExited: false } p) { p.StandardInput.WriteLine(line); return true; } } catch { }
             return false;
         }
+        /* ---------- custom buttons (macros) ---------- */
+        /// the custom button running now ("" = none)
+        public string Macro = "";
+        CancellationTokenSource? macroCancel;
+        /// runs lines one after another: each is typed into MCR, `wait <seconds>` pauses, blank lines and
+        /// lines starting with # are skipped. With loop it starts over until stopped (or the connection ends).
+        public void RunMacro(string name, IList<string> lines, int delayMs, bool loop) {
+            StopMacro();
+            var steps = lines.Select(l => l.Trim()).Where(l => l != "" && !l.StartsWith('#')).ToList();
+            if (steps.Count == 0 || !Running) return;
+            var cts = macroCancel = new CancellationTokenSource(); var ct = cts.Token;
+            Macro = name; Mcr.Notify(this);
+            Task.Run(async () => {
+                try {
+                    do {
+                        foreach (var l in steps) {
+                            ct.ThrowIfCancellationRequested();
+                            var w = Regex.Match(l, @"^wait\s+(\d+(?:\.\d+)?)\s*(ms|s)?$", RegexOptions.IgnoreCase);
+                            if (w.Success) {
+                                var n = double.Parse(w.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                                await Task.Delay(TimeSpan.FromMilliseconds(w.Groups[2].Value.Equals("ms", StringComparison.OrdinalIgnoreCase) ? n : n * 1000), ct);
+                                continue;
+                            }
+                            if (!Send(l)) return;
+                            await Task.Delay(Math.Clamp(delayMs, 50, 600000), ct);
+                        }
+                    } while (loop && Running && !ct.IsCancellationRequested);
+                } catch (OperationCanceledException) { }
+                finally {
+                    if (macroCancel == cts) { macroCancel = null; Macro = ""; Mcr.Notify(this); }
+                }
+            });
+        }
+        public void StopMacro() {
+            var c = macroCancel; macroCancel = null;
+            if (c == null) return;
+            try { c.Cancel(); } catch { }
+            Macro = ""; Mcr.Notify(this);
+        }
         public void Stop() {
+            StopMacro();
             if (!Running || Proc == null) return;
             Stopping = true;
             Send("/exit");
@@ -284,6 +324,7 @@ public static class Mcr {
     static void Ended(Session s) {
         int code = int.MinValue;
         try { s.Proc?.WaitForExit(2000); code = s.Proc?.ExitCode ?? int.MinValue; } catch { }
+        try { s.StopMacro(); } catch { }
         s.ExitCode = code; s.State = "ended"; s.SignInCode = ""; s.SignInUrl = "";
         s.EndReason = s.Stopping ? "Disconnected" : Explain(code);
         Add(s, "» " + s.EndReason);
@@ -300,4 +341,5 @@ public static class Mcr {
         _ => $"Closed (code {code})",
     };
     static void Changed2(Session s) { try { SessionChanged?.Invoke(s); } catch { } }
+    internal static void Notify(Session s) => Changed2(s);
 }

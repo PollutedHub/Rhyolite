@@ -25,6 +25,10 @@ public static class McrPage {
     static string kind = Prefs.Get("mcrKind", "microsoft");
     static string name = Prefs.Get("mcrName"), server = Prefs.Get("mcrServer");
     static readonly List<string> sent = new(); static int sentAt;
+    /// where typed /commands go: "server" (straight to the server) or "mcr" (MCR's own commands)
+    static string sendTo = Prefs.Get("mcrSendTo", "server");
+    static bool showControls = Prefs.Data.Bool("mcrControls", true);
+    static Border? controlsHost; static string drawnMacro = "";
 
     public static string Activity() => Mcr.Running().Count > 0 ? "Playing Minecraft with MCR" : "Using MCR Client";
     /// the side panel shows the MCR tab while it's open or something is connected
@@ -43,7 +47,7 @@ public static class McrPage {
                 if (s.Id != shown) return;
                 if (s.State == "ended") { Draw(); return; } // (Disconnect becomes Reconnect, typing turns off)
                 if (stateText != null) stateText.Text = StateLine(s);
-                DrawSignIn();
+                DrawSignIn(); if (s.Macro != drawnMacro) DrawControls(); // (a custom button started or stopped)
             });
             Mcr.Changed += () => Dispatcher.UIThread.Post(() => { if (Here) { DrawChips(); } });
         }
@@ -55,7 +59,7 @@ public static class McrPage {
 
     static void Draw() {
         if (host == null) return;
-        host.Children.Clear(); logLines = null; logScroll = null; input = null; signInBox = null; stateText = null;
+        host.Children.Clear(); logLines = null; logScroll = null; input = null; signInBox = null; stateText = null; controlsHost = null;
         if (!Mcr.Installed) {
             var p = U.V(10, Icons.Make("pickaxe", 40), U.T("MCR Client", 18, bold: true), U.T("Install it in Add-ons first.", 13, .6),
                 U.Btn("Go to Add-ons", () => { W.S.View = "addons"; W.RenderAll(); }, primary: true, height: 32));
@@ -148,9 +152,10 @@ public static class McrPage {
     static Control SessionView(Mcr.Session s) {
         var g = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
         // the top bar: who and where, and what it's doing
+        var controlsBtn = U.Btn("Controls", () => { showControls = !showControls; Prefs.Set("mcrControls", showControls); Draw(); }, primary: showControls, icon: "gamepad-2", height: 30, tip: "Walk, look, actions and your own buttons");
         Control stop = s.Running
-            ? U.Btn("Disconnect", () => s.Stop(), risky: true, icon: "unplug", height: 30)
-            : U.H(6, U.Btn("Reconnect", () => Reconnect(s), primary: true, icon: "refresh-cw", height: 30), U.Btn("", () => { Mcr.Remove(s.Id); shown = 0; Draw(); }, icon: "x", height: 30, tip: "Close this tab"));
+            ? U.H(6, controlsBtn, U.Btn("Disconnect", () => s.Stop(), risky: true, icon: "unplug", height: 30))
+            : U.H(6, controlsBtn, U.Btn("Reconnect", () => Reconnect(s), primary: true, icon: "refresh-cw", height: 30), U.Btn("", () => { Mcr.Remove(s.Id); shown = 0; Draw(); }, icon: "x", height: 30, tip: "Close this tab"));
         stateText = U.T(StateLine(s), 11, .55);
         var bar = U.Box(U.Row(10, U.V(2, U.T(s.Title, 14, bold: true), stateText).Star(), stop), "Main", "Out", 12, 12);
         Grid.SetRow(bar, 0); g.Children.Add(bar);
@@ -163,13 +168,22 @@ public static class McrPage {
         foreach (var l in Mcr.LinesSince(s, ref seen, 600)) AddLine(l, scroll: false);
         logScroll = new ScrollViewer { Content = logLines, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var logBox = U.Box(logScroll, "Bg", "Out", 12);
-        Grid.SetRow(logBox, 2); g.Children.Add(logBox);
+        var middle = new Grid { ColumnDefinitions = new ColumnDefinitions(showControls ? "*,330" : "*") };
+        middle.Children.Add(logBox);
+        if (showControls) {
+            controlsHost = new Border { Margin = new Thickness(10, 0, 0, 0) };
+            Grid.SetColumn(controlsHost, 1); middle.Children.Add(controlsHost);
+            DrawControls();
+        }
+        Grid.SetRow(middle, 2); g.Children.Add(middle);
         Dispatcher.UIThread.Post(() => logScroll?.ScrollToEnd(), DispatcherPriority.Background);
         // typing: chat, or /commands
-        input = new TextBox { Watermark = s.Running ? "Chat, or a command like /list   (↑ for the last one)" : "Not connected", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = s.Running, FontFamily = Mono };
+        input = new TextBox { Watermark = !s.Running ? "Not connected" : sendTo == "server" ? "Chat, or a server command like /spawn   (↑ for the last one)" : "Chat, or an MCR command like /move get   (↑ for the last one)", Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = s.Running, FontFamily = Mono };
         void Send() {
             var t = (input!.Text ?? "").Trim(); if (t == "") return;
-            if (!s.Send(t)) { W.Toast("Not connected"); return; }
+            // Server: a /command goes to the server even when MCR has one with that name (MCR sends "//x" on as "/x")
+            var line = sendTo == "server" && t.StartsWith('/') && !t.StartsWith("//") ? "/" + t : t;
+            if (!s.Send(line)) { W.Toast("Not connected"); return; }
             sent.Add(t); if (sent.Count > 50) sent.RemoveAt(0); sentAt = sent.Count;
             input.Text = "";
         }
@@ -179,11 +193,23 @@ public static class McrPage {
             else if (e.Key == Key.Down && sent.Count > 0) { sentAt = Math.Min(sent.Count, sentAt + 1); input.Text = sentAt < sent.Count ? sent[sentAt] : ""; input.CaretIndex = input.Text?.Length ?? 0; e.Handled = true; }
         };
         Control Quick(string cmd, string tip) => U.Btn(cmd, () => { if (!s.Send(cmd)) W.Toast("Not connected"); }, height: 34, tip: tip);
-        var bottom = U.Row(6, input.Star(), U.Btn("Send", Send, primary: true, icon: "send", height: 34),
+        var target = U.Btn(sendTo == "server" ? "To server" : "To MCR", () => {
+                sendTo = sendTo == "server" ? "mcr" : "server"; Prefs.Set("mcrSendTo", sendTo); var keep = input.Text; Draw(); if (input != null) input.Text = keep;
+            }, icon: sendTo == "server" ? "server" : "pickaxe", height: 34,
+            tip: sendTo == "server" ? "Your /commands go to the server (click: to MCR's own commands)" : "Your /commands go to MCR (click: to the server)");
+        var bottom = U.Row(6, target, input.Star(), U.Btn("Send", Send, primary: true, icon: "send", height: 34),
             Quick("/list", "Who's online"), Quick("/health", "Your health and hunger"), Quick("/help", "Every MCR command"));
         bottom.Margin = new Thickness(0, 10, 0, 0);
         Grid.SetRow(bottom, 3); g.Children.Add(bottom);
         return g;
+    }
+    static void DrawControls() {
+        if (controlsHost == null) return;
+        var s = Mcr.Get(shown); if (s == null) { controlsHost.Child = null; return; }
+        drawnMacro = s.Macro;
+        var keep = (controlsHost.Child as ScrollViewer)?.Offset;
+        controlsHost.Child = McrControls.Render(s, DrawControls);
+        if (keep is { } k && controlsHost.Child is ScrollViewer sv) Dispatcher.UIThread.Post(() => sv.Offset = k, DispatcherPriority.Background);
     }
     static void Reconnect(Mcr.Session old) {
         try { Mcr.Remove(old.Id); var s = Mcr.Start(old.Kind, old.Name, old.Server); shown = s.Id; Draw(); }

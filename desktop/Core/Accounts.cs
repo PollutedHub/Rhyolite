@@ -18,7 +18,8 @@ public static class Accounts {
     /// joining a game (its place id), or leaving one: back at Roblox's main menu (no game), disconnected or kicked
     // joined a game (its place) | left it | connected to a game server (back in the game it last joined: a
     // reconnect, where Roblox logs the old connection closing after the new join, used to read as "left")
-    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Client:Disconnect|Disconnection Notification|Lost connection with reason|Lost connection due to)|(Connection accepted from|Replicator created|ClientReplicator ?created)", RegexOptions.Compiled);
+    // (a bare "Client:Disconnect" isn't leaving: after a move to another server the old connection writes it late)
+    static readonly Regex PlaceRe = new(@"(?i)(?:Joining game '[^']*' place |placeid[:= ]+|""placeId""\s*:\s*)(\d{3,})|(leaveUGCGameInternal|returnToLuaApp|Disconnection Notification|Lost connection with reason|Lost connection due to)|(Connection accepted from|Replicator created|ClientReplicator ?created)", RegexOptions.Compiled);
     static readonly Dictionary<uint, long> pidJoined = new(); // the last game each Roblox's log said it joined
     static readonly Regex Stamp = new(@"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z");
 

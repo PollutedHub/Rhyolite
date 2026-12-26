@@ -151,14 +151,17 @@ public static class AccountServices {
                 // asked the bridge still in it to teleport back by itself (no closing it at all): waiting to see
                 // whether that actually landed (its own connection drops at almost the same moment as a kick, so
                 // this often silently can't; falls back to closing and starting it again when it doesn't pan out)
+                var d = Disconnect.Check(p.Pid);
                 if (t.SilentSince is { } since) {
                     var waited = (DateTime.UtcNow - since).TotalSeconds;
                     if (waited >= 3 && p.PlaceId != 0) { t.SilentSince = null; History.Add(t.UserId, "rejoin", "teleported back through the bridge", t.Place); } // back in a game by itself
-                    else if (waited > 12) { t.SilentSince = null; Manager.Kill(p.Pid); await Relaunch(t, "didn't rejoin by itself in time"); }
+                    else if (waited > (Disconnect.Hopping(p.Pid, 0) ? 60 : 12)) { // (still on its way there: given longer)
+                        t.SilentSince = null; Manager.Kill(p.Pid); await Relaunch(t, "didn't rejoin by itself in time"); }
                     continue;
                 }
                 // disconnected / kicked / lost connection (Roblox's own log says so; no bridge needed to notice it)
-                var d = Disconnect.Check(p.Pid);
+                // moved to another server since it was launched: the one it was launched into isn't where to put it back
+                if (t.Job != "" && Disconnect.Job(p.Pid) is { Length: > 0 } nowIn && !nowIn.Equals(t.Job, StringComparison.OrdinalIgnoreCase)) t.Job = "";
                 if (d is { } dc && t.Place != 0) {
                     var name = NameOf(t.UserId);
                     if (dc.final) {
@@ -175,7 +178,7 @@ public static class AccountServices {
                 }
                 var h = OperatingSystem.IsWindows() ? Win32.RobloxWindow(p.Pid) : IntPtr.Zero;
                 bool hung = OperatingSystem.IsMacOS() ? p.HasWindow && MacWindows.Hung(p.Pid) : h != IntPtr.Zero && IsHungAppWindow(h);
-                if (hung) {
+                if (hung && !Disconnect.Hopping(p.Pid)) { // (a window that freezes while the next server loads isn't stuck)
                     t.HungSince ??= DateTime.UtcNow;
                     if ((DateTime.UtcNow - t.HungSince.Value).TotalSeconds >= Math.Max(10, s.RecoverAfter)) { History.Add(t.UserId, "frozen", "stopped responding", t.Place, p.Pid); Manager.Kill(p.Pid); await Relaunch(t, "stopped responding"); }
                 } else t.HungSince = null;

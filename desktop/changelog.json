@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.12.23",
+    "date": "2026-12-26",
+    "items": [
+      "Fixes Roblox being closed and reopened when a game moves you to another server (it was mistaken for losing connection)",
+      "The game shown and time in game stay right after changing server",
+      "Dancing Stickman is now 3D and on a lit stage with shading and reflections",
+      "Dancing Stickman cuts shapes: Charleston and running man and T-step and criss-cross and heel-toe and spins in time with your music"
+    ]
+  },
+  {
     "version": "2.12.22",
     "date": "2026-12-15",
     "items": [
@@ -554,13 +564,6 @@
     "items": [
       "Mac: no more ghost Robloxes after a restart",
       "Mac: Recover brings back crashed and frozen Robloxes"
-    ]
-  },
-  {
-    "version": "2.1.4",
-    "date": "2026-12-06",
-    "items": [
-      "Mac: monitor pickers and Safari autofill"
     ]
   }
 ]

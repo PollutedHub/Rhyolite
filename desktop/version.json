@@ -3,8 +3,8 @@
   "notes": "Fixes Roblox being closed and reopened when a game moves you to another server (it was mistaken for losing connection); The game shown and time in game stay right after changing server; Dancing Stickman is now 3D and on a lit stage with shading and reflections; Dancing Stickman cuts shapes: Charleston and running man and T-step and criss-cross and heel-toe and spins in time with your music",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0342b4615032-RhyoliteLoader.exe", "sha256": "0342b46150326e5e22b4e69dc34986a9acdd36d0c3037effebf48307fb4c2034", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9cdcfe994712-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9cdcfe994712887de6f57c4602bc2602a2f8ccd8efa61b66c45aa1f9032db3a1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fffe2d889564-RhyoliteLoader-macOS-Intel.zip", "sha256": "fffe2d889564bea78e0696d21b112ddd0ed00b1b13ca5c03fd15d5146f00ea5d", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/994c3ef60eeec2349d558211478f2716e796171c/desktop/dist/u-0342b4615032-RhyoliteLoader.exe", "sha256": "0342b46150326e5e22b4e69dc34986a9acdd36d0c3037effebf48307fb4c2034", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/994c3ef60eeec2349d558211478f2716e796171c/desktop/dist/u-9cdcfe994712-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9cdcfe994712887de6f57c4602bc2602a2f8ccd8efa61b66c45aa1f9032db3a1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/994c3ef60eeec2349d558211478f2716e796171c/desktop/dist/u-fffe2d889564-RhyoliteLoader-macOS-Intel.zip", "sha256": "fffe2d889564bea78e0696d21b112ddd0ed00b1b13ca5c03fd15d5146f00ea5d", "kind": "zip" }
   }
 }

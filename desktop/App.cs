@@ -102,6 +102,7 @@ public class App : Application {
                 Core.KeepAwake.Start();
                 Core.AntiAfk.Start();
                 Docking.Restore(Environment.GetCommandLineArgs().Contains("--keep-docked") || Environment.GetCommandLineArgs().Contains("--after-update"));
+                Task.Run(async () => { Core.Installer.ClaimLinks(); try { await Core.Installer.CurrentPlayer(); } catch { } }); // Roblox links (joining from the website) open the current Roblox version
                 Task.Run(() => { try { AccountLauncher.AllowMultiple(); } catch { } }); // Multi Roblox: take Roblox's mutex as soon as the app starts
                 Core.Optimise.Start();
                 Core.DecompService.Start();

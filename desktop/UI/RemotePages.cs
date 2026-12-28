@@ -497,16 +497,19 @@ public static class RemotePages {
         bool isDefault = def != "" && def.Equals(i.Exe, StringComparison.OrdinalIgnoreCase);
         var chips = new List<JsonNode?> { N.Txt(i.Kind == "Studio" ? "Roblox Studio" : "Roblox", 14, bold: true) };
         foreach (var x in Installation.ChipsFor(i.Kind, i.Version, i.Number)) chips.Add(ChipOf(x));
-        if (isDefault) chips.Add(N.Chip("Opens Roblox links", "Acc"));
+        bool auto = Installer.LinksAuto;
+        if (isDefault) chips.Add(N.Chip(auto ? "Opens Roblox links (auto)" : "Opens Roblox links", "Acc"));
         var job = Installation.JobOf(i.Kind);
         if (Installation.Outdated(i) && Installation.CanInstallHere) chips.Add(job != null ? N.Chip("Updating…", "Acc") : N.Btn("Update", c.A("upd:" + i.Folder + i.Kind, () => { Installation.UpdateFrom(i); c.Dirty(); }), primary: true, h: 26, icon: "refresh-cw"));
         var key = i.Folder + i.Kind;
         var more = N.IcBtn("ellipsis-vertical", c.A("more:" + key, () => {
             var items = new List<string>();
-            if (OperatingSystem.IsWindows() && i.Kind == "Player" && !isDefault) items.Add("Use for Roblox links");
+            if (OperatingSystem.IsWindows() && i.Kind == "Player" && (!isDefault || auto)) items.Add("Use for Roblox links");
+            if (OperatingSystem.IsWindows() && i.Kind == "Player" && isDefault && !auto) items.Add("Pick the version automatically");
             items.Add("Uninstall");
             c.Ask((i.Kind == "Studio" ? "Roblox Studio " : "Roblox ") + (i.Version != "" ? i.Version : i.Number), "", items, k => {
-                if (items[k] == "Use for Roblox links") { try { Installer.MakeDefault(i); c.Toast("Roblox links now open " + i.Version); } catch (Exception e) { c.Toast("Couldn't: " + e.Message); } Installation.Changed(); c.Dirty(); }
+                if (items[k] == "Use for Roblox links") { try { Installer.MakeDefault(i); c.Toast("Roblox links now always open " + i.Version); } catch (Exception e) { c.Toast("Couldn't: " + e.Message); } Installation.Changed(); c.Dirty(); }
+                else if (items[k] == "Pick the version automatically") { try { Installer.MakeAuto(); c.Toast("Roblox links now open the current Roblox version"); } catch (Exception e) { c.Toast("Couldn't: " + e.Message); } Installation.Changed(); c.Dirty(); }
                 else c.Confirm("Uninstall it?", "Removes this version from the PC", "Uninstall", () => Task.Run(() => {
                     try { c.Toast(Installer.UninstallInstalled(i)); } catch (Exception e) { c.Toast("Couldn't uninstall it (close it first if it's open): " + e.Message); }
                     Installation.Reload(); c.Dirty();

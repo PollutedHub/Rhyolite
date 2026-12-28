@@ -256,7 +256,10 @@ public static class Installation {
         bool isDefault = def != "" && def.Equals(i.Exe, StringComparison.OrdinalIgnoreCase);
         var title = U.H(8, U.T(i.Kind == "Studio" ? "Roblox Studio" : "Roblox", 14, bold: true));
         foreach (var c in VersionChips(i.Kind, i.Version, i.Number)) title.Children.Add(c);
-        if (isDefault) title.Children.Add(Chip("Opens Roblox links", "Acc", tip: "roblox:// links (joining games from the website or this app) open this version"));
+        bool auto = Installer.LinksAuto;
+        if (isDefault) title.Children.Add(Chip(auto ? "Opens Roblox links (auto)" : "Opens Roblox links", "Acc", tip: auto
+            ? "Joining from the website (or this app) opens the current Roblox version: this one now, and the new one after you update"
+            : "roblox:// links (joining games from the website or this app) always open this version"));
         bool outdated = i.Kind == "Studio" ? studioLatest != "" && i.Version != "" && i.Version != studioLatest : versions != null && ((i.Version != "" && i.Version != versions.Current && i.Version != versions.Future) || (i.Version == "" && i.Number != "" && i.Number != versions.CurrentNumber));
         if (outdated && CanInstall) title.Children.Add(jobs.ContainsKey(i.Kind) ? Chip("Updating…", "Acc") : U.Btn("Update", () => UpdateInstalled(i), primary: true, height: 24, icon: "refresh-cw", tip: "Removes this version, fetches the newest and installs it"));
         var ver = U.T(i.Version != "" ? i.Version : i.Number, 11, .55); ver.FontFamily = new FontFamily("avares://RhyoliteLoader/Assets#Roboto Mono");
@@ -265,12 +268,14 @@ public static class Installation {
         Border? more = null;
         more = Icon("ellipsis-vertical", "More", () => {
             var items = new List<string>();
-            if (OperatingSystem.IsWindows() && i.Kind == "Player" && !isDefault) items.Add("Use for Roblox links");
+            if (OperatingSystem.IsWindows() && i.Kind == "Player" && (!isDefault || auto)) items.Add("Use for Roblox links");
+            if (OperatingSystem.IsWindows() && i.Kind == "Player" && isDefault && !auto) items.Add("Pick the version automatically");
             items.Add("Open folder");
             items.Add("Uninstall");
             Menu.Show(more!, items, Array.Empty<string>(), pick => {
                 switch (pick) {
-                    case "Use for Roblox links": try { Installer.MakeDefault(i); W.Toast("Roblox links now open " + i.Version); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } Redraw(); break;
+                    case "Use for Roblox links": try { Installer.MakeDefault(i); W.Toast("Roblox links now always open " + i.Version); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } Redraw(); break;
+                    case "Pick the version automatically": try { Installer.MakeAuto(); W.Toast("Roblox links now open the current Roblox version"); } catch (Exception e) { W.Toast("Couldn't: " + e.Message); } Redraw(); break;
                     case "Open folder": Installer.OpenFolder(i.Folder); break;
                     case "Uninstall":
                         var what = (i.Kind == "Studio" ? "Roblox Studio " : "Roblox ") + (i.Version != "" ? i.Version : i.Number);
@@ -391,7 +396,7 @@ public static class Installation {
                 if (i.Ours) Installer.Delete(i); // versions that came from Roblox / Bloxstrap are theirs: left alone
                 Say("2/3 Fetching the newest version…", 0);
                 var now = await Installer.Install(kind, version, folder, (pct, text) => Say((pct < .5 ? "2/3 Fetching: " : "3/3 Installing: ") + text, pct), job.Stop.Token);
-                if (wasDefault) try { Installer.MakeDefault(now); } catch { }
+                if (wasDefault && AccountSettings.Get().LinksPinned) try { Installer.MakeDefault(now); } catch { } // (Auto picks the new one by itself)
                 Dispatcher.UIThread.Post(() => { jobs.Remove(kind); W.Toast((kind == "Studio" ? "Roblox Studio" : "Roblox") + " updated to " + version); loadedAt = default; Load(); Redraw(); });
             } catch (Exception e) {
                 Dispatcher.UIThread.Post(() => { jobs.Remove(kind); W.Toast(job.Stop.IsCancellationRequested ? "Update cancelled" : "Update failed: " + e.Message); loadedAt = default; Load(); Redraw(); });

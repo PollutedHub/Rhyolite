@@ -21,6 +21,8 @@ static class Program {
         TaskScheduler.UnobservedTaskException += (_, e) => { LogCrash(3, "background task", e.Exception); e.SetObserved(); };
         // the updater's second step: the new version puts itself in place, then starts
         if (args.Length >= 3 && args[0] == "--apply-update") { Core.Update.Apply(args[1], int.TryParse(args[2], out var pid) ? pid : 0); return; }
+        // a Roblox link (Play on the website) while Rhyolite handles them: opened in the right Roblox version, no window
+        if (args.Length >= 1 && args[0] == Core.Installer.LinkArg) { Core.WebLinks.Open(args.Length > 1 ? args[1] : ""); return; }
         // RhyoliteMcp over stdio, for AI apps that start their MCP servers themselves: passes messages to the running app
         if (args.Contains("--mcp")) { Core.Mcp.Bridge(); return; }
         // plenty of threads ready from the start: lots of the app waits on Robloxes, files and Windows on background

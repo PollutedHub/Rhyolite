@@ -42,6 +42,8 @@ public static class Weao {
             }
         }
     }
+    /// the current version from the last answer (no request; "" if nothing was asked yet)
+    public static string CachedCurrent(bool mac) { lock (cache) return cache.TryGetValue("/api/versions/current", out var c) ? (c.node as JsonObject).Str(mac ? "Mac" : "Windows") : ""; }
     /// mac: the Mac versions (else Windows)
     public static async Task<Versions?> RobloxVersions(bool mac) {
         var key = mac ? "Mac" : "Windows";
@@ -143,22 +145,73 @@ public static class Installer {
         if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = false })?.Dispose();
         else Process.Start(OperatingSystem.IsMacOS() ? "open" : "xdg-open", [folder])?.Dispose();
     }
-    /// Windows: the version Roblox links (roblox://, roblox-player:) open in
+    /// Windows: the version Roblox links (roblox://, roblox-player:) open in. When Rhyolite handles the links
+    /// (Auto), the version it would pick right now.
     public static string DefaultExe() {
         if (!OperatingSystem.IsWindows()) return "";
-        using var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\roblox-player\shell\open\command");
-        var cmd = k?.GetValue("") as string ?? "";
+        var cmd = HandlerCommand();
+        if (cmd.Contains(LinkArg)) return PickPlayer(Weao.CachedCurrent(false))?.Exe ?? "";
         var m = System.Text.RegularExpressions.Regex.Match(cmd, "^\"([^\"]+)\"");
         return m.Success ? m.Groups[1].Value : cmd.Split(' ')[0];
     }
+    static string HandlerCommand() {
+        using var k = Registry.CurrentUser.OpenSubKey(@"Software\Classes\roblox-player\shell\open\command");
+        return k?.GetValue("") as string ?? "";
+    }
+    /// Roblox links always open in one version (Use for Roblox links): Rhyolite stops picking the version itself
     public static void MakeDefault(Installed i) {
         if (!OperatingSystem.IsWindows() || i.Kind != "Player") return;
+        Register(i.Exe, $"\"{i.Exe}\" %1");
+        var s = AccountSettings.Get(); s.LinksPinned = true; AccountSettings.Save();
+    }
+    static void Register(string icon, string command) {
         foreach (var scheme in new[] { "roblox-player", "roblox" }) {
             using var k = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{scheme}");
             k.SetValue("", "URL: Roblox Protocol"); k.SetValue("URL Protocol", "");
-            using (var ic = k.CreateSubKey("DefaultIcon")) ic.SetValue("", i.Exe);
-            using var c = k.CreateSubKey(@"shell\open\command"); c.SetValue("", $"\"{i.Exe}\" %1");
+            using (var ic = k.CreateSubKey("DefaultIcon")) ic.SetValue("", icon);
+            using var c = k.CreateSubKey(@"shell\open\command"); c.SetValue("", command);
         }
+    }
+
+    /* ---------- Auto: Rhyolite opens Roblox links in the right version ---------- */
+    // Joining from the website (Chrome, Edge...) opens whatever program Windows has for roblox-player: links. That was
+    // one fixed version folder, so after Roblox updated, the website kept opening the old one: error 280 (out of date).
+    // With Auto, the links open Rhyolite with the link (rhyoblox.exe --roblox-link "<link>"); it picks the installed
+    // version that is current right now (the newest installed if the current one isn't there) and starts it with the link.
+    public const string LinkArg = "--roblox-link";
+    public static bool LinksAuto => OperatingSystem.IsWindows() && HandlerCommand().Contains(LinkArg);
+    /// Rhyolite handles the links from now on (and "Use for Roblox links" no longer pins a version)
+    public static void MakeAuto() {
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } self) return;
+        Register(self, $"\"{self}\" {LinkArg} \"%1\"");
+        var s = AccountSettings.Get(); s.LinksPinned = false; AccountSettings.Save();
+    }
+    /// at start: take the links back (Roblox's own installer, Bloxstrap and the like set them to themselves, and the
+    /// path changes when Rhyolite moves), unless a version was chosen with Use for Roblox links
+    public static void ClaimLinks() {
+        if (!OperatingSystem.IsWindows() || AccountSettings.Get().LinksPinned || Environment.ProcessPath is not { } self) return;
+        if (HandlerCommand().Contains($"\"{self}\" {LinkArg}", StringComparison.OrdinalIgnoreCase)) return;
+        try { MakeAuto(); } catch { }
+    }
+    /// the installed player to use: the current version if it's installed, else the newest installed (by its number)
+    public static Installed? PickPlayer(string current) {
+        var players = Find().Where(i => i.Kind == "Player" && File.Exists(i.Exe)).ToList();
+        if (players.Count == 0) return null;
+        if (current != "" && players.FirstOrDefault(i => i.Version.Equals(current, StringComparison.OrdinalIgnoreCase)) is { } cur) return cur;
+        return players.OrderByDescending(i => NumberOf(i.Number)).ThenByDescending(i => File.GetLastWriteTimeUtc(i.Exe)).First();
+    }
+    static Version NumberOf(string n) {
+        var parts = System.Text.RegularExpressions.Regex.Matches(n, @"\d+").Select(m => int.TryParse(m.Value, out var x) ? x : 0).Take(4).ToList();
+        while (parts.Count < 4) parts.Add(0);
+        return new Version(parts[0], parts[1], parts[2], parts[3]);
+    }
+    /// Roblox's current player version: from WEAO, or Roblox itself if WEAO doesn't answer ("" if neither does)
+    public static async Task<string> CurrentPlayer() {
+        try { if (await Weao.RobloxVersions(false) is { Current: { Length: > 0 } c }) return c; } catch { }
+        try {
+            var j = JsonNode.Parse(await http.GetStringAsync("https://clientsettings.roblox.com/v2/client-version/WindowsPlayer")) as JsonObject;
+            return j.Str("clientVersionUpload");
+        } catch { return ""; }
     }
     /// only versions installed here are deleted (others belong to Roblox / Bloxstrap...)
     public static void Delete(Installed i) {

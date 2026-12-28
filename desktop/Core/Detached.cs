@@ -46,6 +46,10 @@ public static class Detached {
             var cmd = (k?.GetValue("") as string)?.Trim(); if (string.IsNullOrWhiteSpace(cmd)) return null;
             var exe = cmd.StartsWith('"') ? cmd[1..cmd.IndexOf('"', 1)] : cmd.Split(' ')[0];
             if (!File.Exists(exe)) return null;
+            // Rhyolite handles the links (Auto): the version it would pick, started directly (not another Rhyolite first)
+            if (cmd.Contains(Installer.LinkArg) && Installer.PickPlayer(Weao.CachedCurrent(false)) is { } pick) {
+                exe = pick.Exe; cmd = "\"" + exe + "\" %1";
+            }
             var arg = link.Contains(' ') ? "\"" + link + "\"" : link;
             var line = cmd.Contains("\"%1\"") ? cmd.Replace("\"%1\"", "\"" + link + "\"") : cmd.Contains("%1") ? cmd.Replace("%1", arg) : cmd + " " + arg;
             return (line, Path.GetDirectoryName(exe) ?? "");

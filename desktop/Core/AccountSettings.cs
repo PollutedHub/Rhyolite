@@ -25,6 +25,7 @@ public sealed class AccountSettings {
     public string PinHash { get; set; } = "";
     public bool RememberPasswords { get; set; }        // passwords typed into Add account go to the system's password store
     public bool AutoResign { get; set; }                // an expired login signs in again by itself with that password
+    public bool LinksPinned { get; set; }               // Windows: Roblox links always open the version picked with "Use for Roblox links" (off: Rhyolite opens them in the current version)
     public bool RecoverDefaulted { get; set; }          // Recover used to default off; turned on once for installs from before it did, so an explicit "off" after that sticks
 
     static readonly object mu = new();

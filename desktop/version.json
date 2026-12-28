@@ -3,8 +3,8 @@
   "notes": "Joining a game from the website (Chrome or any browser) now opens the current Roblox version instead of an old one (no more error 280); If Roblox has updated and the new version isn't installed you get a message telling you to press Update; Use for Roblox links still keeps links on one version and Pick the version automatically switches back",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0baf9d1eb8c6-RhyoliteLoader.exe", "sha256": "0baf9d1eb8c6c0c1b0a9e62bc4c4a548018b01c5c2f5747603c07ec71aa77012", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-07191d7d47e1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "07191d7d47e124346986da875274b98e9d0111524739620e93e720fbf58237b1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8bf9c524034e-RhyoliteLoader-macOS-Intel.zip", "sha256": "8bf9c524034ec011cfacb0d62f04fc8b7036fa398c11e56f0fdb2a801fa88c9f", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/74136fddfb1c8b66b08ef436c131f1be3ff5901e/desktop/dist/u-0baf9d1eb8c6-RhyoliteLoader.exe", "sha256": "0baf9d1eb8c6c0c1b0a9e62bc4c4a548018b01c5c2f5747603c07ec71aa77012", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/74136fddfb1c8b66b08ef436c131f1be3ff5901e/desktop/dist/u-07191d7d47e1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "07191d7d47e124346986da875274b98e9d0111524739620e93e720fbf58237b1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/74136fddfb1c8b66b08ef436c131f1be3ff5901e/desktop/dist/u-8bf9c524034e-RhyoliteLoader-macOS-Intel.zip", "sha256": "8bf9c524034ec011cfacb0d62f04fc8b7036fa398c11e56f0fdb2a801fa88c9f", "kind": "zip" }
   }
 }

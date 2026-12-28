@@ -1,10 +1,10 @@
 {
-  "version": "2.12.23",
-  "notes": "Fixes Roblox being closed and reopened when a game moves you to another server (it was mistaken for losing connection); The game shown and time in game stay right after changing server; Dancing Stickman is now 3D and on a lit stage with shading and reflections; Dancing Stickman cuts shapes: Charleston and running man and T-step and criss-cross and heel-toe and spins in time with your music",
+  "version": "2.12.24",
+  "notes": "Joining a game from the website (Chrome or any browser) now opens the current Roblox version instead of an old one (no more error 280); If Roblox has updated and the new version isn't installed you get a message telling you to press Update; Use for Roblox links still keeps links on one version and Pick the version automatically switches back",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/994c3ef60eeec2349d558211478f2716e796171c/desktop/dist/u-0342b4615032-RhyoliteLoader.exe", "sha256": "0342b46150326e5e22b4e69dc34986a9acdd36d0c3037effebf48307fb4c2034", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/994c3ef60eeec2349d558211478f2716e796171c/desktop/dist/u-9cdcfe994712-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "9cdcfe994712887de6f57c4602bc2602a2f8ccd8efa61b66c45aa1f9032db3a1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/994c3ef60eeec2349d558211478f2716e796171c/desktop/dist/u-fffe2d889564-RhyoliteLoader-macOS-Intel.zip", "sha256": "fffe2d889564bea78e0696d21b112ddd0ed00b1b13ca5c03fd15d5146f00ea5d", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0baf9d1eb8c6-RhyoliteLoader.exe", "sha256": "0baf9d1eb8c6c0c1b0a9e62bc4c4a548018b01c5c2f5747603c07ec71aa77012", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-07191d7d47e1-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "07191d7d47e124346986da875274b98e9d0111524739620e93e720fbf58237b1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8bf9c524034e-RhyoliteLoader-macOS-Intel.zip", "sha256": "8bf9c524034ec011cfacb0d62f04fc8b7036fa398c11e56f0fdb2a801fa88c9f", "kind": "zip" }
   }
 }

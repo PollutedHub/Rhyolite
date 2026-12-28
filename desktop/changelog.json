@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.12.24",
+    "date": "2026-12-28",
+    "items": [
+      "Joining a game from the website (Chrome or any browser) now opens the current Roblox version instead of an old one (no more error 280)",
+      "If Roblox has updated and the new version isn't installed you get a message telling you to press Update",
+      "Use for Roblox links still keeps links on one version and Pick the version automatically switches back"
+    ]
+  },
+  {
     "version": "2.12.23",
     "date": "2026-12-26",
     "items": [
@@ -556,14 +565,6 @@
       "Farm schedules",
       "Smart launching, keep awake while farming, start with the computer",
       "/farm in Telegram"
-    ]
-  },
-  {
-    "version": "2.1.6",
-    "date": "2026-12-06",
-    "items": [
-      "Mac: no more ghost Robloxes after a restart",
-      "Mac: Recover brings back crashed and frozen Robloxes"
     ]
   }
 ]

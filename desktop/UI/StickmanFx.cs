@@ -143,3 +143,14 @@ sealed class Groove {
         phaseFix = err;
     }
 }
+
+/// for tests: him in one move at one beat (danced into from a beat before, so his arms have swung there)
+sealed class StickmanAt : Control {
+    readonly Dancer dancer = new();
+    public StickmanAt(int move, double beat) {
+        IsHitTestVisible = false;
+        const double dt = 1 / 60.0, bps = 128 / 60.0; // 128 bpm
+        for (double b = Math.Max(0, beat - 1.5); b <= beat; b += dt * bps) dancer.Show(move, b, dt);
+    }
+    public override void Render(DrawingContext dc) { if (Bounds.Width > 10) dancer.Draw(dc, Bounds.Width / 2, Bounds.Height * .87, Bounds.Height * .76, Bounds.Width, Bounds.Height, .3f); }
+}

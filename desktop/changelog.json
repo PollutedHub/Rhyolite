@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.12.25",
+    "date": "2026-12-30",
+    "items": [
+      "Dancing Stickman cuts shapes properly now: sat low in the knees with his chest forward and his arms swinging loose across him on the beat",
+      "New moves: jumpstyle kicks and hops and Melbourne shuffle with fists pumping and swivels (happy feet) gliding sideways"
+    ]
+  },
+  {
     "version": "2.12.24",
     "date": "2026-12-28",
     "items": [
@@ -553,18 +561,6 @@
       "CPU, RAM and temperature charts",
       "Discord webhook alerts",
       "Daily summary to Telegram and Discord"
-    ]
-  },
-  {
-    "version": "2.2.0",
-    "date": "2026-12-06",
-    "items": [
-      "New Farm tab: save farm presets and start them in one click",
-      "Same server, follow someone and private server farms",
-      "Server hopping on a timer",
-      "Farm schedules",
-      "Smart launching, keep awake while farming, start with the computer",
-      "/farm in Telegram"
     ]
   }
 ]

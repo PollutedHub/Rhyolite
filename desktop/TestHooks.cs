@@ -42,6 +42,16 @@ static class TestHooks {
                                 rtb.Save(q["path"] ?? "/tmp/covershot.png");
                                 return $"saved in {ms:0} ms";
                             }
+                            case "/dancer": { // the stickman in one move at one beat, drawn off screen: ?move=&beat=&path=  (no move: the list of moves)
+                                if (q["move"] == null) return string.Join("\n", Enumerable.Range(0, Dancer.Moves).Select(i => $"{i} {Dancer.NameOf(i)} {Dancer.BeatsOf(i)}"));
+                                var v = new StickmanAt(int.Parse(q["move"]!), double.Parse(q["beat"] ?? "0", System.Globalization.CultureInfo.InvariantCulture));
+                                int px = int.Parse(q["size"] ?? "360");
+                                var size = new Avalonia.Size(px, px);
+                                v.Measure(size); v.Arrange(new Rect(size));
+                                var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(px, px), new Vector(96, 96));
+                                rtb.Render(v); rtb.Save(q["path"] ?? "/tmp/dancer.png");
+                                return "saved";
+                            }
                             case "/shotcover": {
                                 Dispatcher.UIThread.RunJobs();
                                 var f = LoadingWindow.I?.CaptureRenderedFrame(); f?.Save(q["path"] ?? "/tmp/cover.png"); return f == null ? "no cover" : "saved";

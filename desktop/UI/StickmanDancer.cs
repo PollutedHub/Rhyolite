@@ -5,8 +5,10 @@ namespace Rhyolite.UI;
 
 /// The dancer: a stickman in real 3D (every joint has a depth, seen by a camera a little above the floor), cutting
 /// shapes. That's the house style of shuffling: light, quick footwork on the heels and balls of the feet, twisting
-/// them in and out (the Charleston), with running mans, T-steps, criss-crosses, heel-toes and spins, a new shape on
-/// every half beat. Each move is a list of those shapes; he snaps from one to the next in time, and his arms, chest
+/// them in and out (the Charleston), with running mans, T-steps, criss-crosses, heel-toes, swivels and spins, a new
+/// shape on every half beat; sat low in the knees with the chest forward, the arms swinging loose across him on the
+/// beat. And the two styles it's danced next to: the Melbourne shuffle (an upright running man, fists pumping) and
+/// jumpstyle (hops with the free leg kicked out in front and back behind). Each move is a list of those shapes; he snaps from one to the next in time, and his arms, chest
 /// and head follow on springs, so they swing and settle instead of being placed.
 /// Units: he is 1 tall. x right, y up, z towards you; facing you is a turn of 0.
 sealed class Dancer {
@@ -43,7 +45,8 @@ sealed class Dancer {
 
     /* ---------- the moves ---------- */
     /// a move: its shapes, one every half beat; Snap: how much of the half beat getting into each one takes (the rest is held)
-    sealed record MoveDef(string Name, bool Calm, bool Wild, float Snap, Pose[] Keys);
+    /// Arms: how much of the shaper's arm swing (Cut) goes over the move's own hands
+    sealed record MoveDef(string Name, bool Calm, bool Wild, float Snap, Pose[] Keys, float Arms = 0);
     static Vector3 V(float x, float y, float z) => new(x, y, z);
     /// both ways: the shapes, then the same ones mirrored
     static Pose[] Both(params Pose[] k) => k.Concat(k.Select(p => p.Flip())).ToArray();
@@ -56,7 +59,7 @@ sealed class Dancer {
 
         // the Charleston, the heart of cutting shapes: feet twisting in (knees together) and out on every half beat,
         // while one leg taps out in front, steps back, and the other flicks out behind and steps through
-        l.Add(new("charleston", false, false, .7f, Both(
+        l.Add(new("charleston", false, false, .7f, Arms: .65f, Keys: Both(
             new() { Turn = .35f, Dip = .035f, HipZ = -.03f, Hips = -.25f, Twist = .5f, Lean = .05f, Bow = -.04f, L = new(-.05f, 0, -.65f), R = new(.07f, .23f, .35f, -.45f, .05f), LH = V(-.09f, -.03f, .2f), RH = V(.2f, -.16f, -.04f) },
             new() { Turn = .35f, Dip = .02f, Hips = .15f, L = new(-.05f, 0, .6f, .45f), R = new(.06f, .06f, -.6f, .35f, .05f), LH = V(-.17f, -.1f, .08f), RH = V(.17f, -.1f, .08f) },
             new() { Turn = .35f, Dip = .045f, HipZ = -.05f, Hips = .25f, Twist = -.45f, Lean = -.04f, Bow = .1f, L = new(-.05f, .04f, -.65f), R = new(.06f, -.17f, .7f, .3f), LH = V(-.2f, -.16f, -.04f), RH = V(.09f, -.03f, .2f) },
@@ -89,10 +92,10 @@ sealed class Dancer {
         // the criss-cross: jumped out wide, crossed, out, crossed the other way
         Pose Wide(float tw) => new() { Dip = .055f, Twist = tw, Bow = .06f, L = new(-.17f, 0, -.6f), R = new(.17f, 0, .6f), LH = V(-.27f, -.02f, .07f), RH = V(.27f, -.02f, .07f) };
         Pose Cross(float t) => new() { Turn = t, Dip = .02f, Hips = .3f, Bow = .04f, L = new(.055f, .075f, .3f, .3f), R = new(-.055f, -.065f, -.3f, .4f), LH = V(.05f, -.09f, .19f), RH = V(-.04f, -.12f, .2f) };
-        l.Add(new("criss-cross", false, true, .72f, new[] { Wide(.2f), Cross(.2f), Wide(-.2f), Cross(.2f).Flip(), Wide(.2f), Cross(.2f), Wide(-.2f), Cross(.2f).Flip() }));
+        l.Add(new("criss-cross", false, true, .72f, Arms: .3f, Keys: new[] { Wide(.2f), Cross(.2f), Wide(-.2f), Cross(.2f).Flip(), Wide(.2f), Cross(.2f), Wide(-.2f), Cross(.2f).Flip() }));
 
         // heel-toe: both feet swivelling from a V on the heels to pigeon-toed on the balls, wider and narrower, a knee popping up
-        l.Add(new("heel-toe", false, false, .68f, Both(
+        l.Add(new("heel-toe", false, false, .68f, Arms: .55f, Keys: Both(
             new() { Dip = .045f, Hips = .2f, Twist = -.3f, L = new(-.075f, .03f, -.85f, -.3f), R = new(.075f, .03f, .85f, -.3f), LH = V(-.19f, -.06f, .1f), RH = V(.08f, -.04f, .19f) },
             new() { Dip = .02f, Hips = -.1f, L = new(-.1f, .02f, .65f, .5f), R = new(.1f, .02f, -.65f, .5f), LH = V(-.13f, -.1f, .15f), RH = V(.13f, -.1f, .15f) },
             new() { Dip = .06f, Hips = -.2f, Twist = .3f, L = new(-.15f, .03f, -.8f, -.3f), R = new(.15f, .03f, .8f, -.3f), LH = V(-.08f, -.04f, .19f), RH = V(.19f, -.06f, .1f) },
@@ -121,6 +124,37 @@ sealed class Dancer {
             new() { Dip = .035f, Twist = .3f, L = new(-.04f, .05f, -.2f), R = new(-.11f, -.12f, .3f, .55f), LH = V(-.24f, -.04f, .02f), RH = V(.06f, -.05f, .19f) },
             new() { Dip = .06f, HipX = -.02f, Lean = .05f, L = new(-.2f, 0, -.65f, -.2f), R = new(.05f, -.06f, .5f), LH = V(-.27f, .02f, .06f), RH = V(.25f, -.02f, .06f) },
             new() { Dip = .02f, L = new(-.07f, .02f, .6f, .45f), R = new(.06f, 0, -.6f, .45f), LH = V(-.14f, -.1f, .13f), RH = V(.14f, -.1f, .13f) })));
+
+        // jumpstyle: hopping on one foot, the other leg kicked straight out in front, landed, then kicked back behind
+        {
+            Pose Front(float hop) => new() { Turn = .95f, Dip = -.03f + hop, Bow = -.1f, Lean = .03f, Twist = -.3f, L = new(-.06f, -.02f, -.15f, .35f, .05f), R = new(.06f, .4f, .1f, -.55f, .27f), LH = V(-.05f, -.08f, .22f), RH = V(.23f, -.14f, -.12f) };
+            Pose Land() => new() { Turn = .95f, Dip = .085f, Bow = .1f, L = new(-.08f, 0, -.3f, .2f), R = new(.08f, 0, .3f, .2f), LH = V(-.17f, -.2f, .12f), RH = V(.17f, -.2f, .12f) };
+            Pose Behind(float hop) => new() { Turn = .95f, Dip = -.02f + hop, Bow = .2f, Twist = .3f, L = new(-.06f, .01f, -.15f, .35f, .05f), R = new(.08f, -.36f, .1f, 1.3f, .32f), LH = V(-.24f, -.12f, -.1f), RH = V(.06f, -.08f, .22f) };
+            l.Add(new("jumpstyle", false, true, .55f, Both(Front(0), Land(), Behind(0), Land())));
+        }
+
+        // swivels (happy feet): both feet pointing the same way, flicking together from one side to the other on
+        // heel and ball, gliding him sideways
+        {
+            var k = new List<Pose>();
+            for (int i = 0; i < 8; i++) {
+                float x = -.12f + .03f * i, side = i % 2 == 0 ? 1 : -1;
+                k.Add(new() { X = x, Dip = .03f + .02f * (i % 2), Hips = .15f * side, Twist = -.2f * side, Lean = .04f * side,
+                    L = new(-.07f, .02f * side, .7f * side, side > 0 ? .45f : -.3f), R = new(.07f, -.02f * side, .7f * side, side > 0 ? -.3f : .45f), LH = LRest, RH = RRest });
+            }
+            l.Add(new("swivels", false, false, .6f, Arms: .85f, Keys: Both(k.ToArray())));
+        }
+
+        // the Melbourne shuffle: a running man facing you, upright, the fists pumping up and down in turn
+        {
+            var r = Run(.5f); var pump = new Pose[r.Length];
+            for (int i = 0; i < r.Length; i++) {
+                var q = r[i]; bool up = (i / 2) % 2 == 0; q.Twist *= .3f; q.Bow -= .08f;
+                q.LH = up ? V(-.13f, .2f, .14f) : V(-.15f, -.12f, .12f); q.RH = up ? V(.15f, -.12f, .12f) : V(.13f, .2f, .14f);
+                pump[i] = q;
+            }
+            l.Add(new("melbourne", false, true, .85f, pump.Concat(pump.Select(q => { var f = q.Flip(); return f; })).ToArray()));
+        }
 
         // calmer ones, for quiet music: a two-step with the hands loose...
         l.Add(new("two-step", true, false, 1f, Both(
@@ -151,11 +185,27 @@ sealed class Dancer {
         // a foot that moves picks itself up on the way (more the further it goes); one that only twists stays down
         float arc = 4 * k * (1 - k);
         float Step(Foot a, Foot c) { float far = MathF.Sqrt((a.X - c.X) * (a.X - c.X) + (a.Z - c.Z) * (a.Z - c.Z)); return Math.Min(.05f, Math.Max(0, far - .045f) * .3f) * arc; }
-        if (d.Name != "running man") { p.L.Lift += Step(from.L, to.L); p.R.Lift += Step(from.R, to.R); } // (a running man's feet slide)
+        if (d.Name is not ("running man" or "melbourne")) { p.L.Lift += Step(from.L, to.L); p.R.Lift += Step(from.R, to.R); } // (a running man's feet slide)
+        if (d.Arms > 0) { var (cl, cr) = Cut(b); p.LH = Vector3.Lerp(p.LH, cl, d.Arms); p.RH = Vector3.Lerp(p.RH, cr, d.Arms); }
+        // the shaper's stance under every move: sat down into the knees, chest over the toes, hips back
+        p.Dip += d.Calm ? .015f : .05f; p.Bow += d.Calm ? .02f : .07f; p.HipZ -= d.Calm ? .005f : .02f;
         // smaller when it's quieter
         float size = .72f + .28f * energy;
         p.L.Lift *= size; p.R.Lift *= size; p.Dip *= .6f + .5f * energy; p.Twist *= size; p.Lean *= size;
         return p;
+    }
+
+    /// the shaper's arms: loose and low, swinging across in front of him like scissors, one arm over on each beat,
+    /// with a little pop of the hands on the half beat between
+    static (Vector3 l, Vector3 r) Cut(double b) {
+        var across = V(.05f, -.2f, .2f); var back = V(.25f, -.19f, -.08f);      // (the right hand's two places)
+        int beat = (int)Math.Floor(b); float k = Ease((float)(b - beat) / .45f);
+        bool odd = (beat & 1) == 1;
+        Vector3 R(bool a) => a ? across : back;
+        Vector3 L(bool a) => a ? new(-back.X, back.Y, back.Z) : new(-across.X, across.Y, across.Z);
+        var r = Vector3.Lerp(R(odd), R(!odd), k); var l = Vector3.Lerp(L(odd), L(!odd), k);
+        float pop = .03f * OnBeat(b + .5, 4); r.Y += pop; l.Y += pop;
+        return (l, r);
     }
 
     /* ---------- dancing ---------- */
@@ -199,7 +249,7 @@ sealed class Dancer {
         if (!sprung) { sprung = true; lh = p.LH; rh = p.RH; twist = p.Twist; lean = p.Lean; bow = p.Bow; look = p.Look; nod = p.Nod; }
         int n = Math.Max(1, (int)Math.Ceiling(dt / .009)); float h = (float)(dt / n);
         for (int i = 0; i < n; i++) {
-            SpringV(ref lh, ref lhV, p.LH, 27, .62f, h); SpringV(ref rh, ref rhV, p.RH, 27, .62f, h);
+            SpringV(ref lh, ref lhV, p.LH, 21, .5f, h); SpringV(ref rh, ref rhV, p.RH, 21, .5f, h); // (loose: they swing past and settle)
             Spring(ref twist, ref twistV, p.Twist, 30, .65f, h); Spring(ref lean, ref leanV, p.Lean, 24, .7f, h); Spring(ref bow, ref bowV, p.Bow, 24, .7f, h);
             Spring(ref look, ref lookV, p.Look, 14, .8f, h); Spring(ref nod, ref nodV, p.Nod, 30, .6f, h);
         }

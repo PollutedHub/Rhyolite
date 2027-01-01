@@ -234,6 +234,11 @@ public static class Options {
                 Launched.Bg(() => Launch.Save(c), _ => W.Toast(v ? "Robloxes are now hidden as they open (headless)" : "Robloxes open normally again"), _ => W.Toast("Couldn't save"));
                 Draw();
             }));
+            box.Children.Add(SwitchRow("True headless (no Roblox)", "Launches the standalone C++ Rhyolite client instead of Roblox. No GPU, ~4 MB RAM per instance, native replication + physics, PathfindingService / CFrame / TweenService, RSB1 solver. Requires a saved account. Overrides the setting above when on.", st.TrueHeadless, v => {
+                st.TrueHeadless = v; var c = st.Copy();
+                Launched.Bg(() => Launch.Save(c), _ => W.Toast(v ? "True headless on: launches use the native client" : "True headless off"), _ => W.Toast("Couldn't save"));
+                Draw();
+            }));
             box.Children.Add(U.T("Game speed while headless", 13, .8).Margin(0, 6, 0, 0));
             box.Children.Add(Launched.Seg(new() { ("full", "Full", "Physics and scripts at their normal speed: only the drawing stops"), ("light", "Light", "About half a CPU core each: the game runs, slower"), ("minimal", "Minimal", "A tiny slice of CPU: stays in the server, barely updating (can lose connection in heavy games)") },
                 Manager.HeadlessSpeed, v => { Manager.HeadlessSpeed = v; W.Toast(v == "full" ? "Headless Robloxes run at full speed" : v == "light" ? "Headless Robloxes capped to about half a core" : "Headless Robloxes capped to a tiny slice of CPU"); }));

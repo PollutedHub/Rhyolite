@@ -1,11 +1,11 @@
 {
-  "version": "2.16.3",
-  "notes": "Native headless diagnostic logging: writes native_headless.log to the Rhyolite config folder so we can see exactly why a fallback happened.",
+  "version": "2.17.0",
+  "notes": "New \"True headless\" toggle in Headless settings: routes launches to the standalone C++ Rhyolite client (no GPU, ~4 MB RAM per instance). Separate from the existing \"Launch Roblox headless\" toggle so there is no silent fallback \u2014 flip True headless on to explicitly use the native path.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/acb97c98358fb8224274800f661a3f03015c3ebc/desktop/dist/u-5957629fa945-RhyoliteLoader.exe",
-      "sha256": "5957629fa945cf3189bc387fb2dd051693e2ef09a787b56afcaa1ee221b3898b",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-88415a0ba4c4-RhyoliteLoader.exe",
+      "sha256": "88415a0ba4c487446722ff0231307ec094bd4d012ae592496e0e1743b44241ba",
       "kind": "exe"
     },
     "osx-arm64": {

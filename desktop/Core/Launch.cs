@@ -17,6 +17,7 @@ public sealed class LaunchSettings {
     [JsonPropertyName("coverSet")] public bool CoverSet { get; set; }           // Cover was chosen (otherwise it's on)
     [JsonPropertyName("noTray")] public bool NoTray { get; set; }
     [JsonPropertyName("headless")] public bool Headless { get; set; }
+    [JsonPropertyName("trueHeadless")] public bool TrueHeadless { get; set; } // route to the native C++ client instead of hiding real Roblox
     [JsonPropertyName("quality")] public int Quality { get; set; }              // 0 = Roblox's, 1-21
     [JsonPropertyName("textures")] public int Textures { get; set; }            // 0 = normal, 1-4
     [JsonPropertyName("msaa")] public int Msaa { get; set; }                    // 0 auto, 1 off, 2/4/8
@@ -243,8 +244,8 @@ public static class Launch {
         // is present (or can be fetched), spawn it instead of launching Roblox.
         // No GPU, ~4 MB per instance. Falls through to the old hide-the-window
         // path if the binary can't be obtained.
-        if (Cached().Headless && place != 0) {
-            string diag = $"{DateTime.Now:HH:mm:ss.fff} native-headless: Headless=on place={place}; ";
+        if (Cached().TrueHeadless && place != 0) {
+            string diag = $"{DateTime.Now:HH:mm:ss.fff} native-headless: TrueHeadless=on place={place}; ";
             try {
                 diag += $"binary-path={NativeHeadless.BinaryPath}; ";
                 diag += $"file-exists={File.Exists(NativeHeadless.BinaryPath)}; ";

@@ -1,9 +1,9 @@
 {
-  "version": "2.12.25",
-  "notes": "Dancing Stickman cuts shapes properly now: sat low in the knees with his chest forward and his arms swinging loose across him on the beat; New moves: jumpstyle kicks and hops and Melbourne shuffle with fists pumping and swivels (happy feet) gliding sideways",
+  "version": "2.16.0",
+  "notes": "Native headless Roblox client scaffold: new C++20 binary (native_headless/) that will replace the hide-the-window headless path once its Windows build ships. No GPU, ~4 MB per instance, RSB1 challenge solver, replication + physics, PathfindingService / CFrame / TweenService. Loader side is wired up; falls back to the old path until the native binary lands next to RhyoliteLoader.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/015566153e82eec12400e5cc9300db2b66937f1b/desktop/dist/u-0f07df479c10-RhyoliteLoader.exe", "sha256": "0f07df479c10adda883f604ea8e48fd31cdc930b918928a1e13accaff62f77d0", "kind": "exe" },
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9afa8217bc23-RhyoliteLoader.exe", "sha256": "9afa8217bc2317b3d40d56c632346140d7d5206998d5edd6e3620825571ca996", "kind": "exe" },
     "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/015566153e82eec12400e5cc9300db2b66937f1b/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1", "kind": "zip" },
     "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/015566153e82eec12400e5cc9300db2b66937f1b/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190", "kind": "zip" }
   }

@@ -244,17 +244,25 @@ public static class Launch {
         // No GPU, ~4 MB per instance. Falls through to the old hide-the-window
         // path if the binary can't be obtained.
         if (Cached().Headless && place != 0) {
+            string diag = "native-headless: ";
             try {
-                var ok = NativeHeadless.EnsureAsync().GetAwaiter().GetResult();
+                // Task.Run escapes the UI SynchronizationContext so GetResult()
+                // can't deadlock with an HttpClient continuation that posted back.
+                var ok = Task.Run(() => NativeHeadless.EnsureAsync()).GetAwaiter().GetResult();
+                diag += ok ? "binary ok; " : "binary NOT ok; ";
                 if (ok) {
                     var acct = AccountStore.All().FirstOrDefault();
                     var cookie = acct != null ? AccountStore.Cookie(acct) : null;
+                    diag += acct == null ? "no account; " : $"account {acct.UserId}; ";
+                    diag += string.IsNullOrEmpty(cookie) ? "no cookie; " : $"cookie len={cookie!.Length}; ";
                     if (!string.IsNullOrEmpty(cookie)) {
-                        NativeHeadless.Spawn(place, cookie!);
+                        var pid = NativeHeadless.Spawn(place, cookie!);
+                        Console.Error.WriteLine(diag + $"spawned pid {pid}");
                         return;
                     }
                 }
-            } catch { }
+            } catch (Exception ex) { diag += "exception: " + ex.Message; }
+            Console.Error.WriteLine(diag + "falling back to hide-the-window path");
         }
         if (OperatingSystem.IsWindows()) AccountLauncher.AllowMultiple(); // (Multi Roblox: the ones already open stay)
         if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch();

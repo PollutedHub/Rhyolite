@@ -3,8 +3,8 @@
   "notes": "Native headless Roblox client scaffold: new C++20 binary (native_headless/) that will replace the hide-the-window headless path once its Windows build ships. No GPU, ~4 MB per instance, RSB1 challenge solver, replication + physics, PathfindingService / CFrame / TweenService. Loader side is wired up; falls back to the old path until the native binary lands next to RhyoliteLoader.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-18cc057101cd-RhyoliteLoader.exe", "sha256": "18cc057101cd41874092c00aa70a77fb3a768374bff1a4d2e934b193cc933f05", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/610fd8a18c85e2612ae63211d3097e8584d795ac/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/610fd8a18c85e2612ae63211d3097e8584d795ac/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f24a0bd209d5c2f34ac31e84f2e3824e0a490be4/desktop/dist/u-18cc057101cd-RhyoliteLoader.exe", "sha256": "18cc057101cd41874092c00aa70a77fb3a768374bff1a4d2e934b193cc933f05", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f24a0bd209d5c2f34ac31e84f2e3824e0a490be4/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f24a0bd209d5c2f34ac31e84f2e3824e0a490be4/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190", "kind": "zip" }
   }
 }

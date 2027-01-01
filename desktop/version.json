@@ -1,11 +1,11 @@
 {
-  "version": "2.16.2",
-  "notes": "Native headless path fix: sync-context deadlock on GetResult() was silently falling back. Now uses Task.Run to escape the UI context, plus diagnostic logging so next time we can see why a fallback happened.",
+  "version": "2.16.3",
+  "notes": "Native headless diagnostic logging: writes native_headless.log to the Rhyolite config folder so we can see exactly why a fallback happened.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/30e1a7e08132a4820b5dedea354a32b2531554a0/desktop/dist/u-c60b9c960249-RhyoliteLoader.exe",
-      "sha256": "c60b9c9602490a0925025a78842eb0d08c4a97b0c1fc61f8f0e3c8cf15283463",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5957629fa945-RhyoliteLoader.exe",
+      "sha256": "5957629fa945cf3189bc387fb2dd051693e2ef09a787b56afcaa1ee221b3898b",
       "kind": "exe"
     },
     "osx-arm64": {

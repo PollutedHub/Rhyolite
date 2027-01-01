@@ -244,25 +244,25 @@ public static class Launch {
         // No GPU, ~4 MB per instance. Falls through to the old hide-the-window
         // path if the binary can't be obtained.
         if (Cached().Headless && place != 0) {
-            string diag = "native-headless: ";
+            string diag = $"{DateTime.Now:HH:mm:ss.fff} native-headless: Headless=on place={place}; ";
             try {
-                // Task.Run escapes the UI SynchronizationContext so GetResult()
-                // can't deadlock with an HttpClient continuation that posted back.
+                diag += $"binary-path={NativeHeadless.BinaryPath}; ";
+                diag += $"file-exists={File.Exists(NativeHeadless.BinaryPath)}; ";
                 var ok = Task.Run(() => NativeHeadless.EnsureAsync()).GetAwaiter().GetResult();
-                diag += ok ? "binary ok; " : "binary NOT ok; ";
+                diag += ok ? "ensure=ok; " : "ensure=NOT_OK; ";
                 if (ok) {
                     var acct = AccountStore.All().FirstOrDefault();
+                    diag += acct == null ? "no-account; " : $"account={acct.UserId}; ";
                     var cookie = acct != null ? AccountStore.Cookie(acct) : null;
-                    diag += acct == null ? "no account; " : $"account {acct.UserId}; ";
-                    diag += string.IsNullOrEmpty(cookie) ? "no cookie; " : $"cookie len={cookie!.Length}; ";
+                    diag += string.IsNullOrEmpty(cookie) ? "no-cookie; " : $"cookie-len={cookie!.Length}; ";
                     if (!string.IsNullOrEmpty(cookie)) {
                         var pid = NativeHeadless.Spawn(place, cookie!);
-                        Console.Error.WriteLine(diag + $"spawned pid {pid}");
+                        try { File.AppendAllText(Paths.File("native_headless.log"), diag + $"SPAWNED pid {pid}\n"); } catch { }
                         return;
                     }
                 }
-            } catch (Exception ex) { diag += "exception: " + ex.Message; }
-            Console.Error.WriteLine(diag + "falling back to hide-the-window path");
+            } catch (Exception ex) { diag += "exception: " + ex.GetType().Name + ": " + ex.Message + "; "; }
+            try { File.AppendAllText(Paths.File("native_headless.log"), diag + "FALLBACK\n"); } catch { }
         }
         if (OperatingSystem.IsWindows()) AccountLauncher.AllowMultiple(); // (Multi Roblox: the ones already open stay)
         if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch();

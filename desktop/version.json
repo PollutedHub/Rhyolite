@@ -1,11 +1,11 @@
 {
-  "version": "2.17.0",
-  "notes": "New \"True headless\" toggle in Headless settings: routes launches to the standalone C++ Rhyolite client (no GPU, ~4 MB RAM per instance). Separate from the existing \"Launch Roblox headless\" toggle so there is no silent fallback \u2014 flip True headless on to explicitly use the native path.",
+  "version": "2.17.1",
+  "notes": "True headless now intercepts the AccountLauncher path too. When launching as a saved account with True headless on, the native client is spawned with that account cookie directly \u2014 no ticket fetch, no roblox-player URI, no real Roblox process.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/67e914195f0a86376bfe4f7bdc83fb7bf2256103/desktop/dist/u-88415a0ba4c4-RhyoliteLoader.exe",
-      "sha256": "88415a0ba4c487446722ff0231307ec094bd4d012ae592496e0e1743b44241ba",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b0855c5395d9-RhyoliteLoader.exe",
+      "sha256": "b0855c5395d9e579cab9ece0689a8ce6e619fd7311072ccb88ba6f3bc1ce2d91",
       "kind": "exe"
     },
     "osx-arm64": {

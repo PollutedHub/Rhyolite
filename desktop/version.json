@@ -4,17 +4,17 @@
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c60b9c960249-RhyoliteLoader.exe",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/30e1a7e08132a4820b5dedea354a32b2531554a0/desktop/dist/u-c60b9c960249-RhyoliteLoader.exe",
       "sha256": "c60b9c9602490a0925025a78842eb0d08c4a97b0c1fc61f8f0e3c8cf15283463",
       "kind": "exe"
     },
     "osx-arm64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/da001fd5ba292155288b8ea33bdbdfe8dea24809/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/30e1a7e08132a4820b5dedea354a32b2531554a0/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip",
       "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1",
       "kind": "zip"
     },
     "osx-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/da001fd5ba292155288b8ea33bdbdfe8dea24809/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/30e1a7e08132a4820b5dedea354a32b2531554a0/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip",
       "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190",
       "kind": "zip"
     }

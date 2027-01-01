@@ -1,4 +1,5 @@
 #include "services/pathfinding.hpp"
+#include <algorithm>
 #include <queue>
 #include <unordered_map>
 #include <cmath>

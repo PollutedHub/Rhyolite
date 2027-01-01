@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -238,6 +239,23 @@ public static class Launch {
         if (place == 0) place = ParsePlace(link);
         if (Cached().Headless) LaunchingHeadless?.Invoke(); else Launching?.Invoke(place);
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_LAUNCH") is { Length: > 0 } testPath) { (Procs.Os as FakeProcs)?.Launched(); File.WriteAllText(testPath, target + "\n"); return; }
+        // Native headless path: when Headless is on and the standalone C++ client
+        // is present (or can be fetched), spawn it instead of launching Roblox.
+        // No GPU, ~4 MB per instance. Falls through to the old hide-the-window
+        // path if the binary can't be obtained.
+        if (Cached().Headless && place != 0) {
+            try {
+                var ok = NativeHeadless.EnsureAsync().GetAwaiter().GetResult();
+                if (ok) {
+                    var acct = AccountStore.All().FirstOrDefault();
+                    var cookie = acct != null ? AccountStore.Cookie(acct) : null;
+                    if (!string.IsNullOrEmpty(cookie)) {
+                        NativeHeadless.Spawn(place, cookie!);
+                        return;
+                    }
+                }
+            } catch { }
+        }
         if (OperatingSystem.IsWindows()) AccountLauncher.AllowMultiple(); // (Multi Roblox: the ones already open stay)
         if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch();
         // Windows: through the link's registered program with Explorer as its parent (not counted as Rhyolite's in Task Manager)

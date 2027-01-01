@@ -1,7 +1,7 @@
 #include "security/rsb1.hpp"
 #include "net/packets.hpp"
 #include "core/logger.hpp"
-#include <openssl/sha.h>
+#include "util/sha256.hpp"
 #include <cstring>
 
 namespace rhy::sec {
@@ -62,11 +62,11 @@ std::vector<std::uint8_t> Rsb1::solve(const Challenge& c) const {
         }
         acc = vm_step(acc, op, k, c);
     }
-    std::uint8_t digest[SHA256_DIGEST_LENGTH];
+    std::uint8_t digest[32];
     std::uint8_t src[16];
     std::memcpy(src, &acc, 8);
     std::memcpy(src + 8, &c.session_key, 8);
-    SHA256(src, sizeof(src), digest);
+    rhy::hash::sha256(src, sizeof(src), digest);
 
     std::vector<std::uint8_t> out;
     out.push_back(net::ID_ROBLOX_RSB1_RESPONSE);

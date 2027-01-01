@@ -8,7 +8,6 @@
 #ifdef _WIN32
   #include <winsock2.h>
   #include <ws2tcpip.h>
-  using ssize_t = int;
 #else
   #include <sys/socket.h>
   #include <netinet/in.h>
@@ -69,7 +68,7 @@ bool RakClient::connect(const Endpoint& ep, std::uint64_t guid) {
         send_raw(pkt.data(), pkt.size());
 
         std::uint8_t buf[2048];
-        ssize_t got = recv(sock_, (char*)buf, sizeof(buf), 0);
+        int got = (int)recv(sock_, (char*)buf, sizeof(buf), 0);
         if (got > 0 && buf[0] == ID_OPEN_CONNECTION_REPLY_1) {
             mtu_ = mtu;
             break;
@@ -90,7 +89,7 @@ bool RakClient::connect(const Endpoint& ep, std::uint64_t guid) {
     send_raw(pkt.data(), pkt.size());
 
     std::uint8_t buf[2048];
-    ssize_t got = recv(sock_, (char*)buf, sizeof(buf), 0);
+    int got = (int)recv(sock_, (char*)buf, sizeof(buf), 0);
     if (got <= 0 || buf[0] != ID_OPEN_CONNECTION_REPLY_2) {
         RHY_ERR("OCR2 reply failed"); return false;
     }
@@ -110,7 +109,7 @@ void RakClient::disconnect() {
 }
 
 bool RakClient::send_raw(const std::uint8_t* d, std::size_t n) {
-    return send(sock_, (const char*)d, (int)n, 0) == (ssize_t)n;
+    return ::send(sock_, (const char*)d, (int)n, 0) == (int)n;
 }
 
 void RakClient::send(OutPacket pkt) {
@@ -128,7 +127,7 @@ void RakClient::send_ack(std::uint32_t seq) {
 void RakClient::io_loop() {
     std::uint8_t buf[4096];
     while (running_.load()) {
-        ssize_t got = recv(sock_, (char*)buf, sizeof(buf), 0);
+        int got = (int)recv(sock_, (char*)buf, sizeof(buf), 0);
         if (got <= 0) continue;
         handle_datagram(buf, (std::size_t)got);
     }

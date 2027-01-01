@@ -1,11 +1,11 @@
 {
-  "version": "2.17.1",
-  "notes": "True headless now intercepts the AccountLauncher path too. When launching as a saved account with True headless on, the native client is spawned with that account cookie directly \u2014 no ticket fetch, no roblox-player URI, no real Roblox process.",
+  "version": "2.17.2",
+  "notes": "Native client stderr/stdout/exit code now pipe into native_headless.log. Four spawns in 2.17.1 exited silently with no output; this build will say why.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ca3c1b65680ab8ec6e34028a6dc57e9de8d640da/desktop/dist/u-b0855c5395d9-RhyoliteLoader.exe",
-      "sha256": "b0855c5395d9e579cab9ece0689a8ce6e619fd7311072ccb88ba6f3bc1ce2d91",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-149fb46d66d3-RhyoliteLoader.exe",
+      "sha256": "149fb46d66d31c5199e2370109702fce382e0800005dee76c9b246a9dfc23b20",
       "kind": "exe"
     },
     "osx-arm64": {

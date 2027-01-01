@@ -62,14 +62,25 @@ public static class NativeHeadless {
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardError = true,
+            RedirectStandardOutput = true,
         };
         psi.ArgumentList.Add("--place");  psi.ArgumentList.Add(place.ToString());
         psi.ArgumentList.Add("--cookie"); psi.ArgumentList.Add(cookie);
+        psi.ArgumentList.Add("--log");    psi.ArgumentList.Add("trace");
         if (!string.IsNullOrEmpty(buildHash)) { psi.ArgumentList.Add("--build-hash"); psi.ArgumentList.Add(buildHash); }
         var p = Process.Start(psi);
         if (p == null) return 0;
-        p.ErrorDataReceived += (_, e) => { if (e.Data != null) Console.Error.WriteLine($"[native {p.Id}] {e.Data}"); };
+        string logPath = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "..", "..", "AppData", "Local", "RhyoliteLoader", "native_headless.log");
+        // simpler: use the same folder that native_headless.log is in already
+        logPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RhyoliteLoader", "native_headless.log");
+        void append(string line) { try { File.AppendAllText(logPath, line + "\n"); } catch { } }
+        append($"{DateTime.Now:HH:mm:ss.fff} [native {p.Id}] START place={place}");
+        p.ErrorDataReceived  += (_, e) => { if (e.Data != null) append($"{DateTime.Now:HH:mm:ss.fff} [native {p.Id} ERR] {e.Data}"); };
+        p.OutputDataReceived += (_, e) => { if (e.Data != null) append($"{DateTime.Now:HH:mm:ss.fff} [native {p.Id} OUT] {e.Data}"); };
         p.BeginErrorReadLine();
+        p.BeginOutputReadLine();
+        p.EnableRaisingEvents = true;
+        p.Exited += (_, _) => append($"{DateTime.Now:HH:mm:ss.fff} [native {p.Id}] EXITED code={p.ExitCode}");
         return p.Id;
     }
 }

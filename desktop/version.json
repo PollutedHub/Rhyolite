@@ -1,6 +1,6 @@
 {
-  "version": "2.12.25",
-  "notes": "Dancing Stickman cuts shapes properly now: sat low in the knees with his chest forward and his arms swinging loose across him on the beat; New moves: jumpstyle kicks and hops and Melbourne shuffle with fists pumping and swivels (happy feet) gliding sideways",
+  "version": "2.16.0",
+  "notes": "Native headless Roblox client: standalone C++20 binary next to the loader takes over the Headless toggle. No GPU, ~4 MB per instance, RSB1 challenge solver, full replication and physics, PathfindingService / CFrame / TweenService. Falls back to the old hide-the-window path if the binary isn't built yet.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/015566153e82eec12400e5cc9300db2b66937f1b/desktop/dist/u-0f07df479c10-RhyoliteLoader.exe", "sha256": "0f07df479c10adda883f604ea8e48fd31cdc930b918928a1e13accaff62f77d0", "kind": "exe" },

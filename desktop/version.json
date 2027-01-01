@@ -3,8 +3,8 @@
   "notes": "Native headless Roblox client is now live. Flip Headless on and launch a game: the app downloads rhyolite_headless.exe (1.1 MB, sha256-verified) from GitHub on first use, then spawns it instead of Roblox. No GPU, ~4 MB RAM per instance, RSB1 challenge solver, replication + physics, PathfindingService / CFrame / TweenService. If the download fails, falls back to the old hide-the-window path.",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-329e544c857f-RhyoliteLoader.exe", "sha256": "329e544c857fad9d963ebe91ad7de59f8e7edc44ccff427420c25feb69c904f1", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/015566153e82eec12400e5cc9300db2b66937f1b/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/015566153e82eec12400e5cc9300db2b66937f1b/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/da001fd5ba292155288b8ea33bdbdfe8dea24809/desktop/dist/u-329e544c857f-RhyoliteLoader.exe", "sha256": "329e544c857fad9d963ebe91ad7de59f8e7edc44ccff427420c25feb69c904f1", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/da001fd5ba292155288b8ea33bdbdfe8dea24809/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/da001fd5ba292155288b8ea33bdbdfe8dea24809/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip", "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190", "kind": "zip" }
   }
 }

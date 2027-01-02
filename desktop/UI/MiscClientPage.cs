@@ -73,11 +73,10 @@ public static class MiscClientPage {
         if (host == null) return;
         host.Children.Clear(); logLines = null; logScroll = null; stateText = null;
 
-        // sub-view switcher: Launch | Editor | Spy (Session only shown when one is picked)
+        // sub-view switcher: Launch | Editor (Session only shown when one is picked)
         var launchTab = U.Btn("Launch", () => { subView = "launch"; Prefs.Set("miscSubView", "launch"); shown = 0; Draw(); }, primary: subView == "launch", icon: "play", height: 30);
         var editorTab = U.Btn("Editor", () => { subView = "editor"; Prefs.Set("miscSubView", "editor"); Draw(); }, primary: subView == "editor", icon: "code", height: 30);
-        var spyTab = U.Btn("Spy", () => { subView = "spy"; Prefs.Set("miscSubView", "spy"); Draw(); }, primary: subView == "spy", icon: "radar", height: 30);
-        var viewSwitch = U.H(6, launchTab, editorTab, spyTab);
+        var viewSwitch = U.H(6, launchTab, editorTab);
 
         chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         DrawChips();
@@ -87,8 +86,6 @@ public static class MiscClientPage {
         Control body;
         if (subView == "editor") {
             body = MiscEditor.Render();
-        } else if (subView == "spy") {
-            body = MiscSpy.Render();
         } else if (subView == "session" && shown != 0 && MiscClient.Get(shown) is { } curSession) {
             body = SessionView(curSession);
         } else {

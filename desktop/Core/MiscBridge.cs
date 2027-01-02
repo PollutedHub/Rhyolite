@@ -26,15 +26,6 @@ public static class MiscBridge {
     /// lines tagged with its submit id; everything else gets mirrored into the session log.
     public static event Action<int, string>? LinePosted;
     public static event Action<int, bool>? Connected; // sessionId, now-connected
-    public static event Action<SpyEvent>? SpyCall; // remote-call intercept
-
-    public class SpyEvent {
-        public int SessionId;
-        public string Kind = ""; // FireServer | InvokeServer | Fire | Invoke
-        public string Path = "";
-        public string Args = "";
-        public DateTime At;
-    }
 
     public static Connection? Get(int sessionId) => conns.TryGetValue(sessionId, out var c) ? c : null;
     public static bool IsLive(int sessionId) => conns.ContainsKey(sessionId) && conns[sessionId].Socket.State == WebSocketState.Open;
@@ -106,17 +97,6 @@ public static class MiscBridge {
                     if (id2 > 0 && conn.Pending.TryRemove(id2, out var p2))
                         p2.TrySetResult(frame);
                     break;
-                case "spy":
-                    var call = new SpyEvent {
-                        SessionId = conn.SessionId,
-                        Kind = frame["kind"]?.ToString() ?? "",
-                        Path = frame["path"]?.ToString() ?? "",
-                        Args = frame["args"]?.ToString() ?? "",
-                        At = DateTime.UtcNow,
-                    };
-                    SpyCall?.Invoke(call);
-                    LinePosted?.Invoke(conn.SessionId, $"[spy] {call.Kind} {call.Path}" + (call.Args.Length > 0 ? " | " + call.Args : ""));
-                    break;
                 case "pong":
                     break;
             }
@@ -126,25 +106,8 @@ public static class MiscBridge {
         }
     }
 
-    /// Fire a script submission at the session's live VM and return immediately. Prints
-    /// and the final result flow back asynchronously through the LinePosted event — the
-    /// Editor pane shows them as they arrive, not after a blocking round-trip wait.
-    public static async Task SendSubmission(int sessionId, string source) {
-        if (!conns.TryGetValue(sessionId, out var conn))
-            throw new InvalidOperationException("No bridge connected for that session. Has it finished joining?");
-        var submitId = Interlocked.Increment(ref conn.NextSubmit);
-        var frame = new JsonObject {
-            ["op"] = "execute",
-            ["id"] = submitId,
-            ["source"] = source,
-            ["timeout_ms"] = 120000,
-        };
-        var bytes = Encoding.UTF8.GetBytes(frame.ToJsonString());
-        await conn.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, conn.Cts.Token);
-    }
-
-    /// Kept for legacy callers. Longer timeout, returns the result frame. Prefer SendSubmission.
-    public static async Task<JsonObject> Submit(int sessionId, string source, int timeoutMs = 120000) {
+    /// Submit a script to the session's live VM. Returns the "result" frame.
+    public static async Task<JsonObject> Submit(int sessionId, string source, int timeoutMs = 30000) {
         if (!conns.TryGetValue(sessionId, out var conn))
             throw new InvalidOperationException("No bridge connected for that session. Has it finished joining?");
         var submitId = Interlocked.Increment(ref conn.NextSubmit);

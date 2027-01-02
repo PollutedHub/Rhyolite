@@ -43,12 +43,8 @@ public static class MiscEditor {
         host = new Panel();
         if (!hooked) {
             hooked = true;
-            MiscClient.LineAdded += (s, line) => Dispatcher.UIThread.Post(() => {
-                if (!Here || !s.HasBridge) return;
-                // Spy lines belong in the Spy tab, not the script output pane.
-                if (line.StartsWith("[spy]")) return;
-                var liveCount = MiscClient.All().Count(x => x.Running && x.HasBridge);
-                AppendOut(liveCount > 1 ? $"[s{s.Id}] {line}" : line);
+            MiscClient.LineAdded += (s, _) => Dispatcher.UIThread.Post(() => {
+                if (s.Id == runningSessionId && Here) Catch(s);
             });
             MiscClient.SessionChanged += s => Dispatcher.UIThread.Post(() => {
                 if (s.Id != runningSessionId) return;
@@ -302,16 +298,24 @@ public static class MiscEditor {
             else targets = new() { picked };
         }
         var src = ed?.Document.Text ?? "";
-        // clear old output so user sees just this run's lines
-        if (outLines != null) outLines.Children.Clear();
-        AppendOut($"» firing on {targets.Count} session(s)...");
-        // Fire-and-forget: push the frame at every target in parallel, return immediately.
-        // Prints and the completion line flow back asynchronously via MiscBridge.LinePosted.
-        foreach (var t in targets) {
-            try { _ = MiscBridge.SendSubmission(t.Id, src); }
-            catch (Exception e) { AppendOut($"! [session {t.Id}] {e.Message}"); }
-        }
-        if (statusText != null) statusText.Text = $"fired on {targets.Count} session(s) — output streams below";
+        if (statusText != null) statusText.Text = $"submitting to {targets.Count} session(s)...";
+        // Fire them in parallel so multi-account runs land at the same time.
+        var tasks = targets.Select(async t => {
+            try {
+                var result = await MiscBridge.Submit(t.Id, src);
+                var ok = result["ok"]?.GetValue<bool>() ?? false;
+                var err = result["error"]?.ToString() ?? "";
+                if (!ok && err.Length > 0) Dispatcher.UIThread.Post(() => AppendOut($"! [session {t.Id}] {err}"));
+                return ok;
+            } catch (Exception e) {
+                Dispatcher.UIThread.Post(() => AppendOut($"! [session {t.Id}] {e.Message}"));
+                return false;
+            }
+        }).ToList();
+        var results = await Task.WhenAll(tasks);
+        Dispatcher.UIThread.Post(() => {
+            if (statusText != null) statusText.Text = results.All(x => x) ? $"ran on {results.Length} session(s)" : "some sessions errored";
+        });
     }
 
     public static void StopSession() {
@@ -327,13 +331,12 @@ public static class MiscEditor {
     static void AppendOut(string l) {
         if (outLines == null) return;
         bool atEnd = outScroll == null || outScroll.Offset.Y >= outScroll.Extent.Height - outScroll.Viewport.Height - 24;
-        var color = l.StartsWith("! ") ? "#e07070"
-                  : l.StartsWith("» ") ? "#8a9ab0"
-                  : "#ffffff";
         var t = new SelectableTextBlock {
             Text = l, FontFamily = Mono, FontSize = 12, TextWrapping = TextWrapping.Wrap,
-            Opacity = l.StartsWith("! ") ? 1 : .94,
-            Foreground = new SolidColorBrush(Color.Parse(color)),
+            Opacity = l.StartsWith("! ") ? 1 : .92,
+            Foreground = l.StartsWith("! ") ? new SolidColorBrush(Color.Parse("#e07070"))
+                      : l.StartsWith("» ") ? new SolidColorBrush(Color.Parse("#8a9ab0"))
+                      : null,
         };
         if (l.StartsWith("» ")) t.FontWeight = FontWeight.Bold;
         outLines.Children.Add(t);

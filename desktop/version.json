@@ -1,11 +1,11 @@
 {
-  "version": "2.17.26",
-  "notes": "MiscBridge: spy install no longer breaks scripts. If mt.__namecall is not a lua function, skip the hook entirely instead of replacing it with a wrapper that cannot call the original.",
+  "version": "2.17.27",
+  "notes": "Revert Misc code to the 2.17.19 state \u2014 remove Spy + post-2.17.19 changes that broke script execution. Editor back to blocking Submit (30s round-trip), output routed by runningSessionId.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/bbff19052ca7bd2d125d61137b3406cf75181d4e/desktop/dist/u-25b769ea294c-RhyoliteLoader.exe",
-      "sha256": "25b769ea294c0bd70b0875837dcf529b8a3b419861ce57da0a84990fcb77b256",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e5a1561d8b52-RhyoliteLoader.exe",
+      "sha256": "e5a1561d8b52afd10e6d88a08dc12a2d65d1d39d1e19bf89ff53301afdbaa782",
       "kind": "exe"
     }
   }

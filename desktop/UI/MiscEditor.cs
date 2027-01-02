@@ -295,11 +295,19 @@ public static class MiscEditor {
             return;
         }
         List<MiscClient.Session> targets;
-        if (submitTarget == "all") targets = liveSessions;
-        else {
+        if (submitTarget == "all") {
+            targets = liveSessions;
+        } else {
             var picked = liveSessions.FirstOrDefault(s => s.Id.ToString() == submitTarget);
-            if (picked == null) { W.Toast("The picked session is no longer live. Falling back to all."); targets = liveSessions; }
-            else targets = new() { picked };
+            if (picked == null) {
+                // The selection combobox rebuilds on every Draw and can fire SelectionChanged
+                // with a stale session id. Fall back to "all" silently — no toast spam.
+                submitTarget = "all";
+                Prefs.Set("miscEditorTarget", "all");
+                targets = liveSessions;
+            } else {
+                targets = new() { picked };
+            }
         }
         var src = ed?.Document.Text ?? "";
         // Fire-and-forget over localhost — the UI stops blocking on rove's VM poll cycle.

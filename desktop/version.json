@@ -1,11 +1,11 @@
 {
-  "version": "2.17.33",
-  "notes": "MiscBridge: combine prints + result into one done frame. One ws:Send per submission instead of two \u2014 halves the scheduler latency on rove side.",
+  "version": "2.17.34",
+  "notes": "Editor: silent fallback to All when the selection is a stale session id (fixes spurious no-longer-live toast).",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4c3a73c6d05eeeaba86a0b99139bfd4849e3de4e/desktop/dist/u-506de03d9081-RhyoliteLoader.exe",
-      "sha256": "506de03d908184dad30bb8eb9f54db52d7f0d07585ea5cf492341d605ca545c0",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-90b303262b5c-RhyoliteLoader.exe",
+      "sha256": "90b303262b5cfeaafc0e090604584e0769e2187952877267aa19938d74529de9",
       "kind": "exe"
     }
   }

@@ -1,11 +1,11 @@
 {
-  "version": "2.17.32",
-  "notes": "MiscBridge: batch prints into a single WS frame. Was N sends per script for N prints \u2014 each send yielded rove scheduler. Now one send per script.",
+  "version": "2.17.33",
+  "notes": "MiscBridge: combine prints + result into one done frame. One ws:Send per submission instead of two \u2014 halves the scheduler latency on rove side.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/97412ea779436f8728e8729d3c19c91abd81c246/desktop/dist/u-9b6927ba32e1-RhyoliteLoader.exe",
-      "sha256": "9b6927ba32e16f22350e4993d9e60af8cb8e937579af352906590f0a425dc2e1",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-506de03d9081-RhyoliteLoader.exe",
+      "sha256": "506de03d908184dad30bb8eb9f54db52d7f0d07585ea5cf492341d605ca545c0",
       "kind": "exe"
     }
   }

@@ -117,12 +117,20 @@ local function loop()
                         if frame.op == "execute" then
                             local id = frame.id or 0
                             local src = frame.source or ""
+                            local captured_lines = {}
                             local runOk, runErr = captured_run(src, function(lines)
-                                if #lines > 0 then
-                                    send(ws, { op = "prints", id = id, lines = lines })
-                                end
+                                captured_lines = lines
                             end)
-                            send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
+                            -- Single send: prints + result in one WS frame. Each ws:Send
+                            -- yields rove's scheduler for a frame, so two sends = two
+                            -- frames of latency. One send = one frame.
+                            send(ws, {
+                                op = "done",
+                                id = id,
+                                ok = runOk,
+                                error = runErr or "",
+                                lines = captured_lines,
+                            })
                         elseif frame.op == "ping" then
                             send(ws, { op = "pong", at = os.clock() })
                         end

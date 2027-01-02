@@ -96,6 +96,17 @@ public static class MiscBridge {
                         }
                     }
                     break;
+                case "done":
+                    // Combined prints + result, one frame — fewer scheduler yields on rove's side.
+                    if (frame["lines"] is JsonArray doneArr) {
+                        foreach (var n in doneArr) LinePosted?.Invoke(conn.SessionId, n?.ToString() ?? "");
+                    }
+                    var doneId = SafeInt(frame["id"]);
+                    var doneOk = SafeBool(frame["ok"]);
+                    var doneErr = frame["error"]?.ToString() ?? "";
+                    if (!doneOk && doneErr.Length > 0) LinePosted?.Invoke(conn.SessionId, "! " + doneErr);
+                    if (doneId > 0 && conn.Pending.TryRemove(doneId, out var dp)) dp.TrySetResult(frame);
+                    break;
                 case "result":
                     var id2 = SafeInt(frame["id"]);
                     var ok = SafeBool(frame["ok"]);

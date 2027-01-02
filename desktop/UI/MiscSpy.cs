@@ -105,28 +105,31 @@ public static class MiscSpy {
     }
 
     static void AppendRow(MiscBridge.SpyEvent c) {
-        if (rows == null) return;
-        if (filterSession != 0 && c.SessionId != filterSession) return;
-        var needle = filterText?.Trim() ?? "";
-        if (needle.Length > 0 && !c.Path.Contains(needle, StringComparison.OrdinalIgnoreCase)) return;
-        var kindColor = c.Kind switch {
-            "FireServer" => "#9ed4ff",
-            "InvokeServer" => "#ffd59e",
-            "Fire" => "#a0a0ff",
-            "Invoke" => "#ffb0b0",
-            _ => "#cccccc",
-        };
-        var time = c.At.ToLocalTime().ToString("HH:mm:ss.fff");
-        var line = U.H(10,
-            U.T(time, 11, .45, fg: "Font"),
-            U.T(c.Kind, 11, 1).Margin(4, 0, 0, 0),
-            U.T(c.Path, 12, .9, bold: true),
-            U.T(c.Args, 11, .75, wrap: false));
-        ((TextBlock)line.Children[1]).Foreground = new SolidColorBrush(Color.Parse(kindColor));
-        var row = new Border { Padding = new Thickness(8, 4), Child = line };
-        rows.Children.Add(row);
-        while (rows.Children.Count > 1000) rows.Children.RemoveAt(0);
-        if (countText != null) countText.Text = rows.Children.Count + " calls";
-        Dispatcher.UIThread.Post(() => scroll?.ScrollToEnd(), DispatcherPriority.Background);
+        try {
+            if (rows == null) return;
+            if (filterSession != 0 && c.SessionId != filterSession) return;
+            var needle = filterText?.Trim() ?? "";
+            if (needle.Length > 0 && !c.Path.Contains(needle, StringComparison.OrdinalIgnoreCase)) return;
+            var kindColor = c.Kind switch {
+                "FireServer" => "#9ed4ff",
+                "InvokeServer" => "#ffd59e",
+                "Fire" => "#a0a0ff",
+                "Invoke" => "#ffb0b0",
+                _ => "#cccccc",
+            };
+            var time = c.At.ToLocalTime().ToString("HH:mm:ss.fff");
+            var timeTb = U.T(time, 11, .45, fg: "Font");
+            var kindTb = U.T(c.Kind, 11, 1);
+            kindTb.Margin = new Thickness(4, 0, 0, 0);
+            kindTb.Foreground = new SolidColorBrush(Color.Parse(kindColor));
+            var pathTb = U.T(c.Path, 12, .9, bold: true);
+            var argsTb = U.T(c.Args, 11, .75, wrap: false);
+            var line = U.H(10, timeTb, kindTb, pathTb, argsTb);
+            var row = new Border { Padding = new Thickness(8, 4), Child = line };
+            rows.Children.Add(row);
+            while (rows.Children.Count > 1000) rows.Children.RemoveAt(0);
+            if (countText != null) countText.Text = rows.Children.Count + " calls";
+            Dispatcher.UIThread.Post(() => scroll?.ScrollToEnd(), DispatcherPriority.Background);
+        } catch { /* one bad row shouldn't crash the spy */ }
     }
 }

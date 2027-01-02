@@ -1,11 +1,11 @@
 {
-  "version": "2.17.21",
-  "notes": "Misc Editor: Run is fire-and-forget. Status updates instantly, prints and results stream back as they arrive. No more task-cancel spam from round-trip timeouts.",
+  "version": "2.17.22",
+  "notes": "Misc Spy: defensive per-row rendering \u2014 one bad spy call no longer raises RHY-208.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/738759d8e4afa04200dc71d7eb66224eefe7e996/desktop/dist/u-13e7913993b2-RhyoliteLoader.exe",
-      "sha256": "13e7913993b27253b1161ad44555d29458e142136a67f228a3398f7e841b7f7c",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-d8991d213232-RhyoliteLoader.exe",
+      "sha256": "d8991d213232396a2fd777c93b0f59e836caf60be7262de2e63b5adf8fdcd1d8",
       "kind": "exe"
     }
   }

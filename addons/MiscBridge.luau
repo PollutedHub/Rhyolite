@@ -97,11 +97,18 @@ local function install_spy()
     if not grm or not gnc then return false end
     local mt = grm(game)
     if not mt then return false end
-    pcall(sro, mt, false)
     local original_namecall = mt.__namecall
+    -- CRITICAL: if rove's __namecall is a C binding that reads as nil from Lua,
+    -- replacing it with a wrapper that calls it as `original_namecall(self,...)`
+    -- would break every method call on every Instance — killing every script.
+    -- Only install the hook if we can safely preserve the original.
+    if type(original_namecall) ~= "function" then
+        return false
+    end
+    pcall(sro, mt, false)
     mt.__namecall = ncc(function(self, ...)
-        local method = gnc()
-        if method == "FireServer" or method == "InvokeServer" or method == "Fire" or method == "Invoke" then
+        local ok_method, method = pcall(gnc)
+        if ok_method and (method == "FireServer" or method == "InvokeServer" or method == "Fire" or method == "Invoke") then
             local path = "?"; pcall(function() path = self:GetFullName() end)
             local args = {...}
             local parts = table.create(#args)

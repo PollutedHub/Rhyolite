@@ -1,11 +1,11 @@
 {
-  "version": "2.17.25",
-  "notes": "Misc Editor: filter spy lines out of the script output pane (they belong in the Spy tab). Prints now pure white like a Roblox console.",
+  "version": "2.17.26",
+  "notes": "MiscBridge: spy install no longer breaks scripts. If mt.__namecall is not a lua function, skip the hook entirely instead of replacing it with a wrapper that cannot call the original.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0ac914436ef5173720fa025ea3df29032ee7a4e0/desktop/dist/u-920f00e58a5e-RhyoliteLoader.exe",
-      "sha256": "920f00e58a5ea643e5efd3933ca5b8b14486bac2594c36f23c0dae25ec866ac2",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-25b769ea294c-RhyoliteLoader.exe",
+      "sha256": "25b769ea294c0bd70b0875837dcf529b8a3b419861ce57da0a84990fcb77b256",
       "kind": "exe"
     }
   }

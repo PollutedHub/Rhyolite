@@ -193,6 +193,16 @@ public static class MiscClientPage {
         };
         jobBox.TextChanged += (_, _) => { jobId = jobBox.Text ?? ""; Prefs.Set("miscJobId", jobId); };
 
+        // --- Low-CPU toggles ---
+        var lwOn = Prefs.Data.Bool("miscLightweight", true);
+        var afkOn = Prefs.Data.Bool("miscAfk", false);
+        var lwTg = U.Btn(lwOn ? "Lightweight: on" : "Lightweight: off",
+            () => { Prefs.Set("miscLightweight", !lwOn); Draw(); },
+            primary: lwOn, icon: "leaf", height: 30, tip: "Skip asset properties — big CPU + RAM win");
+        var afkTg = U.Btn(afkOn ? "AFK: on" : "AFK: off",
+            () => { Prefs.Set("miscAfk", !afkOn); Draw(); },
+            primary: afkOn, icon: "moon", height: 30, tip: "Only stream near character — lowest CPU");
+
         // --- Join this account's server ---
         var liveForJoin = MiscClient.All().Where(x => x.Running && x.HasBridge && !string.IsNullOrEmpty(x.LiveJobId)).ToList();
         var joinCombo = new ComboBox { MinWidth = 220, Height = 34, PlaceholderText = "None — random server" };
@@ -248,6 +258,7 @@ public static class MiscClientPage {
         var rightCol = U.V(14,
             U.V(6, U.T("Target", 13, bold: true),
                 U.Row(8, placeBox.Star(), jobBox.Star())),
+            U.V(6, U.T("Performance", 13, bold: true), U.H(8, lwTg, afkTg)),
             U.V(6, U.T("Same-server join", 13, bold: true), joinCombo),
             U.V(6, U.T("Binary", 13, bold: true), installRow),
             U.Row(10,

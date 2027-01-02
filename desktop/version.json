@@ -1,11 +1,11 @@
 {
-  "version": "2.17.35",
-  "notes": "Headless Client: renamed from MiscClient. No command prompt window. Removed manual binary path. Clear terminal button. Join-this-account dropdown to share server. Per-session FPS/RAM/CPU on the chips.",
+  "version": "2.17.36",
+  "notes": "Headless Client: Lightweight (on by default) and AFK toggles in Launch. ROVE_PHYSICS_HZ=30 by default \u2014 halves physics CPU.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/519bbbde851a646ba9f2b82b7891ef3b53fb1db8/desktop/dist/u-db8e03c7f543-RhyoliteLoader.exe",
-      "sha256": "db8e03c7f5434bbf5b3afb59dc96355b7d17853302036ac6568488dbe8c6fbbe",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-0dff0bb194f4-RhyoliteLoader.exe",
+      "sha256": "0dff0bb194f40ce785526384e576d38b58c7cb1ee9365e3dc16d24c1ac84e263",
       "kind": "exe"
     }
   }

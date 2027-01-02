@@ -281,6 +281,10 @@ public static class MiscClient {
         };
         if (jobId.Length > 0) { args.Add("--job-id"); args.Add(jobId); }
         if (s.CredentialFile.Length > 0) { args.Add("--credential-file"); args.Add(s.CredentialFile); }
+        // Prefs: miscLightweight (default on) and miscAfk (default off).
+        // Lightweight cuts asset-property memory/CPU; AFK further narrows streaming.
+        if (Rhyolite.UI.Prefs.Data.Bool("miscLightweight", true)) args.Add("--lightweight");
+        if (Rhyolite.UI.Prefs.Data.Bool("miscAfk", false)) args.Add("--afk");
 
         // If an explicit script path is given, pass it straight through (Launch tab).
         // If it's the literal marker "__bridge__", stage MiscBridge.luau instead with the
@@ -315,6 +319,12 @@ public static class MiscClient {
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.EnvironmentVariables["RHYOLITE_EMBED"] = "1";
+        // Halve physics rate for lower CPU. 30Hz is plenty for scripting; character
+        // physics still feels responsive. Override with Prefs "miscPhysicsHz".
+        var hz = (int)Rhyolite.UI.Prefs.Data.Num("miscPhysicsHz", 30);
+        if (hz >= 30 && hz <= 240) psi.EnvironmentVariables["ROVE_PHYSICS_HZ"] = hz.ToString();
+        if (Rhyolite.UI.Prefs.Data.Bool("miscTolerateUnknown", true))
+            psi.EnvironmentVariables["ROVE_TOLERATE_UNKNOWN_SETS"] = "1";
 
         // file tee: every line also goes to a session log on disk, so even if the
         // async pipe readers race with Exited we can still recover what rove said.

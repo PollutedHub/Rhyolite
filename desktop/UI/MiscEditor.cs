@@ -298,24 +298,13 @@ public static class MiscEditor {
             else targets = new() { picked };
         }
         var src = ed?.Document.Text ?? "";
-        if (statusText != null) statusText.Text = $"submitting to {targets.Count} session(s)...";
-        // Fire them in parallel so multi-account runs land at the same time.
-        var tasks = targets.Select(async t => {
-            try {
-                var result = await MiscBridge.Submit(t.Id, src);
-                var ok = result["ok"]?.GetValue<bool>() ?? false;
-                var err = result["error"]?.ToString() ?? "";
-                if (!ok && err.Length > 0) Dispatcher.UIThread.Post(() => AppendOut($"! [session {t.Id}] {err}"));
-                return ok;
-            } catch (Exception e) {
-                Dispatcher.UIThread.Post(() => AppendOut($"! [session {t.Id}] {e.Message}"));
-                return false;
-            }
-        }).ToList();
-        var results = await Task.WhenAll(tasks);
-        Dispatcher.UIThread.Post(() => {
-            if (statusText != null) statusText.Text = results.All(x => x) ? $"ran on {results.Length} session(s)" : "some sessions errored";
-        });
+        // Fire-and-forget: push the frame at every target in parallel, return immediately.
+        // Prints and the completion line flow back asynchronously via MiscBridge.LinePosted.
+        foreach (var t in targets) {
+            try { _ = MiscBridge.SendSubmission(t.Id, src); }
+            catch (Exception e) { AppendOut($"! [session {t.Id}] {e.Message}"); }
+        }
+        if (statusText != null) statusText.Text = $"fired on {targets.Count} session(s) — output streams below";
     }
 
     public static void StopSession() {

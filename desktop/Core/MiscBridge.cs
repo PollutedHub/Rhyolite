@@ -126,8 +126,25 @@ public static class MiscBridge {
         }
     }
 
-    /// Submit a script to the session's live VM. Returns the "result" frame.
-    public static async Task<JsonObject> Submit(int sessionId, string source, int timeoutMs = 30000) {
+    /// Fire a script submission at the session's live VM and return immediately. Prints
+    /// and the final result flow back asynchronously through the LinePosted event — the
+    /// Editor pane shows them as they arrive, not after a blocking round-trip wait.
+    public static async Task SendSubmission(int sessionId, string source) {
+        if (!conns.TryGetValue(sessionId, out var conn))
+            throw new InvalidOperationException("No bridge connected for that session. Has it finished joining?");
+        var submitId = Interlocked.Increment(ref conn.NextSubmit);
+        var frame = new JsonObject {
+            ["op"] = "execute",
+            ["id"] = submitId,
+            ["source"] = source,
+            ["timeout_ms"] = 120000,
+        };
+        var bytes = Encoding.UTF8.GetBytes(frame.ToJsonString());
+        await conn.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, conn.Cts.Token);
+    }
+
+    /// Kept for legacy callers. Longer timeout, returns the result frame. Prefer SendSubmission.
+    public static async Task<JsonObject> Submit(int sessionId, string source, int timeoutMs = 120000) {
         if (!conns.TryGetValue(sessionId, out var conn))
             throw new InvalidOperationException("No bridge connected for that session. Has it finished joining?");
         var submitId = Interlocked.Increment(ref conn.NextSubmit);

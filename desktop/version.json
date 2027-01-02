@@ -1,11 +1,11 @@
 {
-  "version": "2.17.30",
-  "notes": "Editor: fire-and-forget submit. Script fires instantly over localhost; prints and results stream back into the output pane via the existing LineAdded route (fixed in 2.17.29). No more submitting-then-wait.",
+  "version": "2.17.31",
+  "notes": "MiscBridge: user scripts run on task.spawn \u2014 BindableEvent callback returns immediately, script gets its own scheduler slot. Removes stalls under heavy physics/replication.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/2c775872e493a90b936f8a0249993d56dcdabb8c/desktop/dist/u-e31a8d02547a-RhyoliteLoader.exe",
-      "sha256": "e31a8d02547af7ce93991322b7709737acbf0ca23b901c2382eb0ec31b428967",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-44f93f348960-RhyoliteLoader.exe",
+      "sha256": "44f93f34896084014cc8a299593e6b2de331a36e5585789f0d9dc47156054803",
       "kind": "exe"
     }
   }

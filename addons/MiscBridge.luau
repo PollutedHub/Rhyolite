@@ -100,24 +100,22 @@ local function loop()
             local onMsg = ws.OnMessage or ws.MessageReceived
             if onMsg and onMsg.Connect then
                 onMsg:Connect(function(raw)
-                    local ok, frame = pcall(decode, raw)
-                    if not ok or type(frame) ~= "table" then
-                        print("[misc-bridge] malformed frame: " .. tostring(raw))
-                        return
-                    end
-                    if frame.op == "execute" then
-                        local id = frame.id or 0
-                        local src = frame.source or ""
-                        send(ws, { op = "print", id = id, line = "[misc-bridge] executing submission " .. tostring(id) .. " (" .. #src .. " bytes)" })
-                        -- Run inline on the bridge's message coroutine (already on the scheduler's
-                        -- message slot). Yields inside the submission (task.wait etc.) work normally.
-                        local runOk, runErr = captured_run(src, function(line)
-                            send(ws, { op = "print", id = id, line = line })
-                        end)
-                        send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
-                    elseif frame.op == "ping" then
-                        send(ws, { op = "pong", at = os.clock() })
-                    end
+                    -- Hand the work off the BindableEvent thread immediately so the
+                    -- user script gets its own scheduler slot, even when physics is busy.
+                    task.spawn(function()
+                        local ok, frame = pcall(decode, raw)
+                        if not ok or type(frame) ~= "table" then return end
+                        if frame.op == "execute" then
+                            local id = frame.id or 0
+                            local src = frame.source or ""
+                            local runOk, runErr = captured_run(src, function(line)
+                                send(ws, { op = "print", id = id, line = line })
+                            end)
+                            send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
+                        elseif frame.op == "ping" then
+                            send(ws, { op = "pong", at = os.clock() })
+                        end
+                    end)
                 end)
             else
                 warn("[misc-bridge] no OnMessage/MessageReceived event on the socket")

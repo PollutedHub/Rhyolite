@@ -44,10 +44,9 @@ public static class MiscEditor {
         if (!hooked) {
             hooked = true;
             MiscClient.LineAdded += (s, line) => Dispatcher.UIThread.Post(() => {
-                // Fire-and-forget mode: show output from every live bridge session,
-                // not just one runningSessionId. Prefix with [session N] when more
-                // than one is live so you can tell them apart.
                 if (!Here || !s.HasBridge) return;
+                // Spy lines belong in the Spy tab, not the script output pane.
+                if (line.StartsWith("[spy]")) return;
                 var liveCount = MiscClient.All().Count(x => x.Running && x.HasBridge);
                 AppendOut(liveCount > 1 ? $"[s{s.Id}] {line}" : line);
             });
@@ -330,8 +329,7 @@ public static class MiscEditor {
         bool atEnd = outScroll == null || outScroll.Offset.Y >= outScroll.Extent.Height - outScroll.Viewport.Height - 24;
         var color = l.StartsWith("! ") ? "#e07070"
                   : l.StartsWith("» ") ? "#8a9ab0"
-                  : l.StartsWith("[spy]") ? "#9ed4ff"
-                  : "#dddddd";
+                  : "#ffffff";
         var t = new SelectableTextBlock {
             Text = l, FontFamily = Mono, FontSize = 12, TextWrapping = TextWrapping.Wrap,
             Opacity = l.StartsWith("! ") ? 1 : .94,

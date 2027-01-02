@@ -1,11 +1,11 @@
 {
-  "version": "2.17.24",
-  "notes": "Misc Editor: output lines had null Foreground (invisible on dark bg). Explicit light grey now.",
+  "version": "2.17.25",
+  "notes": "Misc Editor: filter spy lines out of the script output pane (they belong in the Spy tab). Prints now pure white like a Roblox console.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/a7d1b61561fc4be6036e61aa1fa827528d24759f/desktop/dist/u-95af1b586f04-RhyoliteLoader.exe",
-      "sha256": "95af1b586f040d46c7b6898c5ca4489ed3f8986033d6308ed4edafcfd4e34497",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-920f00e58a5e-RhyoliteLoader.exe",
+      "sha256": "920f00e58a5ea643e5efd3933ca5b8b14486bac2594c36f23c0dae25ec866ac2",
       "kind": "exe"
     }
   }

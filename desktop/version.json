@@ -1,11 +1,11 @@
 {
-  "version": "2.17.37",
-  "notes": "Headless: bridge also loads the standard RemoteBridge \u2014 OffLoad UI mirroring works in rove. Load Obsidian/Linoria/Rayfield in a submission and the UI panel shows up in rhyolite.",
+  "version": "2.17.38",
+  "notes": "Headless: roll back combined bridge (broke sessions). New approach \u2014 Load UI bridge button in the Editor submits RemoteBridge on demand to the chosen session; failures are contained.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f5c1af68071bbb8d98cec5976dda15e8388fe693/desktop/dist/u-cb6f0e4e2175-RhyoliteLoader.exe",
-      "sha256": "cb6f0e4e217566e67c0e75b0d23a47168eb3a1fcaf7e608f95ffdea017d4da99",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5ab06bd36c68-RhyoliteLoader.exe",
+      "sha256": "5ab06bd36c6838f50d632865ceafe07261efaf9ac0f37d74bcb9ae35c8512976",
       "kind": "exe"
     }
   }

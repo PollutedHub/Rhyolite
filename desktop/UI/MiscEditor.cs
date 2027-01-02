@@ -168,9 +168,12 @@ public static class MiscEditor {
         runBtn.IsEnabled = liveSessions.Count > 0;
         UpdateRunBtn();
         var clearBtn = U.Btn("Clear", () => { outLines?.Children.Clear(); }, icon: "x", height: 34, tip: "Clear the terminal");
+        var offloadBtn = U.Btn("Load UI bridge", LoadOffLoadBridge, icon: "layout-template", height: 34,
+            tip: "Submit Rhyolite's RemoteBridge to the selected session so UI libraries OffLoad into a rhyolite panel");
+        offloadBtn.IsEnabled = liveSessions.Count > 0;
         var bottomBar = U.Row(10,
             U.V(2, U.T("Terminal", 12, bold: true), statusText).Star(),
-            clearBtn, targetCombo, runBtn);
+            offloadBtn, clearBtn, targetCombo, runBtn);
 
         // layout: editor | output side-by-side, bottom bar under
         var middle = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,*") };
@@ -322,6 +325,29 @@ public static class MiscEditor {
 
     public static void StopSession() {
         // No longer used from the Editor — session management is in the Launch tab.
+    }
+
+    /// Submits rhyolite's RemoteBridge.lua to the chosen session so UI libraries
+    /// (Obsidian, Linoria, Rayfield) OffLoad their panels into rhyolite's app.
+    /// Safer than baking it into the launch script: if RemoteBridge errors on a
+    /// missing executor API, only this submission dies — the base bridge stays up.
+    static async void LoadOffLoadBridge() {
+        var liveSessions = MiscClient.All().Where(s => s.Running && s.HasBridge && MiscBridge.IsLive(s.Id)).ToList();
+        if (liveSessions.Count == 0) { W.Toast("No live session to load OffLoad into."); return; }
+        List<MiscClient.Session> targets = submitTarget == "all"
+            ? liveSessions
+            : new() { liveSessions.FirstOrDefault(s => s.Id.ToString() == submitTarget) ?? liveSessions[0] };
+        string remoteBody;
+        try {
+            using var rs = typeof(MiscClient).Assembly.GetManifestResourceStream("RemoteBridge.lua")!;
+            using var sr = new StreamReader(rs);
+            remoteBody = await sr.ReadToEndAsync();
+        } catch (Exception e) { AppendOut("! couldn't load embedded RemoteBridge: " + e.Message); return; }
+        AppendOut($"» loading OffLoad bridge on {targets.Count} session(s)...");
+        foreach (var t in targets) {
+            try { _ = MiscBridge.SendSubmission(t.Id, remoteBody); }
+            catch (Exception e) { AppendOut($"! [session {t.Id}] {e.Message}"); }
+        }
     }
 
     static void Catch(MiscClient.Session s) {

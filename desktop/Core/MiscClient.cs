@@ -293,29 +293,12 @@ public static class MiscClient {
         if (scriptPath == "__bridge__") {
             try {
                 var bridgePath = Path.Combine(DataDir, $"session-{s.Id}-bridge.luau");
-                string miscBody, remoteBody;
+                string body;
                 using (var rs = typeof(MiscClient).Assembly.GetManifestResourceStream("MiscBridge.luau"))
-                using (var sr = new StreamReader(rs!)) miscBody = sr.ReadToEnd();
-                using (var rs = typeof(MiscClient).Assembly.GetManifestResourceStream("RemoteBridge.lua"))
-                using (var sr = new StreamReader(rs!)) remoteBody = sr.ReadToEnd();
+                using (var sr = new StreamReader(rs!)) body = sr.ReadToEnd();
                 var url = $"ws://127.0.0.1:{Paths.Port}/misc?session={s.Id}";
-                // Combined chunk:
-                //  1. prelude sets the bridge URL
-                //  2. MiscBridge.luau runs (Editor tab submissions, stats, clears)
-                //  3. RemoteBridge.lua runs (the standard rhyolite executor bridge —
-                //     gives us OffLoad UI mirroring for Obsidian / Linoria / Rayfield etc.)
-                //     wrapped in pcall so one side's failure doesn't kill the other.
-                var combined = new StringBuilder();
-                combined.AppendLine($"getgenv().MiscClientBridgeURL = \"{url}\"");
-                combined.AppendLine(miscBody);
-                combined.AppendLine("-- === Rhyolite RemoteBridge (OffLoad UI mirroring) ===");
-                combined.AppendLine("task.spawn(function()");
-                combined.AppendLine("    local ok, err = pcall(function()");
-                combined.AppendLine(remoteBody);
-                combined.AppendLine("    end)");
-                combined.AppendLine("    if not ok then warn(\"[misc] RemoteBridge failed: \" .. tostring(err)) end");
-                combined.AppendLine("end)");
-                File.WriteAllText(bridgePath, combined.ToString());
+                var prefixed = $"getgenv().MiscClientBridgeURL = \"{url}\"\n" + body;
+                File.WriteAllText(bridgePath, prefixed);
                 args.Add("--script"); args.Add(bridgePath);
                 s.ScriptFile = bridgePath;
                 s.HasBridge = true;

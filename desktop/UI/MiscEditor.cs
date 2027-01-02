@@ -328,12 +328,14 @@ public static class MiscEditor {
     static void AppendOut(string l) {
         if (outLines == null) return;
         bool atEnd = outScroll == null || outScroll.Offset.Y >= outScroll.Extent.Height - outScroll.Viewport.Height - 24;
+        var color = l.StartsWith("! ") ? "#e07070"
+                  : l.StartsWith("» ") ? "#8a9ab0"
+                  : l.StartsWith("[spy]") ? "#9ed4ff"
+                  : "#dddddd";
         var t = new SelectableTextBlock {
             Text = l, FontFamily = Mono, FontSize = 12, TextWrapping = TextWrapping.Wrap,
-            Opacity = l.StartsWith("! ") ? 1 : .92,
-            Foreground = l.StartsWith("! ") ? new SolidColorBrush(Color.Parse("#e07070"))
-                      : l.StartsWith("» ") ? new SolidColorBrush(Color.Parse("#8a9ab0"))
-                      : null,
+            Opacity = l.StartsWith("! ") ? 1 : .94,
+            Foreground = new SolidColorBrush(Color.Parse(color)),
         };
         if (l.StartsWith("» ")) t.FontWeight = FontWeight.Bold;
         outLines.Children.Add(t);

@@ -26,6 +26,15 @@ public static class MiscBridge {
     /// lines tagged with its submit id; everything else gets mirrored into the session log.
     public static event Action<int, string>? LinePosted;
     public static event Action<int, bool>? Connected; // sessionId, now-connected
+    public static event Action<SpyEvent>? SpyCall; // remote-call intercept
+
+    public class SpyEvent {
+        public int SessionId;
+        public string Kind = ""; // FireServer | InvokeServer | Fire | Invoke
+        public string Path = "";
+        public string Args = "";
+        public DateTime At;
+    }
 
     public static Connection? Get(int sessionId) => conns.TryGetValue(sessionId, out var c) ? c : null;
     public static bool IsLive(int sessionId) => conns.ContainsKey(sessionId) && conns[sessionId].Socket.State == WebSocketState.Open;
@@ -96,6 +105,17 @@ public static class MiscBridge {
                     if (!ok && err.Length > 0) LinePosted?.Invoke(conn.SessionId, "! " + err);
                     if (id2 > 0 && conn.Pending.TryRemove(id2, out var p2))
                         p2.TrySetResult(frame);
+                    break;
+                case "spy":
+                    var call = new SpyEvent {
+                        SessionId = conn.SessionId,
+                        Kind = frame["kind"]?.ToString() ?? "",
+                        Path = frame["path"]?.ToString() ?? "",
+                        Args = frame["args"]?.ToString() ?? "",
+                        At = DateTime.UtcNow,
+                    };
+                    SpyCall?.Invoke(call);
+                    LinePosted?.Invoke(conn.SessionId, $"[spy] {call.Kind} {call.Path}" + (call.Args.Length > 0 ? " | " + call.Args : ""));
                     break;
                 case "pong":
                     break;

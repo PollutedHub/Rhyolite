@@ -59,35 +59,50 @@ public static class MiscBridge {
         }
     }
 
+    static int SafeInt(JsonNode? node) {
+        if (node == null) return 0;
+        try { return node.GetValue<int>(); } catch { }
+        try { return (int)node.GetValue<long>(); } catch { }
+        try { return (int)node.GetValue<double>(); } catch { }
+        if (int.TryParse(node.ToString(), out var v)) return v;
+        return 0;
+    }
+    static bool SafeBool(JsonNode? node) {
+        if (node == null) return false;
+        try { return node.GetValue<bool>(); } catch { }
+        var s = node.ToString();
+        return s == "true" || s == "1";
+    }
+
     static void HandleFrame(Connection conn, string text) {
         JsonObject? frame;
         try { frame = JsonNode.Parse(text) as JsonObject; } catch { return; }
         if (frame == null) return;
-        var op = frame["op"]?.ToString() ?? "";
-        switch (op) {
-            case "hello":
-                var idObj = frame["identity"] as JsonObject;
-                if (idObj != null) conn.Identity = idObj;
-                LinePosted?.Invoke(conn.SessionId, "» bridge connected · " + (idObj?["userName"]?.ToString() ?? "?"));
-                break;
-            case "print":
-                var id1 = frame["id"]?.GetValue<int>() ?? 0;
-                var line = frame["line"]?.ToString() ?? "";
-                LinePosted?.Invoke(conn.SessionId, line);
-                if (id1 > 0 && conn.Pending.TryGetValue(id1, out var p1)) {
-                    // accumulate — resolve on "result"
-                }
-                break;
-            case "result":
-                var id2 = frame["id"]?.GetValue<int>() ?? 0;
-                var ok = frame["ok"]?.GetValue<bool>() ?? false;
-                var err = frame["error"]?.ToString() ?? "";
-                if (!ok && err.Length > 0) LinePosted?.Invoke(conn.SessionId, "! " + err);
-                if (id2 > 0 && conn.Pending.TryRemove(id2, out var p2))
-                    p2.TrySetResult(frame);
-                break;
-            case "pong":
-                break;
+        try {
+            var op = frame["op"]?.ToString() ?? "";
+            switch (op) {
+                case "hello":
+                    var idObj = frame["identity"] as JsonObject;
+                    if (idObj != null) conn.Identity = idObj;
+                    LinePosted?.Invoke(conn.SessionId, "» bridge connected · " + (idObj?["userName"]?.ToString() ?? "?"));
+                    break;
+                case "print":
+                    LinePosted?.Invoke(conn.SessionId, frame["line"]?.ToString() ?? "");
+                    break;
+                case "result":
+                    var id2 = SafeInt(frame["id"]);
+                    var ok = SafeBool(frame["ok"]);
+                    var err = frame["error"]?.ToString() ?? "";
+                    if (!ok && err.Length > 0) LinePosted?.Invoke(conn.SessionId, "! " + err);
+                    if (id2 > 0 && conn.Pending.TryRemove(id2, out var p2))
+                        p2.TrySetResult(frame);
+                    break;
+                case "pong":
+                    break;
+            }
+        } catch (Exception e) {
+            // Never let one bad frame drop the whole connection.
+            LinePosted?.Invoke(conn.SessionId, "! [bridge frame error] " + e.Message + " in: " + text);
         }
     }
 

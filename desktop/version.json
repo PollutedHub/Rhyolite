@@ -1,11 +1,11 @@
 {
-  "version": "2.17.18",
-  "notes": "Misc tab: Launch tab stays accessible with sessions running (press Launch another or any chip). Editor: drop Join & Run \u2014 always Run, requires a live session. Target picker: pick a specific account or All to fan-out.",
+  "version": "2.17.19",
+  "notes": "MiscBridge: defensive numeric parsing and per-frame try/catch. Rove emits numbers as doubles, which broke strict int-cast \u2014 exception got swallowed and killed the connection silently, so prints never reached the pane. Fixed.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d41de044dece581359ca1a59bdf439dd0d14fbc7/desktop/dist/u-41c2df2b3ca3-RhyoliteLoader.exe",
-      "sha256": "41c2df2b3ca3c15a540ae9653933dc3982b5cb3a22bb644012c397bdf28db666",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-67cab8f46fed-RhyoliteLoader.exe",
+      "sha256": "67cab8f46fed277bf59ff8f18c3bbb7111fd42ca0d6e836f199da6fc48e1cd65",
       "kind": "exe"
     }
   }

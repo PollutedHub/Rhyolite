@@ -3,8 +3,8 @@
   "notes": "Shared downloads: textures and meshes and sounds one WebClient account downloads are used by all your accounts and now stay through WebClient updates instead of downloading again; See how much is stored or clear it under WebClient > Other",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1339de35c1f1-RhyoliteLoader.exe", "sha256": "1339de35c1f1a9fb24fb555a43bcecfadf83e47b80c669a8e723ff4e276fa696", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-71b09060ce78-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "71b09060ce783c1dfbabf41b54ed67556c6f9fac011239f34b1dc8e56c31243b", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1f77e5c4849f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f77e5c4849f3f1f87a8fd61b8708ee19e461641f8a889053012c1866a8da8ef", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/90a2acc7835f3e97e9e9aa03bf98cf03039c8a68/desktop/dist/u-1339de35c1f1-RhyoliteLoader.exe", "sha256": "1339de35c1f1a9fb24fb555a43bcecfadf83e47b80c669a8e723ff4e276fa696", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/90a2acc7835f3e97e9e9aa03bf98cf03039c8a68/desktop/dist/u-71b09060ce78-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "71b09060ce783c1dfbabf41b54ed67556c6f9fac011239f34b1dc8e56c31243b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/90a2acc7835f3e97e9e9aa03bf98cf03039c8a68/desktop/dist/u-1f77e5c4849f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f77e5c4849f3f1f87a8fd61b8708ee19e461641f8a889053012c1866a8da8ef", "kind": "zip" }
   }
 }

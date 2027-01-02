@@ -1,11 +1,11 @@
 {
-  "version": "2.17.16",
-  "notes": "MiscBridge: print/warn injected as chunk args (works under Luau safeenv). Submissions run inline on the message coroutine.",
+  "version": "2.17.17",
+  "notes": "Misc tab: Launch now always starts a persistent bridge session (no more Join & Run duality). Layout: two-column \u2014 accounts left, target/options/binary right.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f18632d0a2460206aeecaa02012257e9109f24b8/desktop/dist/u-39541a9f3008-RhyoliteLoader.exe",
-      "sha256": "39541a9f300819625694ed316539c33d7a3b3d0e2133647c04ebc630c8ac77a4",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fc70ab625182-RhyoliteLoader.exe",
+      "sha256": "fc70ab625182465bc365b6e0d17dd589904db5c499386af160203db85e18eb0e",
       "kind": "exe"
     }
   }

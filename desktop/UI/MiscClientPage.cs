@@ -189,10 +189,14 @@ public static class MiscClientPage {
             tip: "Launch with Remote Spy attached");
 
         // --- Launch ---
+        // Always embed MiscBridge.luau so the session stays alive and the Editor tab can
+        // submit scripts to it without rejoining. User toggles (Editor / Remote Spy) ride
+        // along as hints; the bridge is the enabler.
         void Launch() {
             var chosen = AccountStore.All().FirstOrDefault(x => x.UserId == selectedAccountId);
             try {
-                var s = MiscClient.Start(chosen?.UserId ?? 0, chosen?.Name ?? "", placeId.Trim(), jobId.Trim(), withEditor, withSpy);
+                var s = MiscClient.Start(chosen?.UserId ?? 0, chosen?.Name ?? "", placeId.Trim(), jobId.Trim(),
+                    withEditor, withSpy, 3600, "__bridge__");
                 if (chosen != null) AccountStore.Used(chosen.UserId);
                 shown = s.Id; Draw();
             } catch (Exception e) { W.Toast(e.Message); }
@@ -228,17 +232,31 @@ public static class MiscClientPage {
         var pathApply = U.Btn("Apply", () => Draw(), icon: "check", height: 30);
         var pathOpen = U.Btn("Open folder", () => OpenFolder(MiscClient.Dir), icon: "folder-open", height: 30);
 
-        var card = U.Box(U.V(14,
-            U.V(6, U.Row(8, U.T("Accounts", 13, bold: true).Star(), goAccounts), accBox),
+        // Left column: Accounts (takes the empty vertical room).
+        // Right column: Target, Options, Binary, Launch.
+        var leftCol = U.V(6,
+            U.Row(8, U.T("Accounts", 13, bold: true).Star(), goAccounts),
+            accBox);
+        // make the accounts list fill its column
+        ((ScrollViewer)accBox.Child!).MaxHeight = 520;
+
+        var rightCol = U.V(14,
             U.V(6, U.T("Target", 13, bold: true),
                 U.Row(8, placeBox.Star(), jobBox.Star())),
             U.V(6, U.T("Options", 13, bold: true),
                 U.H(8, editorTg, spyTg)),
             U.V(6, U.T("MiscClient binary", 13, bold: true), installRow,
                 U.Row(8, pathBox.Star(), pathApply, pathOpen)),
-            U.Row(10, U.T("Source: PollutedHub/customroveforrhyolite.", 11, .45, wrap: true).Star(),
-                launchBtn)), "Main", "Out", 12, 18);
-        card.MaxWidth = 760; card.HorizontalAlignment = HorizontalAlignment.Left; card.VerticalAlignment = VerticalAlignment.Top;
+            U.Row(10,
+                U.T("Source: PollutedHub/customroveforrhyolite. Launch starts a persistent bridge session — jump to the Editor tab to submit scripts to it.", 11, .45, wrap: true).Star(),
+                launchBtn));
+
+        var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*") };
+        Grid.SetColumn(leftCol, 0); Grid.SetColumn(rightCol, 2);
+        cols.Children.Add(leftCol); cols.Children.Add(rightCol);
+
+        var card = U.Box(cols, "Main", "Out", 12, 18);
+        card.HorizontalAlignment = HorizontalAlignment.Stretch; card.VerticalAlignment = VerticalAlignment.Top;
         return U.Scroll(card);
     }
 

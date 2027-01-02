@@ -36,6 +36,8 @@ public static class MiscEditor {
     static int runningSessionId;
     static long outSeen;
     static bool hooked;
+    /// "all" or a session id as a string — which live bridge(s) Run submits to
+    static string submitTarget = Prefs.Get("miscEditorTarget", "all");
 
     public static Control Render() {
         host = new Panel();
@@ -132,17 +134,38 @@ public static class MiscEditor {
         outScroll = new ScrollViewer { Content = outLines, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var outBox = U.Box(outScroll, "Bg", "Out", 10);
 
-        // bottom bar: Run + Stop + status
-        var live = MiscClient.All().FirstOrDefault(x => x.Running && x.HasBridge);
-        var isLive = live != null && MiscBridge.IsLive(live.Id);
-        statusText = U.T(isLive ? $"in game · session {live!.Id}" : runningSessionId > 0 ? "running..." : "not running", 11, .6);
-        runBtn = U.Btn(isLive ? "Run (Ctrl+Enter)" : "Join & Run (Ctrl+Enter)", Run, primary: true, icon: "play", height: 34);
-        var stopBtn = U.Btn("Stop session", StopSession, risky: true, icon: "square", height: 34);
-        stopBtn.IsEnabled = live != null;
+        // bottom bar: target picker + Run + status
+        var liveSessions = MiscClient.All().Where(x => x.Running && x.HasBridge && MiscBridge.IsLive(x.Id)).ToList();
+        var targetCombo = new ComboBox { MinWidth = 180, Height = 34, PlaceholderText = "No session" };
+        targetCombo.Items.Add(new ComboBoxItem { Content = liveSessions.Count > 1 ? $"All accounts ({liveSessions.Count})" : "All accounts", Tag = "all" });
+        foreach (var s in liveSessions) {
+            targetCombo.Items.Add(new ComboBoxItem { Content = $"@{s.Account} · session {s.Id}", Tag = s.Id.ToString() });
+        }
+        var idx = 0;
+        if (submitTarget != "all") {
+            for (int i = 0; i < targetCombo.Items.Count; i++) {
+                if (targetCombo.Items[i] is ComboBoxItem ci && (ci.Tag?.ToString() ?? "") == submitTarget) { idx = i; break; }
+            }
+        }
+        targetCombo.SelectedIndex = idx;
+        targetCombo.SelectionChanged += (_, _) => {
+            if (targetCombo.SelectedItem is ComboBoxItem ci) {
+                submitTarget = ci.Tag?.ToString() ?? "all";
+                Prefs.Set("miscEditorTarget", submitTarget);
+            }
+        };
+        var statusLine = liveSessions.Count switch {
+            0 => "no session — press Launch in the Launch tab first",
+            1 => $"ready · 1 session live",
+            _ => $"ready · {liveSessions.Count} sessions live",
+        };
+        statusText = U.T(statusLine, 11, .6);
+        runBtn = U.Btn("Run (Ctrl+Enter)", Run, primary: true, icon: "play", height: 34);
+        runBtn.IsEnabled = liveSessions.Count > 0;
         UpdateRunBtn();
         var bottomBar = U.Row(10,
             U.V(2, U.T("Output", 12, bold: true), statusText).Star(),
-            stopBtn, runBtn);
+            targetCombo, runBtn);
 
         // layout: editor | output side-by-side, bottom bar under
         var middle = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,*") };
@@ -262,78 +285,41 @@ public static class MiscEditor {
 
     static async void Run() {
         SaveCurrent();
-        // find any running bridge session already in game; if none, join with the bridge script
-        var live = MiscClient.All().FirstOrDefault(s => s.Running && s.HasBridge);
-        if (live != null && MiscBridge.IsLive(live.Id)) {
-            runningSessionId = live.Id;
-            UpdateRunBtn();
-            if (statusText != null) statusText.Text = $"submitting to session {live.Id}...";
+        var liveSessions = MiscClient.All().Where(s => s.Running && s.HasBridge && MiscBridge.IsLive(s.Id)).ToList();
+        if (liveSessions.Count == 0) {
+            W.Toast("No live session. Press Launch in the Launch tab first.");
+            return;
+        }
+        List<MiscClient.Session> targets;
+        if (submitTarget == "all") targets = liveSessions;
+        else {
+            var picked = liveSessions.FirstOrDefault(s => s.Id.ToString() == submitTarget);
+            if (picked == null) { W.Toast("The picked session is no longer live. Falling back to all."); targets = liveSessions; }
+            else targets = new() { picked };
+        }
+        var src = ed?.Document.Text ?? "";
+        if (statusText != null) statusText.Text = $"submitting to {targets.Count} session(s)...";
+        // Fire them in parallel so multi-account runs land at the same time.
+        var tasks = targets.Select(async t => {
             try {
-                var src = ed?.Document.Text ?? "";
-                var result = await MiscBridge.Submit(live.Id, src);
+                var result = await MiscBridge.Submit(t.Id, src);
                 var ok = result["ok"]?.GetValue<bool>() ?? false;
-                if (statusText != null) statusText.Text = ok ? "in game · ready" : "in game · last run errored";
+                var err = result["error"]?.ToString() ?? "";
+                if (!ok && err.Length > 0) Dispatcher.UIThread.Post(() => AppendOut($"! [session {t.Id}] {err}"));
+                return ok;
             } catch (Exception e) {
-                AppendOut("! " + e.Message);
-                if (statusText != null) statusText.Text = "in game · submit failed";
+                Dispatcher.UIThread.Post(() => AppendOut($"! [session {t.Id}] {e.Message}"));
+                return false;
             }
-            return;
-        }
-
-        long accountId = long.TryParse(Prefs.Get("miscAccountId"), out var v) ? v : 0;
-        var acc = AccountStore.All().FirstOrDefault(x => x.UserId == accountId);
-        var placeId = Prefs.Get("miscPlaceId");
-        var jobId = Prefs.Get("miscJobId");
-        if (string.IsNullOrWhiteSpace(placeId)) {
-            W.Toast("Set a Place ID in the Launch tab first");
-            MiscClientPage.GoToLaunch();
-            return;
-        }
-        if (acc == null) {
-            W.Toast("Pick an account in the Launch tab first");
-            MiscClientPage.GoToLaunch();
-            return;
-        }
-        if (outLines != null) outLines.Children.Clear();
-        outSeen = 0;
-        try {
-            // Launch with the embedded MiscBridge.luau so the VM stays alive for submissions.
-            var s = MiscClient.Start(acc.UserId, acc.Name, placeId, jobId, false, false, 3600, "__bridge__");
-            AccountStore.Used(acc.UserId);
-            runningSessionId = s.Id;
-            UpdateRunBtn();
-            if (statusText != null) statusText.Text = "joining...";
-            Catch(s);
-            // wait for bridge to connect, then submit the current script
-            await Task.Run(async () => {
-                for (int i = 0; i < 120; i++) {
-                    if (MiscBridge.IsLive(s.Id)) return;
-                    await Task.Delay(500);
-                }
-            });
-            if (!MiscBridge.IsLive(s.Id)) {
-                Dispatcher.UIThread.Post(() => { if (statusText != null) statusText.Text = "bridge didn't connect within 60s"; });
-                return;
-            }
-            Dispatcher.UIThread.Post(() => { if (statusText != null) statusText.Text = "in game · running script..."; });
-            var src = ed?.Document.Text ?? "";
-            try {
-                var result = await MiscBridge.Submit(s.Id, src);
-                var ok = result["ok"]?.GetValue<bool>() ?? false;
-                Dispatcher.UIThread.Post(() => { if (statusText != null) statusText.Text = ok ? "in game · ready" : "in game · last run errored"; });
-            } catch (Exception e) {
-                Dispatcher.UIThread.Post(() => AppendOut("! " + e.Message));
-            }
-        } catch (Exception e) {
-            AppendOut("! " + e.Message);
-        }
+        }).ToList();
+        var results = await Task.WhenAll(tasks);
+        Dispatcher.UIThread.Post(() => {
+            if (statusText != null) statusText.Text = results.All(x => x) ? $"ran on {results.Length} session(s)" : "some sessions errored";
+        });
     }
 
     public static void StopSession() {
-        var s = MiscClient.Get(runningSessionId);
-        if (s != null) MiscClient.Stop(s);
-        runningSessionId = 0;
-        UpdateRunBtn();
+        // No longer used from the Editor — session management is in the Launch tab.
     }
 
     static void Catch(MiscClient.Session s) {

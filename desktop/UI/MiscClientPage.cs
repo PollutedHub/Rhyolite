@@ -27,7 +27,7 @@ public static class MiscClientPage {
     static string jobId = Prefs.Get("miscJobId");
     static bool withEditor = Prefs.Data.Bool("miscEditor", true);
     static bool withSpy = Prefs.Data.Bool("miscSpy", true);
-    /// "launch" | "editor"
+    /// "launch" | "session" | "editor"
     static string subView = Prefs.Get("miscSubView", "launch");
     public static void GoToLaunch() { subView = "launch"; Prefs.Set("miscSubView", "launch"); shown = 0; W.RenderAll(); }
 
@@ -73,8 +73,8 @@ public static class MiscClientPage {
         if (host == null) return;
         host.Children.Clear(); logLines = null; logScroll = null; stateText = null;
 
-        // sub-view switcher: Launch | Editor
-        var launchTab = U.Btn("Launch", () => { subView = "launch"; Prefs.Set("miscSubView", "launch"); Draw(); }, primary: subView == "launch", icon: "play", height: 30);
+        // sub-view switcher: Launch | Editor (Session only shown when one is picked)
+        var launchTab = U.Btn("Launch", () => { subView = "launch"; Prefs.Set("miscSubView", "launch"); shown = 0; Draw(); }, primary: subView == "launch", icon: "play", height: 30);
         var editorTab = U.Btn("Editor", () => { subView = "editor"; Prefs.Set("miscSubView", "editor"); Draw(); }, primary: subView == "editor", icon: "code", height: 30);
         var viewSwitch = U.H(6, launchTab, editorTab);
 
@@ -86,9 +86,12 @@ public static class MiscClientPage {
         Control body;
         if (subView == "editor") {
             body = MiscEditor.Render();
+        } else if (subView == "session" && shown != 0 && MiscClient.Get(shown) is { } curSession) {
+            body = SessionView(curSession);
         } else {
-            var s = shown == 0 ? null : MiscClient.Get(shown);
-            body = s == null ? LaunchView() : SessionView(s);
+            // Default: Launch tab. Always shows the launch card so you can fire off
+            // another account even while other sessions are running.
+            body = LaunchView();
         }
 
         var g = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 0, 8, 12) };
@@ -106,11 +109,13 @@ public static class MiscClientPage {
                 Fill = new SolidColorBrush(Color.Parse(s.State switch { "running" => "#3ec46d", "ended" => "#888888", _ => "#e0a526" }))
             };
             var id = s.Id;
-            var chip = U.Btn("", () => { shown = id; Draw(); }, primary: id == shown, height: 30, tip: StateLine(s));
+            var chip = U.Btn("", () => { shown = id; subView = "session"; Prefs.Set("miscSubView", "session"); Draw(); },
+                primary: id == shown && subView == "session", height: 30, tip: StateLine(s));
             chip.Child = U.H(7, dot, U.T(s.Title, 12));
             chips.Children.Add(chip);
         }
-        chips.Children.Add(U.Btn("New", () => { shown = 0; Draw(); }, primary: shown == 0, icon: "plus", height: 30, tip: "Launch another MiscClient"));
+        chips.Children.Add(U.Btn("Launch another", () => { shown = 0; subView = "launch"; Prefs.Set("miscSubView", "launch"); Draw(); },
+            primary: subView == "launch", icon: "plus", height: 30, tip: "Go back to the launch card"));
     }
 
     static string StateLine(MiscClient.Session s) => s.State switch {

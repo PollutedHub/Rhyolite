@@ -194,6 +194,7 @@ public static class MiscClient {
         public string CredentialFile = "";
         public string ScriptFile = "";
         public string LogFile = "";
+        public bool HasBridge;
         public DateTime Started;
         public string State = "starting"; // starting | running | ended
         public string EndReason = "";
@@ -204,6 +205,13 @@ public static class MiscClient {
     static int nextId = 1;
     static readonly List<Session> sessions = new();
     static readonly object gate = new();
+
+    static MiscClient() {
+        MiscBridge.LinePosted += (sid, line) => {
+            var s = Get(sid);
+            if (s != null) AddLine(s, line);
+        };
+    }
 
     public static event Action<Session>? SessionChanged;
     public static event Action<Session, string>? LineAdded;
@@ -263,9 +271,25 @@ public static class MiscClient {
         if (jobId.Length > 0) { args.Add("--job-id"); args.Add(jobId); }
         if (s.CredentialFile.Length > 0) { args.Add("--credential-file"); args.Add(s.CredentialFile); }
 
-        // If an explicit script path is given (Editor tab Run), pass it straight through.
-        // rove's executor model is one script per join: join, run, exit.
-        if (!string.IsNullOrWhiteSpace(scriptPath) && File.Exists(scriptPath)) {
+        // If an explicit script path is given, pass it straight through (Launch tab).
+        // If it's the literal marker "__bridge__", stage MiscBridge.luau instead with the
+        // session id baked in — keeps the VM alive for live script submission from the Editor.
+        if (scriptPath == "__bridge__") {
+            try {
+                var bridgePath = Path.Combine(DataDir, $"session-{s.Id}-bridge.luau");
+                string body;
+                using (var rs = typeof(MiscClient).Assembly.GetManifestResourceStream("MiscBridge.luau"))
+                using (var sr = new StreamReader(rs!)) body = sr.ReadToEnd();
+                var url = $"ws://127.0.0.1:{Paths.Port}/misc?session={s.Id}";
+                var prefixed = $"getgenv().MiscClientBridgeURL = \"{url}\"\n" + body;
+                File.WriteAllText(bridgePath, prefixed);
+                args.Add("--script"); args.Add(bridgePath);
+                s.ScriptFile = bridgePath;
+                s.HasBridge = true;
+            } catch (Exception e) {
+                AddLine(s, "! Bridge setup failed: " + e.Message);
+            }
+        } else if (!string.IsNullOrWhiteSpace(scriptPath) && File.Exists(scriptPath)) {
             args.Add("--script"); args.Add(scriptPath);
             s.ScriptFile = scriptPath;
         }
@@ -303,8 +327,10 @@ public static class MiscClient {
             s.State = "ended";
             s.EndReason = code == 0 ? "Exited cleanly" : $"Exited ({code}) · log: {s.LogFile}";
             TryDelete(s.CredentialFile);
-            // Note: ScriptFile lives in <addons>/misc/scripts and is the user's saved script.
-            // Do not delete it.
+            // ScriptFile lives in <addons>/misc/scripts when it's the user's saved script — keep it.
+            // When it's a per-session staged bridge under misc/data/, nuke it.
+            if (s.HasBridge) TryDelete(s.ScriptFile);
+            MiscBridge.Disconnect(s.Id);
             try { fileLog?.Flush(); fileLog?.Dispose(); } catch { }
             SessionChanged?.Invoke(s); Fire();
         };

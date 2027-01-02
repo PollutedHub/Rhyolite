@@ -1,0 +1,121 @@
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+namespace Rhyolite.Core;
+
+/// Live bridge between Rhyolite and a running rove MiscClient session. The
+/// session's --script is MiscBridge.luau, which opens a websocket to
+/// ws://127.0.0.1:47821/misc and stays alive for the full session. The Misc
+/// tab's Editor sends script submissions through that socket rather than
+/// rejoining each time.
+public static class MiscBridge {
+    public class Connection {
+        public int SessionId;
+        public WebSocket Socket = null!;
+        public JsonObject Identity = new();
+        public CancellationTokenSource Cts = new();
+        public int NextSubmit;
+        public readonly ConcurrentDictionary<int, TaskCompletionSource<JsonObject>> Pending = new();
+    }
+
+    static readonly ConcurrentDictionary<int, Connection> conns = new();
+
+    /// Rhyolite's in-session log hook (session id -> line). Editor listens for output
+    /// lines tagged with its submit id; everything else gets mirrored into the session log.
+    public static event Action<int, string>? LinePosted;
+    public static event Action<int, bool>? Connected; // sessionId, now-connected
+
+    public static Connection? Get(int sessionId) => conns.TryGetValue(sessionId, out var c) ? c : null;
+    public static bool IsLive(int sessionId) => conns.ContainsKey(sessionId) && conns[sessionId].Socket.State == WebSocketState.Open;
+
+    /// Called from Server.cs when a rove session opens a ws to /misc.
+    public static async Task Accept(WebSocket ws, int sessionId) {
+        var conn = new Connection { SessionId = sessionId, Socket = ws };
+        conns[sessionId] = conn;
+        Connected?.Invoke(sessionId, true);
+        var buf = new byte[64 * 1024];
+        var sb = new StringBuilder();
+        try {
+            while (!conn.Cts.IsCancellationRequested && ws.State == WebSocketState.Open) {
+                sb.Clear();
+                WebSocketReceiveResult result;
+                do {
+                    result = await ws.ReceiveAsync(buf, conn.Cts.Token);
+                    if (result.MessageType == WebSocketMessageType.Close) {
+                        await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+                        break;
+                    }
+                    sb.Append(Encoding.UTF8.GetString(buf, 0, result.Count));
+                } while (!result.EndOfMessage);
+                if (sb.Length == 0) continue;
+                HandleFrame(conn, sb.ToString());
+            }
+        } catch { /* client disconnected */ } finally {
+            conns.TryRemove(sessionId, out _);
+            Connected?.Invoke(sessionId, false);
+            foreach (var p in conn.Pending.Values) p.TrySetCanceled();
+        }
+    }
+
+    static void HandleFrame(Connection conn, string text) {
+        JsonObject? frame;
+        try { frame = JsonNode.Parse(text) as JsonObject; } catch { return; }
+        if (frame == null) return;
+        var op = frame["op"]?.ToString() ?? "";
+        switch (op) {
+            case "hello":
+                var idObj = frame["identity"] as JsonObject;
+                if (idObj != null) conn.Identity = idObj;
+                LinePosted?.Invoke(conn.SessionId, "» bridge connected · " + (idObj?["userName"]?.ToString() ?? "?"));
+                break;
+            case "print":
+                var id1 = frame["id"]?.GetValue<int>() ?? 0;
+                var line = frame["line"]?.ToString() ?? "";
+                LinePosted?.Invoke(conn.SessionId, line);
+                if (id1 > 0 && conn.Pending.TryGetValue(id1, out var p1)) {
+                    // accumulate — resolve on "result"
+                }
+                break;
+            case "result":
+                var id2 = frame["id"]?.GetValue<int>() ?? 0;
+                var ok = frame["ok"]?.GetValue<bool>() ?? false;
+                var err = frame["error"]?.ToString() ?? "";
+                if (!ok && err.Length > 0) LinePosted?.Invoke(conn.SessionId, "! " + err);
+                if (id2 > 0 && conn.Pending.TryRemove(id2, out var p2))
+                    p2.TrySetResult(frame);
+                break;
+            case "pong":
+                break;
+        }
+    }
+
+    /// Submit a script to the session's live VM. Returns the "result" frame.
+    public static async Task<JsonObject> Submit(int sessionId, string source, int timeoutMs = 30000) {
+        if (!conns.TryGetValue(sessionId, out var conn))
+            throw new InvalidOperationException("No bridge connected for that session. Has it finished joining?");
+        var submitId = Interlocked.Increment(ref conn.NextSubmit);
+        var frame = new JsonObject {
+            ["op"] = "execute",
+            ["id"] = submitId,
+            ["source"] = source,
+            ["timeout_ms"] = timeoutMs,
+        };
+        var bytes = Encoding.UTF8.GetBytes(frame.ToJsonString());
+        var tcs = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        conn.Pending[submitId] = tcs;
+        await conn.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, conn.Cts.Token);
+        using var cts = new CancellationTokenSource(timeoutMs + 5000);
+        using var reg = cts.Token.Register(() => tcs.TrySetCanceled());
+        try { return await tcs.Task; }
+        finally { conn.Pending.TryRemove(submitId, out _); }
+    }
+
+    public static void Disconnect(int sessionId) {
+        if (conns.TryGetValue(sessionId, out var conn)) {
+            try { conn.Cts.Cancel(); } catch { }
+            try { conn.Socket.Abort(); } catch { }
+        }
+    }
+}

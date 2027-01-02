@@ -33,6 +33,7 @@ public static class Server {
         app = b.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.Map("/game", (Func<HttpContext, Task>)Game);
+        app.Map("/misc", (Func<HttpContext, Task>)MiscBridgeSocket);
         app.MapPost("/bridge/open", (Func<HttpContext, Task>)Open);
         app.MapPost("/bridge/send", (Func<HttpContext, Task>)SendBatch);
         app.MapMethods("/bridge/poll", new[] { "GET", "POST" }, (Func<HttpContext, Task>)Poll); // the bridge polls with POST (some executors cache GETs)
@@ -68,6 +69,17 @@ public static class Server {
         if (!c.WebSockets.IsWebSocketRequest) { c.Response.StatusCode = 400; await c.Response.WriteAsync("websocket only"); return; }
         var ws = await c.WebSockets.AcceptWebSocketAsync();
         await Hub.Instance.HandleGame(new WsConn(ws), false, "this PC", CancellationToken.None);
+    }
+
+    /// MiscClient bridge: rove sessions launched with --script MiscBridge.luau connect here.
+    /// The session id is in the ?session=N query string.
+    static async Task MiscBridgeSocket(HttpContext c) {
+        if (!OriginOK(c)) { c.Response.StatusCode = 403; return; }
+        if (!c.WebSockets.IsWebSocketRequest) { c.Response.StatusCode = 400; await c.Response.WriteAsync("websocket only"); return; }
+        int sessionId = 0;
+        if (c.Request.Query.TryGetValue("session", out var sv)) int.TryParse(sv, out sessionId);
+        var ws = await c.WebSockets.AcceptWebSocketAsync();
+        await MiscBridge.Accept(ws, sessionId);
     }
 
     static async Task Open(HttpContext c) {

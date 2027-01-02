@@ -32,5 +32,6 @@
     <AvaloniaResource Include="Assets/**" />
     <EmbeddedResource Include="../loader/plugin/RhyolitePresence.lua" LogicalName="RhyolitePresence.lua" />
     <EmbeddedResource Include="../addons/RemoteBridge.lua" LogicalName="RemoteBridge.lua" />
+    <EmbeddedResource Include="../addons/MiscBridge.luau" LogicalName="MiscBridge.luau" />
   </ItemGroup>
 </Project>

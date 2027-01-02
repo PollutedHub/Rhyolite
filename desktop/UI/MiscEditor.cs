@@ -48,8 +48,9 @@ public static class MiscEditor {
                 if (s.Id != runningSessionId) return;
                 if (statusText != null) statusText.Text = StateLine(s);
                 UpdateRunBtn();
-                if (s.State == "ended") { runningSessionId = 0; UpdateRunBtn(); if (statusText != null) statusText.Text = "not running"; }
+                if (s.State == "ended") { runningSessionId = 0; if (Here) Draw(); }
             });
+            MiscBridge.Connected += (sid, on) => Dispatcher.UIThread.Post(() => { if (Here) Draw(); });
         }
         EnsureDefault();
         Draw();
@@ -131,13 +132,17 @@ public static class MiscEditor {
         outScroll = new ScrollViewer { Content = outLines, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var outBox = U.Box(outScroll, "Bg", "Out", 10);
 
-        // bottom bar: Run + status
-        statusText = U.T(runningSessionId > 0 ? "running..." : "not running", 11, .6);
-        runBtn = U.Btn("Run (Ctrl+Enter)", Run, primary: true, icon: "play", height: 34);
+        // bottom bar: Run + Stop + status
+        var live = MiscClient.All().FirstOrDefault(x => x.Running && x.HasBridge);
+        var isLive = live != null && MiscBridge.IsLive(live.Id);
+        statusText = U.T(isLive ? $"in game · session {live!.Id}" : runningSessionId > 0 ? "running..." : "not running", 11, .6);
+        runBtn = U.Btn(isLive ? "Run (Ctrl+Enter)" : "Join & Run (Ctrl+Enter)", Run, primary: true, icon: "play", height: 34);
+        var stopBtn = U.Btn("Stop session", StopSession, risky: true, icon: "square", height: 34);
+        stopBtn.IsEnabled = live != null;
         UpdateRunBtn();
         var bottomBar = U.Row(10,
             U.V(2, U.T("Output", 12, bold: true), statusText).Star(),
-            runBtn);
+            stopBtn, runBtn);
 
         // layout: editor | output side-by-side, bottom bar under
         var middle = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,*") };
@@ -252,19 +257,29 @@ public static class MiscEditor {
 
     static void UpdateRunBtn() {
         if (runBtn == null) return;
-        var on = runningSessionId > 0;
         runBtn.IsEnabled = MiscClient.Installed;
-        ((TextBlock?)((StackPanel?)runBtn.Child)?.Children.OfType<TextBlock>().FirstOrDefault())
-            ?.SetValue(TextBlock.TextProperty, on ? "Stop" : "Run (Ctrl+Enter)");
     }
 
-    static void Run() {
+    static async void Run() {
         SaveCurrent();
-        if (runningSessionId > 0) {
-            var cur = MiscClient.Get(runningSessionId);
-            if (cur != null) MiscClient.Stop(cur);
+        // find any running bridge session already in game; if none, join with the bridge script
+        var live = MiscClient.All().FirstOrDefault(s => s.Running && s.HasBridge);
+        if (live != null && MiscBridge.IsLive(live.Id)) {
+            runningSessionId = live.Id;
+            UpdateRunBtn();
+            if (statusText != null) statusText.Text = $"submitting to session {live.Id}...";
+            try {
+                var src = ed?.Document.Text ?? "";
+                var result = await MiscBridge.Submit(live.Id, src);
+                var ok = result["ok"]?.GetValue<bool>() ?? false;
+                if (statusText != null) statusText.Text = ok ? "in game · ready" : "in game · last run errored";
+            } catch (Exception e) {
+                AppendOut("! " + e.Message);
+                if (statusText != null) statusText.Text = "in game · submit failed";
+            }
             return;
         }
+
         long accountId = long.TryParse(Prefs.Get("miscAccountId"), out var v) ? v : 0;
         var acc = AccountStore.All().FirstOrDefault(x => x.UserId == accountId);
         var placeId = Prefs.Get("miscPlaceId");
@@ -282,16 +297,43 @@ public static class MiscEditor {
         if (outLines != null) outLines.Children.Clear();
         outSeen = 0;
         try {
-            var scriptPath = Path.Combine(ScriptsDir, currentName);
-            var s = MiscClient.Start(acc.UserId, acc.Name, placeId, jobId, false, false, 300, scriptPath);
+            // Launch with the embedded MiscBridge.luau so the VM stays alive for submissions.
+            var s = MiscClient.Start(acc.UserId, acc.Name, placeId, jobId, false, false, 3600, "__bridge__");
             AccountStore.Used(acc.UserId);
             runningSessionId = s.Id;
             UpdateRunBtn();
-            if (statusText != null) statusText.Text = StateLine(s);
+            if (statusText != null) statusText.Text = "joining...";
             Catch(s);
+            // wait for bridge to connect, then submit the current script
+            await Task.Run(async () => {
+                for (int i = 0; i < 120; i++) {
+                    if (MiscBridge.IsLive(s.Id)) return;
+                    await Task.Delay(500);
+                }
+            });
+            if (!MiscBridge.IsLive(s.Id)) {
+                Dispatcher.UIThread.Post(() => { if (statusText != null) statusText.Text = "bridge didn't connect within 60s"; });
+                return;
+            }
+            Dispatcher.UIThread.Post(() => { if (statusText != null) statusText.Text = "in game · running script..."; });
+            var src = ed?.Document.Text ?? "";
+            try {
+                var result = await MiscBridge.Submit(s.Id, src);
+                var ok = result["ok"]?.GetValue<bool>() ?? false;
+                Dispatcher.UIThread.Post(() => { if (statusText != null) statusText.Text = ok ? "in game · ready" : "in game · last run errored"; });
+            } catch (Exception e) {
+                Dispatcher.UIThread.Post(() => AppendOut("! " + e.Message));
+            }
         } catch (Exception e) {
             AppendOut("! " + e.Message);
         }
+    }
+
+    public static void StopSession() {
+        var s = MiscClient.Get(runningSessionId);
+        if (s != null) MiscClient.Stop(s);
+        runningSessionId = 0;
+        UpdateRunBtn();
     }
 
     static void Catch(MiscClient.Session s) {

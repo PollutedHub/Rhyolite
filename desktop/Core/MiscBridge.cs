@@ -88,19 +88,6 @@ public static class MiscBridge {
                     var idObj = frame["identity"] as JsonObject;
                     if (idObj != null) conn.Identity = idObj;
                     LinePosted?.Invoke(conn.SessionId, "» bridge connected · " + (idObj?["userName"]?.ToString() ?? "?"));
-                    // Auto-load the OffLoad helper (RemoteBridge). If it errors inside the VM
-                    // it's isolated to that chunk — MiscBridge stays up either way.
-                    _ = Task.Run(async () => {
-                        try {
-                            using var rs = typeof(MiscBridge).Assembly.GetManifestResourceStream("RemoteBridge.lua");
-                            if (rs == null) return;
-                            using var sr = new StreamReader(rs);
-                            var body = await sr.ReadToEndAsync();
-                            await SendHelperSource(conn.SessionId, "RemoteBridge", body);
-                        } catch (Exception e) {
-                            LinePosted?.Invoke(conn.SessionId, "! [offload helper] " + e.Message);
-                        }
-                    });
                     break;
                 case "print":
                     LinePosted?.Invoke(conn.SessionId, frame["line"]?.ToString() ?? "");

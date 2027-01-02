@@ -1,11 +1,11 @@
 {
-  "version": "2.17.40",
-  "notes": "Headless: OffLoad v2. Bridge auto-loads RemoteBridge via a load_source frame right after hello \u2014 isolated in pcall so a failure cannot kill the session. UI libraries should OffLoad into rhyolite panels as normal.",
+  "version": "2.17.41",
+  "notes": "Headless: remove auto-load of RemoteBridge (large single WS frame was killing the socket). Sessions stay live. OffLoad needs a chunked approach.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/66980007ae0f32c3518fade05ac34afe172969ea/desktop/dist/u-489512a188e7-RhyoliteLoader.exe",
-      "sha256": "489512a188e778be153233912f79f9016752bfee10f706d5cff3317b1cfd3090",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ad679e1beb00-RhyoliteLoader.exe",
+      "sha256": "ad679e1beb0034f8c78582a5f38a35d5174f00d62e38a739ac53f64935185083",
       "kind": "exe"
     }
   }

@@ -3,6 +3,6 @@
   "notes": "New Misc tab: launches the custom rove fork (MiscClient) against a saved account, with Place ID / Job ID targeting and editor / remote-spy toggles",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-83117b4aae18-RhyoliteLoader.exe", "sha256": "83117b4aae18288b1f5c697cbd27d84697f21b2833727267cacce5b87674343b", "kind": "exe" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/fd77d0a214c0b3c758c8eb07f54d08bbd3d10705/desktop/dist/u-83117b4aae18-RhyoliteLoader.exe", "sha256": "83117b4aae18288b1f5c697cbd27d84697f21b2833727267cacce5b87674343b", "kind": "exe" }
   }
 }

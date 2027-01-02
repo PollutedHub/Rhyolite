@@ -1,11 +1,11 @@
 {
-  "version": "2.17.22",
-  "notes": "Misc Spy: defensive per-row rendering \u2014 one bad spy call no longer raises RHY-208.",
+  "version": "2.17.23",
+  "notes": "Misc Editor: fire-and-forget regression \u2014 output was filtered against stale runningSessionId. Now every live bridge session streams into the Editor pane (prefixed with [sN] when multiple live).",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7eeebe030a42860f96d0408a73abae38d79811a7/desktop/dist/u-d8991d213232-RhyoliteLoader.exe",
-      "sha256": "d8991d213232396a2fd777c93b0f59e836caf60be7262de2e63b5adf8fdcd1d8",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-c37c8b87e1c8-RhyoliteLoader.exe",
+      "sha256": "c37c8b87e1c8024f62b5d5a178613414b5d8376bbbc83091f10031a515a39b3a",
       "kind": "exe"
     }
   }

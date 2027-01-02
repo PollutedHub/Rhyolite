@@ -43,8 +43,13 @@ public static class MiscEditor {
         host = new Panel();
         if (!hooked) {
             hooked = true;
-            MiscClient.LineAdded += (s, _) => Dispatcher.UIThread.Post(() => {
-                if (s.Id == runningSessionId && Here) Catch(s);
+            MiscClient.LineAdded += (s, line) => Dispatcher.UIThread.Post(() => {
+                // Fire-and-forget mode: show output from every live bridge session,
+                // not just one runningSessionId. Prefix with [session N] when more
+                // than one is live so you can tell them apart.
+                if (!Here || !s.HasBridge) return;
+                var liveCount = MiscClient.All().Count(x => x.Running && x.HasBridge);
+                AppendOut(liveCount > 1 ? $"[s{s.Id}] {line}" : line);
             });
             MiscClient.SessionChanged += s => Dispatcher.UIThread.Post(() => {
                 if (s.Id != runningSessionId) return;
@@ -298,6 +303,9 @@ public static class MiscEditor {
             else targets = new() { picked };
         }
         var src = ed?.Document.Text ?? "";
+        // clear old output so user sees just this run's lines
+        if (outLines != null) outLines.Children.Clear();
+        AppendOut($"» firing on {targets.Count} session(s)...");
         // Fire-and-forget: push the frame at every target in parallel, return immediately.
         // Prints and the completion line flow back asynchronously via MiscBridge.LinePosted.
         foreach (var t in targets) {

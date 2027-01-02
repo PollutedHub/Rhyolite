@@ -43,8 +43,12 @@ public static class MiscEditor {
         host = new Panel();
         if (!hooked) {
             hooked = true;
-            MiscClient.LineAdded += (s, _) => Dispatcher.UIThread.Post(() => {
-                if (s.Id == runningSessionId && Here) Catch(s);
+            MiscClient.LineAdded += (s, line) => Dispatcher.UIThread.Post(() => {
+                // Editor pane shows prints from every live bridge session (prefixed when more
+                // than one is live). runningSessionId is stale under the target-picker flow.
+                if (!Here || !s.HasBridge) return;
+                var liveCount = MiscClient.All().Count(x => x.Running && x.HasBridge);
+                AppendOut(liveCount > 1 ? $"[s{s.Id}] {line}" : line);
             });
             MiscClient.SessionChanged += s => Dispatcher.UIThread.Post(() => {
                 if (s.Id != runningSessionId) return;

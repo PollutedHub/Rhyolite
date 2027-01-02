@@ -3,8 +3,8 @@
   "notes": "Rolled back to the 2.12.25 build: removed the native headless client and everything added after 2.12.25",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1e7a2396f04e-RhyoliteLoader.exe", "sha256": "1e7a2396f04eb612fe240312b15f241936cb434a413a5b3bca26b84d2c831be0", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-408273d61a78-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "408273d61a781a22905c7fbb5eb29c243325f89eb1144e06a89fa537013c1fac", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e340624af6e3-RhyoliteLoader-macOS-Intel.zip", "sha256": "e340624af6e3e09c0fb2579d83048737a5e73f5baccefa41b205f208689480c0", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/fa7db81db92cff9a1a93066d211181da725b890d/desktop/dist/u-1e7a2396f04e-RhyoliteLoader.exe", "sha256": "1e7a2396f04eb612fe240312b15f241936cb434a413a5b3bca26b84d2c831be0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/fa7db81db92cff9a1a93066d211181da725b890d/desktop/dist/u-408273d61a78-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "408273d61a781a22905c7fbb5eb29c243325f89eb1144e06a89fa537013c1fac", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/fa7db81db92cff9a1a93066d211181da725b890d/desktop/dist/u-e340624af6e3-RhyoliteLoader-macOS-Intel.zip", "sha256": "e340624af6e3e09c0fb2579d83048737a5e73f5baccefa41b205f208689480c0", "kind": "zip" }
   }
 }

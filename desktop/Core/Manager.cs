@@ -81,7 +81,7 @@ public static class Manager {
             p.Headless = IsHeadless(p.Pid);
             if (Procs.IsWebClient(p.Pid)) {
                 p.WebClient = true;
-                if (WebClient.Of(p.Pid) is { } wr) { p.WebState = wr.State; p.Fps = (int)Math.Round(wr.Fps); if (wr.Headless) p.HasWindow = false; }
+                if (WebClient.Of(p.Pid) is { } wr) { p.WebState = wr.State; p.Fps = (int)Math.Round(wr.Fps); if (wr.Headless && !wr.Viewed) p.HasWindow = false; }
             }
         }
         if (OperatingSystem.IsMacOS()) CloseGhosts(outp);
@@ -447,7 +447,8 @@ public static class Manager {
     static InstanceSettings? SavedFor(long user) { if (user == 0) return null; lock (mu) return Saved().GetValueOrDefault(user.ToString()); }
     static LimitRequest? HeadlessLimits(uint pid, long user) { var h = SavedFor(user)?.Headless; return h != null && h.HasLimits ? h.Request(pid) : null; }
     static LimitRequest? ShowingLimits(uint pid, long user) { var s = SavedFor(user != 0 ? user : AccountOf(pid)); return s == null ? null : s.HasLimits ? s.Request(pid) : new LimitRequest { Pid = pid, Mode = "smooth", Priority = "normal" }; }
-    public static bool IsHeadless(uint pid) { lock (mu) return Headless().ContainsKey(pid); }
+    /// (a WebClient started headless counts too, until its window is shown: it was missing from Instances)
+    public static bool IsHeadless(uint pid) { if (WebClient.IsHidden(pid)) return true; lock (mu) return Headless().ContainsKey(pid); }
 
     /// headless works on Windows only for now (hiding and minimising Roblox's window the Windows way)
     public static bool HeadlessSupported => OperatingSystem.IsWindows();
@@ -455,6 +456,7 @@ public static class Manager {
         if (on && !HeadlessSupported) throw new Exception("Headless is only on Windows for now");
         if (Silent.On) Silent.Shown(pid, !on); // headless launching on: shown = being viewed (left alone)
         if (!Procs.IsRoblox(pid)) throw new Exception("that isn't a Roblox process");
+        if (WebClient.Show(pid, !on)) { ForgetList(); return; } // a WebClient started headless: only its window is shown / hidden
         HeadlessProc? p;
         lock (mu) {
             Headless().TryGetValue(pid, out p);

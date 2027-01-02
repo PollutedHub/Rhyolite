@@ -423,6 +423,8 @@ public static class Instances {
         var slot = new Border { Margin = new Thickness(Pad, 4, Pad, Pad), CornerRadius = new CornerRadius(6) }; slot.Bg("Bg");
         var inside = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         if (outside.Contains(p.Pid)) inside.Children.Add(U.V(8, U.T("On your desktop", 13, .6), U.Btn("Bring it back", () => { outside.Remove(p.Pid); Draw(); })));
+        else if (p.Headless && WebClient.Of(p.Pid)?.Full == true) inside.Children.Add(U.V(8, U.T("Full headless (running, nothing drawn)", 13, .6),
+            U.Btn("Restart with a window", () => { W.Toast("Restarting it with a window…"); Launched.Bg(() => { WebClient.Reopen(p.Pid); return 0; }, _ => Refresh()); }, tip: "There's no picture to show in Full headless. This rejoins the game with a window")));
         else if (p.Headless) inside.Children.Add(U.V(8, U.T("Headless (hidden, not drawing)", 13, .6), U.Btn("View it", () => Launched.Bg(() => { if (Silent.PeekOn) Silent.Peek(p.Pid); else if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); return 0; }, _ => Refresh()))));
         else inside.Children.Add(U.T("Placing the Roblox window…", 13, .5));
         slot.Child = inside;
@@ -573,7 +575,7 @@ public static class Instances {
     static void OpenLimits(uint pid) {
         var p = procs.FirstOrDefault(q => q.Pid == pid); if (p == null) return;
         // headless: its limits are the Headless settings page
-        if (p.Headless) { Options.Page = "headless"; Settings.Open("options"); return; }
+        if (p.Headless && !p.WebClient) { Options.Page = "headless"; Settings.Open("options"); return; }
         ClosePopup();
         var done = U.Btn("Done", ClosePopup, height: 30);
         var hd = U.Row(10, U.T("Limits · " + U.Clean(p.Display != "" ? p.Display : p.Name != "" ? p.Name : "Roblox"), 15, bold: true).Star(), done);

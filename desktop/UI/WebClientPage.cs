@@ -57,12 +57,17 @@ public static class WebClientPage {
     /// a row of choices, the current one lit
     static Control Choice<T>(IEnumerable<(string label, T value)> opts, T current, Action<T> set) {
         var p = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        foreach (var (label, value) in opts) {
-            var v = value;
-            var b = U.Btn(label, () => set(v), primary: EqualityComparer<T>.Default.Equals(v, current), height: 28);
-            b.Margin = new Thickness(4, 2, 0, 2);
-            p.Children.Add(b);
+        var list = opts.ToList();
+        void Fill() {
+            p.Children.Clear();
+            foreach (var (label, value) in list) {
+                var v = value;
+                var b = U.Btn(label, () => { current = v; Fill(); set(v); }, primary: EqualityComparer<T>.Default.Equals(v, current), height: 28);
+                b.Margin = new Thickness(4, 2, 0, 2);
+                p.Children.Add(b);
+            }
         }
+        Fill();
         return p;
     }
     /// a number box that saves when you leave it (or press Enter)
@@ -79,10 +84,8 @@ public static class WebClientPage {
         t.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Commit(); };
         return t;
     }
-    static void Save(string key, System.Text.Json.Nodes.JsonNode? v, bool redraw = true) {
-        WebClient.Set(o => o[key] = v);
-        if (redraw) Draw();
-    }
+    // (the switch or button pressed shows its new state itself: drawing the whole page again made it flash)
+    static void Save(string key, System.Text.Json.Nodes.JsonNode? v) => WebClient.Set(o => o[key] = v);
 
     static void Draw() {
         if (host == null) return;
@@ -338,12 +341,12 @@ public static class WebClientPage {
     /* ---------- options ---------- */
     static Control WindowCard() {
         var s = WebClient.Get();
-        var w = Num(s.Width, 320, 7680, v => Save("width", v == 0 ? 1280 : v, false), 70, "1280");
-        var h = Num(s.Height, 240, 4320, v => Save("height", v == 0 ? 720 : v, false), 70, "720");
+        var w = Num(s.Width, 320, 7680, v => Save("width", v == 0 ? 1280 : v), 70, "1280");
+        var h = Num(s.Height, 240, 4320, v => Save("height", v == 0 ? 720 : v), 70, "720");
         var size = U.H(6, w, U.T("×", 13, .6), h);
         size.VerticalAlignment = VerticalAlignment.Center;
         var presets = Choice(new[] { ("800×600", (800, 600)), ("1280×720", (1280, 720)), ("1600×900", (1600, 900)), ("1920×1080", (1920, 1080)) }, (s.Width, s.Height),
-            v => { WebClient.Set(o => { o["width"] = v.Item1; o["height"] = v.Item2; }); Draw(); });
+            v => { WebClient.Set(o => { o["width"] = v.Item1; o["height"] = v.Item2; }); w.Text = v.Item1.ToString(); h.Text = v.Item2.ToString(); });
         var fps = Choice(new[] { ("Off", 0), ("30", 30), ("60", 60), ("120", 120), ("144", 144), ("240", 240) }, s.FpsCap, v => Save("fpsCap", v));
         var bg = Choice(new[] { ("Same", 0), ("5", 5), ("15", 15), ("30", 30) }, s.BgFps, v => Save("bgFps", v));
         return Card(
@@ -351,8 +354,8 @@ public static class WebClientPage {
             presets,
             Row("FPS cap", "Steady frame pacing at this rate: lower uses less CPU and GPU, and stops spikes from a GPU running flat out", fps),
             Row("FPS when not focused", "While you're using another window", bg),
-            Switch("Headless", "No window, no sound, 10 FPS and low priority: for AFK and farming. It stays in game and shows in Launched", s.Headless, v => Save("headless", v)),
-            Switch("Full headless", "Mass-farming mode: strips the render pipeline entirely (no GPU work, no texture/mesh/sound/font downloads) while physics, scripts and the replication network keep running at full FPS. Aims at 50–150 MB RAM and 1–3% CPU per instance. Implies Headless.", s.FullHeadless, v => Save("fullHeadless", v)),
+            Switch("Headless", "No window, no sound, 10 FPS and low priority: for AFK and farming. It stays in game, and you can view it any time from Instances or Launched", s.Headless, v => Save("headless", v)),
+            Switch("Full headless", "Nothing is drawn at all, so it can't be viewed (Instances can restart it with a window). Runs at 20 FPS unless you set an FPS cap. Includes Headless. How much RAM it uses depends on the game", s.FullHeadless, v => Save("fullHeadless", v)),
             Switch("Mute", "No sound", s.Mute, v => Save("mute", v)));
     }
     static Control HelpersCard() {

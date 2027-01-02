@@ -232,7 +232,6 @@ public static class Options {
             box.Children.Add(SwitchRow("Launch Roblox headless", "Every Roblox is hidden and minimised as soon as its window shows: nothing is drawn, the game keeps running. See and show them in Launched or Instances", st.Headless, v => {
                 st.Headless = v; var c = st.Copy();
                 Launched.Bg(() => Launch.Save(c), _ => W.Toast(v ? "Robloxes are now hidden as they open (headless)" : "Robloxes open normally again"), _ => W.Toast("Couldn't save"));
-                Draw();
             }));
             box.Children.Add(U.T("Game speed while headless", 13, .8).Margin(0, 6, 0, 0));
             box.Children.Add(Launched.Seg(new() { ("full", "Full", "Physics and scripts at their normal speed: only the drawing stops"), ("light", "Light", "About half a CPU core each: the game runs, slower"), ("minimal", "Minimal", "A tiny slice of CPU: stays in the server, barely updating (can lose connection in heavy games)") },

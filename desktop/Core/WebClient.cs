@@ -71,7 +71,8 @@ public static class WebClient {
             MemorySaver = (int)Math.Clamp(o.Long("memorySaver", 1), 0, 2),
         };
     }
-    public static void Set(Action<JsonObject> change) { change(Node); Data.Save(); Fire(); }
+    /// (no Changed: nothing listening to it shows these, and redrawing for every switch made the page flash)
+    public static void Set(Action<JsonObject> change) { change(Node); Data.Save(); }
 
     /* ---------- install / update / uninstall ---------- */
     public static async Task<string> LatestBuild(CancellationToken ct = default) {
@@ -140,6 +141,10 @@ public static class WebClient {
     public sealed class Run {
         public uint Pid; public long UserId; public string Name = ""; public long Place; public string Job = "";
         public string StatusPath = "", LogPath = ""; public long Started; public bool Headless; public bool Stopping;
+        /// started with Full headless: nothing is ever drawn, so there is no picture to show
+        public bool Full;
+        /// headless, but its window is being shown (View)
+        public volatile bool Viewed;
         public string State = "starting"; public double Fps; public int FpsCap; public double FrameWorst; public double MemGb;
         public int ExitCode = int.MinValue; public string ExitReason = ""; public DateTime Ended;
         internal Process? Proc; internal SavedAccount? Account; internal int Rejoins;
@@ -191,13 +196,15 @@ public static class WebClient {
 
     /// Starts the WebClient signed in as this account, in this game (and server, when job is set).
     /// The login goes to the client through its environment, never on its command line.
-    public static uint Start(SavedAccount acc, string cookie, long place, string job) {
+    public static uint Start(SavedAccount acc, string cookie, long place, string job, bool window = false) { // window: with its window, whatever the headless switches say
         if (!Supported) throw new AccountException("E501", "The WebClient runs on Windows");
         if (!Installed) throw new AccountException("E404", "Install the WebClient first (WebClient tab)");
         if (Busy) throw new AccountException("E409", "The WebClient is updating: try again in a minute");
         if (place <= 0) throw new AccountException("E400", "Pick a game: the WebClient joins a game directly");
         if (job != "" && !Regex.IsMatch(job, "^[0-9a-fA-F-]{36}$")) throw new AccountException("E400", "That server ID isn't valid");
         var s = Get();
+        if (window) s.Headless = s.FullHeadless = false;
+        if (s.FullHeadless) s.Headless = true; // (the client does the same: full implies headless)
         Directory.CreateDirectory(RunsDir);
         Prune();
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + acc.UserId;
@@ -212,7 +219,9 @@ public static class WebClient {
         A("--title", "WebClient · " + (who != "" ? who : acc.UserId.ToString()));
         A("--status-file", status);
         if (!s.Headless) A("--window-size", $"{s.Width}x{s.Height}");
-        if (s.FpsCap > 0) A("--fps-cap", s.FpsCap.ToString());
+        // full headless on its own runs at 60 frames a second with nothing to show for it: most of its CPU
+        int cap = s.FpsCap > 0 ? s.FpsCap : s.FullHeadless ? FullHeadlessFps : 0;
+        if (cap > 0) A("--fps-cap", cap.ToString());
         if (s.BgFps > 0 && !s.Headless) A("--background-fps", s.BgFps.ToString());
         if (s.Headless) A("--headless");
         if (s.FullHeadless) A("--full-headless");
@@ -232,7 +241,7 @@ public static class WebClient {
         var p = Process.Start(psi) ?? throw new AccountException("E500", "Windows didn't start the WebClient");
         var run = new Run {
             Pid = (uint)p.Id, UserId = acc.UserId, Name = who, Place = place, Job = job, StatusPath = status, LogPath = log,
-            Started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Headless = s.Headless, FpsCap = s.FpsCap, Proc = p, Account = acc,
+            Started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Headless = s.Headless, Full = s.FullHeadless, FpsCap = cap, Proc = p, Account = acc,
         };
         lock (mu) runs[run.Pid] = run;
         Accounts.SetUser(run.Pid, acc.UserId);
@@ -255,6 +264,45 @@ public static class WebClient {
                 Manager.Limit(new LimitRequest { Pid = run.Pid, Cpu = s.CpuCap, Mode = "smooth", Priority = s.Priority }, remember: false);
             if (s.TrimEvery > 0 || s.EcoMode) Manager.SetAutoClear(run.Pid, s.TrimEvery, 0, s.EcoMode, remember: false);
         } catch { }
+    }
+
+    /* ---------- viewing a headless one ---------- */
+    public const int FullHeadlessFps = 20;
+    // Headless only hides the client's window: it still draws into it, so showing the window shows the game
+    static List<IntPtr> WindowsOf(uint pid) => Win32.All(h => Win32.Pid(h) == pid && Win32.ClassOf(h) == "SDL_app" && Win32.TextOf(h).EndsWith("rhyoblox", StringComparison.Ordinal));
+    /// started headless, and its window isn't being shown
+    public static bool IsHidden(uint pid) { lock (mu) return runs.TryGetValue(pid, out var r) && r.Headless && !r.Viewed; }
+    /// shows a headless WebClient's window, or hides it again. False if this pid wasn't started headless
+    public static bool Show(uint pid, bool show) {
+        if (Of(pid) is not { Headless: true } r) return false;
+        if (r.Full && show) throw new Exception("Full headless draws nothing, so there's no picture to show. Restart it with a window to see it");
+        if (!OperatingSystem.IsWindows()) return true;
+        if (show) {
+            var w = WindowsOf(pid);
+            if (w.Count == 0) throw new Exception("its window isn't ready yet: try again in a few seconds");
+            r.Viewed = true;
+            Win32.RevealAllOf(pid); Win32.Show(w);
+        } else {
+            r.Viewed = false;
+            // (a docked one is let go of by Instances a moment later, which shows it again: hidden once more after that)
+            _ = Task.Run(async () => { foreach (var ms in new[] { 0, 250, 500, 1000 }) { await Task.Delay(ms); HideAgain(r); } });
+        }
+        return true;
+    }
+    static void HideAgain(Run r) {
+        if (!r.Headless || r.Viewed || !OperatingSystem.IsWindows()) return;
+        Win32.ForgetWindows();
+        if (Win32.VisibleOf(r.Pid).Count > 0) Win32.HideAllOf(r.Pid);
+    }
+    /// closes it and starts the same account in the same game (and server, if it was given one) with a window
+    public static void Reopen(uint pid) {
+        var r = Of(pid) ?? throw new Exception("that WebClient isn't running");
+        var acc = r.Account ?? throw new Exception("its account isn't saved in Rhyolite");
+        var cookie = AccountStore.Cookie(acc) ?? throw new Exception("sign in to this account again first");
+        Stop(pid);
+        for (int i = 0; i < 40 && Is(pid); i++) Thread.Sleep(250);
+        if (Is(pid)) throw new Exception("it didn't close");
+        Start(acc, cookie, r.Place, r.Job, window: true);
     }
 
     public static void MarkStopping(uint pid) { lock (mu) if (runs.TryGetValue(pid, out var r)) r.Stopping = true; }
@@ -423,11 +471,20 @@ public static class WebClient {
                 foreach (var r in l) {
                     // one found again after Rhyolite restarted has no Process to say it ended
                     if (r.Proc == null && !Alive(r.Pid, r.Started)) { Exited(r); continue; }
+                    HideAgain(r);
                     var before = (r.State, (int)r.Fps); ReadStatus(r); any |= before != (r.State, (int)r.Fps);
                 }
                 if (any) Fire();
             }
         }) { IsBackground = true, Name = "webclient status" }.Start();
+    }
+    /// (the status file says headless, not which kind: the client's log does, near its top)
+    static bool SaysFull(string log) {
+        try {
+            using var f = new StreamReader(new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            for (int i = 0; i < 200 && f.ReadLine() is { } l; i++) if (l.Contains("[host] full-headless")) return true;
+        } catch { }
+        return false;
     }
     static bool Alive(uint pid, long started) {
         try { using var p = Process.GetProcessById((int)pid); return !p.HasExited && p.ProcessName.Equals("rhyoblox", StringComparison.OrdinalIgnoreCase); } catch { return false; }
@@ -469,6 +526,8 @@ public static class WebClient {
                         Started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - o.Long("uptime_s") * 1000, Account = acc,
                     };
                     ReadStatus(run);
+                    run.Full = run.Headless && SaysFull(run.LogPath);
+                    run.Viewed = run.Headless && Win32.VisibleOf(pid).Count > 0; // (was being shown when Rhyolite closed)
                     lock (mu) runs[pid] = run;
                     if (user != 0) Accounts.SetUser(pid, user);
                 } catch { }

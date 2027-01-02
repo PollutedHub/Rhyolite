@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.17.4",
+    "date": "2027-01-02",
+    "items": [
+      "WebClients launched headless now show in Instances and can be viewed and hidden again whenever you want",
+      "Full headless ones show there too with a button to restart them with a window",
+      "Full headless runs at 20 FPS by default instead of 60 so it uses less CPU",
+      "Switches on the WebClient and Headless pages no longer make the page flash"
+    ]
+  },
+  {
     "version": "2.17.3",
     "date": "2027-01-01",
     "items": [
@@ -546,17 +556,6 @@
       "Scheduled pictures to Telegram every N hours",
       "/stats and /kicks in Telegram",
       "Rejoin and Close buttons on kick alerts"
-    ]
-  },
-  {
-    "version": "2.4.0",
-    "date": "2026-12-06",
-    "items": [
-      "Account cards show Robux, Premium, last online and banned accounts",
-      "Notes and tags on accounts, with a tag filter",
-      "Remember passwords (system password store) and sign in again by itself",
-      "Copy an avatar onto several accounts",
-      "Friend your accounts with each other"
     ]
   }
 ]

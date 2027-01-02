@@ -155,21 +155,21 @@ public static class Launched {
         var head = U.Row(12, av, who);
         var hd = (Grid)head;
         void AddHd(Control c) { c.Margin = new Thickness(8, 0, 0, 0); hd.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto)); Grid.SetColumn(c, hd.ColumnDefinitions.Count - 1); hd.Children.Add(c); }
-        bool webHeadless = p.WebClient && WebClient.Of(p.Pid)?.Headless == true; // started with no window: there's nothing to show or hide
-        if (OperatingSystem.IsWindows() && !webHeadless) AddHd(IconBtn(p.Headless ? "eye-off" : "eye", p.Headless ? "Headless (hidden, nothing drawn). Click to view its window" : Silent.On ? "Being viewed: click to hide it again (headless)" : "Make headless: hide its window and stop it drawing",
+        bool webHeadless = p.WebClient && WebClient.Of(p.Pid)?.Headless == true; // started headless
+        if (OperatingSystem.IsWindows() && WebClient.Of(p.Pid)?.Full != true) AddHd(IconBtn(p.Headless ? "eye-off" : "eye", p.Headless ? "Headless (hidden, nothing drawn). Click to view its window" : Silent.On ? "Being viewed: click to hide it again (headless)" : "Make headless: hide its window and stop it drawing",
             () => Bg(() => { if (p.Headless) { if (Silent.On) Silent.View(p.Pid); else Manager.SetHeadless(p.Pid, false); } else if (Silent.On) Silent.Hide(p.Pid); else Manager.SetHeadless(p.Pid, true); return 0; },
                      _ => W.Toast(p.Headless ? "Showing its window" : "Headless: hidden and not drawing")), on: p.Headless));
         var panelHolder = new ContentControl();
         AddHd(IconBtn("memory-stick", p.Headless ? "Headless settings" : "Limit RAM / CPU", () => {
-            if (p.Headless) { Options.Page = "headless"; Settings.Open("options"); return; } // headless: its limits are the Headless settings page
+            if (p.Headless && !p.WebClient) { Options.Page = "headless"; Settings.Open("options"); return; } // headless: its limits are the Headless settings page
             OpenLimit = OpenLimit == p.Pid ? 0 : p.Pid; panelHolder.IsVisible = OpenLimit == p.Pid; }));
         AddHd(IconBtn("power", "End this Roblox", () => Bg(() => { Manager.Kill(p.Pid); return 0; }, _ => W.Toast("Ended Roblox (PID " + p.Pid + ")")), danger: true));
         var col = new StackPanel { Spacing = 10 };
         col.Children.Add(head);
-        if (p.Headless) { var b = U.Box(U.T("Headless · hidden, nothing drawn, low power", 12, fg: "Acc"), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b); }
+        if (p.Headless && !webHeadless) { var b = U.Box(U.T("Headless · hidden, nothing drawn, low power", 12, fg: "Acc"), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b); }
         if (p.WebClient) {
             var st = p.WebState switch { "loading" => "loading", "joined" => "loading the game", "in-game" => "in game", "left" => "left the game", "join-failed" => "couldn't join", "gpu-lost" => "GPU lost", "starting" => "starting", "" => "", var x => x };
-            var txt = "WebClient" + (st != "" ? " · " + st : "") + (webHeadless ? " · headless (no window)" : "");
+            var txt = "WebClient" + (st != "" ? " · " + st : "") + (!webHeadless ? "" : WebClient.Of(p.Pid)?.Full == true ? " · full headless (nothing drawn)" : p.Headless ? " · headless (hidden)" : " · headless, being viewed");
             var b = U.Box(U.H(6, U.Logo(14), U.T(txt, 12, fg: "Acc")), "AccSoft", "Out", 999, border: 0); b.Padding = new Thickness(8, 3, 10, 3); b.HorizontalAlignment = HorizontalAlignment.Left; col.Children.Add(b);
         }
         // stats

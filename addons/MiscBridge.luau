@@ -51,14 +51,38 @@ local function identity()
     }
 end
 
+-- Override the global print/warn once at bridge startup so every submission's
+-- output is teed back to the Misc Editor pane over the WebSocket. We stash the
+-- originals so in-VM console logging still works.
+local _active_line_sink = nil
+local _original_print = print
+local _original_warn = warn
+local function _tee_print(...)
+    local n = select("#", ...)
+    local parts = table.create(n)
+    for i = 1, n do parts[i] = tostring(select(i, ...)) end
+    local line = table.concat(parts, "\t")
+    if _active_line_sink then pcall(_active_line_sink, line) end
+    pcall(_original_print, ...)
+end
+local function _tee_warn(...)
+    local n = select("#", ...)
+    local parts = table.create(n)
+    for i = 1, n do parts[i] = tostring(select(i, ...)) end
+    local line = "[warn] " .. table.concat(parts, "\t")
+    if _active_line_sink then pcall(_active_line_sink, line) end
+    pcall(_original_warn, ...)
+end
+-- Best-effort global install
+pcall(function() _G.print = _tee_print; _G.warn = _tee_warn end)
+pcall(function() print = _tee_print; warn = _tee_warn end)
+
 local function captured_run(source, onLine)
-    -- rove's Luau doesn't guarantee setfenv/getfenv (they're Lua-5.1-era).
-    -- Let the user's script use the real global print/warn (captured by rove's
-    -- stdout, which rhyolite tees into the Misc session log). Just loadstring
-    -- and pcall — any compile or runtime error comes back as the result.
+    _active_line_sink = onLine
     local chunk, err = loadstring(source, "=misc-submission")
-    if not chunk then return false, tostring(err) end
+    if not chunk then _active_line_sink = nil; return false, tostring(err) end
     local ok, res = pcall(chunk)
+    _active_line_sink = nil
     if not ok then return false, tostring(res) end
     return true, nil
 end

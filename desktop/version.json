@@ -1,11 +1,11 @@
 {
-  "version": "2.17.14",
-  "notes": "Misc tab bridge: drop setfenv/getfenv (Luau does not guarantee them) \u2014 fixes submissions silently doing nothing. Also logs every submission in the session log for debugging.",
+  "version": "2.17.15",
+  "notes": "MiscBridge: tee print/warn back over the WebSocket so Editor output pane actually shows your prints.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/84d0f4b061ec769662958eaf2c334d39c482e4bf/desktop/dist/u-f8348d4299f9-RhyoliteLoader.exe",
-      "sha256": "f8348d4299f972ebfb735442cdd41067e475dae619fc3c97a24e92df36e5ae0b",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1f9e4e31e636-RhyoliteLoader.exe",
+      "sha256": "1f9e4e31e6363d23461855f1162af790d4173e730229808253daad0185c47289",
       "kind": "exe"
     }
   }

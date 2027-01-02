@@ -168,12 +168,9 @@ public static class MiscEditor {
         runBtn.IsEnabled = liveSessions.Count > 0;
         UpdateRunBtn();
         var clearBtn = U.Btn("Clear", () => { outLines?.Children.Clear(); }, icon: "x", height: 34, tip: "Clear the terminal");
-        var offloadBtn = U.Btn("Load UI bridge", LoadOffLoadBridge, icon: "layout-template", height: 34,
-            tip: "Submit Rhyolite's RemoteBridge to the selected session so UI libraries OffLoad into a rhyolite panel");
-        offloadBtn.IsEnabled = liveSessions.Count > 0;
         var bottomBar = U.Row(10,
             U.V(2, U.T("Terminal", 12, bold: true), statusText).Star(),
-            offloadBtn, clearBtn, targetCombo, runBtn);
+            clearBtn, targetCombo, runBtn);
 
         // layout: editor | output side-by-side, bottom bar under
         var middle = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,*") };

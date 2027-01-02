@@ -1,11 +1,11 @@
 {
-  "version": "2.17.38",
-  "notes": "Headless: roll back combined bridge (broke sessions). New approach \u2014 Load UI bridge button in the Editor submits RemoteBridge on demand to the chosen session; failures are contained.",
+  "version": "2.17.39",
+  "notes": "Headless: hide Load UI bridge button (RemoteBridge killing sessions). OffLoad needs a different approach.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/51f43f5d96c056828054d9fb20467c61de1a2a62/desktop/dist/u-5ab06bd36c68-RhyoliteLoader.exe",
-      "sha256": "5ab06bd36c6838f50d632865ceafe07261efaf9ac0f37d74bcb9ae35c8512976",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-fb968bf7d5fa-RhyoliteLoader.exe",
+      "sha256": "fb968bf7d5fae013d126595db6a5e50c4358cb80a69926a51486127af7f840af",
       "kind": "exe"
     }
   }

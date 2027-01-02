@@ -853,7 +853,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                     // Start up the C app thread and enable sensor input for the first time
                     // FIXME: Why aren't we enabling sensor input at start?
 
-                    mSDLThread = new Thread(new SDLMain(), "SDLThread");
+                    mSDLThread = new Thread(null, new SDLMain(), "SDLThread", 64L << 20);
+                    // ^ Rhyolite: 64 MB of stack (only what's used is real memory). A Java thread gets about 1 MB,
+                    //   and the engine's constructors are one function with a 4.8 MB frame: it crashed at start
                     mSurface.enableSensor(Sensor.TYPE_ACCELEROMETER, true);
                     mSDLThread.start();
 

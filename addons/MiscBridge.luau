@@ -51,38 +51,28 @@ local function identity()
     }
 end
 
--- Override the global print/warn once at bridge startup so every submission's
--- output is teed back to the Misc Editor pane over the WebSocket. We stash the
--- originals so in-VM console logging still works.
-local _active_line_sink = nil
-local _original_print = print
-local _original_warn = warn
-local function _tee_print(...)
-    local n = select("#", ...)
-    local parts = table.create(n)
-    for i = 1, n do parts[i] = tostring(select(i, ...)) end
-    local line = table.concat(parts, "\t")
-    if _active_line_sink then pcall(_active_line_sink, line) end
-    pcall(_original_print, ...)
-end
-local function _tee_warn(...)
-    local n = select("#", ...)
-    local parts = table.create(n)
-    for i = 1, n do parts[i] = tostring(select(i, ...)) end
-    local line = "[warn] " .. table.concat(parts, "\t")
-    if _active_line_sink then pcall(_active_line_sink, line) end
-    pcall(_original_warn, ...)
-end
--- Best-effort global install
-pcall(function() _G.print = _tee_print; _G.warn = _tee_warn end)
-pcall(function() print = _tee_print; warn = _tee_warn end)
-
+-- Run a submission with `print` and `warn` injected as locals at the top of
+-- the chunk. This works under Luau's safeenv (which bakes builtin `print`
+-- calls in the user's code into fast paths that ignore `_G.print` overrides):
+-- loadstring sees the local first, so every `print(...)` in the source
+-- resolves to our teeing version that streams lines back over the socket.
+local PRELUDE = "local print, warn = ...; "
 local function captured_run(source, onLine)
-    _active_line_sink = onLine
-    local chunk, err = loadstring(source, "=misc-submission")
-    if not chunk then _active_line_sink = nil; return false, tostring(err) end
-    local ok, res = pcall(chunk)
-    _active_line_sink = nil
+    local tee_print = function(...)
+        local n = select("#", ...)
+        local parts = table.create(n)
+        for i = 1, n do parts[i] = tostring(select(i, ...)) end
+        pcall(onLine, table.concat(parts, "\t"))
+    end
+    local tee_warn = function(...)
+        local n = select("#", ...)
+        local parts = table.create(n)
+        for i = 1, n do parts[i] = tostring(select(i, ...)) end
+        pcall(onLine, "[warn] " .. table.concat(parts, "\t"))
+    end
+    local chunk, err = loadstring(PRELUDE .. source, "=misc-submission")
+    if not chunk then return false, tostring(err) end
+    local ok, res = pcall(chunk, tee_print, tee_warn)
     if not ok then return false, tostring(res) end
     return true, nil
 end
@@ -118,12 +108,13 @@ local function loop()
                     if frame.op == "execute" then
                         local id = frame.id or 0
                         local src = frame.source or ""
-                        print("[misc-bridge] executing submission " .. tostring(id) .. " (" .. #src .. " bytes)")
-                        task.spawn(function()
-                            local runOk, runErr = captured_run(src, function(line) print(line) end)
-                            if runErr then print("[misc-bridge] submission " .. tostring(id) .. " error: " .. runErr) end
-                            send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
+                        send(ws, { op = "print", id = id, line = "[misc-bridge] executing submission " .. tostring(id) .. " (" .. #src .. " bytes)" })
+                        -- Run inline on the bridge's message coroutine (already on the scheduler's
+                        -- message slot). Yields inside the submission (task.wait etc.) work normally.
+                        local runOk, runErr = captured_run(src, function(line)
+                            send(ws, { op = "print", id = id, line = line })
                         end)
+                        send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
                     elseif frame.op == "ping" then
                         send(ws, { op = "pong", at = os.clock() })
                     end

@@ -1,11 +1,11 @@
 {
-  "version": "2.17.15",
-  "notes": "MiscBridge: tee print/warn back over the WebSocket so Editor output pane actually shows your prints.",
+  "version": "2.17.16",
+  "notes": "MiscBridge: print/warn injected as chunk args (works under Luau safeenv). Submissions run inline on the message coroutine.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/0c4b645c60765ce795c6106c36a17ff7177cb177/desktop/dist/u-1f9e4e31e636-RhyoliteLoader.exe",
-      "sha256": "1f9e4e31e6363d23461855f1162af790d4173e730229808253daad0185c47289",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-39541a9f3008-RhyoliteLoader.exe",
+      "sha256": "39541a9f300819625694ed316539c33d7a3b3d0e2133647c04ebc630c8ac77a4",
       "kind": "exe"
     }
   }

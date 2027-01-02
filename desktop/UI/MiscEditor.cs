@@ -336,7 +336,7 @@ public static class MiscEditor {
             Opacity = l.StartsWith("! ") ? 1 : .92,
             Foreground = l.StartsWith("! ") ? new SolidColorBrush(Color.Parse("#e07070"))
                       : l.StartsWith("» ") ? new SolidColorBrush(Color.Parse("#8a9ab0"))
-                      : null,
+                      : new SolidColorBrush(Color.Parse("#ffffff")),
         };
         if (l.StartsWith("» ")) t.FontWeight = FontWeight.Bold;
         outLines.Children.Add(t);

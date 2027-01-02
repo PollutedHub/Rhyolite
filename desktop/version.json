@@ -1,11 +1,11 @@
 {
-  "version": "2.17.27",
-  "notes": "Revert Misc code to the 2.17.19 state \u2014 remove Spy + post-2.17.19 changes that broke script execution. Editor back to blocking Submit (30s round-trip), output routed by runningSessionId.",
+  "version": "2.17.28",
+  "notes": "Editor output: default text color now white instead of null (was inheriting invisible).",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/4bb7c0ecfdb9d56655993a5055175a4e54f89097/desktop/dist/u-e5a1561d8b52-RhyoliteLoader.exe",
-      "sha256": "e5a1561d8b52afd10e6d88a08dc12a2d65d1d39d1e19bf89ff53301afdbaa782",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-055dc4fbe80a-RhyoliteLoader.exe",
+      "sha256": "055dc4fbe80abbf455d487725d16589e2338111dc460e121d2a5bf2447cb4517",
       "kind": "exe"
     }
   }

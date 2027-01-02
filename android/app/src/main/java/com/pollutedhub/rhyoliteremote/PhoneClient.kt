@@ -226,6 +226,7 @@ object PhoneClient {
         env["WC_META"] = File(dir(ctx), "data/meta.json").absolutePath
         env["WEBLOX_LOG_FILE"] = logFile(ctx, n).absolutePath
         env["WEBLOX_STATUS_FILE"] = statusFile(ctx, n).absolutePath
+        env["SSL_CERT_FILE"] = caFile(ctx).absolutePath
         env["TMPDIR"] = ctx.cacheDir.absolutePath
         env["HOME"] = profile.absolutePath
         env["WEBLOX_ANDROID_DENSITY"] = ctx.resources.displayMetrics.density.toString()
@@ -245,6 +246,22 @@ object PhoneClient {
         ctx.startActivity(Intent(ctx, slotClass(n)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("slot", n).putExtra("title", acc.name))
         return n
+    }
+
+    /** Android's own trusted certificate authorities as one PEM file: what the game checks its connections
+     *  against. Only the system's, not ones added on the device, which could read the sign-in */
+    private fun caFile(ctx: Context): File {
+        val f = File(work(ctx), "cacert.pem")
+        val ks = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        val sb = StringBuilder(); var n = 0
+        for (a in ks.aliases()) {
+            if (!a.startsWith("system:")) continue
+            val c = try { ks.getCertificate(a)?.encoded } catch (_: Exception) { null } ?: continue
+            sb.append("-----BEGIN CERTIFICATE-----\n").append(Base64.encodeToString(c, Base64.NO_WRAP).chunked(64).joinToString("\n")).append("\n-----END CERTIFICATE-----\n"); n++
+        }
+        if (n == 0) throw Exception("Android's list of trusted certificates is empty, so the game couldn't connect safely")
+        val tmp = File(work(ctx), "cacert.tmp"); tmp.writeText(sb.toString()); tmp.renameTo(f)
+        return f
     }
 
     fun envFile(ctx: Context, n: Int) = File(work(ctx), "slot$n.env")

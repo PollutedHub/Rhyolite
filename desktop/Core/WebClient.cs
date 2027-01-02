@@ -25,6 +25,8 @@ public static class WebClient {
     public static string Dir => Paths.File("webclient");
     public static string AppDir => Path.Combine(Dir, "app");
     public static string Exe => Path.Combine(AppDir, "rhyoblox.exe");
+    /// game files (textures, meshes, sounds) every account uses; carried over by Install
+    static string ContentDir(string app) => Path.Combine(app, "data", "content");
     static string IdFile => Path.Combine(Dir, "build-id.txt");
     public static string RunsDir => Path.Combine(Dir, "runs");
     public static bool Supported => OperatingSystem.IsWindows();
@@ -121,6 +123,7 @@ public static class WebClient {
             if (Directory.Exists(AppDir)) Directory.Move(AppDir, prev);
             try { Directory.Move(root, AppDir); }
             catch { if (Directory.Exists(prev) && !Directory.Exists(AppDir)) Directory.Move(prev, AppDir); throw; }
+            await Task.Run(() => KeepDownloads(ContentDir(prev), ContentDir(AppDir)), CancellationToken.None);
             TryDelete(prev); TryDelete(fresh); try { File.Delete(zip); } catch { }
             if (build != "") File.WriteAllText(IdFile, build);
             progress(1, "Installed");
@@ -136,6 +139,42 @@ public static class WebClient {
         Fire();
     }
     static void TryDelete(string dir) { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { } }
+
+    /* ---------- shared downloads ---------- */
+    // Roblox names these files after a hash of what's in them, so one copy is right for every account and every version
+    const long SharedMax = 10L << 30;
+    static bool IsShared(string file) => Regex.IsMatch(Path.GetFileName(file), @"^[0-9a-fA-F]{32,}(\.hdr)?$");
+    /// the WebClient keeps them inside its own folder, which an update replaces: moved into the new one
+    /// (only those: its own files, under plain names, differ from version to version)
+    static void KeepDownloads(string from, string to) {
+        try {
+            if (!Directory.Exists(from)) return;
+            foreach (var f in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).Where(IsShared).ToList()) {
+                try {
+                    var t = Path.Combine(to, Path.GetRelativePath(from, f));
+                    if (File.Exists(t)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(t)!); File.Move(f, t);
+                } catch { }
+            }
+        } catch { }
+    }
+    static List<FileInfo> SharedFiles() {
+        try { var d = ContentDir(AppDir); return Directory.Exists(d) ? new DirectoryInfo(d).EnumerateFiles("*", SearchOption.AllDirectories).Where(f => IsShared(f.Name)).ToList() : new(); } catch { return new(); }
+    }
+    public static long SharedSize() { long n = 0; foreach (var f in SharedFiles()) try { n += f.Length; } catch { } return n; }
+    public static void ClearShared() {
+        if (Running().Count > 0) throw new Exception("Close the WebClients first");
+        foreach (var f in SharedFiles()) try { f.Delete(); } catch { }
+    }
+    /// over 10 GB: the oldest go until it's at 8 (they're just downloaded again if a game needs them)
+    static void TrimShared() {
+        var all = SharedFiles(); long size = all.Sum(f => f.Length);
+        if (size <= SharedMax) return;
+        foreach (var f in all.OrderBy(f => f.LastWriteTimeUtc)) {
+            if (size <= SharedMax * 8 / 10) break;
+            try { long n = f.Length; f.Delete(); size -= n; } catch { }
+        }
+    }
 
     /* ---------- running instances ---------- */
     public sealed class Run {
@@ -498,6 +537,7 @@ public static class WebClient {
         new Thread(() => {
             Thread.Sleep(20_000);
             while (true) {
+                try { if (Running().Count == 0) TrimShared(); } catch { }
                 try {
                     if (Installed && Get().AutoUpdate && !Busy && Running().Count == 0) {
                         var b = LatestBuild().GetAwaiter().GetResult();

@@ -1,10 +1,10 @@
 {
-  "version": "2.17.4",
-  "notes": "WebClients launched headless now show in Instances and can be viewed and hidden again whenever you want; Full headless ones show there too with a button to restart them with a window; Full headless runs at 20 FPS by default instead of 60 so it uses less CPU; Switches on the WebClient and Headless pages no longer make the page flash",
+  "version": "2.17.5",
+  "notes": "Shared downloads: textures and meshes and sounds one WebClient account downloads are used by all your accounts and now stay through WebClient updates instead of downloading again; See how much is stored or clear it under WebClient > Other",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b4aba9d24c3faa90f07233f01f69af2885befaba/desktop/dist/u-b367ca74a534-RhyoliteLoader.exe", "sha256": "b367ca74a5348b6a31c7b36aac3b50c564dd9fa488cfaecde3bbde1e0ac0f86e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b4aba9d24c3faa90f07233f01f69af2885befaba/desktop/dist/u-ebb87b3b8801-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ebb87b3b88014e3b5a1a60f0a8ff01008836cfa32def17fbc36410df7577a161", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b4aba9d24c3faa90f07233f01f69af2885befaba/desktop/dist/u-a7c8201ee28c-RhyoliteLoader-macOS-Intel.zip", "sha256": "a7c8201ee28ca145171b1bb94159dfb849c1adc167eab595dc0b2c1118a7a5a9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1339de35c1f1-RhyoliteLoader.exe", "sha256": "1339de35c1f1a9fb24fb555a43bcecfadf83e47b80c669a8e723ff4e276fa696", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-71b09060ce78-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "71b09060ce783c1dfbabf41b54ed67556c6f9fac011239f34b1dc8e56c31243b", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1f77e5c4849f-RhyoliteLoader-macOS-Intel.zip", "sha256": "1f77e5c4849f3f1f87a8fd61b8708ee19e461641f8a889053012c1866a8da8ef", "kind": "zip" }
   }
 }

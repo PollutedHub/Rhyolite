@@ -97,7 +97,22 @@ object PhoneClient {
         old.deleteRecursively()
     }
 
-    fun uninstall(ctx: Context) { dir(ctx).deleteRecursively(); File(ctx.filesDir, "wc").deleteRecursively() }
+    fun uninstall(ctx: Context) { dir(ctx).deleteRecursively(); File(ctx.filesDir, "wc").deleteRecursively(); sharedDir(ctx).deleteRecursively() }
+
+    /** game files named after a hash of their contents: one copy for every account, kept through updates */
+    private fun sharedDir(ctx: Context) = File(ctx.filesDir, "wc-shared")
+    private const val SHARED_MAX = 2L shl 30
+
+    /** over 2 GB: the oldest go (they are downloaded again if a game needs them) */
+    private fun trimShared(ctx: Context) {
+        val all = sharedDir(ctx).walkTopDown().filter { it.isFile }.toList()
+        var size = all.sumOf { it.length() }
+        if (size <= SHARED_MAX) return
+        for (f in all.sortedBy { it.lastModified() }) {
+            if (size <= SHARED_MAX * 8 / 10) break
+            val n = f.length(); if (f.delete()) size -= n
+        }
+    }
 
     /* ======================= accounts (cookies sealed with the Android Keystore) ======================= */
 
@@ -192,6 +207,7 @@ object PhoneClient {
         if (!place.all { it.isDigit() } || place.isEmpty()) throw Exception("Enter a place ID (the number in the game's link)")
         val busy = running(ctx).map { it.slot }.toSet()
         val n = (1..SLOTS).firstOrNull { it !in busy } ?: throw Exception("$SLOTS games are already running")
+        if (busy.isEmpty()) Thread { try { trimShared(ctx.applicationContext) } catch (_: Exception) {} }.start()
         val o = options(ctx)
         val profile = File(work(ctx), "u${acc.userId}").apply { mkdirs() }
         statusFile(ctx, n).delete()
@@ -204,6 +220,9 @@ object PhoneClient {
         env["WEBLOX_TITLE"] = acc.name
         env["WEBLOX_WORKDIR"] = profile.absolutePath
         env["WC_OPFS"] = File(profile, "opfs").absolutePath
+        env["WEBLOX_SHARED_CACHE"] = sharedDir(ctx).absolutePath
+        // the engine's own files: one copy for every account, replaced with the client
+        env["WC_CONTENT"] = File(dir(ctx), "data/content").absolutePath
         env["WC_META"] = File(dir(ctx), "data/meta.json").absolutePath
         env["WEBLOX_LOG_FILE"] = logFile(ctx, n).absolutePath
         env["WEBLOX_STATUS_FILE"] = statusFile(ctx, n).absolutePath

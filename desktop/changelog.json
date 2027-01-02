@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.17.5",
+    "date": "2027-01-02",
+    "items": [
+      "Shared downloads: textures and meshes and sounds one WebClient account downloads are used by all your accounts and now stay through WebClient updates instead of downloading again",
+      "See how much is stored or clear it under WebClient > Other"
+    ]
+  },
+  {
     "version": "2.17.4",
     "date": "2027-01-02",
     "items": [
@@ -546,16 +554,6 @@
       "Command palette (Ctrl/Cmd+K)",
       "Global hotkeys",
       "Battery mode"
-    ]
-  },
-  {
-    "version": "2.5.0",
-    "date": "2026-12-06",
-    "items": [
-      "Telegram /grid: one picture of every running Roblox",
-      "Scheduled pictures to Telegram every N hours",
-      "/stats and /kicks in Telegram",
-      "Rejoin and Close buttons on kick alerts"
     ]
   }
 ]

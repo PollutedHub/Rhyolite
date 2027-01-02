@@ -374,11 +374,16 @@ public static class WebClientPage {
     }
     static Control OtherCard() {
         var s = WebClient.Get();
+        var size = U.T("", 12, .55); size.VerticalAlignment = VerticalAlignment.Center;
+        void Measure() => Launched.Bg(WebClient.SharedSize, n => size.Text = Procs.Mb((ulong)n));
+        Measure();
+        var clear = U.Btn("Clear", () => Launched.Bg(() => { WebClient.ClearShared(); return 0; }, _ => { W.Toast("Shared downloads cleared"); Measure(); }), height: 28);
         return Card(
             Switch("Close when leaving the game", "It closes itself when the player leaves or is kicked, instead of sitting on the menu", s.ExitOnLeave, v => Save("exitOnLeave", v)),
             Switch("Rejoin if it closes", "Starts it again in the same game when it closes on its own (up to 5 times; not when you close it)", s.AutoRejoin, v => Save("autoRejoin", v)),
             Switch("Offer it in Accounts", "Accounts' Launch lets you pick the WebClient next to Roblox", s.InPicker, v => Save("inPicker", v)),
             Switch("Update automatically", "Installs a new build when one is out and no WebClient is running", s.AutoUpdate, v => Save("autoUpdate", v)),
+            Row("Shared downloads", "Textures, meshes and sounds one account downloads are kept and used by all of them, also after an update (up to 10 GB)", U.H(8, size, clear)),
             U.Row(10, U.T("Logs from each run (the newest 30)", 12, .55).Star(), U.Btn("Open", () => Open(WebClient.RunsDir), icon: "folder-open", height: 28)));
     }
 }

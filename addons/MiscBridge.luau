@@ -123,9 +123,6 @@ local function loop()
                             local runOk, runErr = captured_run(src, function(lines)
                                 captured_lines = lines
                             end)
-                            -- Single send: prints + result in one WS frame. Each ws:Send
-                            -- yields rove's scheduler for a frame, so two sends = two
-                            -- frames of latency. One send = one frame.
                             send(ws, {
                                 op = "done",
                                 id = id,
@@ -133,6 +130,26 @@ local function loop()
                                 error = runErr or "",
                                 lines = captured_lines,
                             })
+                        elseif frame.op == "load_source" then
+                            -- Rhyolite sends helper scripts (e.g. RemoteBridge for OffLoad)
+                            -- this way, AFTER the session is live. loadstring+pcall isolates
+                            -- any failure to this chunk without touching MiscBridge itself.
+                            local id = frame.id or 0
+                            local name = frame.name or "helper"
+                            local src = frame.source or ""
+                            local chunk, err = loadstring(src, "=" .. name)
+                            if not chunk then
+                                send(ws, { op = "print", line = "[misc-bridge] load_source '" .. name .. "' compile error: " .. tostring(err) })
+                            else
+                                task.spawn(function()
+                                    local ok, runErr = pcall(chunk)
+                                    if not ok then
+                                        send(ws, { op = "print", line = "[misc-bridge] load_source '" .. name .. "' runtime error: " .. tostring(runErr) })
+                                    else
+                                        send(ws, { op = "print", line = "[misc-bridge] load_source '" .. name .. "' ok" })
+                                    end
+                                end)
+                            end
                         elseif frame.op == "ping" then
                             send(ws, { op = "pong", at = os.clock() })
                         end

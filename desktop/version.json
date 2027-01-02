@@ -1,11 +1,11 @@
 {
-  "version": "2.17.39",
-  "notes": "Headless: hide Load UI bridge button (RemoteBridge killing sessions). OffLoad needs a different approach.",
+  "version": "2.17.40",
+  "notes": "Headless: OffLoad v2. Bridge auto-loads RemoteBridge via a load_source frame right after hello \u2014 isolated in pcall so a failure cannot kill the session. UI libraries should OffLoad into rhyolite panels as normal.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/398b6585186743bcba7973ca46d2d9fc8c1d9c96/desktop/dist/u-fb968bf7d5fa-RhyoliteLoader.exe",
-      "sha256": "fb968bf7d5fae013d126595db6a5e50c4358cb80a69926a51486127af7f840af",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-489512a188e7-RhyoliteLoader.exe",
+      "sha256": "489512a188e778be153233912f79f9016752bfee10f706d5cff3317b1cfd3090",
       "kind": "exe"
     }
   }

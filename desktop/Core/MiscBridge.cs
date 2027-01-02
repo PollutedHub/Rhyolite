@@ -88,6 +88,19 @@ public static class MiscBridge {
                     var idObj = frame["identity"] as JsonObject;
                     if (idObj != null) conn.Identity = idObj;
                     LinePosted?.Invoke(conn.SessionId, "» bridge connected · " + (idObj?["userName"]?.ToString() ?? "?"));
+                    // Auto-load the OffLoad helper (RemoteBridge). If it errors inside the VM
+                    // it's isolated to that chunk — MiscBridge stays up either way.
+                    _ = Task.Run(async () => {
+                        try {
+                            using var rs = typeof(MiscBridge).Assembly.GetManifestResourceStream("RemoteBridge.lua");
+                            if (rs == null) return;
+                            using var sr = new StreamReader(rs);
+                            var body = await sr.ReadToEndAsync();
+                            await SendHelperSource(conn.SessionId, "RemoteBridge", body);
+                        } catch (Exception e) {
+                            LinePosted?.Invoke(conn.SessionId, "! [offload helper] " + e.Message);
+                        }
+                    });
                     break;
                 case "print":
                     LinePosted?.Invoke(conn.SessionId, frame["line"]?.ToString() ?? "");
@@ -155,6 +168,19 @@ public static class MiscBridge {
     }
 
     /// Submit a script to the session's live VM. Returns the "result" frame.
+    /// Fire a helper-source load (non-user-script). The bridge loadstring+pcalls it, so
+    /// failures are contained and don't break the session.
+    public static async Task SendHelperSource(int sessionId, string name, string source) {
+        if (!conns.TryGetValue(sessionId, out var conn)) return;
+        var frame = new JsonObject {
+            ["op"] = "load_source",
+            ["name"] = name,
+            ["source"] = source,
+        };
+        var bytes = Encoding.UTF8.GetBytes(frame.ToJsonString());
+        await conn.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, conn.Cts.Token);
+    }
+
     /// Fire-and-forget: push an execute frame and return immediately. Output streams back
     /// through LinePosted as prints arrive; there's no blocking wait for a result frame.
     public static async Task SendSubmission(int sessionId, string source) {

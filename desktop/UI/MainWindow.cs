@@ -156,6 +156,7 @@ public sealed class MainWindow : Window {
             case "webclient": return (WebClientPage.Activity(), "");
             case "addons": return (AddonsPage.Activity(), "");
             case "mcr": return (McrPage.Activity(), "");
+            case "misc": return (MiscClientPage.Activity(), "");
             case "inputscript": return (ScriptEditor.Activity(), "");
             case "stats": return (StatsPage.Activity(), "");
         }
@@ -556,6 +557,10 @@ public sealed class MainWindow : Window {
             sideTabs.Children.Add(SideTab("pickaxe", live > 1 ? $"MCR ({live})" : "MCR", S.View == "mcr", () => { S.View = "mcr"; RenderAll(); }));
         }
         sideTabs.Children.Add(SideTab("scroll-text", "Script Hub", S.View == "hub", () => { S.View = "hub"; RenderAll(); }));
+        if (MiscClientPage.Visible) {
+            var liveMisc = MiscClient.Running().Count;
+            sideTabs.Children.Add(SideTab("sparkles", liveMisc > 1 ? $"Misc ({liveMisc})" : "Misc", S.View == "misc", () => { S.View = "misc"; RenderAll(); }));
+        }
         // the bridge's tools: only while Roblox is connected
         if (S.Game) {
             sideTabs.Children.Add(SideTab("folder-tree", "Explorer", S.View == "explorer", () => { S.View = "explorer"; RenderAll(); }));
@@ -602,6 +607,7 @@ public sealed class MainWindow : Window {
             "webclient" => WebClientPage.Render(),
             "addons" => AddonsPage.Render(),
             "mcr" => McrPage.Render(),
+            "misc" => MiscClientPage.Render(),
             "inputscript" => ScriptEditor.Render(),
             "stats" => StatsPage.Render(),
             "launched" => U.Scroll(Launched.Render()),

@@ -4,7 +4,7 @@
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5942f06d1b67-RhyoliteLoader.exe",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/f7cbc218fafb78754b6e02e1b08b4b04a781c6c6/desktop/dist/u-5942f06d1b67-RhyoliteLoader.exe",
       "sha256": "5942f06d1b67dc4dfd1e7748b5797844effe2895e5a8296dd1417d57e20cf731",
       "kind": "exe"
     }

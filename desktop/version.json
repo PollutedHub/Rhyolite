@@ -1,11 +1,11 @@
 {
-  "version": "2.17.29",
-  "notes": "Editor: print output routed by has-bridge flag, not stale runningSessionId. Fixes prints not appearing in the output pane.",
+  "version": "2.17.30",
+  "notes": "Editor: fire-and-forget submit. Script fires instantly over localhost; prints and results stream back into the output pane via the existing LineAdded route (fixed in 2.17.29). No more submitting-then-wait.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/17ca2379c362c06a0c5f976365ad07f2b8b3e70b/desktop/dist/u-575f9ca4673d-RhyoliteLoader.exe",
-      "sha256": "575f9ca4673d2b6947e63928ab06238c7a71a94ad27fd7d781de3674901e277e",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e31a8d02547a-RhyoliteLoader.exe",
+      "sha256": "e31a8d02547af7ce93991322b7709737acbf0ca23b901c2382eb0ec31b428967",
       "kind": "exe"
     }
   }

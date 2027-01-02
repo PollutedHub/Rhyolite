@@ -192,6 +192,7 @@ public static class MiscClient {
         public string JobId = "";
         public Process? Proc;
         public string CredentialFile = "";
+        public string ScriptFile = "";
         public string LogFile = "";
         public DateTime Started;
         public string State = "starting"; // starting | running | ended
@@ -211,7 +212,7 @@ public static class MiscClient {
     public static List<Session> Running() { lock (gate) return sessions.Where(s => s.Running).ToList(); }
     public static Session? Get(int id) { lock (gate) return sessions.FirstOrDefault(s => s.Id == id); }
 
-    public static Session Start(long accountId, string accountName, string placeId, string jobId, bool withEditor, bool withSpy, int sessionSeconds = 3600) {
+    public static Session Start(long accountId, string accountName, string placeId, string jobId, bool withEditor, bool withSpy, int sessionSeconds = 3600, string? scriptPath = null) {
         var bin = ResolveBinary() ?? throw new InvalidOperationException("MiscClient isn't installed. Press Install, or set the binary path in the Misc tab.");
         placeId = (placeId ?? "").Trim();
         jobId = (jobId ?? "").Trim();
@@ -262,6 +263,13 @@ public static class MiscClient {
         if (jobId.Length > 0) { args.Add("--job-id"); args.Add(jobId); }
         if (s.CredentialFile.Length > 0) { args.Add("--credential-file"); args.Add(s.CredentialFile); }
 
+        // If an explicit script path is given (Editor tab Run), pass it straight through.
+        // rove's executor model is one script per join: join, run, exit.
+        if (!string.IsNullOrWhiteSpace(scriptPath) && File.Exists(scriptPath)) {
+            args.Add("--script"); args.Add(scriptPath);
+            s.ScriptFile = scriptPath;
+        }
+
         var psi = new ProcessStartInfo {
             FileName = bin,
             WorkingDirectory = Path.GetDirectoryName(bin) ?? AppDir,
@@ -295,14 +303,19 @@ public static class MiscClient {
             s.State = "ended";
             s.EndReason = code == 0 ? "Exited cleanly" : $"Exited ({code}) · log: {s.LogFile}";
             TryDelete(s.CredentialFile);
+            // Note: ScriptFile lives in <addons>/misc/scripts and is the user's saved script.
+            // Do not delete it.
             try { fileLog?.Flush(); fileLog?.Dispose(); } catch { }
             SessionChanged?.Invoke(s); Fire();
         };
 
-        if (withEditor) TeeLine("» (editor hook requested — out-of-process wiring is pending)");
-        if (withSpy) TeeLine("» (remote-spy hook requested — out-of-process wiring is pending)");
         TeeLine($"» rove binary: {bin}");
-        TeeLine($"» rove join --place-id {placeId}{(jobId.Length > 0 ? " --job-id " + jobId : "")} --session-seconds {sessionSeconds} --physics --credential-file <private>");
+        var argShow = "rove join --place-id " + placeId
+            + (jobId.Length > 0 ? " --job-id " + jobId : "")
+            + $" --session-seconds {sessionSeconds} --physics"
+            + (s.CredentialFile.Length > 0 ? " --credential-file <private>" : "")
+            + (s.ScriptFile.Length > 0 ? " --script " + Path.GetFileName(s.ScriptFile) : "");
+        TeeLine("» " + argShow);
         TeeLine($"» working dir: {psi.WorkingDirectory}");
         TeeLine($"» log file: {s.LogFile}");
 

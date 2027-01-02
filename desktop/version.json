@@ -1,11 +1,11 @@
 {
-  "version": "2.17.11",
-  "notes": "Misc tab: credential file now goes in rove secrets folder with ACL locked to current user \u2014 fixes silent exit 1",
+  "version": "2.17.12",
+  "notes": "Misc tab: code editor panel (Launch / Editor switcher). Write Luau, press Run, rove joins the place and executes it, output streams back, session ends. Scripts persist under <addons>/misc/scripts/.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e845093b7cbe7004a64baac544f2b15fe2feb8aa/desktop/dist/u-4753becb375a-RhyoliteLoader.exe",
-      "sha256": "4753becb375afc4c63b7b6f62a1c13d12e09914a49b79e70ce30ba663b26471b",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-09053b2d557d-RhyoliteLoader.exe",
+      "sha256": "09053b2d557de5b6bd78c08663e3b167c70920dd20b9a06744726fd4cee29b2c",
       "kind": "exe"
     }
   }

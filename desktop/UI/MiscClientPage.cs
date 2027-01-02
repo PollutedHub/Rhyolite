@@ -27,6 +27,9 @@ public static class MiscClientPage {
     static string jobId = Prefs.Get("miscJobId");
     static bool withEditor = Prefs.Data.Bool("miscEditor", true);
     static bool withSpy = Prefs.Data.Bool("miscSpy", true);
+    /// "launch" | "editor"
+    static string subView = Prefs.Get("miscSubView", "launch");
+    public static void GoToLaunch() { subView = "launch"; Prefs.Set("miscSubView", "launch"); shown = 0; W.RenderAll(); }
 
     static double installPct;
     static string installMsg = "";
@@ -69,12 +72,25 @@ public static class MiscClientPage {
     static void Draw() {
         if (host == null) return;
         host.Children.Clear(); logLines = null; logScroll = null; stateText = null;
+
+        // sub-view switcher: Launch | Editor
+        var launchTab = U.Btn("Launch", () => { subView = "launch"; Prefs.Set("miscSubView", "launch"); Draw(); }, primary: subView == "launch", icon: "play", height: 30);
+        var editorTab = U.Btn("Editor", () => { subView = "editor"; Prefs.Set("miscSubView", "editor"); Draw(); }, primary: subView == "editor", icon: "code", height: 30);
+        var viewSwitch = U.H(6, launchTab, editorTab);
+
         chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         DrawChips();
-        var head = U.Row(10, U.T("MiscClient", 20, bold: true),
+        var head = U.Row(10, U.T("MiscClient", 20, bold: true), viewSwitch,
             new ScrollViewer { Content = chips, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }.Star());
-        var s = shown == 0 ? null : MiscClient.Get(shown);
-        var body = s == null ? LaunchView() : SessionView(s);
+
+        Control body;
+        if (subView == "editor") {
+            body = MiscEditor.Render();
+        } else {
+            var s = shown == 0 ? null : MiscClient.Get(shown);
+            body = s == null ? LaunchView() : SessionView(s);
+        }
+
         var g = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 0, 8, 12) };
         Grid.SetRow(head, 0); Grid.SetRow(body, 1); body.Margin = new Thickness(0, 12, 0, 0);
         g.Children.Add(head); g.Children.Add(body);

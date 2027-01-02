@@ -1,11 +1,11 @@
 {
-  "version": "2.17.36",
-  "notes": "Headless Client: Lightweight (on by default) and AFK toggles in Launch. ROVE_PHYSICS_HZ=30 by default \u2014 halves physics CPU.",
+  "version": "2.17.37",
+  "notes": "Headless: bridge also loads the standard RemoteBridge \u2014 OffLoad UI mirroring works in rove. Load Obsidian/Linoria/Rayfield in a submission and the UI panel shows up in rhyolite.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/7da28cd4c69856389ded8487b3868e058dfa6760/desktop/dist/u-0dff0bb194f4-RhyoliteLoader.exe",
-      "sha256": "0dff0bb194f40ce785526384e576d38b58c7cb1ee9365e3dc16d24c1ac84e263",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cb6f0e4e2175-RhyoliteLoader.exe",
+      "sha256": "cb6f0e4e217566e67c0e75b0d23a47168eb3a1fcaf7e608f95ffdea017d4da99",
       "kind": "exe"
     }
   }

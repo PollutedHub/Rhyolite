@@ -18,6 +18,8 @@ public static class MiscBridge {
         public CancellationTokenSource Cts = new();
         public int NextSubmit;
         public readonly ConcurrentDictionary<int, TaskCompletionSource<JsonObject>> Pending = new();
+        public double LastCpuMs;
+        public DateTime LastCpuAt;
     }
 
     static readonly ConcurrentDictionary<int, Connection> conns = new();
@@ -26,6 +28,7 @@ public static class MiscBridge {
     /// lines tagged with its submit id; everything else gets mirrored into the session log.
     public static event Action<int, string>? LinePosted;
     public static event Action<int, bool>? Connected; // sessionId, now-connected
+    public static event Action<MiscClient.Session>? StatsChanged;
 
     public static Connection? Get(int sessionId) => conns.TryGetValue(sessionId, out var c) ? c : null;
     public static bool IsLive(int sessionId) => conns.ContainsKey(sessionId) && conns[sessionId].Socket.State == WebSocketState.Open;
@@ -116,6 +119,33 @@ public static class MiscBridge {
                         p2.TrySetResult(frame);
                     break;
                 case "pong":
+                    break;
+                case "stats":
+                    var s = MiscClient.Get(conn.SessionId);
+                    if (s != null) {
+                        try { s.Fps = frame["fps"]?.GetValue<double>() ?? 0; } catch { }
+                        var jid = frame["jobId"]?.ToString() ?? "";
+                        if (jid.Length > 0) s.LiveJobId = jid;
+                        // process RAM from C# side
+                        try { s.Proc?.Refresh(); s.RamBytes = s.Proc?.WorkingSet64 ?? 0; } catch { }
+                        // CPU rolling average across the 2s window
+                        try {
+                            if (s.Proc != null) {
+                                var now = DateTime.UtcNow;
+                                var cpuNow = s.Proc.TotalProcessorTime.TotalMilliseconds;
+                                var prev = conn.LastCpuMs;
+                                var prevAt = conn.LastCpuAt;
+                                if (prevAt != default) {
+                                    var wall = (now - prevAt).TotalMilliseconds;
+                                    if (wall > 0) s.CpuPercent = (cpuNow - prev) / wall * 100.0 / Environment.ProcessorCount;
+                                }
+                                conn.LastCpuMs = cpuNow;
+                                conn.LastCpuAt = now;
+                            }
+                        } catch { }
+                        s.StatsAt = DateTime.UtcNow;
+                        StatsChanged?.Invoke(s);
+                    }
                     break;
             }
         } catch (Exception e) {

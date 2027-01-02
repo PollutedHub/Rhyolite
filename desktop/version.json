@@ -1,11 +1,11 @@
 {
-  "version": "2.17.34",
-  "notes": "Editor: silent fallback to All when the selection is a stale session id (fixes spurious no-longer-live toast).",
+  "version": "2.17.35",
+  "notes": "Headless Client: renamed from MiscClient. No command prompt window. Removed manual binary path. Clear terminal button. Join-this-account dropdown to share server. Per-session FPS/RAM/CPU on the chips.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/1b268fa77b067638f4f8d1129e9938a649ad0456/desktop/dist/u-90b303262b5c-RhyoliteLoader.exe",
-      "sha256": "90b303262b5cfeaafc0e090604584e0769e2187952877267aa19938d74529de9",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-db8e03c7f543-RhyoliteLoader.exe",
+      "sha256": "db8e03c7f5434bbf5b3afb59dc96355b7d17853302036ac6568488dbe8c6fbbe",
       "kind": "exe"
     }
   }

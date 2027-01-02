@@ -190,11 +190,16 @@ public static class MiscClient {
         public string Account = "";
         public string PlaceId = "";
         public string JobId = "";
+        public string LiveJobId = ""; // JobId reported by the bridge once actually in a server
         public Process? Proc;
         public string CredentialFile = "";
         public string ScriptFile = "";
         public string LogFile = "";
         public bool HasBridge;
+        public double Fps;
+        public long RamBytes;
+        public double CpuPercent;
+        public DateTime StatsAt;
         public DateTime Started;
         public string State = "starting"; // starting | running | ended
         public string EndReason = "";
@@ -220,7 +225,13 @@ public static class MiscClient {
     public static List<Session> Running() { lock (gate) return sessions.Where(s => s.Running).ToList(); }
     public static Session? Get(int id) { lock (gate) return sessions.FirstOrDefault(s => s.Id == id); }
 
-    public static Session Start(long accountId, string accountName, string placeId, string jobId, bool withEditor, bool withSpy, int sessionSeconds = 3600, string? scriptPath = null) {
+    public static Session Start(long accountId, string accountName, string placeId, string jobId, bool withEditor, bool withSpy, int sessionSeconds = 3600, string? scriptPath = null, int joinSessionId = 0) {
+        // When joinSessionId is a live bridge session, copy its LiveJobId so the new
+        // account lands in the same server as that one.
+        if (joinSessionId > 0) {
+            var peer = Get(joinSessionId);
+            if (peer != null && !string.IsNullOrEmpty(peer.LiveJobId)) jobId = peer.LiveJobId;
+        }
         var bin = ResolveBinary() ?? throw new InvalidOperationException("MiscClient isn't installed. Press Install, or set the binary path in the Misc tab.");
         placeId = (placeId ?? "").Trim();
         jobId = (jobId ?? "").Trim();
@@ -300,7 +311,7 @@ public static class MiscClient {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            CreateNoWindow = false,
+            CreateNoWindow = true,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.EnvironmentVariables["RHYOLITE_EMBED"] = "1";

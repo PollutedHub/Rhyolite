@@ -27,6 +27,7 @@ public static class MiscClientPage {
     static string jobId = Prefs.Get("miscJobId");
     static bool withEditor = Prefs.Data.Bool("miscEditor", true);
     static bool withSpy = Prefs.Data.Bool("miscSpy", true);
+    static int joinWithSessionId;
     /// "launch" | "session" | "editor"
     static string subView = Prefs.Get("miscSubView", "launch");
     public static void GoToLaunch() { subView = "launch"; Prefs.Set("miscSubView", "launch"); shown = 0; W.RenderAll(); }
@@ -37,7 +38,7 @@ public static class MiscClientPage {
     /// auto-install fires once per process: when the tab opens, rove is missing, and we're online
     static bool autoTried;
 
-    public static string Activity() => MiscClient.Running().Count > 0 ? "Running MiscClient" : "Using MiscClient";
+    public static string Activity() => MiscClient.Running().Count > 0 ? "Running Headless Client" : "Using Headless Client";
     public static bool Visible => true;
     public static void NewSession() => shown = 0;
 
@@ -48,13 +49,17 @@ public static class MiscClientPage {
             MiscClient.LineAdded += (s, _) => Dispatcher.UIThread.Post(() => { if (Here && s.Id == shown) Catch(s); });
             MiscClient.SessionChanged += s => Dispatcher.UIThread.Post(() => {
                 W.RenderSide();
-                if (!Here) { if (s.State == "ended") W.Toast($"MiscClient {s.Title}: {s.EndReason}"); return; }
+                if (!Here) { if (s.State == "ended") W.Toast($"Headless Client {s.Title}: {s.EndReason}"); return; }
                 DrawChips();
                 if (s.Id != shown) return;
                 if (s.State == "ended") { Draw(); return; }
                 if (stateText != null) stateText.Text = StateLine(s);
             });
             MiscClient.Changed += () => Dispatcher.UIThread.Post(() => { if (Here) Draw(); });
+            MiscBridge.StatsChanged += _ => Dispatcher.UIThread.Post(() => {
+                // lightweight: just rebuild chips so their RAM/FPS/CPU update
+                if (Here) DrawChips();
+            });
             AccountStore.Saved += () => Dispatcher.UIThread.Post(() => { if (Here && shown == 0) Draw(); });
         }
         if (shown != 0 && MiscClient.Get(shown) == null) shown = 0;
@@ -80,7 +85,7 @@ public static class MiscClientPage {
 
         chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         DrawChips();
-        var head = U.Row(10, U.T("MiscClient", 20, bold: true), viewSwitch,
+        var head = U.Row(10, U.T("Headless Client", 20, bold: true), viewSwitch,
             new ScrollViewer { Content = chips, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }.Star());
 
         Control body;
@@ -111,7 +116,12 @@ public static class MiscClientPage {
             var id = s.Id;
             var chip = U.Btn("", () => { shown = id; subView = "session"; Prefs.Set("miscSubView", "session"); Draw(); },
                 primary: id == shown && subView == "session", height: 30, tip: StateLine(s));
-            chip.Child = U.H(7, dot, U.T(s.Title, 12));
+            var label = s.Title;
+            if (s.Running && s.HasBridge && s.StatsAt != default) {
+                var ramMb = s.RamBytes / (1024.0 * 1024.0);
+                label += $"  ·  {s.Fps:F0} fps · {ramMb:F0}MB · {s.CpuPercent:F0}%";
+            }
+            chip.Child = U.H(7, dot, U.T(label, 12));
             chips.Children.Add(chip);
         }
         chips.Children.Add(U.Btn("Launch another", () => { shown = 0; subView = "launch"; Prefs.Set("miscSubView", "launch"); Draw(); },
@@ -183,25 +193,26 @@ public static class MiscClientPage {
         };
         jobBox.TextChanged += (_, _) => { jobId = jobBox.Text ?? ""; Prefs.Set("miscJobId", jobId); };
 
-        // --- Options ---
-        var editorTg = U.Btn(withEditor ? "Editor: on" : "Editor: off",
-            () => { withEditor = !withEditor; Prefs.Set("miscEditor", withEditor); Draw(); },
-            primary: withEditor, icon: "pencil", height: 30,
-            tip: "Launch with the script editor attached");
-        var spyTg = U.Btn(withSpy ? "Remote Spy: on" : "Remote Spy: off",
-            () => { withSpy = !withSpy; Prefs.Set("miscSpy", withSpy); Draw(); },
-            primary: withSpy, icon: "radar", height: 30,
-            tip: "Launch with Remote Spy attached");
+        // --- Join this account's server ---
+        var liveForJoin = MiscClient.All().Where(x => x.Running && x.HasBridge && !string.IsNullOrEmpty(x.LiveJobId)).ToList();
+        var joinCombo = new ComboBox { MinWidth = 220, Height = 34, PlaceholderText = "None — random server" };
+        joinCombo.Items.Add(new ComboBoxItem { Content = "None — random server", Tag = 0 });
+        foreach (var lp in liveForJoin) joinCombo.Items.Add(new ComboBoxItem { Content = $"Join @{lp.Account}'s server", Tag = lp.Id });
+        var joinIdx = 0;
+        for (int i = 0; i < joinCombo.Items.Count; i++) {
+            if (joinCombo.Items[i] is ComboBoxItem ci && (int)(ci.Tag ?? 0) == joinWithSessionId) { joinIdx = i; break; }
+        }
+        joinCombo.SelectedIndex = joinIdx;
+        joinCombo.SelectionChanged += (_, _) => {
+            if (joinCombo.SelectedItem is ComboBoxItem ci) joinWithSessionId = (int)(ci.Tag ?? 0);
+        };
 
         // --- Launch ---
-        // Always embed MiscBridge.luau so the session stays alive and the Editor tab can
-        // submit scripts to it without rejoining. User toggles (Editor / Remote Spy) ride
-        // along as hints; the bridge is the enabler.
         void Launch() {
             var chosen = AccountStore.All().FirstOrDefault(x => x.UserId == selectedAccountId);
             try {
                 var s = MiscClient.Start(chosen?.UserId ?? 0, chosen?.Name ?? "", placeId.Trim(), jobId.Trim(),
-                    withEditor, withSpy, 3600, "__bridge__");
+                    false, false, 3600, "__bridge__", joinWithSessionId);
                 if (chosen != null) AccountStore.Used(chosen.UserId);
                 shown = s.Id; Draw();
             } catch (Exception e) { W.Toast(e.Message); }
@@ -227,33 +238,20 @@ public static class MiscClientPage {
                 U.Btn("Install", StartInstall, primary: true, icon: "download", height: 30));
         }
 
-        // --- Binary override ---
-        var pathBox = new TextBox {
-            Text = MiscClient.BinaryOverride,
-            Watermark = "Or set a manual binary path (overrides the installed build)",
-            Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center
-        };
-        pathBox.TextChanged += (_, _) => { MiscClient.BinaryOverride = pathBox.Text ?? ""; };
-        var pathApply = U.Btn("Apply", () => Draw(), icon: "check", height: 30);
-        var pathOpen = U.Btn("Open folder", () => OpenFolder(MiscClient.Dir), icon: "folder-open", height: 30);
-
         // Left column: Accounts (takes the empty vertical room).
-        // Right column: Target, Options, Binary, Launch.
+        // Right column: Target, Join, Binary status, Launch.
         var leftCol = U.V(6,
             U.Row(8, U.T("Accounts", 13, bold: true).Star(), goAccounts),
             accBox);
-        // make the accounts list fill its column
         ((ScrollViewer)accBox.Child!).MaxHeight = 520;
 
         var rightCol = U.V(14,
             U.V(6, U.T("Target", 13, bold: true),
                 U.Row(8, placeBox.Star(), jobBox.Star())),
-            U.V(6, U.T("Options", 13, bold: true),
-                U.H(8, editorTg, spyTg)),
-            U.V(6, U.T("MiscClient binary", 13, bold: true), installRow,
-                U.Row(8, pathBox.Star(), pathApply, pathOpen)),
+            U.V(6, U.T("Same-server join", 13, bold: true), joinCombo),
+            U.V(6, U.T("Binary", 13, bold: true), installRow),
             U.Row(10,
-                U.T("Source: PollutedHub/customroveforrhyolite. Launch starts a persistent bridge session — jump to the Editor tab to submit scripts to it.", 11, .45, wrap: true).Star(),
+                U.T("Launch starts a persistent bridge session — jump to the Editor tab to submit scripts.", 11, .45, wrap: true).Star(),
                 launchBtn));
 
         var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*") };

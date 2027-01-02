@@ -559,7 +559,7 @@ public sealed class MainWindow : Window {
         sideTabs.Children.Add(SideTab("scroll-text", "Script Hub", S.View == "hub", () => { S.View = "hub"; RenderAll(); }));
         if (MiscClientPage.Visible) {
             var liveMisc = MiscClient.Running().Count;
-            sideTabs.Children.Add(SideTab("sparkles", liveMisc > 1 ? $"Misc ({liveMisc})" : "Misc", S.View == "misc", () => { S.View = "misc"; RenderAll(); }));
+            sideTabs.Children.Add(SideTab("sparkles", liveMisc > 1 ? $"Headless ({liveMisc})" : "Headless", S.View == "misc", () => { S.View = "misc"; RenderAll(); }));
         }
         // the bridge's tools: only while Roblox is connected
         if (S.Game) {

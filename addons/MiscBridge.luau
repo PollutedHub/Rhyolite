@@ -95,6 +95,7 @@ local function connect()
     return wsOrErr
 end
 
+local _active_ws = nil
 local function send(ws, obj)
     local ok, frame = pcall(encode, obj)
     if not ok then return end
@@ -105,6 +106,7 @@ local function loop()
     while true do
         local ws = connect()
         if ws then
+            _active_ws = ws
             send(ws, { op = "hello", version = VERSION, identity = identity() })
             local onMsg = ws.OnMessage or ws.MessageReceived
             if onMsg and onMsg.Connect then
@@ -143,10 +145,32 @@ local function loop()
             while ws and ws.State ~= "Closed" and ws.State ~= 3 do
                 task.wait(1)
             end
+            _active_ws = nil
         end
         task.wait(2) -- reconnect after a short pause
     end
 end
+
+-- Stats reporter: every 2s, send FPS + live JobId over the socket.
+task.spawn(function()
+    local RunService
+    pcall(function() RunService = game:GetService("RunService") end)
+    local frames, windowStart = 0, os.clock()
+    if RunService and RunService.Heartbeat then
+        RunService.Heartbeat:Connect(function() frames = frames + 1 end)
+    end
+    while true do
+        task.wait(2)
+        local now = os.clock()
+        local dt = now - windowStart
+        local fps = dt > 0 and frames / dt or 0
+        frames = 0; windowStart = now
+        if _active_ws then
+            local jobId = ""; pcall(function() jobId = game.JobId end)
+            send(_active_ws, { op = "stats", fps = fps, jobId = jobId })
+        end
+    end
+end)
 
 task.spawn(loop)
 -- Return a handle (VM may inspect it)

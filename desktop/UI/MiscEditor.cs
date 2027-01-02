@@ -167,9 +167,10 @@ public static class MiscEditor {
         runBtn = U.Btn("Run (Ctrl+Enter)", Run, primary: true, icon: "play", height: 34);
         runBtn.IsEnabled = liveSessions.Count > 0;
         UpdateRunBtn();
+        var clearBtn = U.Btn("Clear", () => { outLines?.Children.Clear(); }, icon: "x", height: 34, tip: "Clear the terminal");
         var bottomBar = U.Row(10,
-            U.V(2, U.T("Output", 12, bold: true), statusText).Star(),
-            targetCombo, runBtn);
+            U.V(2, U.T("Terminal", 12, bold: true), statusText).Star(),
+            clearBtn, targetCombo, runBtn);
 
         // layout: editor | output side-by-side, bottom bar under
         var middle = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,*") };

@@ -701,23 +701,6 @@ public static class AccountLauncher {
     public static async Task Start(SavedAccount acc, long place, string job = "", string? exe = null, string linkCode = "", long followUser = 0) {
         await Task.Run(Optimise.MakeRoom); // Auto Limit: room for one more first
         var cookie = AccountStore.Cookie(acc) ?? throw new AccountException("E401", "Couldn't read this account's saved login");
-        // True headless: route straight to the native C++ client and skip the
-        // entire Roblox launch flow (no ticket, no roblox-player URI, no GPU).
-        if (Launch.Cached().TrueHeadless && place != 0) {
-            string diag = $"{DateTime.Now:HH:mm:ss.fff} account-launcher: TrueHeadless=on place={place} account={acc.UserId}; ";
-            try {
-                var ok = await NativeHeadless.EnsureAsync();
-                diag += ok ? "ensure=ok; " : "ensure=NOT_OK; ";
-                if (ok) {
-                    var pid = NativeHeadless.Spawn(place, cookie);
-                    AccountStore.Used(acc.UserId);
-                    AccountServices.Launched(acc, place, job);
-                    try { File.AppendAllText(Paths.File("native_headless.log"), diag + $"SPAWNED pid {pid}\n"); } catch { }
-                    return;
-                }
-            } catch (Exception ex) { diag += "exception: " + ex.GetType().Name + ": " + ex.Message + "; "; }
-            try { File.AppendAllText(Paths.File("native_headless.log"), diag + "FALLBACK\n"); } catch { }
-        }
         var (st, who) = await Check(cookie);
         if (who == null) {
             if (st == 401) { AccountStore.SetExpired(acc.UserId, true); throw new AccountException("E401", "Login expired"); }

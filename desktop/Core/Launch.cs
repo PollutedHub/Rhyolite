@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -17,7 +16,6 @@ public sealed class LaunchSettings {
     [JsonPropertyName("coverSet")] public bool CoverSet { get; set; }           // Cover was chosen (otherwise it's on)
     [JsonPropertyName("noTray")] public bool NoTray { get; set; }
     [JsonPropertyName("headless")] public bool Headless { get; set; }
-    [JsonPropertyName("trueHeadless")] public bool TrueHeadless { get; set; } // route to the native C++ client instead of hiding real Roblox
     [JsonPropertyName("quality")] public int Quality { get; set; }              // 0 = Roblox's, 1-21
     [JsonPropertyName("textures")] public int Textures { get; set; }            // 0 = normal, 1-4
     [JsonPropertyName("msaa")] public int Msaa { get; set; }                    // 0 auto, 1 off, 2/4/8
@@ -240,31 +238,6 @@ public static class Launch {
         if (place == 0) place = ParsePlace(link);
         if (Cached().Headless) LaunchingHeadless?.Invoke(); else Launching?.Invoke(place);
         if (Environment.GetEnvironmentVariable("RHYOLITELOADER_TEST_LAUNCH") is { Length: > 0 } testPath) { (Procs.Os as FakeProcs)?.Launched(); File.WriteAllText(testPath, target + "\n"); return; }
-        // Native headless path: when Headless is on and the standalone C++ client
-        // is present (or can be fetched), spawn it instead of launching Roblox.
-        // No GPU, ~4 MB per instance. Falls through to the old hide-the-window
-        // path if the binary can't be obtained.
-        if (Cached().TrueHeadless && place != 0) {
-            string diag = $"{DateTime.Now:HH:mm:ss.fff} native-headless: TrueHeadless=on place={place}; ";
-            try {
-                diag += $"binary-path={NativeHeadless.BinaryPath}; ";
-                diag += $"file-exists={File.Exists(NativeHeadless.BinaryPath)}; ";
-                var ok = Task.Run(() => NativeHeadless.EnsureAsync()).GetAwaiter().GetResult();
-                diag += ok ? "ensure=ok; " : "ensure=NOT_OK; ";
-                if (ok) {
-                    var acct = AccountStore.All().FirstOrDefault();
-                    diag += acct == null ? "no-account; " : $"account={acct.UserId}; ";
-                    var cookie = acct != null ? AccountStore.Cookie(acct) : null;
-                    diag += string.IsNullOrEmpty(cookie) ? "no-cookie; " : $"cookie-len={cookie!.Length}; ";
-                    if (!string.IsNullOrEmpty(cookie)) {
-                        var pid = NativeHeadless.Spawn(place, cookie!);
-                        try { File.AppendAllText(Paths.File("native_headless.log"), diag + $"SPAWNED pid {pid}\n"); } catch { }
-                        return;
-                    }
-                }
-            } catch (Exception ex) { diag += "exception: " + ex.GetType().Name + ": " + ex.Message + "; "; }
-            try { File.AppendAllText(Paths.File("native_headless.log"), diag + "FALLBACK\n"); } catch { }
-        }
         if (OperatingSystem.IsWindows()) AccountLauncher.AllowMultiple(); // (Multi Roblox: the ones already open stay)
         if (OperatingSystem.IsWindows() && AccountSettings.Get().Multi) MultiRoblox.BeforeLaunch();
         // Windows: through the link's registered program with Explorer as its parent (not counted as Rhyolite's in Task Manager)

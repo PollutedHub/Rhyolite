@@ -316,22 +316,6 @@ func launchRoblox(placeID int64, jobID, link string) error {
 	}
 	if cachedLaunchSettings().Headless {
 		noteHeadlessLaunch() // runs hidden: no loading screen
-		// Native headless path: if the standalone C++ client is present, use it
-		// instead of launching the real Roblox. No GPU, ~4 MB per instance,
-		// handles replication + RSB1 directly.
-		if nativeHeadlessAvailable() {
-			cookie := os.Getenv("RHYOLITE_ROBLOSECURITY")
-			if cookie == "" {
-				cookie, _ = readRoblosecurity()
-			}
-			buildHash := os.Getenv("RHYOLITE_BUILD_HASH")
-			if _, err := launchNativeHeadless(placeID, cookie, buildHash); err == nil {
-				noteLaunched()
-				return nil
-			} else {
-				coverNote("native headless unavailable, falling back: %v", err)
-			}
-		}
 	} else {
 		noteLaunch(placeID) // loading screen up straight away
 	}

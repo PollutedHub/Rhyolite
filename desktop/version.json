@@ -1,22 +1,10 @@
 {
-  "version": "2.17.2",
-  "notes": "Native client stderr/stdout/exit code now pipe into native_headless.log. Four spawns in 2.17.1 exited silently with no output; this build will say why.",
+  "version": "2.17.3",
+  "notes": "Rolled back to the 2.12.25 build: removed the native headless client and everything added after 2.12.25",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5e6c812bee1adf769704838c76c0095cc74b86f1/desktop/dist/u-149fb46d66d3-RhyoliteLoader.exe",
-      "sha256": "149fb46d66d31c5199e2370109702fce382e0800005dee76c9b246a9dfc23b20",
-      "kind": "exe"
-    },
-    "osx-arm64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5e6c812bee1adf769704838c76c0095cc74b86f1/desktop/dist/u-7c3035ed7fa6-RhyoliteLoader-macOS-AppleSilicon.zip",
-      "sha256": "7c3035ed7fa6d4d664a38b2913863ac65e750bd022346dc97427e4aeeb1f8ee1",
-      "kind": "zip"
-    },
-    "osx-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5e6c812bee1adf769704838c76c0095cc74b86f1/desktop/dist/u-89c696dc79dd-RhyoliteLoader-macOS-Intel.zip",
-      "sha256": "89c696dc79ddf079157ac7e380dbf4602c804337a81375be05db769528497190",
-      "kind": "zip"
-    }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-1e7a2396f04e-RhyoliteLoader.exe", "sha256": "1e7a2396f04eb612fe240312b15f241936cb434a413a5b3bca26b84d2c831be0", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-408273d61a78-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "408273d61a781a22905c7fbb5eb29c243325f89eb1144e06a89fa537013c1fac", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-e340624af6e3-RhyoliteLoader-macOS-Intel.zip", "sha256": "e340624af6e3e09c0fb2579d83048737a5e73f5baccefa41b205f208689480c0", "kind": "zip" }
   }
 }

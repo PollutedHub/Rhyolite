@@ -1,17 +1,3 @@
-## 01.01.2027 (Rhyolite, update 83)
-
-```diff
-[RhyoliteLoader 1.48.0]
-+ Native headless Roblox client (native_headless/, C++20): standalone binary, no
-+ GPU, ~4 MB per instance (pooled arena), RSB1 challenge solver, replication and
-+ physics, PathfindingService / CFrame / TweenService. Drop-in: if
-+ rhyolite_headless[.exe] is next to the loader, the Headless toggle launches it
-+ instead of hiding a real Roblox. Falls back to the old hide-and-throttle path
-+ if the binary isn't present.
-~ loader/roblox.go: headless launches now try the native client first
-+ loader/native_headless.go: spawn / stop / log pipe for native instances
-```
-
 ## 01.12.2026 (Rhyolite, update 82)
 
 ```diff

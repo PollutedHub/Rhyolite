@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.17.3",
+    "date": "2027-01-01",
+    "items": [
+      "Rolled back to the 2.12.25 build: removed the native headless client and everything added after 2.12.25"
+    ]
+  },
+  {
     "version": "2.12.25",
     "date": "2026-12-30",
     "items": [
@@ -550,17 +557,6 @@
       "Remember passwords (system password store) and sign in again by itself",
       "Copy an avatar onto several accounts",
       "Friend your accounts with each other"
-    ]
-  },
-  {
-    "version": "2.3.0",
-    "date": "2026-12-06",
-    "items": [
-      "New Stats tab: time in game, kicks, rejoins and crashes",
-      "Progress tracking from leaderstats",
-      "CPU, RAM and temperature charts",
-      "Discord webhook alerts",
-      "Daily summary to Telegram and Discord"
     ]
   }
 ]

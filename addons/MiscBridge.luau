@@ -57,22 +57,31 @@ end
 -- loadstring sees the local first, so every `print(...)` in the source
 -- resolves to our teeing version that streams lines back over the socket.
 local PRELUDE = "local print, warn = ...; "
-local function captured_run(source, onLine)
+-- Accumulate prints into a local buffer and flush them in a single WS frame
+-- once the chunk returns. Each individual ws:Send yields rove's scheduler, so
+-- a script with 20 prints used to trigger 20 serialized round-trips. Batching
+-- collapses that to one send.
+local function captured_run(source, onFlush)
+    local buf = {}
     local tee_print = function(...)
         local n = select("#", ...)
         local parts = table.create(n)
         for i = 1, n do parts[i] = tostring(select(i, ...)) end
-        pcall(onLine, table.concat(parts, "\t"))
+        buf[#buf + 1] = table.concat(parts, "\t")
     end
     local tee_warn = function(...)
         local n = select("#", ...)
         local parts = table.create(n)
         for i = 1, n do parts[i] = tostring(select(i, ...)) end
-        pcall(onLine, "[warn] " .. table.concat(parts, "\t"))
+        buf[#buf + 1] = "[warn] " .. table.concat(parts, "\t")
     end
     local chunk, err = loadstring(PRELUDE .. source, "=misc-submission")
-    if not chunk then return false, tostring(err) end
+    if not chunk then
+        pcall(onFlush, buf)
+        return false, tostring(err)
+    end
     local ok, res = pcall(chunk, tee_print, tee_warn)
+    pcall(onFlush, buf)
     if not ok then return false, tostring(res) end
     return true, nil
 end
@@ -108,8 +117,10 @@ local function loop()
                         if frame.op == "execute" then
                             local id = frame.id or 0
                             local src = frame.source or ""
-                            local runOk, runErr = captured_run(src, function(line)
-                                send(ws, { op = "print", id = id, line = line })
+                            local runOk, runErr = captured_run(src, function(lines)
+                                if #lines > 0 then
+                                    send(ws, { op = "prints", id = id, lines = lines })
+                                end
                             end)
                             send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
                         elseif frame.op == "ping" then

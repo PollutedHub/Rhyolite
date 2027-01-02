@@ -89,6 +89,13 @@ public static class MiscBridge {
                 case "print":
                     LinePosted?.Invoke(conn.SessionId, frame["line"]?.ToString() ?? "");
                     break;
+                case "prints":
+                    if (frame["lines"] is JsonArray arr) {
+                        foreach (var n in arr) {
+                            LinePosted?.Invoke(conn.SessionId, n?.ToString() ?? "");
+                        }
+                    }
+                    break;
                 case "result":
                     var id2 = SafeInt(frame["id"]);
                     var ok = SafeBool(frame["ok"]);

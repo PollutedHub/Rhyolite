@@ -1,11 +1,11 @@
 {
-  "version": "2.17.31",
-  "notes": "MiscBridge: user scripts run on task.spawn \u2014 BindableEvent callback returns immediately, script gets its own scheduler slot. Removes stalls under heavy physics/replication.",
+  "version": "2.17.32",
+  "notes": "MiscBridge: batch prints into a single WS frame. Was N sends per script for N prints \u2014 each send yielded rove scheduler. Now one send per script.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/d9f7615524fc575e5d1031a5ec8e52d3387e397d/desktop/dist/u-44f93f348960-RhyoliteLoader.exe",
-      "sha256": "44f93f34896084014cc8a299593e6b2de331a36e5585789f0d9dc47156054803",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-9b6927ba32e1-RhyoliteLoader.exe",
+      "sha256": "9b6927ba32e16f22350e4993d9e60af8cb8e937579af352906590f0a425dc2e1",
       "kind": "exe"
     }
   }

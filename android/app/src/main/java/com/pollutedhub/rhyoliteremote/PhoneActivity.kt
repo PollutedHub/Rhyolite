@@ -52,10 +52,15 @@ class PhoneActivity : AppCompatActivity() {
         placeText = PhoneClient.recentPlaces(this).firstOrNull() ?: ""
         PhoneClient.accounts(this).firstOrNull()?.let { picked.add(it.userId) }
         draw()
-        if (PhoneClient.supported()) Thread { val id = PhoneClient.latestId(); main.post { latest = id; draw() } }.start()
     }
 
-    override fun onResume() { super.onResume(); tick() }
+    override fun onResume() { super.onResume(); tick(); checkLatest() }
+
+    /** looks for a newer WebClient each time this page is shown */
+    private fun checkLatest() {
+        if (!PhoneClient.supported() || busy.isNotEmpty()) return
+        Thread { val id = PhoneClient.latestId(); main.post { if (id != null && id != latest) { latest = id; if (busy.isEmpty()) draw() } } }.start()
+    }
     override fun onPause() { super.onPause(); main.removeCallbacksAndMessages(null) }
 
     /** the running list refreshes every 2 s while this is on screen */
@@ -151,7 +156,13 @@ class PhoneActivity : AppCompatActivity() {
     }
 
     private fun install() {
-        if (PhoneClient.running(this).isNotEmpty()) { toast("Close the running games first"); return }
+        val open = PhoneClient.running(this)
+        if (open.isNotEmpty()) {
+            AlertDialog.Builder(this).setTitle("Close the running games?").setMessage("The WebClient can't be updated while a game is open.")
+                .setPositiveButton("Close and update") { _, _ -> open.forEach { PhoneClient.stop(it) }; main.postDelayed({ install() }, 1200) }
+                .setNegativeButton("Cancel", null).show()
+            return
+        }
         busy = "Downloading…"; draw()
         Thread {
             val err = try {
@@ -223,12 +234,20 @@ class PhoneActivity : AppCompatActivity() {
         val what = when (accs.size) { 0 -> "Pick an account above"; 1 -> "Launch ${accs[0].name}"; else -> "Launch ${accs.size} accounts" }
         c.add(Kit.button(this, what, "play", primary = true, heightDp = 40.0) {
             if (accs.isEmpty()) { toast("Pick an account above"); return@button }
+            if (latest != null && latest != PhoneClient.buildId(this) && !skipUpdate) {
+                AlertDialog.Builder(this).setTitle("Update the WebClient first?").setMessage("A newer one is out, and it may fix problems with this one.")
+                    .setPositiveButton("Update") { _, _ -> install() }
+                    .setNegativeButton("Not now") { _, _ -> skipUpdate = true; toast("Press Launch again to play") }.show()
+                return@button
+            }
             var started = 0; var err: String? = null
             for (a in accs) try { PhoneClient.launch(this, a, placeText.trim(), jobText); started++ } catch (e: Exception) { err = e.message; break }
             if (err != null) toast(err!!) else if (started > 1) toast("Started $started games: switch between them in Recents")
         }, 14)
         c.add(note("Each game is its own window: switch in Recents, or use split screen to see two at once. Back opens the game menu."), 10)
     }
+
+    private var skipUpdate = false
 
     private fun drawRunning() {
         val box = runningBox ?: return
@@ -276,7 +295,7 @@ class PhoneActivity : AppCompatActivity() {
 
     private fun showLog(slot: Int) {
         val t = TextView(this); t.typeface = Typeface.MONOSPACE; t.textSize = 10f; t.setTextColor(Th.font)
-        t.text = PhoneClient.tail(PhoneClient.logFile(this, slot), 300); t.setTextIsSelectable(true)
+        t.text = PhoneClient.report(this, slot); t.setTextIsSelectable(true)
         val sv = ScrollView(this); sv.setPadding(Th.dp(12), Th.dp(8), Th.dp(12), 0); sv.addView(t)
         sv.post { sv.fullScroll(View.FOCUS_DOWN) }
         AlertDialog.Builder(this).setTitle("Log · slot $slot").setView(sv).setPositiveButton("Close", null).show()

@@ -311,7 +311,8 @@ object PhoneClient {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         sb.append(" · RAM ").append(mem.availMem shr 20).append(" of ").append(mem.totalMem shr 20).append(" MB free\n\n")
-        if (Build.VERSION.SDK_INT >= 30) try {
+        if (running(ctx).any { it.slot == n }) sb.append("Still running\n")
+        else if (Build.VERSION.SDK_INT >= 30) try {
             val e = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 0).firstOrNull { it.processName == "${ctx.packageName}:wc$n" }
             if (e == null) sb.append("Android has no record of it closing\n")
             else {
@@ -322,7 +323,7 @@ object PhoneClient {
                     e.traceInputStream?.use { sb.append("\nCrash details:\n").append(readable(it.readBytes())).append('\n') }
             }
         } catch (x: Exception) { sb.append("(couldn't read Android's record: ").append(x.message).append(")\n") }
-        sb.append("\nLog:\n").append(tail(logFile(ctx, n), 200))
+        sb.append("\nLog:\n").append(tail(logFile(ctx, n), 500))
         return clean(sb.toString())
     }
 
@@ -342,7 +343,7 @@ object PhoneClient {
         val out = ArrayList<String>(); val cur = StringBuilder()
         for (x in b) { val c = x.toInt() and 0xff; if (c in 32..126) cur.append(c.toChar()) else { if (cur.length >= 5) out.add(cur.toString()); cur.setLength(0) } }
         if (cur.length >= 5) out.add(cur.toString())
-        return out.take(160).joinToString("\n").take(9000)
+        return out.take(60).joinToString("\n").take(3500)
     }
 
     private fun clean(s: String): String = s

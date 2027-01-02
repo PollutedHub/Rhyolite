@@ -1,11 +1,11 @@
 {
-  "version": "2.17.13",
-  "notes": "Misc tab: live bridge \u2014 Editor Join & Run spawns a persistent rove session. Further Runs submit scripts to the live VM via WebSocket with no rejoin. Stop session to end.",
+  "version": "2.17.14",
+  "notes": "Misc tab bridge: drop setfenv/getfenv (Luau does not guarantee them) \u2014 fixes submissions silently doing nothing. Also logs every submission in the session log for debugging.",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/5ac7fae1ec8724baba345100176113be078e63f1/desktop/dist/u-69ab61d77bde-RhyoliteLoader.exe",
-      "sha256": "69ab61d77bde670c3166774735f57011a47cdd7abe5ec17d1d49f0d7996cccb8",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f8348d4299f9-RhyoliteLoader.exe",
+      "sha256": "f8348d4299f972ebfb735442cdd41067e475dae619fc3c97a24e92df36e5ae0b",
       "kind": "exe"
     }
   }

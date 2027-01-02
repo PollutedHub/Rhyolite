@@ -52,22 +52,12 @@ local function identity()
 end
 
 local function captured_run(source, onLine)
-    local env = setmetatable({}, { __index = getfenv(0) })
-    env.print = function(...)
-        local n = select("#", ...)
-        local parts = table.create(n)
-        for i = 1, n do parts[i] = tostring(select(i, ...)) end
-        onLine(table.concat(parts, "\t"))
-    end
-    env.warn = function(...)
-        local n = select("#", ...)
-        local parts = table.create(n)
-        for i = 1, n do parts[i] = tostring(select(i, ...)) end
-        onLine("[warn] " .. table.concat(parts, "\t"))
-    end
+    -- rove's Luau doesn't guarantee setfenv/getfenv (they're Lua-5.1-era).
+    -- Let the user's script use the real global print/warn (captured by rove's
+    -- stdout, which rhyolite tees into the Misc session log). Just loadstring
+    -- and pcall — any compile or runtime error comes back as the result.
     local chunk, err = loadstring(source, "=misc-submission")
-    if not chunk then return false, err end
-    setfenv(chunk, env)
+    if not chunk then return false, tostring(err) end
     local ok, res = pcall(chunk)
     if not ok then return false, tostring(res) end
     return true, nil
@@ -97,20 +87,25 @@ local function loop()
             if onMsg and onMsg.Connect then
                 onMsg:Connect(function(raw)
                     local ok, frame = pcall(decode, raw)
-                    if not ok or type(frame) ~= "table" then return end
+                    if not ok or type(frame) ~= "table" then
+                        print("[misc-bridge] malformed frame: " .. tostring(raw))
+                        return
+                    end
                     if frame.op == "execute" then
                         local id = frame.id or 0
                         local src = frame.source or ""
+                        print("[misc-bridge] executing submission " .. tostring(id) .. " (" .. #src .. " bytes)")
                         task.spawn(function()
-                            local runOk, runErr = captured_run(src, function(line)
-                                send(ws, { op = "print", id = id, line = line })
-                            end)
+                            local runOk, runErr = captured_run(src, function(line) print(line) end)
+                            if runErr then print("[misc-bridge] submission " .. tostring(id) .. " error: " .. runErr) end
                             send(ws, { op = "result", id = id, ok = runOk, error = runErr or "" })
                         end)
                     elseif frame.op == "ping" then
                         send(ws, { op = "pong", at = os.clock() })
                     end
                 end)
+            else
+                warn("[misc-bridge] no OnMessage/MessageReceived event on the socket")
             end
             -- keep the script alive; the VM's scheduler keeps the WS open
             while ws and ws.State ~= "Closed" and ws.State ~= 3 do

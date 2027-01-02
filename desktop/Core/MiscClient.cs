@@ -161,6 +161,7 @@ public static class MiscClient {
         public string JobId = "";
         public Process? Proc;
         public string CredentialFile = "";
+        public string LogFile = "";
         public DateTime Started;
         public string State = "starting"; // starting | running | ended
         public string EndReason = "";
@@ -235,19 +236,38 @@ public static class MiscClient {
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.EnvironmentVariables["RHYOLITE_EMBED"] = "1";
 
+        // file tee: every line also goes to a session log on disk, so even if the
+        // async pipe readers race with Exited we can still recover what rove said.
+        s.LogFile = Path.Combine(DataDir, $"session-{s.Id}.log");
+        StreamWriter? fileLog = null;
+        try { fileLog = new StreamWriter(File.Open(s.LogFile, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true }; } catch { }
+        void TeeLine(string line) {
+            AddLine(s, line);
+            try { fileLog?.WriteLine(line); } catch { }
+        }
+
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
-        p.OutputDataReceived += (_, e) => { if (e.Data != null) AddLine(s, e.Data); };
-        p.ErrorDataReceived += (_, e) => { if (e.Data != null) AddLine(s, "! " + e.Data); };
+        p.OutputDataReceived += (_, e) => { if (e.Data != null) TeeLine(e.Data); };
+        p.ErrorDataReceived += (_, e) => { if (e.Data != null) TeeLine("! " + e.Data); };
         p.Exited += (_, _) => {
+            // force the async readers to flush: WaitForExit() with no args waits for the
+            // output handlers to finish, fixing the "process exits before OutputDataReceived
+            // drains" race documented in Process docs.
+            try { p.WaitForExit(2000); } catch { }
+            var code = 0; try { code = p.ExitCode; } catch { }
             s.State = "ended";
-            s.EndReason = p.ExitCode == 0 ? "Exited cleanly" : $"Exited ({p.ExitCode})";
+            s.EndReason = code == 0 ? "Exited cleanly" : $"Exited ({code}) · log: {s.LogFile}";
             TryDelete(s.CredentialFile);
+            try { fileLog?.Flush(); fileLog?.Dispose(); } catch { }
             SessionChanged?.Invoke(s); Fire();
         };
 
-        if (withEditor) AddLine(s, "» (editor hook requested — out-of-process wiring is pending)");
-        if (withSpy) AddLine(s, "» (remote-spy hook requested — out-of-process wiring is pending)");
-        AddLine(s, $"» rove join --place-id {placeId}{(jobId.Length > 0 ? " --job-id " + jobId : "")} --session-seconds {sessionSeconds} --physics");
+        if (withEditor) TeeLine("» (editor hook requested — out-of-process wiring is pending)");
+        if (withSpy) TeeLine("» (remote-spy hook requested — out-of-process wiring is pending)");
+        TeeLine($"» rove binary: {bin}");
+        TeeLine($"» rove join --place-id {placeId}{(jobId.Length > 0 ? " --job-id " + jobId : "")} --session-seconds {sessionSeconds} --physics --credential-file <private>");
+        TeeLine($"» working dir: {psi.WorkingDirectory}");
+        TeeLine($"» log file: {s.LogFile}");
 
         try {
             p.Start();
@@ -259,6 +279,7 @@ public static class MiscClient {
             s.State = "ended";
             s.EndReason = e.Message;
             TryDelete(s.CredentialFile);
+            try { fileLog?.Dispose(); } catch { }
         }
         lock (gate) sessions.Add(s);
         SessionChanged?.Invoke(s);

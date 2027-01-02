@@ -1,11 +1,11 @@
 {
-  "version": "2.17.9",
-  "notes": "Misc tab: reads account cookie from AccountStore.Cookie (encrypted Secret) instead of Keychain (which stores the PIN, not the cookie)",
+  "version": "2.17.10",
+  "notes": "Misc tab: session log also written to a file on disk so silent-exit crashes can be recovered; flush async pipes on exit",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/e188a6671e6b639dd411943b6a08ddde30eb37e4/desktop/dist/u-8e510609ebee-RhyoliteLoader.exe",
-      "sha256": "8e510609ebee31c3896e1f13ab8f767f6a08b0d2088cb2902ab2d31460d814df",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-5942f06d1b67-RhyoliteLoader.exe",
+      "sha256": "5942f06d1b67dc4dfd1e7748b5797844effe2895e5a8296dd1417d57e20cf731",
       "kind": "exe"
     }
   }

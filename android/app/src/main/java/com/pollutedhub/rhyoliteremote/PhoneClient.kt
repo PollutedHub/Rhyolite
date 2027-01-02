@@ -236,7 +236,8 @@ object PhoneClient {
         env["WEBLOX_RENDER_SCALE"] = String.format(java.util.Locale.ROOT, "%.2f", o.renderScale)
         if (o.fpsCap > 0) env["WEBLOX_FPS_CAP"] = o.fpsCap.toString()
         env["WEBLOX_ANDROID_BACKGROUND"] = if (o.background) "1" else "0"
-        prefs(ctx).edit().putString("slot$n", JSONObject().put("account", acc.name).put("userId", acc.userId).put("place", place).toString()).apply()
+        prefs(ctx).edit().putString("slot$n", JSONObject().put("account", acc.name).put("userId", acc.userId).put("place", place).put("at", System.currentTimeMillis()).toString()).apply()
+        logFile(ctx, n).delete() // (so a game that dies before its log starts doesn't show the last one's)
         rememberPlace(ctx, place)
         // the settings (with the cookie) go to the game's process in a sealed file it reads once and
         // deletes, not in the Intent: Android keeps a task's Intent in Recents
@@ -269,6 +270,68 @@ object PhoneClient {
         "gpu-lost" -> "Graphics stopped"
         else -> st.optString("state")
     }
+
+    /** the last game in a slot that isn't running any more, and when it was launched */
+    data class Ended(val slot: Int, val account: String, val at: Long)
+    fun lastEnded(ctx: Context): Ended? {
+        val busy = running(ctx).map { it.slot }.toSet()
+        return (1..SLOTS).filter { it !in busy }.mapNotNull { n ->
+            val m = try { JSONObject(prefs(ctx).getString("slot$n", "") ?: "") } catch (_: Exception) { return@mapNotNull null }
+            if (m.optLong("at") > 0) Ended(n, m.optString("account"), m.optLong("at")) else null
+        }.maxByOrNull { it.at }
+    }
+
+    /** what ended a slot's last game, for a bug report: the device, Android's own record of why the process
+     *  died (with the crash's stack on Android 12+), and the game's log. Sign-in values are taken out */
+    fun report(ctx: Context, n: Int): String {
+        val sb = StringBuilder()
+        sb.append("Rhyolite ").append(try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (_: Exception) { "?" })
+            .append(" · client ").append(buildId(ctx).take(7)).append('\n')
+        sb.append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" · Android ").append(Build.VERSION.RELEASE)
+            .append(" · ").append(Build.SUPPORTED_ABIS.joinToString(",")).append(" · running as ").append(System.getProperty("os.arch")).append('\n')
+        val vk = ctx.packageManager.systemAvailableFeatures.firstOrNull { it.name == android.content.pm.PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }?.version
+        sb.append("Vulkan ").append(if (vk == null) "not available" else "${vk shr 22}.${(vk shr 12) and 0x3ff}")
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        sb.append(" · RAM ").append(mem.availMem shr 20).append(" of ").append(mem.totalMem shr 20).append(" MB free\n\n")
+        if (Build.VERSION.SDK_INT >= 30) try {
+            val e = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 0).firstOrNull { it.processName == "${ctx.packageName}:wc$n" }
+            if (e == null) sb.append("Android has no record of it closing\n")
+            else {
+                sb.append("Closed: ").append(exitText(e)).append('\n')
+                e.description?.let { sb.append(it).append('\n') }
+                // a native crash's trace is a binary (protobuf) tombstone: its text is the signal, the message and the functions
+                if (e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE || e.reason == android.app.ApplicationExitInfo.REASON_ANR)
+                    e.traceInputStream?.use { sb.append("\nCrash details:\n").append(readable(it.readBytes())).append('\n') }
+            }
+        } catch (x: Exception) { sb.append("(couldn't read Android's record: ").append(x.message).append(")\n") }
+        sb.append("\nLog:\n").append(tail(logFile(ctx, n), 200))
+        return clean(sb.toString())
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    private fun exitText(e: android.app.ApplicationExitInfo): String = when (e.reason) {
+        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "the game crashed (signal ${e.status})"
+        android.app.ApplicationExitInfo.REASON_CRASH -> "the app crashed"
+        android.app.ApplicationExitInfo.REASON_ANR -> "it stopped responding"
+        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Android ran out of memory"
+        android.app.ApplicationExitInfo.REASON_SIGNALED -> if (e.status == 9) "it was killed (often out of memory)" else "signal ${e.status}"
+        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "the game quit by itself (code ${e.status})"
+        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "closed by you"
+        else -> "reason ${e.reason}, status ${e.status}"
+    }
+
+    private fun readable(b: ByteArray): String {
+        val out = ArrayList<String>(); val cur = StringBuilder()
+        for (x in b) { val c = x.toInt() and 0xff; if (c in 32..126) cur.append(c.toChar()) else { if (cur.length >= 5) out.add(cur.toString()); cur.setLength(0) } }
+        if (cur.length >= 5) out.add(cur.toString())
+        return out.take(160).joinToString("\n").take(9000)
+    }
+
+    private fun clean(s: String): String = s
+        .replace(Regex("_\\|WARNING[^\\s\"';]*(\\|_[^\\s\"';]*)?"), "[cookie]")
+        .replace(Regex("(?i)(ROBLOSECURITY|ticket|token|authorization)([=:\"\\s]+)[^\\s&\"';,]{12,}"), "$1$2[hidden]")
+        .replace(Regex("[A-Za-z0-9+/_=-]{80,}"), "[hidden]")
 
     fun tail(f: File, lines: Int): String = try {
         val all = f.readLines(); all.takeLast(lines).joinToString("\n")

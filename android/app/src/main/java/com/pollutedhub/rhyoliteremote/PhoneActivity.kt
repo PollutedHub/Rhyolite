@@ -234,7 +234,10 @@ class PhoneActivity : AppCompatActivity() {
         val box = runningBox ?: return
         box.removeAllViews()
         val list = PhoneClient.running(this)
-        if (list.isEmpty()) { box.add(note("Nothing running."), 0); return }
+        if (list.isEmpty()) box.add(note("Nothing running."), 0)
+        PhoneClient.lastEnded(this)?.let { e ->
+            box.add(Kit.button(this, "${e.account.ifEmpty { "Slot ${e.slot}" }}: why did it close?", "file-text") { showReport(e.slot) }, if (box.childCount == 0) 0 else 6)
+        }
         for (r in list) {
             val st = r.status
             val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
@@ -258,6 +261,18 @@ class PhoneActivity : AppCompatActivity() {
     }
 
     private fun dur(s: Long) = if (s >= 3600) "${s / 3600}h ${s % 3600 / 60}m" else "${s / 60}m"
+
+    private fun showReport(slot: Int) {
+        val text = PhoneClient.report(this, slot)
+        val t = TextView(this); t.typeface = Typeface.MONOSPACE; t.textSize = 10f; t.setTextColor(Th.font)
+        t.text = text; t.setTextIsSelectable(true)
+        val sv = ScrollView(this); sv.setPadding(Th.dp(12), Th.dp(8), Th.dp(12), 0); sv.addView(t)
+        AlertDialog.Builder(this).setTitle("Why it closed").setView(sv).setPositiveButton("Close", null)
+            .setNeutralButton("Copy") { _, _ ->
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Rhyolite report", text))
+                android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+            }.show()
+    }
 
     private fun showLog(slot: Int) {
         val t = TextView(this); t.typeface = Typeface.MONOSPACE; t.textSize = 10f; t.setTextColor(Th.font)

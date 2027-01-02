@@ -3,8 +3,8 @@
   "notes": "WebClients launched headless now show in Instances and can be viewed and hidden again whenever you want; Full headless ones show there too with a button to restart them with a window; Full headless runs at 20 FPS by default instead of 60 so it uses less CPU; Switches on the WebClient and Headless pages no longer make the page flash",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-b367ca74a534-RhyoliteLoader.exe", "sha256": "b367ca74a5348b6a31c7b36aac3b50c564dd9fa488cfaecde3bbde1e0ac0f86e", "kind": "exe" },
-    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-ebb87b3b8801-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ebb87b3b88014e3b5a1a60f0a8ff01008836cfa32def17fbc36410df7577a161", "kind": "zip" },
-    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-a7c8201ee28c-RhyoliteLoader-macOS-Intel.zip", "sha256": "a7c8201ee28ca145171b1bb94159dfb849c1adc167eab595dc0b2c1118a7a5a9", "kind": "zip" }
+    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b4aba9d24c3faa90f07233f01f69af2885befaba/desktop/dist/u-b367ca74a534-RhyoliteLoader.exe", "sha256": "b367ca74a5348b6a31c7b36aac3b50c564dd9fa488cfaecde3bbde1e0ac0f86e", "kind": "exe" },
+    "osx-arm64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b4aba9d24c3faa90f07233f01f69af2885befaba/desktop/dist/u-ebb87b3b8801-RhyoliteLoader-macOS-AppleSilicon.zip", "sha256": "ebb87b3b88014e3b5a1a60f0a8ff01008836cfa32def17fbc36410df7577a161", "kind": "zip" },
+    "osx-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/b4aba9d24c3faa90f07233f01f69af2885befaba/desktop/dist/u-a7c8201ee28c-RhyoliteLoader-macOS-Intel.zip", "sha256": "a7c8201ee28ca145171b1bb94159dfb849c1adc167eab595dc0b2c1118a7a5a9", "kind": "zip" }
   }
 }

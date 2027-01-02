@@ -1,8 +1,12 @@
 {
-  "version": "2.17.6",
-  "notes": "New Misc tab: launches the custom rove fork (MiscClient) against a saved account, with Place ID / Job ID targeting and editor / remote-spy toggles",
+  "version": "2.17.7",
+  "notes": "Misc tab: now installs the rove binary from the customroveforrhyolite rove-latest release; launches with --place-id / --job-id, credentials written per-session from Keychain",
   "discordAppId": "1577298871292403802",
   "downloads": {
-    "win-x64": { "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/fd77d0a214c0b3c758c8eb07f54d08bbd3d10705/desktop/dist/u-83117b4aae18-RhyoliteLoader.exe", "sha256": "83117b4aae18288b1f5c697cbd27d84697f21b2833727267cacce5b87674343b", "kind": "exe" }
+    "win-x64": {
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-cc1e53d93659-RhyoliteLoader.exe",
+      "sha256": "cc1e53d936591e4304270bea68c65d403ba1ce861478fabcfb71e9e90894253c",
+      "kind": "exe"
+    }
   }
 }

@@ -9,15 +9,14 @@ using Avalonia.VisualTree;
 using Rhyolite.Core;
 namespace Rhyolite.UI;
 
-/// The Misc tab: launches the custom rove fork (MiscClient) against a saved Rhyolite
-/// account, targeting an optional Place ID / Job ID, with editor and remote-spy toggles.
-/// Each launched client is a chip at the top; "New" goes back to the launch card.
+/// The Misc tab: installs and launches the custom rove fork (MiscClient) against a saved
+/// account, targeting a Place ID / Job ID, with editor and remote-spy toggles. Each launched
+/// client is a chip at the top; "New" goes back to the launch card.
 public static class MiscClientPage {
     static MainWindow W => MainWindow.I!;
     static readonly FontFamily Mono = new("avares://RhyoliteLoader/Assets#Roboto Mono");
     static Panel? host;
     static bool hooked;
-    /// the session shown (0 = launch card)
     static int shown;
     static StackPanel? logLines; static ScrollViewer? logScroll;
     static StackPanel? chips; static TextBlock? stateText;
@@ -29,8 +28,11 @@ public static class MiscClientPage {
     static bool withEditor = Prefs.Data.Bool("miscEditor", true);
     static bool withSpy = Prefs.Data.Bool("miscSpy", true);
 
+    static double installPct;
+    static string installMsg = "";
+    static CancellationTokenSource? installCts;
+
     public static string Activity() => MiscClient.Running().Count > 0 ? "Running MiscClient" : "Using MiscClient";
-    /// always visible — the Misc tab is the primary MiscClient surface
     public static bool Visible => true;
     public static void NewSession() => shown = 0;
 
@@ -47,7 +49,7 @@ public static class MiscClientPage {
                 if (s.State == "ended") { Draw(); return; }
                 if (stateText != null) stateText.Text = StateLine(s);
             });
-            MiscClient.Changed += () => Dispatcher.UIThread.Post(() => { if (Here) DrawChips(); });
+            MiscClient.Changed += () => Dispatcher.UIThread.Post(() => { if (Here) Draw(); });
             AccountStore.Saved += () => Dispatcher.UIThread.Post(() => { if (Here && shown == 0) Draw(); });
         }
         if (shown != 0 && MiscClient.Get(shown) == null) shown = 0;
@@ -89,7 +91,7 @@ public static class MiscClientPage {
 
     static string StateLine(MiscClient.Session s) => s.State switch {
         "starting" => "Starting...",
-        "running" => "Running" + (s.Account == "" ? "" : " · @" + s.Account),
+        "running" => "Running" + (s.Account == "" ? "" : " · @" + s.Account) + " · " + s.PlaceId,
         _ => s.EndReason,
     };
 
@@ -97,8 +99,9 @@ public static class MiscClientPage {
     static Control LaunchView() {
         var bin = MiscClient.ResolveBinary();
         var installed = bin != null;
+        var build = MiscClient.InstalledBuild;
 
-        // --- Accounts list, pulled from Rhyolite's AccountStore ---
+        // --- Accounts list ---
         var accList = new StackPanel { Spacing = 4 };
         var accounts = AccountStore.All();
         if (accounts.Count == 0) {
@@ -116,7 +119,7 @@ public static class MiscClientPage {
                 var row = new Border {
                     Padding = new Thickness(10, 8),
                     CornerRadius = new CornerRadius(6),
-                    Background = isSel ? Avalonia.Media.Brushes.Transparent : Avalonia.Media.Brushes.Transparent,
+                    Background = Avalonia.Media.Brushes.Transparent,
                     Child = U.Row(8,
                         dot,
                         U.V(1, U.T(display, 13, bold: true), U.T("@" + a.Name + (a.Group != "" ? " · " + a.Group : ""), 11, .55)).Star(),
@@ -137,7 +140,7 @@ public static class MiscClientPage {
         var accBox = U.Box(new ScrollViewer { Content = accList, MaxHeight = 220, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }, "Bg", "Out", 10, 4);
         var goAccounts = U.Btn("Manage accounts", () => { W.S.View = "accounts"; W.RenderAll(); }, icon: "users", height: 30, tip: "Add or edit accounts in the Accounts tab");
 
-        // --- Place ID / Job ID ---
+        // --- Target ---
         var placeBox = new TextBox {
             Text = placeId, Watermark = "Place ID (e.g. 2753915549)",
             Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center,
@@ -145,7 +148,7 @@ public static class MiscClientPage {
         };
         placeBox.TextChanged += (_, _) => { placeId = placeBox.Text ?? ""; Prefs.Set("miscPlaceId", placeId); };
         var jobBox = new TextBox {
-            Text = jobId, Watermark = "Job ID (optional, to join a specific server)",
+            Text = jobId, Watermark = "Job ID (optional, UUID of a specific server)",
             Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center,
             FontFamily = Mono
         };
@@ -164,24 +167,37 @@ public static class MiscClientPage {
         // --- Launch ---
         void Launch() {
             var chosen = AccountStore.All().FirstOrDefault(x => x.UserId == selectedAccountId);
-            var accName = chosen?.Name ?? "";
             try {
-                var s = MiscClient.Start(accName, withEditor, withSpy, placeId.Trim(), jobId.Trim());
+                var s = MiscClient.Start(chosen?.UserId ?? 0, chosen?.Name ?? "", placeId.Trim(), jobId.Trim(), withEditor, withSpy);
                 if (chosen != null) AccountStore.Used(chosen.UserId);
                 shown = s.Id; Draw();
             } catch (Exception e) { W.Toast(e.Message); }
         }
         var launchBtn = U.Btn("Launch", Launch, primary: true, icon: "play", height: 36);
-        launchBtn.IsEnabled = installed;
+        launchBtn.IsEnabled = installed && !MiscClient.Busy;
 
-        var status = installed
-            ? U.T($"Binary: {bin}", 11, .55, wrap: true)
-            : U.T("MiscClient binary not found. Set a path below or install a rove build into the app folder.", 11, .7, wrap: true);
+        // --- Install / status ---
+        Control installRow;
+        if (MiscClient.Busy) {
+            var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = installPct, Height = 6, MinHeight = 6 };
+            var cancel = U.Btn("Cancel", () => { try { installCts?.Cancel(); } catch { } }, risky: true, icon: "x", height: 28);
+            installRow = U.V(6, U.T(installMsg, 11, .7), bar, cancel);
+        } else if (installed) {
+            var buildText = build.Length > 0 ? $"Installed · build {MiscClient.Short(build)}" : "Installed";
+            installRow = U.Row(8,
+                U.T(buildText, 12, .7).Star(),
+                U.Btn("Check for update", StartInstall, icon: "refresh-cw", height: 28),
+                U.Btn("Uninstall", () => { try { MiscClient.Uninstall(); Draw(); } catch (Exception e) { W.Toast(e.Message); } }, risky: true, icon: "trash", height: 28));
+        } else {
+            installRow = U.Row(8,
+                U.T("Not installed. Pulls from PollutedHub/customroveforrhyolite release '" + (MiscClient.Rid == "" ? "?" : MiscClient.Rid) + "'.", 11, .7, wrap: true).Star(),
+                U.Btn("Install", StartInstall, primary: true, icon: "download", height: 30));
+        }
 
         // --- Binary override ---
         var pathBox = new TextBox {
             Text = MiscClient.BinaryOverride,
-            Watermark = "Path to rove binary (leave blank to use the installed build)",
+            Watermark = "Or set a manual binary path (overrides the installed build)",
             Height = 34, MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center
         };
         pathBox.TextChanged += (_, _) => { MiscClient.BinaryOverride = pathBox.Text ?? ""; };
@@ -194,13 +210,32 @@ public static class MiscClientPage {
                 U.Row(8, placeBox.Star(), jobBox.Star())),
             U.V(6, U.T("Options", 13, bold: true),
                 U.H(8, editorTg, spyTg)),
-            U.V(6, U.T("Binary", 13, bold: true),
-                U.Row(8, pathBox.Star(), pathApply, pathOpen),
-                status),
-            U.Row(10, U.T("MiscClient is the custom rove fork. Source: PollutedHub/customroveforrhyolite.", 11, .45, wrap: true).Star(),
+            U.V(6, U.T("MiscClient binary", 13, bold: true), installRow,
+                U.Row(8, pathBox.Star(), pathApply, pathOpen)),
+            U.Row(10, U.T("Source: PollutedHub/customroveforrhyolite.", 11, .45, wrap: true).Star(),
                 launchBtn)), "Main", "Out", 12, 18);
         card.MaxWidth = 760; card.HorizontalAlignment = HorizontalAlignment.Left; card.VerticalAlignment = VerticalAlignment.Top;
         return U.Scroll(card);
+    }
+
+    static async void StartInstall() {
+        if (MiscClient.Busy) return;
+        installCts?.Cancel();
+        installCts = new CancellationTokenSource();
+        var tok = installCts.Token;
+        try {
+            await MiscClient.Install((pct, msg) => {
+                installPct = pct; installMsg = msg;
+                Dispatcher.UIThread.Post(Draw);
+            }, tok);
+            W.Toast("MiscClient installed");
+        } catch (OperationCanceledException) {
+            W.Toast("Install cancelled");
+        } catch (Exception e) {
+            W.Toast("Install failed: " + e.Message);
+        } finally {
+            Dispatcher.UIThread.Post(Draw);
+        }
     }
 
     static void OpenFolder(string path) {
@@ -250,8 +285,9 @@ public static class MiscClientPage {
         var t = new SelectableTextBlock {
             Text = l, FontFamily = Mono, FontSize = 12, TextWrapping = TextWrapping.Wrap,
             Opacity = l.StartsWith("! ") ? 1 : .92,
-            Foreground = l.StartsWith("! ") ? new SolidColorBrush(Color.Parse("#e07070")) : null,
+            Foreground = l.StartsWith("! ") ? new SolidColorBrush(Color.Parse("#e07070")) : l.StartsWith("» ") ? new SolidColorBrush(Color.Parse("#8a9ab0")) : null,
         };
+        if (l.StartsWith("» ")) t.FontWeight = FontWeight.Bold;
         logLines.Children.Add(t);
         while (logLines.Children.Count > 600) logLines.Children.RemoveAt(0);
         if (scroll && atEnd) Dispatcher.UIThread.Post(() => logScroll?.ScrollToEnd(), DispatcherPriority.Background);

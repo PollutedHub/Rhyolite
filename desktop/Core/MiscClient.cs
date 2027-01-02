@@ -1,19 +1,32 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 namespace Rhyolite.Core;
 
-/// MiscClient: the custom rove fork (PollutedHub/customroveforrhyolite). Semi-headless Roblox client
-/// that Rhyolite drives like any other add-on. The Misc tab is its window.
+/// MiscClient: the custom rove fork (PollutedHub/customroveforrhyolite). Semi-headless Roblox
+/// client that Rhyolite drives like any other add-on. The Misc tab is its window.
 ///
 /// Folder (&lt;addons&gt;/misc):
-///   app/              the unpacked rove build (rove, rove.exe, or the .app bundle)
+///   app/              the unpacked build (rove.exe + sibling files)
 ///   build-id.txt      the installed build
-///   data/             rove's own app data (accounts, saved state, cache)
+///   data/             per-session credential files and state
 public static class MiscClient {
     const string Repo = "PollutedHub/customroveforrhyolite";
+    const string Tag = "rove-latest";
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "RhyoliteLoader" } } };
+
+    public static string Rid => OperatingSystem.IsWindows() ? "win-x64"
+        : OperatingSystem.IsMacOS() ? (RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "osx-arm64" : "osx-x64")
+        : OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.X64 ? "linux-x64" : "";
+    public static bool Supported => Rid != "";
+    static string ZipUrl => $"https://github.com/{Repo}/releases/download/{Tag}/rove-{Rid}.zip";
+    static string IdUrl => $"https://github.com/{Repo}/releases/download/{Tag}/build-id.txt";
+
     public static string Dir => Path.Combine(Addons.Root, "misc");
     public static string AppDir => Path.Combine(Dir, "app");
     public static string DataDir { get { var d = Path.Combine(Dir, "data"); Directory.CreateDirectory(d); return d; } }
+    static string IdFile => Path.Combine(Dir, "build-id.txt");
 
     /// user override for the rove binary: Prefs "miscClientPath". Empty → installed app under AppDir.
     public static string BinaryOverride {
@@ -25,30 +38,129 @@ public static class MiscClient {
         var ov = BinaryOverride;
         if (!string.IsNullOrWhiteSpace(ov) && File.Exists(ov)) return ov;
         if (!Directory.Exists(AppDir)) return null;
-        string[] names = OperatingSystem.IsWindows()
-            ? ["rove.exe", "Rove.exe", "rove-desktop.exe"]
-            : OperatingSystem.IsMacOS()
-                ? ["Rove.app/Contents/MacOS/Rove", "rove"]
-                : ["rove", "rove-desktop"];
+        string[] names = OperatingSystem.IsWindows() ? ["rove.exe", "Rove.exe"]
+            : OperatingSystem.IsMacOS() ? ["rove", "Rove.app/Contents/MacOS/Rove"]
+            : ["rove"];
         foreach (var n in names) {
             var p = Path.Combine(AppDir, n);
             if (File.Exists(p)) return p;
         }
-        return Directory.EnumerateFiles(AppDir, "rove*", SearchOption.TopDirectoryOnly)
-            .FirstOrDefault(f => !f.EndsWith(".txt", StringComparison.OrdinalIgnoreCase));
+        // deep search, one level down (release zips often have a subfolder)
+        foreach (var sub in Directory.EnumerateDirectories(AppDir)) {
+            foreach (var n in names) {
+                var p = Path.Combine(sub, n);
+                if (File.Exists(p)) return p;
+            }
+        }
+        return null;
     }
 
     public static bool Installed => ResolveBinary() != null;
-    public static string? InstalledBuild() {
-        var f = Path.Combine(Dir, "build-id.txt");
-        return File.Exists(f) ? File.ReadAllText(f).Trim() : null;
+    public static string InstalledBuild { get { try { return File.ReadAllText(IdFile).Trim(); } catch { return ""; } } }
+    public static string Short(string build) => build.Length > 7 ? build[..7] : build;
+
+    public static event Action? Changed;
+    static void Fire() { try { Changed?.Invoke(); } catch { } }
+
+    /* ---------- install / update ---------- */
+
+    public static async Task<string> LatestBuild(CancellationToken ct = default) {
+        var s = (await http.GetStringAsync(IdUrl, ct)).Trim();
+        return Regex.IsMatch(s, "^[0-9A-Za-z._-]{4,64}$") ? s : throw new Exception("The MiscClient release didn't say which build it is");
     }
+
+    static int installing;
+    public static bool Busy => Volatile.Read(ref installing) != 0;
+
+    /// Downloads and unpacks the latest build. The old one stays until the new one is in place.
+    public static async Task Install(Action<double, string> progress, CancellationToken ct) {
+        if (!Supported) throw new Exception("MiscClient has no build for this system yet");
+        if (Interlocked.Exchange(ref installing, 1) != 0) throw new Exception("Already installing");
+        Fire();
+        try {
+            if (Running().Count > 0) throw new Exception("Stop your MiscClient sessions first (they run from this install)");
+            Directory.CreateDirectory(Dir);
+            progress(0, "Checking the latest build...");
+            string build = "";
+            try { build = await LatestBuild(ct); } catch (Exception e) when (e is not OperationCanceledException) { }
+            var zip = Path.Combine(Dir, "download.zip"); var part = zip + ".part";
+            using (var res = await http.GetAsync(ZipUrl, HttpCompletionOption.ResponseHeadersRead, ct)) {
+                if (res.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    throw new Exception($"MiscClient isn't published yet for {Rid}. Cut a '{Tag}' release with rove-{Rid}.zip first.");
+                res.EnsureSuccessStatusCode();
+                long total = res.Content.Headers.ContentLength ?? 0, got = 0;
+                await using var src = await res.Content.ReadAsStreamAsync(ct);
+                await using (var dst = File.Create(part)) {
+                    var buf = new byte[1 << 16]; int n; long shown = 0;
+                    while ((n = await src.ReadAsync(buf, ct)) > 0) {
+                        await dst.WriteAsync(buf.AsMemory(0, n), ct); got += n;
+                        if (got - shown > 1 << 20 || got == total) { shown = got; progress(total > 0 ? got * .85 / total : .4, $"Downloading... {got >> 20} / {(total > 0 ? (total >> 20) + " MB" : "? MB")}"); }
+                    }
+                }
+                if (total > 0 && got != total) throw new Exception("The download was cut short, try again");
+            }
+            File.Move(part, zip, true);
+            progress(.88, "Unpacking...");
+            var fresh = Path.Combine(Dir, "app-new"); var prev = Path.Combine(Dir, "app-prev");
+            TryDelete(fresh);
+            await Task.Run(() => ZipFile.ExtractToDirectory(zip, fresh, true), ct);
+            // locate rove binary inside the extracted tree
+            string[] roveNames = OperatingSystem.IsWindows() ? ["rove.exe", "Rove.exe"] : ["rove"];
+            string? inner = null;
+            foreach (var n in roveNames) {
+                inner = Directory.GetFiles(fresh, n, SearchOption.AllDirectories).FirstOrDefault();
+                if (inner != null) break;
+            }
+            if (inner == null) throw new Exception("The download has no rove binary in it");
+            Prepare(inner);
+            var root = Path.GetDirectoryName(inner)!;
+            progress(.95, "Putting it in place...");
+            TryDelete(prev);
+            if (Directory.Exists(AppDir)) Directory.Move(AppDir, prev);
+            try { Directory.Move(root, AppDir); }
+            catch { if (Directory.Exists(prev) && !Directory.Exists(AppDir)) Directory.Move(prev, AppDir); throw; }
+            TryDelete(prev); TryDelete(fresh);
+            try { File.Delete(zip); } catch { }
+            if (build != "") File.WriteAllText(IdFile, build);
+            progress(1, "Installed");
+        } finally {
+            Volatile.Write(ref installing, 0);
+            Fire();
+        }
+    }
+
+    public static void Uninstall() {
+        if (Running().Count > 0) throw new Exception("Stop your MiscClient sessions first");
+        TryDelete(AppDir);
+        try { File.Delete(IdFile); } catch { }
+        Fire();
+    }
+
+    static void Prepare(string exe) {
+        if (OperatingSystem.IsWindows()) return;
+        try {
+            File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        } catch { }
+    }
+
+    static void TryDelete(string path) {
+        try {
+            if (File.Exists(path)) File.Delete(path);
+            else if (Directory.Exists(path)) Directory.Delete(path, true);
+        } catch { }
+    }
+
+    /* ---------- sessions ---------- */
 
     public class Session {
         public int Id;
         public string Title = "";
         public string Account = "";
+        public string PlaceId = "";
+        public string JobId = "";
         public Process? Proc;
+        public string CredentialFile = "";
         public DateTime Started;
         public string State = "starting"; // starting | running | ended
         public string EndReason = "";
@@ -62,29 +174,52 @@ public static class MiscClient {
 
     public static event Action<Session>? SessionChanged;
     public static event Action<Session, string>? LineAdded;
-    public static event Action? Changed;
 
     public static List<Session> All() { lock (gate) return sessions.ToList(); }
     public static List<Session> Running() { lock (gate) return sessions.Where(s => s.Running).ToList(); }
     public static Session? Get(int id) { lock (gate) return sessions.FirstOrDefault(s => s.Id == id); }
 
-    public static Session Start(string account, bool withEditor, bool withSpy, string placeId = "", string jobId = "", string? extraArgs = null) {
-        var bin = ResolveBinary() ?? throw new InvalidOperationException("MiscClient isn't installed. Set the binary path in the Misc tab or install it.");
-        var title = string.IsNullOrWhiteSpace(account) ? "MiscClient" : account;
-        if (!string.IsNullOrWhiteSpace(placeId)) title += " · " + placeId;
+    public static Session Start(long accountId, string accountName, string placeId, string jobId, bool withEditor, bool withSpy, int sessionSeconds = 3600) {
+        var bin = ResolveBinary() ?? throw new InvalidOperationException("MiscClient isn't installed. Press Install, or set the binary path in the Misc tab.");
+        placeId = (placeId ?? "").Trim();
+        jobId = (jobId ?? "").Trim();
+        if (placeId.Length == 0) throw new InvalidOperationException("Set a Place ID before launching.");
+        if (!Regex.IsMatch(placeId, "^[0-9]+$")) throw new InvalidOperationException("Place ID must be all digits.");
+        if (jobId.Length > 0 && !Regex.IsMatch(jobId, "^[0-9a-fA-F-]{8,64}$")) throw new InvalidOperationException("Job ID looks invalid (expected a UUID).");
+
+        var title = (accountName.Length > 0 ? "@" + accountName : "MiscClient") + " · " + placeId;
         var s = new Session {
             Id = Interlocked.Increment(ref nextId),
             Title = title,
-            Account = account,
+            Account = accountName,
+            PlaceId = placeId,
+            JobId = jobId,
             Started = DateTime.UtcNow,
         };
-        var args = new List<string>();
-        if (!string.IsNullOrWhiteSpace(account)) { args.Add("--account"); args.Add(account); }
-        if (!string.IsNullOrWhiteSpace(placeId)) { args.Add("--place"); args.Add(placeId); }
-        if (!string.IsNullOrWhiteSpace(jobId)) { args.Add("--job"); args.Add(jobId); }
-        if (withEditor) args.Add("--editor");
-        if (withSpy) args.Add("--remote-spy");
-        if (!string.IsNullOrWhiteSpace(extraArgs)) args.Add(extraArgs);
+
+        // credential file: raw .ROBLOSECURITY under misc/data/<id>.cred, 0o600 on *nix
+        string? cookie = accountId > 0 ? Keychain.Get(accountId) : null;
+        if (accountId > 0 && string.IsNullOrWhiteSpace(cookie))
+            throw new InvalidOperationException("No stored cookie for that account. Sign in again in the Accounts tab.");
+        if (cookie != null) {
+            var credPath = Path.Combine(DataDir, $"session-{s.Id}.cred");
+            File.WriteAllText(credPath, cookie);
+            try {
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(credPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            } catch { }
+            s.CredentialFile = credPath;
+        }
+
+        var args = new List<string> {
+            "join",
+            "--place-id", placeId,
+            "--session-seconds", sessionSeconds.ToString(),
+            "--physics",
+        };
+        if (jobId.Length > 0) { args.Add("--job-id"); args.Add(jobId); }
+        if (s.CredentialFile.Length > 0) { args.Add("--credential-file"); args.Add(s.CredentialFile); }
+
         var psi = new ProcessStartInfo {
             FileName = bin,
             WorkingDirectory = Path.GetDirectoryName(bin) ?? AppDir,
@@ -94,16 +229,22 @@ public static class MiscClient {
             CreateNoWindow = false,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        psi.EnvironmentVariables["ROVE_DATA_DIR"] = DataDir;
         psi.EnvironmentVariables["RHYOLITE_EMBED"] = "1";
+
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         p.OutputDataReceived += (_, e) => { if (e.Data != null) AddLine(s, e.Data); };
         p.ErrorDataReceived += (_, e) => { if (e.Data != null) AddLine(s, "! " + e.Data); };
         p.Exited += (_, _) => {
             s.State = "ended";
             s.EndReason = p.ExitCode == 0 ? "Exited cleanly" : $"Exited ({p.ExitCode})";
-            SessionChanged?.Invoke(s); Changed?.Invoke();
+            TryDelete(s.CredentialFile);
+            SessionChanged?.Invoke(s); Fire();
         };
+
+        if (withEditor) AddLine(s, "» (editor hook requested — out-of-process wiring is pending)");
+        if (withSpy) AddLine(s, "» (remote-spy hook requested — out-of-process wiring is pending)");
+        AddLine(s, $"» rove join --place-id {placeId}{(jobId.Length > 0 ? " --job-id " + jobId : "")} --session-seconds {sessionSeconds} --physics");
+
         try {
             p.Start();
             p.BeginOutputReadLine();
@@ -113,10 +254,11 @@ public static class MiscClient {
         } catch (Exception e) {
             s.State = "ended";
             s.EndReason = e.Message;
+            TryDelete(s.CredentialFile);
         }
         lock (gate) sessions.Add(s);
         SessionChanged?.Invoke(s);
-        Changed?.Invoke();
+        Fire();
         return s;
     }
 
@@ -135,9 +277,10 @@ public static class MiscClient {
             var s = sessions.FirstOrDefault(x => x.Id == id);
             if (s == null) return;
             if (s.Running) Stop(s);
+            TryDelete(s.CredentialFile);
             sessions.Remove(s);
         }
-        Changed?.Invoke();
+        Fire();
     }
 
     public static (List<string> lines, long newSeen) LinesSince(Session s, long seen, int cap) {

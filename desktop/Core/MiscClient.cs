@@ -144,6 +144,37 @@ public static class MiscClient {
         } catch { }
     }
 
+    /// rove's secrets folder — rove treats it as strictly private (owner-only). Writing our
+    /// per-session credential file here piggy-backs on that ACL.
+    static string RoveSecretsDir() {
+        if (OperatingSystem.IsWindows()) {
+            var local = Environment.GetEnvironmentVariable("LOCALAPPDATA")
+                ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+            return Path.Combine(local, "rove", "secrets");
+        }
+        if (OperatingSystem.IsMacOS()) {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Library", "Application Support", "rove", "secrets");
+        }
+        var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        return Path.Combine(
+            string.IsNullOrEmpty(xdg) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share") : xdg,
+            "rove", "secrets");
+    }
+
+    /// Windows: set the file ACL so only the current user (and SYSTEM) can read it.
+    /// rove refuses credential files that aren't private to the current Windows account.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static void LockdownFileToCurrentUser(string path) {
+        try {
+            var psi = new ProcessStartInfo("icacls", $"\"{path}\" /inheritance:r /grant:r \"%USERNAME%:R\" \"SYSTEM:R\"") {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            };
+            using var p = Process.Start(psi);
+            p?.WaitForExit(3000);
+        } catch { }
+    }
+
     static void TryDelete(string path) {
         try {
             if (File.Exists(path)) File.Delete(path);
@@ -198,7 +229,11 @@ public static class MiscClient {
             Started = DateTime.UtcNow,
         };
 
-        // credential file: raw .ROBLOSECURITY under misc/data/<id>.cred, 0o600 on *nix
+        // credential file: raw .ROBLOSECURITY, placed in rove's own secrets folder so it
+        // inherits rove's strict "only your Windows account can open this folder" ACL.
+        //   Windows: %LOCALAPPDATA%\rove\secrets\rhyolite-session-<id>.cred
+        //   macOS:   ~/Library/Application Support/rove/secrets/...
+        //   Linux:   ~/.local/share/rove/secrets/...
         string? cookie = null;
         if (accountId > 0) {
             var acc = AccountStore.All().FirstOrDefault(x => x.UserId == accountId);
@@ -207,11 +242,13 @@ public static class MiscClient {
         if (accountId > 0 && string.IsNullOrWhiteSpace(cookie))
             throw new InvalidOperationException("No stored cookie for that account. Sign in again in the Accounts tab.");
         if (cookie != null) {
-            var credPath = Path.Combine(DataDir, $"session-{s.Id}.cred");
+            var roveSecrets = RoveSecretsDir();
+            Directory.CreateDirectory(roveSecrets);
+            var credPath = Path.Combine(roveSecrets, $"rhyolite-session-{s.Id}.cred");
             File.WriteAllText(credPath, cookie);
             try {
-                if (!OperatingSystem.IsWindows())
-                    File.SetUnixFileMode(credPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                if (OperatingSystem.IsWindows()) LockdownFileToCurrentUser(credPath);
+                else File.SetUnixFileMode(credPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             } catch { }
             s.CredentialFile = credPath;
         }

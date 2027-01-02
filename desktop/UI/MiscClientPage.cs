@@ -31,6 +31,8 @@ public static class MiscClientPage {
     static double installPct;
     static string installMsg = "";
     static CancellationTokenSource? installCts;
+    /// auto-install fires once per process: when the tab opens, rove is missing, and we're online
+    static bool autoTried;
 
     public static string Activity() => MiscClient.Running().Count > 0 ? "Running MiscClient" : "Using MiscClient";
     public static bool Visible => true;
@@ -54,6 +56,12 @@ public static class MiscClientPage {
         }
         if (shown != 0 && MiscClient.Get(shown) == null) shown = 0;
         Draw();
+        // auto-install on first open if it's missing. silent, in the background; user can cancel
+        if (!autoTried && !MiscClient.Installed && !MiscClient.Busy && MiscClient.Supported
+            && string.IsNullOrWhiteSpace(MiscClient.BinaryOverride)) {
+            autoTried = true;
+            Dispatcher.UIThread.Post(StartInstall, DispatcherPriority.Background);
+        }
         return host;
     }
     static bool Here => host?.GetVisualRoot() != null && W.S.View == "misc";

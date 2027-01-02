@@ -1,11 +1,11 @@
 {
-  "version": "2.17.7",
-  "notes": "Misc tab: now installs the rove binary from the customroveforrhyolite rove-latest release; launches with --place-id / --job-id, credentials written per-session from Keychain",
+  "version": "2.17.8",
+  "notes": "Misc tab: auto-installs the rove binary the first time you open it (no button needed)",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/ba9775bf4d3affa95f4d10744acee902339a8d93/desktop/dist/u-cc1e53d93659-RhyoliteLoader.exe",
-      "sha256": "cc1e53d936591e4304270bea68c65d403ba1ce861478fabcfb71e9e90894253c",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-f04891f34d48-RhyoliteLoader.exe",
+      "sha256": "f04891f34d485ac5ffcdd11691def80b5e881fcacbb5baed02c6113c2d810a43",
       "kind": "exe"
     }
   }

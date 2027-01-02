@@ -198,7 +198,11 @@ public static class MiscClient {
         };
 
         // credential file: raw .ROBLOSECURITY under misc/data/<id>.cred, 0o600 on *nix
-        string? cookie = accountId > 0 ? Keychain.Get(accountId) : null;
+        string? cookie = null;
+        if (accountId > 0) {
+            var acc = AccountStore.All().FirstOrDefault(x => x.UserId == accountId);
+            if (acc != null) cookie = AccountStore.Cookie(acc);
+        }
         if (accountId > 0 && string.IsNullOrWhiteSpace(cookie))
             throw new InvalidOperationException("No stored cookie for that account. Sign in again in the Accounts tab.");
         if (cookie != null) {

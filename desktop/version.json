@@ -1,11 +1,11 @@
 {
-  "version": "2.17.8",
-  "notes": "Misc tab: auto-installs the rove binary the first time you open it (no button needed)",
+  "version": "2.17.9",
+  "notes": "Misc tab: reads account cookie from AccountStore.Cookie (encrypted Secret) instead of Keychain (which stores the PIN, not the cookie)",
   "discordAppId": "1577298871292403802",
   "downloads": {
     "win-x64": {
-      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/8025d7b085950c1e92ce4c9d431133d01472e728/desktop/dist/u-f04891f34d48-RhyoliteLoader.exe",
-      "sha256": "f04891f34d485ac5ffcdd11691def80b5e881fcacbb5baed02c6113c2d810a43",
+      "url": "https://raw.githubusercontent.com/PollutedHub/Rhyolite/refs/heads/main/desktop/dist/u-8e510609ebee-RhyoliteLoader.exe",
+      "sha256": "8e510609ebee31c3896e1f13ab8f767f6a08b0d2088cb2902ab2d31460d814df",
       "kind": "exe"
     }
   }
